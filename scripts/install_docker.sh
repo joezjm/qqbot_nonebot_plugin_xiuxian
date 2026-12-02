@@ -18,6 +18,7 @@ BASE_IMAGE_TAG="${XIUXIAN_DOCKER_BASE_IMAGE:-xiuxian2-base:latest}"
 CONTAINER_NAME="${XIUXIAN_DOCKER_NAME:-xiuxian2}"
 DEFAULT_DIR="${HOME}/xiuxian2-docker"
 HOST_PORT="${XIUXIAN_DOCKER_PORT:-8080}"
+WEB_BIND="${XIUXIAN_DOCKER_WEB_BIND:-127.0.0.1}"
 PLUGIN_MOUNT_REL="plugin/nonebot_plugin_xiuxian_2"
 
 # 旧整包兼容（无 manifest 时回退）
@@ -71,12 +72,12 @@ download_one() {
   local url="$1" dest="$2"
   local url_proxy="https://gh-proxy.com/${url}"
   if command -v curl >/dev/null 2>&1; then
-    if ! curl -fL --retry 3 --retry-delay 2 --connect-timeout 20 -o "$dest" "$url"; then
-      warn "直连失败，尝试代理: $(basename "$dest")"
-      curl -fL --retry 3 --retry-delay 2 --connect-timeout 20 -o "$dest" "$url_proxy" || return 1
+    if ! curl -fL --retry 3 --retry-delay 2 --connect-timeout 20 --speed-limit 51200 --speed-time 30 -o "$dest" "$url_proxy"; then
+      warn "代理失败，尝试直连: $(basename "$dest")"
+      curl -fL --retry 3 --retry-delay 2 --connect-timeout 20 -o "$dest" "$url" || return 1
     fi
   elif command -v wget >/dev/null 2>&1; then
-    wget -O "$dest" "$url" || wget -O "$dest" "$url_proxy" || return 1
+    wget -O "$dest" "$url_proxy" || wget -O "$dest" "$url" || return 1
   else
     fail "需要 curl 或 wget"
   fi
@@ -205,8 +206,9 @@ tag=os.environ.get("XIUXIAN_DOCKER_RELEASE_TAG","docker-latest")
 def download(name, dest: Path):
     url=f"https://github.com/{owner}/{repo}/releases/download/{tag}/{name}"
     proxy="https://gh-proxy.com/"+url
-    for u in (url, proxy):
-        r=subprocess.run(["curl","-fL","--retry","3","--retry-delay","2","--connect-timeout","20","-o",str(dest),u])
+    for u in (proxy, url):
+        extra=["--speed-limit","51200","--speed-time","30"] if u==proxy else []
+        r=subprocess.run(["curl","-fL","--retry","3","--retry-delay","2","--connect-timeout","20",*extra,"-o",str(dest),u])
         if r.returncode==0 and dest.exists() and dest.stat().st_size>0:
             return
     raise SystemExit(f"download failed: {name}")
@@ -275,8 +277,9 @@ def md5(p: Path)->str:
 def download(name, dest: Path):
     url=f"https://github.com/{owner}/{repo}/releases/download/{tag}/{name}"
     proxy="https://gh-proxy.com/"+url
-    for u in (url, proxy):
-        r=subprocess.run(["curl","-fL","--retry","3","--retry-delay","2","--connect-timeout","20","-o",str(dest),u])
+    for u in (proxy, url):
+        extra=["--speed-limit","51200","--speed-time","30"] if u==proxy else []
+        r=subprocess.run(["curl","-fL","--retry","3","--retry-delay","2","--connect-timeout","20",*extra,"-o",str(dest),u])
         if r.returncode==0 and dest.exists() and dest.stat().st_size>0:
             return
     raise SystemExit(f"download failed: {name}")
@@ -402,6 +405,7 @@ start_container() {
     info "创建并启动容器（挂载插件目录，Web 更新可写）"
     docker run -d --name "$CONTAINER_NAME" --restart unless-stopped \
       -p "${HOST_PORT}:8080" \
+      -p "${WEB_BIND}:5888:5888" \
       -v "$dir/data:/app/data" \
       -v "$dir/logs:/app/logs" \
       -v "$dir/config/.env:/app/.env:ro" \

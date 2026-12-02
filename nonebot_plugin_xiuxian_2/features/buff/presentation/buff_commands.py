@@ -58,7 +58,7 @@ from ...sect.sectconfig import get_config
 from ...rift.presentation.rift_commands import GLOBAL_RIFT_KEY, group_rift
 from ...rift.jsondata import read_rift_data
 from ...training.training_limit import training_limit
-from ...illusion.presentation import IllusionData
+from ...illusion.presentation.IllusionData import IllusionData
 from ...dungeon.presentation.dungeon_commands import dungeon_manager
 from .two_exp_cd import two_exp_cd
 from ..relation_utils import remaining_whole_count, whole_count_limit

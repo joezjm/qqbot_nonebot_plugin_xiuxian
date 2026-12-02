@@ -203,6 +203,8 @@ def download_xiuxian_data():
         logger.opt(colors=True).error(f"<red>下载或解压过程中出错: {e}</red>")
         raise
 
+    return FONT_FILE.exists()
+
 class UpdateManager:
     def __init__(self):
         self.repo_owner = "liyw0205"

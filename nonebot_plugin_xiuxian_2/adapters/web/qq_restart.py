@@ -53,6 +53,21 @@ def detect_restart(project_dir: Path | None = None) -> dict[str, Any]:
     }
 
 
+def _has_shebang(command: Path) -> bool:
+    try:
+        with command.open("rb") as fh:
+            return fh.read(2) == b"#!"
+    except OSError:
+        return False
+
+
+def _restart_argv(command: str) -> list[str]:
+    if _has_shebang(Path(command)):
+        return [command, "restart"]
+    shell = shutil.which("bash") or "/bin/sh"
+    return [shell, command, "restart"]
+
+
 def schedule_restart(capability: dict[str, Any], delay: float = 1.0) -> bool:
     if not capability.get("automatic"):
         return False
@@ -64,7 +79,7 @@ def schedule_restart(capability: dict[str, Any], delay: float = 1.0) -> bool:
         time.sleep(max(0.1, float(delay)))
         with open(os.devnull, "rb") as stdin, open(os.devnull, "ab") as output:
             subprocess.Popen(
-                [command, "restart"],
+                _restart_argv(command),
                 stdin=stdin,
                 stdout=output,
                 stderr=output,
