@@ -18,38 +18,38 @@
 ### Linux
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/liyw0205/nonebot_plugin_xiuxian_2_pmv/main/scripts/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/joezjm/qqbot_nonebot_plugin_xiuxian/main/scripts/install.sh | bash
 ```
 
 ### Docker
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/liyw0205/nonebot_plugin_xiuxian_2_pmv/main/scripts/install_docker.sh | bash
+curl -fsSL https://raw.githubusercontent.com/joezjm/qqbot_nonebot_plugin_xiuxian/main/scripts/install_docker.sh | bash
 ```
 
 Docker 更新支持自动判断、仅更新插件或完整更新：
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/liyw0205/nonebot_plugin_xiuxian_2_pmv/main/scripts/install_docker.sh \
+curl -fsSL https://raw.githubusercontent.com/joezjm/qqbot_nonebot_plugin_xiuxian/main/scripts/install_docker.sh \
   | bash -s -- update
 
-curl -fsSL https://raw.githubusercontent.com/liyw0205/nonebot_plugin_xiuxian_2_pmv/main/scripts/install_docker.sh \
+curl -fsSL https://raw.githubusercontent.com/joezjm/qqbot_nonebot_plugin_xiuxian/main/scripts/install_docker.sh \
   | bash -s -- update --plugin
 
-curl -fsSL https://raw.githubusercontent.com/liyw0205/nonebot_plugin_xiuxian_2_pmv/main/scripts/install_docker.sh \
+curl -fsSL https://raw.githubusercontent.com/joezjm/qqbot_nonebot_plugin_xiuxian/main/scripts/install_docker.sh \
   | bash -s -- update --full
 ```
 
 ### Termux
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/liyw0205/nonebot_plugin_xiuxian_2_pmv/main/scripts/install_termux.sh | bash
+curl -fsSL https://raw.githubusercontent.com/joezjm/qqbot_nonebot_plugin_xiuxian/main/scripts/install_termux.sh | bash
 ```
 
 Windows 可下载并运行：
 
 ```text
-https://raw.githubusercontent.com/liyw0205/nonebot_plugin_xiuxian_2_pmv/main/scripts/install.bat
+https://raw.githubusercontent.com/joezjm/qqbot_nonebot_plugin_xiuxian/main/scripts/install.bat
 ```
 
 完整安装、更新和 NapCat 连接说明见 [安装文档](docs/installation.md)。

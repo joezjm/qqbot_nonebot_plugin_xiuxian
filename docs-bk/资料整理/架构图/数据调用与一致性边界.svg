@@ -1,0 +1,145 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1800" height="1800" viewBox="0 0 1800 1800">
+<defs><marker id="arrow" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M0,0 L9,4.5 L0,9 Z" fill="#BBBFC4"/></marker></defs>
+<rect width="1800" height="1800" fill="#FFFFFF"/>
+<g font-family="PingFang SC, Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif">
+<text fill="#1E293B" font-size="38" text-anchor="start">
+<tspan x="50" y="73">数据调用链路 · 提交与恢复边界</tspan>
+</text>
+<text fill="#64748B" font-size="21" text-anchor="start">
+<tspan x="50" y="115">核心资产提交、附加投影、消息送达是三个不同结果；不可用发送失败推断业务没有扣费</tspan>
+</text>
+<rect x="50" y="195" width="300" height="90.9" rx="12" fill="#FFFFFF" stroke="#93C5FD" stroke-width="2"/>
+<text fill="#1E293B" font-size="21" text-anchor="middle">
+<tspan x="200" y="231">平台 / Web / Job</tspan>
+<tspan x="200" y="261.45">提取身份与操作输入</tspan>
+</text>
+<rect x="400" y="195" width="300" height="90.9" rx="12" fill="#FFFFFF" stroke="#93C5FD" stroke-width="2"/>
+<text fill="#1E293B" font-size="21" text-anchor="middle">
+<tspan x="550" y="231">Feature Application</tspan>
+<tspan x="550" y="261.45">校验 / 稳定 operation_id</tspan>
+</text>
+<rect x="750" y="195" width="300" height="90.9" rx="12" fill="#FFFFFF" stroke="#93C5FD" stroke-width="2"/>
+<text fill="#1E293B" font-size="21" text-anchor="middle">
+<tspan x="900" y="231">规则与快照</tspan>
+<tspan x="900" y="261.45">收益计划 / expected state</tspan>
+</text>
+<rect x="1100" y="195" width="300" height="90.9" rx="12" fill="#FFFFFF" stroke="#93C5FD" stroke-width="2"/>
+<text fill="#1E293B" font-size="21" text-anchor="middle">
+<tspan x="1250" y="231">Repository / UoW</tspan>
+<tspan x="1250" y="261.45">资产 / 回执 / 写后校验</tspan>
+</text>
+<rect x="1450" y="195" width="300" height="90.9" rx="12" fill="#FFFFFF" stroke="#93C5FD" stroke-width="2"/>
+<text fill="#1E293B" font-size="21" text-anchor="middle">
+<tspan x="1600" y="231">持久化结果</tspan>
+<tspan x="1600" y="261.45">业务回执 / ledger / audit</tspan>
+</text>
+<text fill="#64748B" font-size="21" text-anchor="start">
+<tspan x="50" y="341">读取：只读投影 / 批量预加载 → 规则计划；写入时重新校验快照。所有 QPS、峰值与崩溃恢复效果均未实测。</tspan>
+</text>
+<rect x="50" y="440" width="370" height="90.9" rx="12" fill="#FFFFFF" stroke="#86EFAC" stroke-width="2"/>
+<text fill="#1E293B" font-size="21" text-anchor="middle">
+<tspan x="235" y="476">核心 COMMIT</tspan>
+<tspan x="235" y="506.45">已经结算，不得重复资产</tspan>
+</text>
+<rect x="490" y="440" width="370" height="90.9" rx="12" fill="#FFFFFF" stroke="#86EFAC" stroke-width="2"/>
+<text fill="#1E293B" font-size="21" text-anchor="middle">
+<tspan x="675" y="476">Outbox / Effects</tspan>
+<tspan x="675" y="506.45">稳定 event_id 与幂等投影</tspan>
+</text>
+<rect x="930" y="440" width="370" height="90.9" rx="12" fill="#FFFFFF" stroke="#86EFAC" stroke-width="2"/>
+<text fill="#1E293B" font-size="21" text-anchor="middle">
+<tspan x="1115" y="476">ReplyPlan / Gateway</tspan>
+<tspan x="1115" y="506.45">消息能力适配与错误分类</tspan>
+</text>
+<rect x="1370" y="440" width="370" height="90.9" rx="12" fill="#FFFFFF" stroke="#86EFAC" stroke-width="2"/>
+<text fill="#1E293B" font-size="21" text-anchor="middle">
+<tspan x="1555" y="476">平台接受 / 审核 / 失败</tspan>
+<tspan x="1555" y="506.45">发送结果不撤销已提交数据</tspan>
+</text>
+<text fill="#64748B" font-size="21" text-anchor="start">
+<tspan x="50" y="601">投影失败：保留 failed / pending 与重放证据，reconcile 仅处理已注册动作。domain outbox 不是所有聊天回复的可靠发件箱。</tspan>
+</text>
+<rect x="50" y="690" width="540" height="485" rx="16" fill="#F0FDF4" stroke="#86EFAC" stroke-width="2"/>
+<text fill="#1E293B" font-size="28" text-anchor="start">
+<tspan x="74" y="743">A · 单库事务</tspan>
+</text>
+<rect x="74" y="777" width="490" height="59" rx="12" fill="#FFFFFF" stroke="#86EFAC" stroke-width="2"/>
+<text fill="#1E293B" font-size="20" text-anchor="middle">
+<tspan x="319" y="812">同连接：BEGIN / BEGIN IMMEDIATE</tspan>
+</text>
+<rect x="74" y="852" width="490" height="59" rx="12" fill="#FFFFFF" stroke="#86EFAC" stroke-width="2"/>
+<text fill="#1E293B" font-size="20" text-anchor="middle">
+<tspan x="319" y="887">资产 + 业务回执 + 账本 / 事件</tspan>
+</text>
+<rect x="74" y="927" width="490" height="59" rx="12" fill="#FFFFFF" stroke="#86EFAC" stroke-width="2"/>
+<text fill="#1E293B" font-size="20" text-anchor="middle">
+<tspan x="319" y="962">完整 SAVEPOINT 拒绝回滚</tspan>
+</text>
+<rect x="74" y="1002" width="490" height="59" rx="12" fill="#FFFFFF" stroke="#86EFAC" stroke-width="2"/>
+<text fill="#1E293B" font-size="20" text-anchor="middle">
+<tspan x="319" y="1037">COMMIT 后投影 / 发送独立</tspan>
+</text>
+<text fill="#64748B" font-size="20" text-anchor="start">
+<tspan x="74" y="1117">示例：正常签到、赠送核心事务</tspan>
+<tspan x="74" y="1146">事务内失败可回滚；已提交后不可撤销</tspan>
+</text>
+<rect x="630" y="690" width="540" height="485" rx="16" fill="#F5F3FF" stroke="#C4B5FD" stroke-width="2"/>
+<text fill="#1E293B" font-size="28" text-anchor="start">
+<tspan x="654" y="743">B · 单连接 ATTACH</tspan>
+</text>
+<rect x="654" y="777" width="490" height="59" rx="12" fill="#FFFFFF" stroke="#C4B5FD" stroke-width="2"/>
+<text fill="#1E293B" font-size="20" text-anchor="middle">
+<tspan x="899" y="812">主库连接附加 player / activity</tspan>
+</text>
+<rect x="654" y="852" width="490" height="59" rx="12" fill="#FFFFFF" stroke="#C4B5FD" stroke-width="2"/>
+<text fill="#1E293B" font-size="20" text-anchor="middle">
+<tspan x="899" y="887">同一事务更新多个文件</tspan>
+</text>
+<rect x="654" y="927" width="490" height="59" rx="12" fill="#FFFFFF" stroke="#C4B5FD" stroke-width="2"/>
+<text fill="#1E293B" font-size="20" text-anchor="middle">
+<tspan x="899" y="962">异常可回滚未提交变更</tspan>
+</text>
+<rect x="654" y="1002" width="490" height="59" rx="12" fill="#FFFFFF" stroke="#C4B5FD" stroke-width="2"/>
+<text fill="#1E293B" font-size="20" text-anchor="middle">
+<tspan x="899" y="1037">WAL 下不保证断电级跨文件原子</tspan>
+</text>
+<text fill="#64748B" font-size="20" text-anchor="start">
+<tspan x="654" y="1117">示例：Boss 等多库核心结算</tspan>
+<tspan x="654" y="1146">须保留回执与跨文件对账策略</tspan>
+</text>
+<rect x="1210" y="690" width="540" height="485" rx="16" fill="#FFFBEB" stroke="#FCD34D" stroke-width="2"/>
+<text fill="#1E293B" font-size="28" text-anchor="start">
+<tspan x="1234" y="743">C · 独立阶段提交</tspan>
+</text>
+<rect x="1234" y="777" width="490" height="59" rx="12" fill="#FFFFFF" stroke="#FCD34D" stroke-width="2"/>
+<text fill="#1E293B" font-size="20" text-anchor="middle">
+<tspan x="1479" y="812">UoW-1：ledger.started → COMMIT</tspan>
+</text>
+<rect x="1234" y="852" width="490" height="59" rx="12" fill="#FFFFFF" stroke="#FCD34D" stroke-width="2"/>
+<text fill="#1E293B" font-size="20" text-anchor="middle">
+<tspan x="1479" y="887">UoW-2：核心回执 / outbox → COMMIT</tspan>
+</text>
+<rect x="1234" y="927" width="490" height="59" rx="12" fill="#FFFFFF" stroke="#FCD34D" stroke-width="2"/>
+<text fill="#1E293B" font-size="20" text-anchor="middle">
+<tspan x="1479" y="962">UoW-3：ledger.finish → COMMIT</tspan>
+</text>
+<rect x="1234" y="1002" width="490" height="59" rx="12" fill="#FFFFFF" stroke="#FCD34D" stroke-width="2"/>
+<text fill="#1E293B" font-size="20" text-anchor="middle">
+<tspan x="1479" y="1037">effects / reconcile 恢复附加状态</tspan>
+</text>
+<text fill="#64748B" font-size="20" text-anchor="start">
+<tspan x="1234" y="1117">示例：正常出关</tspan>
+<tspan x="1234" y="1146">后续错误不回滚已完成阶段</tspan>
+</text>
+<text fill="#1E293B" font-size="22" text-anchor="start">
+<tspan x="50" y="1247">已知拒绝：reason + subject 贯穿仓储、回执与回复。未知异常：日志 + 安全定位号。重试必须使用稳定请求身份。</tspan>
+</text>
+<polyline points="350,240.45 400,240.45" fill="none" stroke="#BBBFC4" stroke-width="2"  marker-end="url(#arrow)"/>
+<polyline points="700,240.45 750,240.45" fill="none" stroke="#BBBFC4" stroke-width="2"  marker-end="url(#arrow)"/>
+<polyline points="1050,240.45 1100,240.45" fill="none" stroke="#BBBFC4" stroke-width="2"  marker-end="url(#arrow)"/>
+<polyline points="1400,240.45 1450,240.45" fill="none" stroke="#BBBFC4" stroke-width="2"  marker-end="url(#arrow)"/>
+<polyline points="420,485.45 490,485.45" fill="none" stroke="#BBBFC4" stroke-width="2"  marker-end="url(#arrow)"/>
+<polyline points="860,485.45 930,485.45" fill="none" stroke="#BBBFC4" stroke-width="2"  marker-end="url(#arrow)"/>
+<polyline points="1300,485.45 1370,485.45" fill="none" stroke="#BBBFC4" stroke-width="2"  marker-end="url(#arrow)"/>
+<polyline points="1250,285.9 1250,375 235,375 235,440" fill="none" stroke="#BBBFC4" stroke-width="2" stroke-dasharray="7 6" marker-end="url(#arrow)"/>
+</g></svg>

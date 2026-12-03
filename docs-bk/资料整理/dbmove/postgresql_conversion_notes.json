@@ -1,0 +1,6290 @@
+{
+  "scope": "Structure draft, no row profiling or PostgreSQL execution",
+  "tables": [
+    {
+      "owner": "message",
+      "table": "domain_outbox",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "event_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "message",
+      "table": "messages",
+      "rowid_alias": "id",
+      "added_rowid": false,
+      "nullable_pk": [],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "message",
+      "table": "operation_audit",
+      "rowid_alias": "audit_id",
+      "added_rowid": false,
+      "nullable_pk": [],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "message",
+      "table": "operation_ledger",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "message",
+      "table": "schema_migrations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "version"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "message",
+      "table": "user_nicknames",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "user_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "player",
+      "table": "accessory_package_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "player",
+      "table": "admin_id_swap_step_receipts",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "player",
+      "table": "admin_id_update_step_receipts",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "player",
+      "table": "arena",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "user_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "player",
+      "table": "arena_state_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "player",
+      "table": "arena_weekly_rank_reduction_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "business_week"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "player",
+      "table": "arena_weekly_rank_reduction_targets",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "player",
+      "table": "attached_schema_migrations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "version"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "player",
+      "table": "auction_bid_statistics_events",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "player",
+      "table": "auction_settlement_statistics_events",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "player",
+      "table": "avatar",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "user_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "player",
+      "table": "avatar_initialization_plans",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "player",
+      "table": "avatar_operation_receipts",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "player",
+      "table": "boss",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "user_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "player",
+      "table": "boss_limit",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "user_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "player",
+      "table": "boss_weekly_purchases",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "user_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "player",
+      "table": "closing_statistics_events",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "player",
+      "table": "dao_record",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "user_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "player",
+      "table": "demon_attack_settlement_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "player",
+      "table": "demon_event_lifecycle_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "player",
+      "table": "demon_wave_refresh_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "player",
+      "table": "direct_breakthrough_relation_receipts",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "event_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": [
+        "status IN ('prepared','applied','skipped')"
+      ]
+    },
+    {
+      "owner": "player",
+      "table": "domain_outbox",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "event_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "player",
+      "table": "dongfu_status",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "user_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "player",
+      "table": "dufang_player_operation_receipts",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "player",
+      "table": "dufang_share_player_receipts",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "player",
+      "table": "dufang_sharing_preferences",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "user_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "player",
+      "table": "dungeon_global_state",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "user_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "player",
+      "table": "dungeon_reset_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "player",
+      "table": "dungeon_session_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "player",
+      "table": "dungeon_team_exit_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "player",
+      "table": "dungeon_team_invites",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "invite_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "player",
+      "table": "dungeon_team_members",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "player",
+      "table": "dungeon_team_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "player",
+      "table": "game_event_statistics_events",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "player",
+      "table": "impart_pk_feature_migrations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "version"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "player",
+      "table": "impart_pk_state",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "user_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "player",
+      "table": "impart_project_join_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "player",
+      "table": "impart_project_members",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "user_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "player",
+      "table": "impart_project_meta",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "meta_key"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "player",
+      "table": "map_combat_plan_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "player",
+      "table": "map_combat_settlement",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "user_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "player",
+      "table": "map_cooldown",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "user_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "player",
+      "table": "map_daily_limit",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "user_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "player",
+      "table": "map_dao_battle_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "player",
+      "table": "map_explore_status",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "user_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "player",
+      "table": "map_home_return_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "player",
+      "table": "map_interactive_actions",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "user_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "player",
+      "table": "map_interactive_terminal_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "player",
+      "table": "map_mission",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "user_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "player",
+      "table": "map_status",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "user_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "player",
+      "table": "mentor",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "user_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "player",
+      "table": "natal_awaken_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "player",
+      "table": "natal_treasure_feature_migrations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "version"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "player",
+      "table": "operation_audit",
+      "rowid_alias": "audit_id",
+      "added_rowid": false,
+      "nullable_pk": [],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "player",
+      "table": "operation_ledger",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "player",
+      "table": "partner",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "user_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "player",
+      "table": "partner_cultivation_invites",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "invite_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "player",
+      "table": "partner_two_exp_usage",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "user_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "player",
+      "table": "past_life",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "user_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "player",
+      "table": "pet_active_switch_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "player",
+      "table": "pet_fusion_breakthrough_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "player",
+      "table": "pet_skill_replace_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "player",
+      "table": "pet_travel_start_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "player",
+      "table": "player_accessory",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "user_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "player",
+      "table": "player_dungeon_status",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "user_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "player",
+      "table": "player_pet",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "user_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "player",
+      "table": "player_pet_item",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "player",
+      "table": "rift",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "user_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "player",
+      "table": "schema_migrations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "version"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "player",
+      "table": "sect_fairyland_claim_days",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "player",
+      "table": "sect_fairyland_claim_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "player",
+      "table": "spirit_vein_lifecycle_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "player",
+      "table": "statistics",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "user_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "player",
+      "table": "status",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "user_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "player",
+      "table": "task_progress_event_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "player",
+      "table": "task_reward_claim_player_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "player",
+      "table": "task_reward_claim_reservations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "player",
+      "table": "team_cd",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "user_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "player",
+      "table": "teams",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "user_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "player",
+      "table": "tianti_breakthrough_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "player",
+      "table": "tianti_info",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "user_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "player",
+      "table": "tianti_qiaoxue_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "player",
+      "table": "tianti_settlement_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "player",
+      "table": "title",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "user_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "player",
+      "table": "title_feature_migrations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "version"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "player",
+      "table": "title_transaction_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "player",
+      "table": "tower",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "user_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "player",
+      "table": "tower_state_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "player",
+      "table": "training",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "user_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "player",
+      "table": "training_state_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "player",
+      "table": "unseal_data",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "user_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "player",
+      "table": "world_boss_daily_limit_reset_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "business_date"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "player",
+      "table": "world_boss_daily_limit_reset_targets",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "player",
+      "table": "world_boss_full_refresh_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "player",
+      "table": "world_boss_manual_spawn_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "player",
+      "table": "world_boss_state",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "state_key"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "player",
+      "table": "world_event_state",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "user_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "player",
+      "table": "xiangyuan_limit",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "user_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "player",
+      "table": "xiuxian_tasks",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "user_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "trade",
+      "table": "admin_id_swap_step_receipts",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "trade",
+      "table": "admin_id_update_step_receipts",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "trade",
+      "table": "auction_current",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "trade",
+      "table": "auction_history",
+      "rowid_alias": "id",
+      "added_rowid": false,
+      "nullable_pk": [],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "trade",
+      "table": "auction_player_upload",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "trade",
+      "table": "domain_outbox",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "event_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "trade",
+      "table": "guishi_expired_order_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "trade",
+      "table": "guishi_immediate_match_requests",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "order_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "trade",
+      "table": "guishi_info",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "user_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "trade",
+      "table": "guishi_item",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "trade",
+      "table": "guishi_match_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "trade",
+      "table": "guishi_order_cancel_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "trade",
+      "table": "guishi_order_create_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "trade",
+      "table": "operation_audit",
+      "rowid_alias": "audit_id",
+      "added_rowid": false,
+      "nullable_pk": [],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "trade",
+      "table": "operation_ledger",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "trade",
+      "table": "schema_migrations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "version"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "trade",
+      "table": "xianshi_item",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "accessory_package_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "accessory_transaction_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "activity_boss_damage",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "activity_boss_fight_log",
+      "rowid_alias": "id",
+      "added_rowid": false,
+      "nullable_pk": [],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "activity_boss_milestone",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "activity_boss_milestone_claim",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "activity_boss_milestone_claim_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "activity_boss_milestone_claim_reservations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "activity_boss_rank_claim",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "activity_boss_rank_claim_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "activity_boss_rank_claim_reservations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "activity_boss_settlement_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "activity_boss_state",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "activity_key"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "activity_claim_all_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "activity_claim_all_steps",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "activity_collect_claim",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "activity_collect_drop_log",
+      "rowid_alias": "id",
+      "added_rowid": false,
+      "nullable_pk": [],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "activity_collect_exchange_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "activity_collect_inventory",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "activity_collect_pity_state",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "activity_collect_synthesis_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "activity_event_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "event_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "activity_feature_migrations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "version"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "activity_item_inventory",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "activity_pass_balance",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "activity_pass_event_log",
+      "rowid_alias": "id",
+      "added_rowid": false,
+      "nullable_pk": [],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "activity_pass_reward_claim",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "activity_pass_reward_claim_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "activity_pass_reward_claim_reservations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "activity_point_balance",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "activity_point_event_log",
+      "rowid_alias": "id",
+      "added_rowid": false,
+      "nullable_pk": [],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "activity_point_purchase",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "activity_point_purchase_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "activity_rank_claim",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "activity_reward_feature_migrations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "version"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "activity_sign_log",
+      "rowid_alias": "id",
+      "added_rowid": false,
+      "nullable_pk": [],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "activity_sign_settlement_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "activity_stage_claim",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "activity_task_claim_log",
+      "rowid_alias": "id",
+      "added_rowid": false,
+      "nullable_pk": [],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "activity_task_progress",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "activity_task_reward_claim_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "activity_task_reward_claim_reservations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "activity_user",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "user_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "admin_accessory_batch_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "admin_accessory_batch_progress",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "admin_accessory_batch_targets",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "admin_accessory_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "admin_asset_feature_migrations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "version"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "admin_blackhouse_imports",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "import_key"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "admin_blackhouse_status_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "admin_blackhouse_users",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "user_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "admin_exp_adjustment_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "admin_exp_batch_adjustment_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "admin_feature_migrations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "version"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "admin_id_swap_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": [
+        "directory_phase IN ('pending','first_moved','second_moved','completed')",
+        "status IN ('started','needs_reconcile','applied','rejected')"
+      ]
+    },
+    {
+      "owner": "game",
+      "table": "admin_id_swap_step_receipts",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "admin_id_update_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": [
+        "directory_phase IN ('pending','completed')",
+        "status IN ('started','needs_reconcile','applied','rejected')"
+      ]
+    },
+    {
+      "owner": "game",
+      "table": "admin_id_update_step_receipts",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "admin_impart_stone_batch_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "admin_impart_stone_batch_progress",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "admin_impart_stone_batch_targets",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "admin_impart_stone_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "admin_item_batch_grant_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "admin_item_batch_grant_progress",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "admin_item_batch_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "admin_item_batch_targets",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "admin_item_destroy_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "admin_item_grant_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "admin_level_change_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "admin_player_status_batch_reset_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "admin_player_status_batch_reset_progress",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "admin_player_status_batch_reset_targets",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "admin_player_status_reset_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "admin_qqid_batch_entries",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": [
+        "status IN ('pending','resolved','applied','unchanged','resolve_failed','conflict','failed')"
+      ]
+    },
+    {
+      "owner": "game",
+      "table": "admin_qqid_batch_requests",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "request_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "admin_qqid_batches",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "batch_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": [
+        "total>=0",
+        "status IN ('active','completed')"
+      ]
+    },
+    {
+      "owner": "game",
+      "table": "admin_root_change_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "admin_stone_adjustment_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "admin_stone_batch_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "admin_stone_batch_progress",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "admin_training_reset_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "admin_training_reset_targets",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "alchemy_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "arena_challenge_purchase_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "arena_challenge_settlement_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "arena_challenge_ticket_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "arena_feature_migrations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "version"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "arena_purchase_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "arena_season_reward_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "auction_bid_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "auction_current",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "auction_feature_migrations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "version"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "auction_history",
+      "rowid_alias": "id",
+      "added_rowid": false,
+      "nullable_pk": [],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "auction_pending_claim_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "auction_pending_items",
+      "rowid_alias": "id",
+      "added_rowid": false,
+      "nullable_pk": [],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "auction_queue_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "auction_session_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "auction_sessions",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "session_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "auction_settlement_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "auction_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "back",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [],
+      "exact_fields": [
+        "goods_num",
+        "bind_num"
+      ],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "back_feature_migrations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "version"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "back_item_use_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "backpack_repair_tasks",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "bank_account_legacy_migration_audit",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "source_table"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "bank_account_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "bank_accounts",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "user_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "bank_feature_migrations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "version"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "base_feature_migrations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "version"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "batch_pet_egg_use_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "beg_daily_reward_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "beg_feature_migrations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "version"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "blessed_flag_replace_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "blessed_spot_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "boss_feature_migrations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "version"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "boss_purchase_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "breakthrough_rate_item_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "buff_feature_migrations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "version"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "buffinfo",
+      "rowid_alias": "id",
+      "added_rowid": false,
+      "nullable_pk": [],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "closing_enter_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "closing_settlement_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "combat_settlement_feature_migrations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "version"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "compensation_definition_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "compensation_definition_revisions",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "record_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "compensation_definitions",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "record_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "compensation_feature_migrations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "version"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "compensation_legacy_migrations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "migration_key"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "compensation_reward_catalog_migrations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "migration_key"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "compensation_reward_definition_revisions",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "compensation_reward_definitions",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "cultivation_item_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "daily_fortune_claims",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "demon_claim_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "direct_breakthrough_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "direct_breakthrough_plans",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "direct_breakthrough_relation_rewards",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "event_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "domain_outbox",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "event_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "dongfu_accelerate_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "dongfu_array_upgrade_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "dongfu_expansion_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "dongfu_feature_migrations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "version"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "dongfu_fertilize_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "dongfu_harvest_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "dongfu_infiltrate_failure_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "dongfu_infiltrate_success_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "dongfu_infiltration_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "dongfu_patrol_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "dongfu_plant_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "dongfu_visit_reward_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "dufang_bet_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "dufang_bet_resolutions",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "dufang_bets",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "bet_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "dufang_feature_migrations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "version"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "dufang_payout_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "dufang_player_outbox",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "event_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "dufang_share_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "dufang_share_progress",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "dungeon_explore_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "dungeon_feature_migrations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "version"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "dungeon_purchase_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "economy_log",
+      "rowid_alias": "id",
+      "added_rowid": false,
+      "nullable_pk": [],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "economy_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "entertainment_feature_migrations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "version"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "entertainment_game_room_migrations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "migration_key"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "entertainment_game_rooms",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "entertainment_guess_sessions",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": [
+        "game_type IN ('number','puzzle')"
+      ]
+    },
+    {
+      "owner": "game",
+      "table": "entertainment_newapi_accounts",
+      "rowid_alias": "account_id",
+      "added_rowid": false,
+      "nullable_pk": [],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "entertainment_newapi_checkin_history",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "entertainment_newapi_migrations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "migration_key"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "equipment_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "fusion_batch_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "fusion_feature_migrations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "version"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "fusion_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "guishi_take_item_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "illusion_choice_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "illusion_choice_stats",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "illusion_choices",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "illusion_feature_migrations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "version"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "illusion_legacy_imports",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "import_key"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "illusion_user_state",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "user_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "impart_cards",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "impart_closing_enter_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "impart_closing_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "impart_draw_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "impart_explore_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "impart_feature_migrations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "version"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "impart_pk_feature_migrations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "version"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "impart_prayer_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "impart_training_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "info_feature_migrations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "version"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "interactive_daily_fortune_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "interactive_daily_fortunes",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "interactive_exp_daily_claims",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "interactive_exp_daily_reward_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "interactive_feature_migrations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "version"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "interactive_greeting_claims",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "interactive_greeting_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "interactive_stone_daily_claims",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "interactive_stone_daily_reward_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "invitation_reward_claims",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "invitation_reward_definitions",
+      "rowid_alias": "threshold",
+      "added_rowid": false,
+      "nullable_pk": [],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "invitation_reward_invites",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "invitation_reward_migrations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "migration_key"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "invitation_reward_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "lottery_legacy_migrations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "migration_key"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "lottery_participants",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "lottery_pool_state",
+      "rowid_alias": "state_id",
+      "added_rowid": false,
+      "nullable_pk": [],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "lottery_settlement_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "lottery_talisman_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "lottery_winner_history",
+      "rowid_alias": "id",
+      "added_rowid": false,
+      "nullable_pk": [],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "love_sand_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "lunhui_feature_migrations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "version"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "map_combat_settlement_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "map_combat_start_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "map_dongfu_build_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "map_explore_settlement_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "map_explore_start_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "map_feature_migrations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "version"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "map_interactive_start_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "map_mission_claim_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "map_movement_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "map_resource_reward_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "map_seed_purchase_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "mentor_dissolution_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "mixelixir_feature_migrations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "version"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "mixelixir_fire_control_upgrade_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "mixelixir_harvest_level_upgrade_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "mixelixir_harvest_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "mixelixir_refine_cost_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "mixelixir_refine_reward_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "mixelixir_refine_tasks",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "task_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "mixelixir_settlement_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "natal_effect_upgrade_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "natal_engraving_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "natal_forget_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "natal_reawaken_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "natal_training_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "natal_treasure_feature_migrations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "version"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "normal_pvp_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "normal_training_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "novice_gift_claim_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "operation_audit",
+      "rowid_alias": "audit_id",
+      "added_rowid": false,
+      "nullable_pk": [],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "operation_ledger",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "package_reward_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "partner_cultivation_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "partner_token_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "past_life_choice_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "past_life_feature_migrations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "version"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "past_life_final_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "past_life_reset_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "past_life_reset_targets",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "past_life_start_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "permanent_atk_item_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "pet_feature_migrations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "version"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "pet_feed_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "pet_hatch_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "pet_release_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "pet_skill_reroll_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "pet_travel_claim_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "player_rename_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "player_root_reroll_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "player_stamina_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "puppet_feature_migrations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "version"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "puppet_harvest_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "puppet_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "recovery_item_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "reward_claim_counters",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "reward_claims",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "rift_demon_token_battle_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "rift_entries",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "user_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "rift_entry_counts",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "user_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "rift_entry_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "rift_feature_migrations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "version"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "rift_generation_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "rift_key_event_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "rift_settlement_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "rift_speedup_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "rift_termination_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "rift_world_state",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "rift_key"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "schema_migrations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "version"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "season_rank",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [],
+      "exact_fields": [
+        "score"
+      ],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "season_rank_event_receipts",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "event_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "sect_buff_search_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "sect_close_join_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "sect_close_mountain_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "sect_creation_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "sect_daily_reset_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "business_date"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "sect_disband_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "sect_donation_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "sect_elixir_claim_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "sect_elixir_room_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "sect_fairyland_feature_migrations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "version"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "sect_fairyland_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "sect_feature_migrations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "version"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "sect_inactive_disband_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "sect_mainbuff_learn_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "sect_member_join_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "sect_member_removal_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "sect_name_refresh_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "sect_open_join_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "sect_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "sect_owner_inherit_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "sect_position_change_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "sect_practice_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "sect_rename_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "sect_scheduled_material_grants",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "sect_secbuff_learn_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "sect_shop_purchase_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "sect_shop_weekly_purchases",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "sect_task_claim_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "sect_task_settlement_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "sect_task_state",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "sect_weekly_goal",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "sect_weekly_reward_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "sects",
+      "rowid_alias": "sect_id",
+      "added_rowid": false,
+      "nullable_pk": [],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "sign_in_daily",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "sign_in_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "sign_in_statistics_events",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "sign_in_statistics_projection",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "sign_in_task_events",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "sign_in_task_projection",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "user_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "simulator_feature_migrations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "version"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "skill_learning_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "status_feature_migrations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "version"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "stone_contest_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "stone_gift_limits",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [],
+      "exact_fields": [
+        "sent_amount",
+        "received_amount"
+      ],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "stone_gift_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [
+        "gross_amount",
+        "net_amount",
+        "fee_amount"
+      ],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "stone_item_reward_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "stone_robbery_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "stone_training_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "task_reward_claim_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "tasks_feature_migrations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "version"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "three_cultivation_pill_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "tianti_feature_migrations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "version"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "tianti_item_reward_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "tianti_medicine_bath_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "tianti_settlement_feature_migrations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "version"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "tianti_stone_training_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "tianti_training_feature_migrations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "version"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "title_feature_migrations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "version"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "tower_feature_migrations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "version"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "tower_purchase_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "tower_settlement_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "trade_feature_migrations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "version"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "trade_guishi_deposit_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "trade_guishi_withdraw_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "trade_migrations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "migration_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "training_event_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "training_event_resolutions",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "training_feature_migrations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "version"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "training_purchase_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "unbind_item_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "user_cd",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "user_tribulation",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "user_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "user_xiuxian",
+      "rowid_alias": "id",
+      "added_rowid": false,
+      "nullable_pk": [],
+      "exact_fields": [
+        "stone",
+        "power",
+        "exp",
+        "hp",
+        "mp",
+        "atk"
+      ],
+      "text_overrides": [
+        "create_time",
+        "level_up_cd"
+      ],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "void_realm_builds",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "owner"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": [
+        "version>0",
+        "json_valid(build_json)"
+      ]
+    },
+    {
+      "owner": "game",
+      "table": "void_realm_catalog",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": [
+        "rank BETWEEN 1 AND 5"
+      ]
+    },
+    {
+      "owner": "game",
+      "table": "void_realm_invites",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "invite_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": [
+        "version>0",
+        "json_valid(state_json)"
+      ]
+    },
+    {
+      "owner": "game",
+      "table": "void_realm_matches",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "match_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": [
+        "version>0",
+        "json_valid(state_json)"
+      ]
+    },
+    {
+      "owner": "game",
+      "table": "void_realm_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": [
+        "json_valid(request_json)",
+        "json_valid(result_json)"
+      ]
+    },
+    {
+      "owner": "game",
+      "table": "void_realm_profiles",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "owner"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "void_realm_pvp_active",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "owner"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "void_realm_runs",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "run_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": [
+        "version>0",
+        "json_valid(state_json)"
+      ]
+    },
+    {
+      "owner": "game",
+      "table": "work_abort_cleanup_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "work_active_snapshots",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "user_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "work_claim_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "work_daily_refresh_reset_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "business_date"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "work_daily_refresh_reset_targets",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "work_feature_migrations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "version"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "work_item_use_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "work_offer_snapshots",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "user_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "work_refresh_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "work_settlement_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "world_boss_battle_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "world_boss_full_refresh_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "world_boss_punishment_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "world_boss_state",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "state_key"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "world_events_feature_migrations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "version"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "xiangyuan_claim_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "xiangyuan_create_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "xiangyuan_gift_items",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "xiangyuan_gifts",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "xiangyuan_groups",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "group_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "xiangyuan_receivers",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "xianshi_clear_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "xianshi_item",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "xianshi_listing_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "xianshi_name_removal_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "xianshi_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "xianshi_plan_listing_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "xianshi_removal_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "xianshi_stamina_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "xianshi_watch_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "xianshi_watchlist",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "xiuxian_impart",
+      "rowid_alias": "id",
+      "added_rowid": false,
+      "nullable_pk": [],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "xiuxian_impart_duplicate_archive",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "game",
+      "table": "xiuxian_numeric_rank_generation",
+      "rowid_alias": "singleton",
+      "added_rowid": false,
+      "nullable_pk": [],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": [
+        "singleton=1"
+      ]
+    },
+    {
+      "owner": "game",
+      "table": "xiuxian_schema_migrations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "version"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "impart",
+      "table": "admin_id_swap_step_receipts",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "impart",
+      "table": "admin_id_update_step_receipts",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "impart",
+      "table": "domain_outbox",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "event_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "impart",
+      "table": "impart_battle_batch_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "impart",
+      "table": "impart_card_compose_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "impart",
+      "table": "impart_card_disassemble_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "impart",
+      "table": "impart_cards",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "impart",
+      "table": "impart_crystal_draw_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "impart",
+      "table": "impart_legacy_crystal_operations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "operation_id"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "impart",
+      "table": "impart_pk_feature_migrations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "version"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "impart",
+      "table": "operation_audit",
+      "rowid_alias": "audit_id",
+      "added_rowid": false,
+      "nullable_pk": [],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "impart",
+      "table": "operation_ledger",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "impart",
+      "table": "schema_migrations",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [
+        "version"
+      ],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "impart",
+      "table": "xiuxian_impart",
+      "rowid_alias": "id",
+      "added_rowid": false,
+      "nullable_pk": [],
+      "exact_fields": [
+        "stone_num"
+      ],
+      "text_overrides": [],
+      "checks": []
+    },
+    {
+      "owner": "impart",
+      "table": "xiuxian_impart_duplicate_archive",
+      "rowid_alias": null,
+      "added_rowid": true,
+      "nullable_pk": [],
+      "exact_fields": [],
+      "text_overrides": [],
+      "checks": []
+    }
+  ],
+  "skipped_indexes": [
+    {
+      "owner": "player",
+      "table": "training",
+      "name": "training_points_rank_idx",
+      "reason": "SQLite CAST overflow/fraction/non-numeric-ID semantics require review",
+      "sql": "CREATE INDEX training_points_rank_idx ON training(CAST(COALESCE(points,0) AS INTEGER) DESC)"
+    },
+    {
+      "owner": "player",
+      "table": "training",
+      "name": "training_completed_rank_idx",
+      "reason": "SQLite CAST overflow/fraction/non-numeric-ID semantics require review",
+      "sql": "CREATE INDEX training_completed_rank_idx ON training(CAST(COALESCE(completed,0) AS INTEGER) DESC)"
+    },
+    {
+      "owner": "game",
+      "table": "user_xiuxian",
+      "name": "idx_user_xiuxian_user_id_numeric_v1",
+      "reason": "SQLite CAST overflow/fraction/non-numeric-ID semantics require review",
+      "sql": "CREATE INDEX idx_user_xiuxian_user_id_numeric_v1 ON user_xiuxian(CAST(user_id AS NUMERIC))"
+    }
+  ],
+  "counts": {
+    "source_tables": 535,
+    "source_columns": 3268,
+    "rowid_alias_tables": 26,
+    "added_rowid_tables": 509,
+    "exact_asset_columns": 15,
+    "checks": 21,
+    "implicit_unique_constraints": 18,
+    "explicit_indexes": 107,
+    "extra_nocase_indexes": 1,
+    "foreign_keys": 7,
+    "triggers": 4,
+    "skipped_indexes": 3
+  }
+}

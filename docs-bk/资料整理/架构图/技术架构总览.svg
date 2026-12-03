@@ -1,0 +1,174 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1800" height="1800" viewBox="0 0 1800 1800">
+<defs><marker id="arrow" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M0,0 L9,4.5 L0,9 Z" fill="#BBBFC4"/></marker></defs>
+<rect width="1800" height="1800" fill="#FFFFFF"/>
+<g font-family="PingFang SC, Microsoft YaHei, Noto Sans CJK SC, Arial, sans-serif">
+<text fill="#1E293B" font-size="38" text-anchor="start">
+<tspan x="50" y="73">修仙插件 · 当前技术架构</tspan>
+</text>
+<text fill="#64748B" font-size="21" text-anchor="start">
+<tspan x="50" y="115">Python / NoneBot 混合式模块化单体  |  源码基线 fe8a8f54  |  静态分析，不代表运行验证</tspan>
+</text>
+<rect x="180" y="165" width="1570" height="168" rx="16" fill="#EFF6FF" stroke="#93C5FD" stroke-width="2"/>
+<text fill="#1E293B" font-size="27" text-anchor="start">
+<tspan x="40" y="252">接入层</tspan>
+</text>
+<rect x="210" y="203" width="350" height="90.9" rx="12" fill="#FFFFFF" stroke="#93C5FD" stroke-width="2"/>
+<text fill="#1E293B" font-size="21" text-anchor="middle">
+<tspan x="385" y="239">QQ / OneBot V11</tspan>
+<tspan x="385" y="269.45">平台消息与会话</tspan>
+</text>
+<rect x="595" y="203" width="350" height="90.9" rx="12" fill="#FFFFFF" stroke="#93C5FD" stroke-width="2"/>
+<text fill="#1E293B" font-size="21" text-anchor="middle">
+<tspan x="770" y="239">浏览器 / 管理客户端</tspan>
+<tspan x="770" y="269.45">HTTP 与模板页面</tspan>
+</text>
+<rect x="980" y="203" width="350" height="90.9" rx="12" fill="#FFFFFF" stroke="#93C5FD" stroke-width="2"/>
+<text fill="#1E293B" font-size="21" text-anchor="middle">
+<tspan x="1155" y="239">CLI 维护入口</tspan>
+<tspan x="1155" y="269.45">health / migrate / backup</tspan>
+</text>
+<rect x="1365" y="203" width="350" height="90.9" rx="12" fill="#FFFFFF" stroke="#93C5FD" stroke-width="2"/>
+<text fill="#1E293B" font-size="21" text-anchor="middle">
+<tspan x="1540" y="239">APScheduler</tspan>
+<tspan x="1540" y="269.45">周期任务与后台触发</tspan>
+</text>
+<rect x="180" y="380" width="1570" height="168" rx="16" fill="#EFF6FF" stroke="#93C5FD" stroke-width="2"/>
+<text fill="#1E293B" font-size="27" text-anchor="start">
+<tspan x="40" y="467">适配层</tspan>
+</text>
+<rect x="210" y="418" width="350" height="90.9" rx="12" fill="#FFFFFF" stroke="#93C5FD" stroke-width="2"/>
+<text fill="#1E293B" font-size="21" text-anchor="middle">
+<tspan x="385" y="454">新 NoneBot matcher</tspan>
+<tspan x="385" y="484.45">CommandContext / ReplyPlan</tspan>
+</text>
+<rect x="595" y="418" width="350" height="90.9" rx="12" fill="#FFFFFF" stroke="#93C5FD" stroke-width="2"/>
+<text fill="#1E293B" font-size="21" text-anchor="middle">
+<tspan x="770" y="454">历史 xiuxian_* handler</tspan>
+<tspan x="770" y="484.45">仍加载，部分回注新用例</tspan>
+</text>
+<rect x="980" y="418" width="350" height="90.9" rx="12" fill="#FFFFFF" stroke="#93C5FD" stroke-width="2"/>
+<text fill="#1E293B" font-size="21" text-anchor="middle">
+<tspan x="1155" y="454">两套 Flask app</tspan>
+<tspan x="1155" y="484.45">旧实际监听 / 新 factory</tspan>
+</text>
+<rect x="1365" y="418" width="350" height="90.9" rx="12" fill="#FFFFFF" stroke="#93C5FD" stroke-width="2"/>
+<text fill="#1E293B" font-size="21" text-anchor="middle">
+<tspan x="1540" y="454">JobRegistry / Executor</tspan>
+<tspan x="1540" y="484.45">兼容调度桥与新任务</tspan>
+</text>
+<rect x="180" y="595" width="1570" height="168" rx="16" fill="#F0FDF4" stroke="#86EFAC" stroke-width="2"/>
+<text fill="#1E293B" font-size="27" text-anchor="start">
+<tspan x="40" y="682">应用层</tspan>
+</text>
+<rect x="210" y="633" width="350" height="90.9" rx="12" fill="#FFFFFF" stroke="#86EFAC" stroke-width="2"/>
+<text fill="#1E293B" font-size="21" text-anchor="middle">
+<tspan x="385" y="669">修炼 / 玩家 / 日常</tspan>
+<tspan x="385" y="699.45">buff / info / sign_in</tspan>
+</text>
+<rect x="595" y="633" width="350" height="90.9" rx="12" fill="#FFFFFF" stroke="#86EFAC" stroke-width="2"/>
+<text fill="#1E293B" font-size="21" text-anchor="middle">
+<tspan x="770" y="669">经济 / 背包 / 制作</tspan>
+<tspan x="770" y="699.45">trade / back / pet</tspan>
+</text>
+<rect x="980" y="633" width="350" height="90.9" rx="12" fill="#FFFFFF" stroke="#86EFAC" stroke-width="2"/>
+<text fill="#1E293B" font-size="21" text-anchor="middle">
+<tspan x="1155" y="669">战斗 / 宗门 / 活动</tspan>
+<tspan x="1155" y="699.45">boss / sect / activity</tspan>
+</text>
+<rect x="1365" y="633" width="350" height="90.9" rx="12" fill="#FFFFFF" stroke="#86EFAC" stroke-width="2"/>
+<text fill="#1E293B" font-size="21" text-anchor="middle">
+<tspan x="1540" y="669">管理与运维用例</tspan>
+<tspan x="1540" y="699.45">config / database / backup</tspan>
+</text>
+<rect x="180" y="810" width="1570" height="168" rx="16" fill="#F5F3FF" stroke="#C4B5FD" stroke-width="2"/>
+<text fill="#1E293B" font-size="27" text-anchor="start">
+<tspan x="40" y="897">边界层</tspan>
+</text>
+<rect x="210" y="848" width="350" height="90.9" rx="12" fill="#FFFFFF" stroke="#C4B5FD" stroke-width="2"/>
+<text fill="#1E293B" font-size="21" text-anchor="middle">
+<tspan x="385" y="884">领域规则与冻结快照</tspan>
+<tspan x="385" y="914.45">纯计算 / resolver / DTO</tspan>
+</text>
+<rect x="595" y="848" width="350" height="90.9" rx="12" fill="#FFFFFF" stroke="#C4B5FD" stroke-width="2"/>
+<text fill="#1E293B" font-size="21" text-anchor="middle">
+<tspan x="770" y="884">Compatibility / 旧 DAO</tspan>
+<tspan x="770" y="914.45">历史引擎、工具与状态</tspan>
+</text>
+<rect x="980" y="848" width="350" height="90.9" rx="12" fill="#FFFFFF" stroke="#C4B5FD" stroke-width="2"/>
+<text fill="#1E293B" font-size="21" text-anchor="middle">
+<tspan x="1155" y="884">SQL Repository / UoW</tspan>
+<tspan x="1155" y="914.45">回执 / ledger / audit / outbox</tspan>
+</text>
+<rect x="1365" y="848" width="350" height="90.9" rx="12" fill="#FFFFFF" stroke="#C4B5FD" stroke-width="2"/>
+<text fill="#1E293B" font-size="21" text-anchor="middle">
+<tspan x="1540" y="884">MessageDeliveryService</tspan>
+<tspan x="1540" y="914.45">能力选路 / 媒体 / 平台发送</tspan>
+</text>
+<rect x="180" y="1025" width="1570" height="203" rx="16" fill="#FFFBEB" stroke="#FCD34D" stroke-width="2"/>
+<text fill="#1E293B" font-size="27" text-anchor="start">
+<tspan x="40" y="1117">存储层</tspan>
+</text>
+<path d="M285,1064 C285,1043 485,1043 485,1064 L485,1106.45 C485,1127.45 285,1127.45 285,1106.45 Z" fill="#FFFFFF" stroke="#FCD34D" stroke-width="2"/>
+<path d="M285,1064 C285,1085 485,1085 485,1064" fill="none" stroke="#FCD34D" stroke-width="2"/>
+<text fill="#1E293B" font-size="21" text-anchor="middle">
+<tspan x="385" y="1100">核心 / 交易</tspan>
+</text>
+<text fill="#64748B" font-size="20" text-anchor="start">
+<tspan x="210" y="1159">xiuxian.db / trade.db</tspan>
+<tspan x="210" y="1188">资产、库存、交易与回执</tspan>
+</text>
+<path d="M670,1064 C670,1043 870,1043 870,1064 L870,1106.45 C870,1127.45 670,1127.45 670,1106.45 Z" fill="#FFFFFF" stroke="#FCD34D" stroke-width="2"/>
+<path d="M670,1064 C670,1085 870,1085 870,1064" fill="none" stroke="#FCD34D" stroke-width="2"/>
+<text fill="#1E293B" font-size="21" text-anchor="middle">
+<tspan x="770" y="1100">扩展 / 传承</tspan>
+</text>
+<text fill="#64748B" font-size="20" text-anchor="start">
+<tspan x="595" y="1159">player.db / xiuxian_impart.db</tspan>
+<tspan x="595" y="1188">统计、任务、Boss、传承</tspan>
+</text>
+<path d="M1055,1064 C1055,1043 1255,1043 1255,1064 L1255,1106.45 C1255,1127.45 1055,1127.45 1055,1106.45 Z" fill="#FFFFFF" stroke="#FCD34D" stroke-width="2"/>
+<path d="M1055,1064 C1055,1085 1255,1085 1255,1064" fill="none" stroke="#FCD34D" stroke-width="2"/>
+<text fill="#1E293B" font-size="21" text-anchor="middle">
+<tspan x="1155" y="1100">消息记录</tspan>
+</text>
+<text fill="#64748B" font-size="20" text-anchor="start">
+<tspan x="980" y="1159">message.db</tspan>
+<tspan x="980" y="1188">消息、昵称、赛季投影</tspan>
+</text>
+<path d="M1440,1064 C1440,1043 1640,1043 1640,1064 L1640,1106.45 C1640,1127.45 1440,1127.45 1440,1106.45 Z" fill="#FFFFFF" stroke="#FCD34D" stroke-width="2"/>
+<path d="M1440,1064 C1440,1085 1640,1085 1640,1064" fill="none" stroke="#FCD34D" stroke-width="2"/>
+<text fill="#1E293B" font-size="21" text-anchor="middle">
+<tspan x="1540" y="1100">配置 / 活动</tspan>
+</text>
+<text fill="#64748B" font-size="20" text-anchor="start">
+<tspan x="1365" y="1159">JSON / activity.db</tspan>
+<tspan x="1365" y="1188">旧状态、定义、文件缓存</tspan>
+</text>
+<rect x="180" y="1300" width="1570" height="150" rx="16" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="2"/>
+<text fill="#1E293B" font-size="27" text-anchor="start">
+<tspan x="40" y="1362">控制面</tspan>
+</text>
+<rect x="210" y="1326" width="470" height="117" rx="12" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="2"/>
+<text fill="#1E293B" font-size="20" text-anchor="middle">
+<tspan x="445" y="1361">组合根与生命周期</tspan>
+<tspan x="445" y="1390">filesystem → migrations → services</tspan>
+<tspan x="445" y="1419">→ jobs → Web</tspan>
+</text>
+<rect x="710" y="1326" width="470" height="88" rx="12" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="2"/>
+<text fill="#1E293B" font-size="20" text-anchor="middle">
+<tspan x="945" y="1361">观测与故障定位</tspan>
+<tspan x="945" y="1390">request / operation / job、审计与补偿</tspan>
+</text>
+<rect x="1210" y="1326" width="500" height="88" rx="12" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="2"/>
+<text fill="#1E293B" font-size="20" text-anchor="middle">
+<tspan x="1460" y="1361">配置、迁移与恢复</tspan>
+<tspan x="1460" y="1390">单库快照 ≠ 全数据跨库一致冷备份</tspan>
+</text>
+<text fill="#64748B" font-size="21" text-anchor="start">
+<tspan x="180" y="1494">层间箭头表示主要职责流，不保证历史路径严格分层。平台表分布在五个登记库；活动玩家状态部分已迁入主库。</tspan>
+</text>
+<polyline points="965,333 965,380" fill="none" stroke="#BBBFC4" stroke-width="2"  marker-end="url(#arrow)"/>
+<polyline points="965,548 965,595" fill="none" stroke="#BBBFC4" stroke-width="2"  marker-end="url(#arrow)"/>
+<polyline points="965,763 965,810" fill="none" stroke="#BBBFC4" stroke-width="2"  marker-end="url(#arrow)"/>
+<polyline points="965,978 965,1025" fill="none" stroke="#BBBFC4" stroke-width="2"  marker-end="url(#arrow)"/>
+</g></svg>

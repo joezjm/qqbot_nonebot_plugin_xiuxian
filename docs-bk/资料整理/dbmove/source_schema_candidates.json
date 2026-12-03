@@ -1,0 +1,847 @@
+{
+  "scope": "AST string constants excluding docstrings and tests; static unqualified literal table names, not proven runtime owner or reachability; dynamic templates separate",
+  "source_revision": "fe8a8f54",
+  "literal_distinct_names": 532,
+  "local_distinct_names": 500,
+  "matched_names": 489,
+  "source_only_count": 43,
+  "source_only": [
+    {
+      "name": "activity_boss_reward_claim_operations",
+      "sources": [
+        {
+          "source": "nonebot_plugin_xiuxian_2/xiuxian/xiuxian_activity/transaction_service.py",
+          "line": 1311,
+          "sql_fragment": "CREATE TABLE IF NOT EXISTS activity_boss_reward_claim_operations(operation_id TEXT PRIMARY KEY,payload TEXT NOT NULL,result_json TEXT NOT NULL,created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)"
+        }
+      ]
+    },
+    {
+      "name": "activity_config_operations",
+      "sources": [
+        {
+          "source": "nonebot_plugin_xiuxian_2/xiuxian/xiuxian_activity/config_event_service.py",
+          "line": 49,
+          "sql_fragment": "CREATE TABLE IF NOT EXISTS activity_config_operations(operation_id TEXT PRIMARY KEY,payload TEXT NOT NULL,outcome TEXT NOT NULL,revision INTEGER NOT NULL,result_json TEXT NOT NULL,result_text TEXT NOT NULL,created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)"
+        }
+      ]
+    },
+    {
+      "name": "activity_config_state",
+      "sources": [
+        {
+          "source": "nonebot_plugin_xiuxian_2/xiuxian/xiuxian_activity/config_event_service.py",
+          "line": 44,
+          "sql_fragment": "CREATE TABLE IF NOT EXISTS activity_config_state(state_key TEXT PRIMARY KEY,revision INTEGER NOT NULL,config_json TEXT NOT NULL,updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)"
+        }
+      ]
+    },
+    {
+      "name": "activity_state_migration_audit",
+      "sources": [
+        {
+          "source": "nonebot_plugin_xiuxian_2/features/activity/migrations.py",
+          "line": 157,
+          "sql_fragment": "CREATE TABLE IF NOT EXISTS activity_state_migration_audit (table_name TEXT PRIMARY KEY,source_rows INTEGER NOT NULL,applied_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)"
+        }
+      ]
+    },
+    {
+      "name": "apprentice_leave_operations",
+      "sources": [
+        {
+          "source": "nonebot_plugin_xiuxian_2/xiuxian/xiuxian_buff/transaction_service.py",
+          "line": 2094,
+          "sql_fragment": "CREATE TABLE IF NOT EXISTS apprentice_leave_operations (operation_id TEXT PRIMARY KEY,payload TEXT NOT NULL,created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)"
+        }
+      ]
+    },
+    {
+      "name": "arena_battle_settlement_operations",
+      "sources": [
+        {
+          "source": "nonebot_plugin_xiuxian_2/compatibility/legacy_arena_transactions.py",
+          "line": 1060,
+          "sql_fragment": "CREATE TABLE IF NOT EXISTS arena_battle_settlement_operations (operation_id TEXT PRIMARY KEY,payload TEXT NOT NULL,challenger_score INTEGER NOT NULL,challenger_rank TEXT NOT NULL,opponent_score INTEGER,created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)"
+        }
+      ]
+    },
+    {
+      "name": "bank_deposit_operations",
+      "sources": [
+        {
+          "source": "nonebot_plugin_xiuxian_2/xiuxian/xiuxian_bank/transaction_service.py",
+          "line": 49,
+          "sql_fragment": "CREATE TABLE IF NOT EXISTS bank_deposit_operations (operation_id TEXT PRIMARY KEY, payload TEXT NOT NULL, deposited INTEGER NOT NULL, interest INTEGER NOT NULL, wallet_stone INTEGER NOT NULL, saved_stone INTEGER NOT NULL, saved_at TEXT NOT NULL, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)"
+        },
+        {
+          "source": "nonebot_plugin_xiuxian_2/xiuxian/xiuxian_bank/transaction_service.py",
+          "line": 106,
+          "sql_fragment": "CREATE TABLE IF NOT EXISTS bank_deposit_operations (operation_id TEXT PRIMARY KEY, payload TEXT NOT NULL, deposited INTEGER NOT NULL, interest INTEGER NOT NULL, wallet_stone INTEGER NOT NULL, saved_stone INTEGER NOT NULL, saved_at TEXT NOT NULL, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)"
+        }
+      ]
+    },
+    {
+      "name": "bank_interest_operations",
+      "sources": [
+        {
+          "source": "nonebot_plugin_xiuxian_2/compatibility/legacy_bank_upgrade_interest.py",
+          "line": 184,
+          "sql_fragment": "CREATE TABLE IF NOT EXISTS bank_interest_operations (operation_id TEXT PRIMARY KEY, payload TEXT NOT NULL, interest INTEGER NOT NULL, wallet_stone INTEGER NOT NULL, saved_at TEXT NOT NULL, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)"
+        },
+        {
+          "source": "nonebot_plugin_xiuxian_2/compatibility/legacy_bank_upgrade_interest.py",
+          "line": 228,
+          "sql_fragment": "CREATE TABLE IF NOT EXISTS bank_interest_operations (operation_id TEXT PRIMARY KEY, payload TEXT NOT NULL, interest INTEGER NOT NULL, wallet_stone INTEGER NOT NULL, saved_at TEXT NOT NULL, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)"
+        }
+      ]
+    },
+    {
+      "name": "bank_upgrade_operations",
+      "sources": [
+        {
+          "source": "nonebot_plugin_xiuxian_2/compatibility/legacy_bank_upgrade_interest.py",
+          "line": 43,
+          "sql_fragment": "CREATE TABLE IF NOT EXISTS bank_upgrade_operations (operation_id TEXT PRIMARY KEY, payload TEXT NOT NULL, cost INTEGER NOT NULL, wallet_stone INTEGER NOT NULL, bank_level TEXT NOT NULL, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)"
+        },
+        {
+          "source": "nonebot_plugin_xiuxian_2/compatibility/legacy_bank_upgrade_interest.py",
+          "line": 76,
+          "sql_fragment": "CREATE TABLE IF NOT EXISTS bank_upgrade_operations (operation_id TEXT PRIMARY KEY, payload TEXT NOT NULL, cost INTEGER NOT NULL, wallet_stone INTEGER NOT NULL, bank_level TEXT NOT NULL, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)"
+        }
+      ]
+    },
+    {
+      "name": "bank_withdrawal_operations",
+      "sources": [
+        {
+          "source": "nonebot_plugin_xiuxian_2/xiuxian/xiuxian_bank/transaction_service.py",
+          "line": 224,
+          "sql_fragment": "CREATE TABLE IF NOT EXISTS bank_withdrawal_operations (operation_id TEXT PRIMARY KEY, payload TEXT NOT NULL, withdrawn INTEGER NOT NULL, interest INTEGER NOT NULL, wallet_stone INTEGER NOT NULL, saved_stone INTEGER NOT NULL, saved_at TEXT NOT NULL, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)"
+        },
+        {
+          "source": "nonebot_plugin_xiuxian_2/xiuxian/xiuxian_bank/transaction_service.py",
+          "line": 274,
+          "sql_fragment": "CREATE TABLE IF NOT EXISTS bank_withdrawal_operations (operation_id TEXT PRIMARY KEY, payload TEXT NOT NULL, withdrawn INTEGER NOT NULL, interest INTEGER NOT NULL, wallet_stone INTEGER NOT NULL, saved_stone INTEGER NOT NULL, saved_at TEXT NOT NULL, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)"
+        }
+      ]
+    },
+    {
+      "name": "boss_reward_operations",
+      "sources": [
+        {
+          "source": "nonebot_plugin_xiuxian_2/xiuxian/xiuxian_boss/transaction_service.py",
+          "line": 1383,
+          "sql_fragment": "CREATE TABLE IF NOT EXISTS boss_reward_operations (operation_id TEXT PRIMARY KEY, payload TEXT NOT NULL, exp INTEGER NOT NULL, stone INTEGER NOT NULL, integral INTEGER NOT NULL, item_quantity INTEGER NOT NULL, total_exp INTEGER NOT NULL, wallet_stone INTEGER NOT NULL, daily_stone INTEGER NOT NULL, daily_integral INTEGER NOT NULL, total_integral INTEGER NOT NULL, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)"
+        }
+      ]
+    },
+    {
+      "name": "continuous_breakthrough_operations",
+      "sources": [
+        {
+          "source": "nonebot_plugin_xiuxian_2/compatibility/legacy_base_breakthrough.py",
+          "line": 87,
+          "sql_fragment": "\n            CREATE TABLE IF NOT EXISTS continuous_breakthrough_operations (\n                operation_id TEXT PRIMARY KEY,\n                user_id TEXT NOT NULL,\n                from_level TEXT NOT NULL,\n                to_level TEXT NOT NULL,\n                attempts INTEGER NOT NULL,\n                fail_count INTEGER NOT NULL,\n                exp_loss INTEGER NOT NULL,\n                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP\n            )\n            "
+        }
+      ]
+    },
+    {
+      "name": "continuous_tribulation_operations",
+      "sources": [
+        {
+          "source": "nonebot_plugin_xiuxian_2/compatibility/legacy_base_breakthrough.py",
+          "line": 104,
+          "sql_fragment": "\n            CREATE TABLE IF NOT EXISTS continuous_tribulation_operations (\n                operation_id TEXT PRIMARY KEY,\n                user_id TEXT NOT NULL,\n                from_level TEXT NOT NULL,\n                to_level TEXT NOT NULL,\n                attempts INTEGER NOT NULL,\n                fail_count INTEGER NOT NULL,\n                item_id INTEGER NOT NULL,\n                item_count INTEGER NOT NULL,\n                exp_gain INTEGER NOT NULL,\n                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP\n            )\n            "
+        }
+      ]
+    },
+    {
+      "name": "cultivation_reset_operations",
+      "sources": [
+        {
+          "source": "nonebot_plugin_xiuxian_2/xiuxian/xiuxian_lunhui/transaction_service.py",
+          "line": 38,
+          "sql_fragment": "CREATE TABLE IF NOT EXISTS cultivation_reset_operations (operation_id TEXT PRIMARY KEY,payload TEXT NOT NULL,reset_exp INTEGER NOT NULL,created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)"
+        },
+        {
+          "source": "nonebot_plugin_xiuxian_2/xiuxian/xiuxian_lunhui/transaction_service.py",
+          "line": 68,
+          "sql_fragment": "CREATE TABLE IF NOT EXISTS cultivation_reset_operations (operation_id TEXT PRIMARY KEY,payload TEXT NOT NULL,reset_exp INTEGER NOT NULL,created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)"
+        }
+      ]
+    },
+    {
+      "name": "destiny_tribulation_operations",
+      "sources": [
+        {
+          "source": "nonebot_plugin_xiuxian_2/compatibility/legacy_base_destiny_tribulation.py",
+          "line": 89,
+          "sql_fragment": "CREATE TABLE IF NOT EXISTS destiny_tribulation_operations (operation_id TEXT PRIMARY KEY,payload TEXT NOT NULL,target_level TEXT NOT NULL,created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)"
+        }
+      ]
+    },
+    {
+      "name": "dungeon_reward_operations",
+      "sources": [
+        {
+          "source": "nonebot_plugin_xiuxian_2/compatibility/legacy_dungeon_reward.py",
+          "line": 43,
+          "sql_fragment": "CREATE TABLE IF NOT EXISTS dungeon_reward_operations (operation_id TEXT PRIMARY KEY, payload TEXT NOT NULL, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)"
+        }
+      ]
+    },
+    {
+      "name": "guishi_stone_operations",
+      "sources": [
+        {
+          "source": "nonebot_plugin_xiuxian_2/compatibility/legacy_guishi_stone.py",
+          "line": 52,
+          "sql_fragment": "\n            CREATE TABLE IF NOT EXISTS guishi_stone_operations (\n                operation_id TEXT PRIMARY KEY,\n                operation_type TEXT NOT NULL,\n                user_id TEXT NOT NULL,\n                amount INTEGER NOT NULL,\n                fee INTEGER NOT NULL,\n                actual_amount INTEGER NOT NULL,\n                stored_balance INTEGER NOT NULL,\n                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP\n            )\n            "
+        }
+      ]
+    },
+    {
+      "name": "heart_devil_tribulation_operations",
+      "sources": [
+        {
+          "source": "nonebot_plugin_xiuxian_2/compatibility/legacy_base_heart_devil_tribulation.py",
+          "line": 128,
+          "sql_fragment": "CREATE TABLE IF NOT EXISTS heart_devil_tribulation_operations (operation_id TEXT PRIMARY KEY,payload TEXT NOT NULL,successful INTEGER NOT NULL,rate INTEGER NOT NULL,heart_devil_count INTEGER NOT NULL,item_used INTEGER NOT NULL,created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)"
+        }
+      ]
+    },
+    {
+      "name": "lunhui_recall_operations",
+      "sources": [
+        {
+          "source": "nonebot_plugin_xiuxian_2/xiuxian/xiuxian_lunhui/transaction_service.py",
+          "line": 151,
+          "sql_fragment": "CREATE TABLE IF NOT EXISTS lunhui_recall_operations(operation_id TEXT PRIMARY KEY,payload TEXT,skill_id INTEGER)"
+        },
+        {
+          "source": "nonebot_plugin_xiuxian_2/xiuxian/xiuxian_lunhui/transaction_service.py",
+          "line": 178,
+          "sql_fragment": "CREATE TABLE IF NOT EXISTS lunhui_recall_operations(operation_id TEXT PRIMARY KEY,payload TEXT,skill_id INTEGER)"
+        }
+      ]
+    },
+    {
+      "name": "lunhui_settlement_operations",
+      "sources": [
+        {
+          "source": "nonebot_plugin_xiuxian_2/xiuxian/xiuxian_lunhui/transaction_service.py",
+          "line": 319,
+          "sql_fragment": "CREATE TABLE IF NOT EXISTS lunhui_settlement_operations(operation_id TEXT PRIMARY KEY,payload TEXT NOT NULL,stone INTEGER NOT NULL,root_level INTEGER NOT NULL,wishing_stones INTEGER NOT NULL DEFAULT 0,created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)"
+        },
+        {
+          "source": "nonebot_plugin_xiuxian_2/xiuxian/xiuxian_lunhui/transaction_service.py",
+          "line": 376,
+          "sql_fragment": "CREATE TABLE IF NOT EXISTS lunhui_settlement_operations(operation_id TEXT PRIMARY KEY,payload TEXT NOT NULL,stone INTEGER NOT NULL,root_level INTEGER NOT NULL,wishing_stones INTEGER NOT NULL DEFAULT 0,created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)"
+        }
+      ]
+    },
+    {
+      "name": "mentor_application_create_operations",
+      "sources": [
+        {
+          "source": "nonebot_plugin_xiuxian_2/xiuxian/xiuxian_buff/transaction_service.py",
+          "line": 1487,
+          "sql_fragment": "CREATE TABLE IF NOT EXISTS mentor_application_create_operations(operation_id TEXT PRIMARY KEY,payload TEXT NOT NULL,result_status TEXT NOT NULL,result_invite_id TEXT,created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)"
+        }
+      ]
+    },
+    {
+      "name": "mentor_application_resolution_operations",
+      "sources": [
+        {
+          "source": "nonebot_plugin_xiuxian_2/xiuxian/xiuxian_buff/transaction_service.py",
+          "line": 1496,
+          "sql_fragment": "CREATE TABLE IF NOT EXISTS mentor_application_resolution_operations(operation_id TEXT PRIMARY KEY,payload TEXT NOT NULL,result_status TEXT NOT NULL,result_invite_id TEXT,created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)"
+        }
+      ]
+    },
+    {
+      "name": "mentor_applications",
+      "sources": [
+        {
+          "source": "nonebot_plugin_xiuxian_2/xiuxian/xiuxian_buff/transaction_service.py",
+          "line": 1457,
+          "sql_fragment": "CREATE TABLE IF NOT EXISTS mentor_applications (invite_id TEXT PRIMARY KEY,mentor_id TEXT NOT NULL,apprentice_id TEXT NOT NULL,status TEXT NOT NULL,created_at REAL NOT NULL,expires_at REAL NOT NULL,resolved_at REAL)"
+        }
+      ]
+    },
+    {
+      "name": "mentor_bind_operations",
+      "sources": [
+        {
+          "source": "nonebot_plugin_xiuxian_2/xiuxian/xiuxian_buff/transaction_service.py",
+          "line": 1276,
+          "sql_fragment": "CREATE TABLE IF NOT EXISTS mentor_bind_operations (operation_id TEXT PRIMARY KEY,payload TEXT NOT NULL,bind_time TEXT NOT NULL,created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)"
+        }
+      ]
+    },
+    {
+      "name": "mentor_breakthrough_reward_operations",
+      "sources": [
+        {
+          "source": "nonebot_plugin_xiuxian_2/xiuxian/xiuxian_buff/transaction_service.py",
+          "line": 2023,
+          "sql_fragment": "CREATE TABLE IF NOT EXISTS mentor_breakthrough_reward_operations (operation_id TEXT PRIMARY KEY,business_event_id TEXT UNIQUE NOT NULL,payload TEXT NOT NULL,reward_exp INTEGER NOT NULL,reward_count INTEGER NOT NULL,created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)"
+        }
+      ]
+    },
+    {
+      "name": "mentor_expel_operations",
+      "sources": [
+        {
+          "source": "nonebot_plugin_xiuxian_2/xiuxian/xiuxian_buff/transaction_service.py",
+          "line": 1948,
+          "sql_fragment": "CREATE TABLE IF NOT EXISTS mentor_expel_operations (operation_id TEXT PRIMARY KEY,payload TEXT NOT NULL,created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)"
+        }
+      ]
+    },
+    {
+      "name": "mentor_graduation_operations",
+      "sources": [
+        {
+          "source": "nonebot_plugin_xiuxian_2/xiuxian/xiuxian_buff/transaction_service.py",
+          "line": 2157,
+          "sql_fragment": "CREATE TABLE IF NOT EXISTS mentor_graduation_operations (operation_id TEXT PRIMARY KEY,payload TEXT NOT NULL,apprentice_stone INTEGER NOT NULL,mentor_stone INTEGER NOT NULL,created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)"
+        }
+      ]
+    },
+    {
+      "name": "mentor_protection_operations",
+      "sources": [
+        {
+          "source": "nonebot_plugin_xiuxian_2/xiuxian/xiuxian_buff/transaction_service.py",
+          "line": 1709,
+          "sql_fragment": "CREATE TABLE IF NOT EXISTS mentor_protection_operations(operation_id TEXT PRIMARY KEY,payload TEXT NOT NULL,previous_status TEXT NOT NULL,current_status TEXT NOT NULL,rejected_applications TEXT NOT NULL,created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)"
+        }
+      ]
+    },
+    {
+      "name": "mentor_transmission_operations",
+      "sources": [
+        {
+          "source": "nonebot_plugin_xiuxian_2/xiuxian/xiuxian_buff/transaction_service.py",
+          "line": 2248,
+          "sql_fragment": "CREATE TABLE IF NOT EXISTS mentor_transmission_operations (operation_id TEXT PRIMARY KEY,payload TEXT NOT NULL,reward_exp INTEGER NOT NULL,created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)"
+        }
+      ]
+    },
+    {
+      "name": "mixelixir_recipe_save_operations",
+      "sources": [
+        {
+          "source": "nonebot_plugin_xiuxian_2/xiuxian/xiuxian_mixelixir/transaction_service.py",
+          "line": 47,
+          "sql_fragment": "CREATE TABLE IF NOT EXISTS mixelixir_recipe_save_operations (operation_id TEXT PRIMARY KEY, payload TEXT NOT NULL, recipe_set_id TEXT NOT NULL, recipes_json TEXT NOT NULL, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)"
+        },
+        {
+          "source": "nonebot_plugin_xiuxian_2/xiuxian/xiuxian_mixelixir/transaction_service.py",
+          "line": 90,
+          "sql_fragment": "CREATE TABLE IF NOT EXISTS mixelixir_recipe_save_operations (operation_id TEXT PRIMARY KEY, payload TEXT NOT NULL, recipe_set_id TEXT NOT NULL, recipes_json TEXT NOT NULL, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)"
+        }
+      ]
+    },
+    {
+      "name": "mixelixir_recipe_sets",
+      "sources": [
+        {
+          "source": "nonebot_plugin_xiuxian_2/xiuxian/xiuxian_mixelixir/transaction_service.py",
+          "line": 84,
+          "sql_fragment": "CREATE TABLE IF NOT EXISTS mixelixir_recipe_sets (user_id TEXT PRIMARY KEY, recipe_set_id TEXT UNIQUE NOT NULL, daily_count INTEGER NOT NULL, materials_json TEXT NOT NULL, furnaces_json TEXT NOT NULL, recipes_json TEXT NOT NULL, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)"
+        }
+      ]
+    },
+    {
+      "name": "ordinary_tribulation_operations",
+      "sources": [
+        {
+          "source": "nonebot_plugin_xiuxian_2/compatibility/legacy_base_ordinary_tribulation.py",
+          "line": 95,
+          "sql_fragment": "CREATE TABLE IF NOT EXISTS ordinary_tribulation_operations (operation_id TEXT PRIMARY KEY,payload TEXT NOT NULL,successful INTEGER NOT NULL,rate INTEGER NOT NULL,item_used INTEGER NOT NULL,created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)"
+        }
+      ]
+    },
+    {
+      "name": "partner_bind_operations",
+      "sources": [
+        {
+          "source": "nonebot_plugin_xiuxian_2/xiuxian/xiuxian_buff/transaction_service.py",
+          "line": 744,
+          "sql_fragment": "CREATE TABLE IF NOT EXISTS partner_bind_operations (operation_id TEXT PRIMARY KEY,payload TEXT NOT NULL,bind_time TEXT NOT NULL,created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)"
+        }
+      ]
+    },
+    {
+      "name": "partner_breakthrough_operations",
+      "sources": [
+        {
+          "source": "nonebot_plugin_xiuxian_2/xiuxian/xiuxian_buff/transaction_service.py",
+          "line": 1134,
+          "sql_fragment": "CREATE TABLE IF NOT EXISTS partner_breakthrough_operations (operation_id TEXT PRIMARY KEY,payload TEXT NOT NULL,reward_exp INTEGER NOT NULL,created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)"
+        }
+      ]
+    },
+    {
+      "name": "partner_protection_operations",
+      "sources": [
+        {
+          "source": "nonebot_plugin_xiuxian_2/xiuxian/xiuxian_buff/transaction_service.py",
+          "line": 141,
+          "sql_fragment": "CREATE TABLE IF NOT EXISTS partner_protection_operations(operation_id TEXT PRIMARY KEY,payload TEXT NOT NULL,previous_status TEXT NOT NULL,current_status TEXT NOT NULL,created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)"
+        }
+      ]
+    },
+    {
+      "name": "partner_unbind_operations",
+      "sources": [
+        {
+          "source": "nonebot_plugin_xiuxian_2/xiuxian/xiuxian_buff/transaction_service.py",
+          "line": 877,
+          "sql_fragment": "CREATE TABLE IF NOT EXISTS partner_unbind_operations (operation_id TEXT PRIMARY KEY,payload TEXT NOT NULL,partner_id TEXT NOT NULL,created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)"
+        }
+      ]
+    },
+    {
+      "name": "pill_fusion_operations",
+      "sources": [
+        {
+          "source": "nonebot_plugin_xiuxian_2/compatibility/legacy_base_pill_fusion.py",
+          "line": 36,
+          "sql_fragment": "\n            CREATE TABLE IF NOT EXISTS pill_fusion_operations (\n                operation_id TEXT PRIMARY KEY,\n                user_id TEXT NOT NULL,\n                source_item_id INTEGER NOT NULL,\n                source_quantity INTEGER NOT NULL,\n                target_item_id INTEGER NOT NULL,\n                target_quantity INTEGER NOT NULL,\n                successful INTEGER NOT NULL,\n                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP\n            )\n            "
+        }
+      ]
+    },
+    {
+      "name": "sect_elixir_room_maintenance",
+      "sources": [
+        {
+          "source": "nonebot_plugin_xiuxian_2/compatibility/legacy_sect_membership.py",
+          "line": 336,
+          "sql_fragment": "\n            CREATE TABLE IF NOT EXISTS sect_elixir_room_maintenance (\n                maintenance_key TEXT NOT NULL,\n                sect_id INTEGER NOT NULL,\n                sect_name TEXT NOT NULL,\n                room_level INTEGER NOT NULL,\n                materials_cost INTEGER NOT NULL,\n                outcome TEXT NOT NULL,\n                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,\n                PRIMARY KEY (maintenance_key, sect_id)\n            )\n            "
+        }
+      ]
+    },
+    {
+      "name": "sign_in_effect_operations",
+      "sources": [
+        {
+          "source": "nonebot_plugin_xiuxian_2/compatibility/sign_in_effects.py",
+          "line": 52,
+          "sql_fragment": "CREATE TABLE IF NOT EXISTS sign_in_effect_operations (operation_id TEXT PRIMARY KEY, created_at TEXT NOT NULL)"
+        }
+      ]
+    },
+    {
+      "name": "training_completion_operations",
+      "sources": [
+        {
+          "source": "nonebot_plugin_xiuxian_2/xiuxian/xiuxian_training/transaction_service.py",
+          "line": 380,
+          "sql_fragment": "CREATE TABLE IF NOT EXISTS training_completion_operations (operation_id TEXT PRIMARY KEY, payload TEXT NOT NULL, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)"
+        }
+      ]
+    },
+    {
+      "name": "tribulation_breakthrough_operations",
+      "sources": [
+        {
+          "source": "nonebot_plugin_xiuxian_2/compatibility/legacy_base_breakthrough.py",
+          "line": 70,
+          "sql_fragment": "\n            CREATE TABLE IF NOT EXISTS tribulation_breakthrough_operations (\n                operation_id TEXT PRIMARY KEY,\n                user_id TEXT NOT NULL,\n                outcome TEXT NOT NULL,\n                from_level TEXT NOT NULL,\n                to_level TEXT NOT NULL,\n                item_id INTEGER NOT NULL,\n                item_count INTEGER NOT NULL,\n                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP\n            )\n            "
+        }
+      ]
+    },
+    {
+      "name": "tribulation_state_migration_operations",
+      "sources": [
+        {
+          "source": "nonebot_plugin_xiuxian_2/compatibility/legacy_base_tribulation_state_migration.py",
+          "line": 73,
+          "sql_fragment": "CREATE TABLE IF NOT EXISTS tribulation_state_migration_operations(operation_id TEXT PRIMARY KEY,user_id TEXT NOT NULL UNIQUE,payload TEXT NOT NULL,created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)"
+        }
+      ]
+    },
+    {
+      "name": "web_audit",
+      "sources": [
+        {
+          "source": "nonebot_plugin_xiuxian_2/infrastructure/observability/audit.py",
+          "line": 40,
+          "sql_fragment": "CREATE TABLE IF NOT EXISTS web_audit (audit_id INTEGER PRIMARY KEY AUTOINCREMENT, request_id TEXT NOT NULL, operation_id TEXT NOT NULL DEFAULT '', job_id TEXT NOT NULL DEFAULT '', user_scope TEXT NOT NULL DEFAULT '', method TEXT NOT NULL, path TEXT NOT NULL, status INTEGER NOT NULL, duration_ms INTEGER NOT NULL DEFAULT 0, actor TEXT NOT NULL, created_at TEXT NOT NULL)"
+        }
+      ]
+    }
+  ],
+  "dynamic_fragments": [
+    {
+      "source": "nonebot_plugin_xiuxian_2/compatibility/legacy_back_accessory_package.py",
+      "line": 58,
+      "fragment": "CREATE TABLE IF NOT EXISTS player_data.player_accessory (user_id TEXT PRIMARY KEY, equipped TEXT, bag TEXT)"
+    },
+    {
+      "source": "nonebot_plugin_xiuxian_2/compatibility/legacy_back_accessory_transaction.py",
+      "line": 58,
+      "fragment": "CREATE TABLE IF NOT EXISTS player_data.player_accessory (user_id TEXT PRIMARY KEY, equipped TEXT, bag TEXT)"
+    },
+    {
+      "source": "nonebot_plugin_xiuxian_2/compatibility/legacy_bank_upgrade_interest.py",
+      "line": 105,
+      "fragment": "CREATE TABLE player_data.bankinfo (user_id TEXT PRIMARY KEY, savestone INTEGER, savetime TEXT, banklevel TEXT)"
+    },
+    {
+      "source": "nonebot_plugin_xiuxian_2/compatibility/legacy_bank_upgrade_interest.py",
+      "line": 254,
+      "fragment": "CREATE TABLE player_data.bankinfo (user_id TEXT PRIMARY KEY, savestone INTEGER, savetime TEXT, banklevel TEXT)"
+    },
+    {
+      "source": "nonebot_plugin_xiuxian_2/compatibility/legacy_base_xiangyuan.py",
+      "line": 84,
+      "fragment": "CREATE TABLE IF NOT EXISTS player_data.xiangyuan_limit (user_id TEXT PRIMARY KEY,send_count INTEGER DEFAULT 0,receive_count INTEGER DEFAULT 0,last_reset_date TEXT DEFAULT '')"
+    },
+    {
+      "source": "nonebot_plugin_xiuxian_2/compatibility/legacy_dungeon_explore.py",
+      "line": 107,
+      "fragment": "CREATE TABLE IF NOT EXISTS "
+    },
+    {
+      "source": "nonebot_plugin_xiuxian_2/compatibility/legacy_guishi_stone.py",
+      "line": 66,
+      "fragment": "\n            CREATE TABLE IF NOT EXISTS guishi_trade.guishi_info (\n                user_id TEXT PRIMARY KEY,\n                stored_stone INTEGER DEFAULT 0,\n                items TEXT DEFAULT '{}'\n            )\n            "
+    },
+    {
+      "source": "nonebot_plugin_xiuxian_2/compatibility/legacy_map_transactions.py",
+      "line": 578,
+      "fragment": "CREATE TABLE IF NOT EXISTS "
+    },
+    {
+      "source": "nonebot_plugin_xiuxian_2/compatibility/legacy_map_transactions.py",
+      "line": 586,
+      "fragment": "CREATE TABLE IF NOT EXISTS "
+    },
+    {
+      "source": "nonebot_plugin_xiuxian_2/compatibility/legacy_map_transactions.py",
+      "line": 592,
+      "fragment": "CREATE TABLE IF NOT EXISTS "
+    },
+    {
+      "source": "nonebot_plugin_xiuxian_2/compatibility/legacy_map_transactions.py",
+      "line": 1172,
+      "fragment": "CREATE TABLE IF NOT EXISTS "
+    },
+    {
+      "source": "nonebot_plugin_xiuxian_2/compatibility/legacy_map_transactions.py",
+      "line": 1176,
+      "fragment": "CREATE TABLE IF NOT EXISTS "
+    },
+    {
+      "source": "nonebot_plugin_xiuxian_2/compatibility/legacy_sect_fairyland_claim.py",
+      "line": 57,
+      "fragment": "CREATE TABLE IF NOT EXISTS "
+    },
+    {
+      "source": "nonebot_plugin_xiuxian_2/compatibility/legacy_sect_weekly_reward_claim.py",
+      "line": 48,
+      "fragment": "CREATE TABLE IF NOT EXISTS player_data.boss_limit (user_id TEXT PRIMARY KEY,integral INTEGER DEFAULT 0)"
+    },
+    {
+      "source": "nonebot_plugin_xiuxian_2/features/accessory_package/attached_migrations.py",
+      "line": 24,
+      "fragment": "CREATE TABLE IF NOT EXISTS player_data.attached_schema_migrations (version TEXT PRIMARY KEY, name TEXT NOT NULL, checksum TEXT NOT NULL, applied_at TEXT NOT NULL)"
+    },
+    {
+      "source": "nonebot_plugin_xiuxian_2/features/accessory_package/attached_migrations.py",
+      "line": 43,
+      "fragment": "CREATE TABLE IF NOT EXISTS player_data.player_accessory (user_id TEXT PRIMARY KEY, equipped TEXT, bag TEXT)"
+    },
+    {
+      "source": "nonebot_plugin_xiuxian_2/features/accessory_package/attached_migrations.py",
+      "line": 72,
+      "fragment": "CREATE TABLE IF NOT EXISTS player_data.accessory_package_operations (operation_id TEXT PRIMARY KEY, user_id TEXT NOT NULL, accessories_json TEXT NOT NULL, before_json TEXT NOT NULL, status TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)"
+    },
+    {
+      "source": "nonebot_plugin_xiuxian_2/features/base/migrations.py",
+      "line": 94,
+      "fragment": "CREATE TABLE IF NOT EXISTS \""
+    },
+    {
+      "source": "nonebot_plugin_xiuxian_2/features/entertainment/migrations.py",
+      "line": 376,
+      "fragment": "CREATE TABLE IF NOT EXISTS "
+    },
+    {
+      "source": "nonebot_plugin_xiuxian_2/features/entertainment/migrations.py",
+      "line": 387,
+      "fragment": "CREATE TABLE IF NOT EXISTS "
+    },
+    {
+      "source": "nonebot_plugin_xiuxian_2/features/impart/migrations.py",
+      "line": 241,
+      "fragment": "CREATE TABLE \""
+    },
+    {
+      "source": "nonebot_plugin_xiuxian_2/features/impart_pk/statistics_columns.py",
+      "line": 49,
+      "fragment": "CREATE TABLE IF NOT EXISTS "
+    },
+    {
+      "source": "nonebot_plugin_xiuxian_2/xiuxian/xiuxian_admin/transaction_service.py",
+      "line": 1183,
+      "fragment": "CREATE TABLE IF NOT EXISTS player_data.player_accessory(user_id TEXT PRIMARY KEY,equipped TEXT,bag TEXT)"
+    },
+    {
+      "source": "nonebot_plugin_xiuxian_2/xiuxian/xiuxian_admin/transaction_service.py",
+      "line": 2040,
+      "fragment": "CREATE TABLE IF NOT EXISTS impart_data.xiuxian_impart(user_id TEXT,stone_num INTEGER DEFAULT 0)"
+    },
+    {
+      "source": "nonebot_plugin_xiuxian_2/xiuxian/xiuxian_bank/transaction_service.py",
+      "line": 140,
+      "fragment": "CREATE TABLE player_data.bankinfo (user_id TEXT PRIMARY KEY, savestone INTEGER, savetime TEXT, banklevel TEXT)"
+    },
+    {
+      "source": "nonebot_plugin_xiuxian_2/xiuxian/xiuxian_boss/transaction_service.py",
+      "line": 276,
+      "fragment": "CREATE TABLE IF NOT EXISTS player_data.statistics (user_id TEXT PRIMARY KEY)"
+    },
+    {
+      "source": "nonebot_plugin_xiuxian_2/xiuxian/xiuxian_boss/transaction_service.py",
+      "line": 287,
+      "fragment": "CREATE TABLE IF NOT EXISTS player_data.xiuxian_tasks (user_id TEXT PRIMARY KEY)"
+    },
+    {
+      "source": "nonebot_plugin_xiuxian_2/xiuxian/xiuxian_boss/transaction_service.py",
+      "line": 340,
+      "fragment": "CREATE TABLE IF NOT EXISTS activity.activity_boss_state(activity_key TEXT PRIMARY KEY,hp_left INTEGER NOT NULL,max_hp INTEGER NOT NULL,update_time TEXT DEFAULT '')"
+    },
+    {
+      "source": "nonebot_plugin_xiuxian_2/xiuxian/xiuxian_boss/transaction_service.py",
+      "line": 344,
+      "fragment": "CREATE TABLE IF NOT EXISTS activity.activity_boss_damage(activity_key TEXT NOT NULL,user_id TEXT NOT NULL,total_damage INTEGER NOT NULL DEFAULT 0,update_time TEXT DEFAULT '',PRIMARY KEY(activity_key,user_id))"
+    },
+    {
+      "source": "nonebot_plugin_xiuxian_2/xiuxian/xiuxian_boss/transaction_service.py",
+      "line": 348,
+      "fragment": "CREATE TABLE IF NOT EXISTS activity.activity_boss_fight_log(id INTEGER PRIMARY KEY AUTOINCREMENT,activity_key TEXT NOT NULL,user_id TEXT NOT NULL,damage INTEGER NOT NULL DEFAULT 0,fight_date TEXT DEFAULT '',source TEXT DEFAULT '',create_time TEXT DEFAULT '')"
+    },
+    {
+      "source": "nonebot_plugin_xiuxian_2/xiuxian/xiuxian_boss/transaction_service.py",
+      "line": 353,
+      "fragment": "CREATE TABLE IF NOT EXISTS activity.activity_boss_milestone(activity_key TEXT NOT NULL,milestone_key TEXT NOT NULL,unlocked_time TEXT DEFAULT '',PRIMARY KEY(activity_key,milestone_key))"
+    },
+    {
+      "source": "nonebot_plugin_xiuxian_2/xiuxian/xiuxian_boss/transaction_service.py",
+      "line": 511,
+      "fragment": "CREATE TABLE IF NOT EXISTS player_data.world_boss_state(state_key TEXT PRIMARY KEY,bosses TEXT NOT NULL,updated_at TEXT NOT NULL)"
+    },
+    {
+      "source": "nonebot_plugin_xiuxian_2/xiuxian/xiuxian_boss/transaction_service.py",
+      "line": 547,
+      "fragment": "CREATE TABLE IF NOT EXISTS player_data.boss(user_id TEXT PRIMARY KEY)"
+    },
+    {
+      "source": "nonebot_plugin_xiuxian_2/xiuxian/xiuxian_boss/transaction_service.py",
+      "line": 550,
+      "fragment": "CREATE TABLE IF NOT EXISTS player_data.boss_limit(user_id TEXT PRIMARY KEY)"
+    },
+    {
+      "source": "nonebot_plugin_xiuxian_2/xiuxian/xiuxian_buff/relation_transaction_utils.py",
+      "line": 12,
+      "fragment": "CREATE TABLE IF NOT EXISTS player_data."
+    },
+    {
+      "source": "nonebot_plugin_xiuxian_2/xiuxian/xiuxian_buff/transaction_service.py",
+      "line": 2329,
+      "fragment": "CREATE TABLE IF NOT EXISTS player_data.mix_elixir_info (user_id TEXT PRIMARY KEY)"
+    },
+    {
+      "source": "nonebot_plugin_xiuxian_2/xiuxian/xiuxian_buff/transaction_service.py",
+      "line": 2853,
+      "fragment": "CREATE TABLE IF NOT EXISTS player_data.xiuxian_tasks (user_id TEXT PRIMARY KEY)"
+    },
+    {
+      "source": "nonebot_plugin_xiuxian_2/xiuxian/xiuxian_buff/transaction_service.py",
+      "line": 72,
+      "fragment": "CREATE TABLE IF NOT EXISTS "
+    },
+    {
+      "source": "nonebot_plugin_xiuxian_2/xiuxian/xiuxian_buff/transaction_service.py",
+      "line": 274,
+      "fragment": "CREATE TABLE IF NOT EXISTS "
+    },
+    {
+      "source": "nonebot_plugin_xiuxian_2/xiuxian/xiuxian_buff/transaction_service.py",
+      "line": 1022,
+      "fragment": "CREATE TABLE IF NOT EXISTS player_data.partner_two_exp_usage (user_id TEXT PRIMARY KEY,used_count INTEGER NOT NULL DEFAULT 0,updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)"
+    },
+    {
+      "source": "nonebot_plugin_xiuxian_2/xiuxian/xiuxian_buff/transaction_service.py",
+      "line": 1291,
+      "fragment": "CREATE TABLE IF NOT EXISTS player_data.mentor_applications (invite_id TEXT PRIMARY KEY,mentor_id TEXT NOT NULL,apprentice_id TEXT NOT NULL,status TEXT NOT NULL,created_at REAL NOT NULL,expires_at REAL NOT NULL,resolved_at REAL)"
+    },
+    {
+      "source": "nonebot_plugin_xiuxian_2/xiuxian/xiuxian_buff/transaction_service.py",
+      "line": 586,
+      "fragment": "CREATE TABLE IF NOT EXISTS player_data.partner_two_exp_usage (user_id TEXT PRIMARY KEY,used_count INTEGER NOT NULL DEFAULT 0,updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)"
+    },
+    {
+      "source": "nonebot_plugin_xiuxian_2/xiuxian/xiuxian_dufang/transaction_service.py",
+      "line": 293,
+      "fragment": "CREATE TABLE IF NOT EXISTS player_data.unseal_data(user_id TEXT PRIMARY KEY,count INTEGER,total_cost INTEGER,profit INTEGER,loss INTEGER,shared_profit INTEGER,shared_loss INTEGER,received_profit INTEGER,received_loss INTEGER,last_update TEXT)"
+    },
+    {
+      "source": "nonebot_plugin_xiuxian_2/xiuxian/xiuxian_dufang/transaction_service.py",
+      "line": 99,
+      "fragment": "CREATE TABLE IF NOT EXISTS player_data.unseal_data (user_id TEXT PRIMARY KEY, count INTEGER, total_cost INTEGER, profit INTEGER, loss INTEGER, shared_profit INTEGER, shared_loss INTEGER, received_profit INTEGER, received_loss INTEGER, last_update TEXT)"
+    },
+    {
+      "source": "nonebot_plugin_xiuxian_2/xiuxian/xiuxian_impart/transaction_service.py",
+      "line": 548,
+      "fragment": "CREATE TABLE IF NOT EXISTS player_data.statistics(user_id TEXT PRIMARY KEY)"
+    },
+    {
+      "source": "nonebot_plugin_xiuxian_2/xiuxian/xiuxian_impart_pk/settlement_state.py",
+      "line": 11,
+      "fragment": "CREATE TABLE IF NOT EXISTS player_data.impart_pk_daily (user_id TEXT PRIMARY KEY,pk_num INTEGER NOT NULL DEFAULT 7,impart_num INTEGER NOT NULL DEFAULT 10,exp_used INTEGER NOT NULL DEFAULT 0,exp_count INTEGER NOT NULL DEFAULT 0,exp_load INTEGER NOT NULL DEFAULT 0,exp_gain INTEGER NOT NULL DEFAULT 0)"
+    },
+    {
+      "source": "nonebot_plugin_xiuxian_2/xiuxian/xiuxian_impart_pk/transaction_service.py",
+      "line": 223,
+      "fragment": "CREATE TABLE IF NOT EXISTS player_data.statistics(user_id TEXT PRIMARY KEY)"
+    },
+    {
+      "source": "nonebot_plugin_xiuxian_2/xiuxian/xiuxian_impart_pk/transaction_service.py",
+      "line": 357,
+      "fragment": "CREATE TABLE IF NOT EXISTS player_data.statistics(user_id TEXT PRIMARY KEY)"
+    },
+    {
+      "source": "nonebot_plugin_xiuxian_2/xiuxian/xiuxian_impart_pk/transaction_service.py",
+      "line": 907,
+      "fragment": "CREATE TABLE IF NOT EXISTS player_data.impart_pk_state(user_id TEXT PRIMARY KEY,pk_num INTEGER NOT NULL DEFAULT 7,win_num INTEGER NOT NULL DEFAULT 0)"
+    },
+    {
+      "source": "nonebot_plugin_xiuxian_2/xiuxian/xiuxian_lunhui/transaction_service.py",
+      "line": 251,
+      "fragment": "CREATE TABLE IF NOT EXISTS player_data."
+    },
+    {
+      "source": "nonebot_plugin_xiuxian_2/xiuxian/xiuxian_mixelixir/transaction_service.py",
+      "line": 1137,
+      "fragment": "CREATE TABLE IF NOT EXISTS player_data.statistics (user_id TEXT PRIMARY KEY)"
+    },
+    {
+      "source": "nonebot_plugin_xiuxian_2/xiuxian/xiuxian_natal_treasure/transaction_service.py",
+      "line": 82,
+      "fragment": "CREATE TABLE IF NOT EXISTS player_data.natal_treasure (user_id TEXT PRIMARY KEY)"
+    },
+    {
+      "source": "nonebot_plugin_xiuxian_2/xiuxian/xiuxian_past_life/transaction_service.py",
+      "line": 108,
+      "fragment": "CREATE TABLE IF NOT EXISTS player_data.past_life(user_id TEXT PRIMARY KEY)"
+    },
+    {
+      "source": "nonebot_plugin_xiuxian_2/xiuxian/xiuxian_past_life/transaction_service.py",
+      "line": 305,
+      "fragment": "CREATE TABLE IF NOT EXISTS player_data.past_life(user_id TEXT PRIMARY KEY)"
+    },
+    {
+      "source": "nonebot_plugin_xiuxian_2/xiuxian/xiuxian_past_life/transaction_service.py",
+      "line": 320,
+      "fragment": "CREATE TABLE IF NOT EXISTS player_data.statistics(user_id TEXT PRIMARY KEY)"
+    },
+    {
+      "source": "nonebot_plugin_xiuxian_2/xiuxian/xiuxian_past_life/transaction_service.py",
+      "line": 600,
+      "fragment": "CREATE TABLE IF NOT EXISTS player_data.past_life(user_id TEXT PRIMARY KEY)"
+    },
+    {
+      "source": "nonebot_plugin_xiuxian_2/xiuxian/xiuxian_past_life/transaction_service.py",
+      "line": 861,
+      "fragment": "CREATE TABLE IF NOT EXISTS player_data.past_life(user_id TEXT PRIMARY KEY)"
+    },
+    {
+      "source": "nonebot_plugin_xiuxian_2/xiuxian/xiuxian_rift/transaction_service.py",
+      "line": 646,
+      "fragment": "CREATE TABLE IF NOT EXISTS player_data."
+    },
+    {
+      "source": "nonebot_plugin_xiuxian_2/xiuxian/xiuxian_rift/transaction_service.py",
+      "line": 770,
+      "fragment": "CREATE TABLE IF NOT EXISTS "
+    },
+    {
+      "source": "nonebot_plugin_xiuxian_2/xiuxian/xiuxian_tianti/transaction_service.py",
+      "line": 275,
+      "fragment": "CREATE TABLE IF NOT EXISTS player_data.tianti_info (user_id TEXT PRIMARY KEY)"
+    },
+    {
+      "source": "nonebot_plugin_xiuxian_2/xiuxian/xiuxian_tianti/transaction_service.py",
+      "line": 758,
+      "fragment": "CREATE TABLE IF NOT EXISTS player_data.tianti_info (user_id TEXT PRIMARY KEY)"
+    },
+    {
+      "source": "nonebot_plugin_xiuxian_2/xiuxian/xiuxian_tianti/transaction_service.py",
+      "line": 964,
+      "fragment": "CREATE TABLE IF NOT EXISTS player_data.tianti_info (user_id TEXT PRIMARY KEY)"
+    },
+    {
+      "source": "nonebot_plugin_xiuxian_2/xiuxian/xiuxian_trade/repository.py",
+      "line": 1522,
+      "fragment": "CREATE TABLE IF NOT EXISTS guishi_trade.guishi_order_create_operations (operation_id TEXT PRIMARY KEY, payload TEXT NOT NULL, order_id TEXT NOT NULL, order_type TEXT NOT NULL, amount INTEGER NOT NULL, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)"
+    },
+    {
+      "source": "nonebot_plugin_xiuxian_2/xiuxian/xiuxian_training/transaction_service.py",
+      "line": 325,
+      "fragment": "CREATE TABLE IF NOT EXISTS player_data.statistics(user_id TEXT PRIMARY KEY)"
+    },
+    {
+      "source": "nonebot_plugin_xiuxian_2/xiuxian/xiuxian_utils/db_migrations.py",
+      "line": 24,
+      "fragment": "\n        CREATE TABLE IF NOT EXISTS "
+    },
+    {
+      "source": "nonebot_plugin_xiuxian_2/xiuxian/xiuxian_utils/pet_system.py",
+      "line": 769,
+      "fragment": "\n            CREATE TABLE "
+    },
+    {
+      "source": "nonebot_plugin_xiuxian_2/xiuxian/xiuxian_utils/pet_system.py",
+      "line": 341,
+      "fragment": "\n                CREATE TABLE "
+    },
+    {
+      "source": "nonebot_plugin_xiuxian_2/xiuxian/xiuxian_utils/player_data_manager.py",
+      "line": 176,
+      "fragment": "CREATE TABLE "
+    },
+    {
+      "source": "nonebot_plugin_xiuxian_2/xiuxian/xiuxian_utils/xiuxian2_handle.py",
+      "line": 213,
+      "fragment": "CREATE TABLE \"user_xiuxian\" (\n      \"id\" INTEGER PRIMARY KEY,\n      \"user_id\" TEXT NOT NULL,\n      \"sect_id\" INTEGER DEFAULT NULL,\n      \"sect_position\" INTEGER DEFAULT NULL,\n      \"stone\" integer DEFAULT 0,\n      \"root\" TEXT,\n      \"root_type\" TEXT,\n      \"root_level\" integer DEFAULT 0,\n      \"level\" TEXT,\n      \"power\" integer DEFAULT 0,\n      \"create_time\" integer,\n      \"is_sign\" integer DEFAULT 0,\n      \"is_beg\" integer DEFAULT 0,\n      \"is_novice\" integer DEFAULT 0,\n      \"is_ban\" integer DEFAULT 0,\n      \"exp\" integer DEFAULT 0,\n      \"work_num\" integer DEFAULT 5,\n      \"user_name\" TEXT DEFAULT NULL,\n      \"level_up_cd\" integer DEFAULT NULL,\n      \"level_up_rate\" integer DEFAULT 0,\n      \"mixelixir_num\" integer DEFAULT 0,\n      \"puppet_status\" integer DEFAULT 0\n    );"
+    },
+    {
+      "source": "nonebot_plugin_xiuxian_2/xiuxian/xiuxian_utils/xiuxian2_handle.py",
+      "line": 241,
+      "fragment": "CREATE TABLE \"user_cd\" (\n      \"user_id\" TEXT NOT NULL PRIMARY KEY,\n      \"type\" integer DEFAULT 0,\n      \"create_time\" TEXT DEFAULT NULL,\n      \"scheduled_time\" TEXT,\n      \"last_check_info_time\" TEXT DEFAULT NULL\n    );"
+    },
+    {
+      "source": "nonebot_plugin_xiuxian_2/xiuxian/xiuxian_utils/xiuxian2_handle.py",
+      "line": 3910,
+      "fragment": "CREATE TABLE \"xiuxian_impart\" (\n        \"id\" INTEGER PRIMARY KEY,\n        \"user_id\" TEXT DEFAULT 0,\n        \"impart_hp_per\" integer DEFAULT 0,\n        \"impart_atk_per\" integer DEFAULT 0,\n        \"impart_mp_per\" integer DEFAULT 0,\n        \"impart_exp_up\" integer DEFAULT 0,\n        \"boss_atk\" integer DEFAULT 0,\n        \"impart_know_per\" integer DEFAULT 0,\n        \"impart_burst_per\" integer DEFAULT 0,\n        \"impart_mix_per\" integer DEFAULT 0,\n        \"impart_reap_per\" integer DEFAULT 0,\n        \"impart_two_exp\" integer DEFAULT 0,\n        \"stone_num\" integer DEFAULT 0,\n        \"impart_lv\" integer DEFAULT 0,\n        \"impart_num\" integer DEFAULT 0,\n        \"exp_day\" integer DEFAULT 0,\n        \"wish\" integer DEFAULT 0\n        );"
+    },
+    {
+      "source": "nonebot_plugin_xiuxian_2/xiuxian/xiuxian_utils/xiuxian2_handle.py",
+      "line": 252,
+      "fragment": "CREATE TABLE \"sects\" (\n      \"sect_id\" INTEGER PRIMARY KEY,\n      \"sect_name\" TEXT NOT NULL,\n      \"sect_owner\" integer,\n      \"sect_scale\" integer NOT NULL,\n      \"sect_used_stone\" integer,\n      \"join_open\" integer DEFAULT 1,\n      \"closed\" integer DEFAULT 0,\n      \"combat_power\" integer DEFAULT 0,\n      \"sect_fairyland\" integer\n    );"
+    },
+    {
+      "source": "nonebot_plugin_xiuxian_2/xiuxian/xiuxian_utils/xiuxian2_handle.py",
+      "line": 267,
+      "fragment": "CREATE TABLE \"back\" (\n      \"user_id\" TEXT NOT NULL,\n      \"goods_id\" INTEGER NOT NULL,\n      \"goods_name\" TEXT,\n      \"goods_type\" TEXT,\n      \"goods_num\" INTEGER,\n      \"create_time\" TEXT,\n      \"update_time\" TEXT,\n      \"remake\" TEXT,\n      \"day_num\" INTEGER DEFAULT 0,\n      \"all_num\" INTEGER DEFAULT 0,\n      \"action_time\" TEXT,\n      \"state\" INTEGER DEFAULT 0\n    );"
+    }
+  ]
+}
