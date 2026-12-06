@@ -169,6 +169,9 @@ def _wrap(cursor, rowcount: int | None = None, rows: list | None = None):
         def __getattr__(self, item):
             return getattr(cursor, item)
 
+        def __iter__(self):
+            return iter(self.fetchall())
+
         def close(self) -> None:
             cursor.close()
 
@@ -215,6 +218,9 @@ class _Fetched:
 
     def fetchmany(self, size=None):
         return self.fetchall()[: size or len(self._rows)]
+
+    def __iter__(self):
+        return iter(self.fetchall())
 
     def close(self) -> None:
         return None
@@ -658,10 +664,19 @@ class MySQLUnitOfWork:
     # -- SQLite-statement compatibility (see mysql_compat.py) ----------------
 
     def _resolve(self, qualifier: str | None) -> str:
-        """Schema for a qualifier in a statement: none = current, else alias."""
+        """Schema for a qualifier in a statement: none = current, else alias.
+
+        ``main`` is SQLite's fixed name for the database the connection was
+        opened on, and ``temp`` for its scratch database: both stand for the
+        current schema here (an ATTACH alias of the same name still wins).
+        """
         if not qualifier:
             return self.schema
-        return self._alias_schemas.get(qualifier, qualifier)
+        if qualifier in self._alias_schemas:
+            return self._alias_schemas[qualifier]
+        if qualifier.lower() in {"main", "temp"}:
+            return self.schema
+        return qualifier
 
     def _rows(self, sql: str, params: Any) -> list[dict]:
         plain = self._conn().cnx.cursor()
@@ -715,10 +730,39 @@ class MySQLUnitOfWork:
                 (schema, target.table, target.index),
             )
             missing = f"index {target.index} on {schema}.{target.table}"
+            if not exists and compat.index_is_expression_only(sql) and self._rows(
+                "SELECT 1 AS x FROM information_schema.tables WHERE table_schema = %s AND table_name = %s",
+                (schema, target.table),
+            ):
+                # Not generated on MySQL (see compat.index_is_expression_only).
+                return _noop()
         if exists:
             return _noop()
         raise DDLNotAllowedError(
             f"{missing} does not exist; on MySQL the schema is created only by the "
+            f"migration step (refused inside a unit of work): {sql.strip()[:80]}"
+        )
+
+    def _ensure_trigger(self, target, sql: str):
+        """Triggers are created by the schema step, like tables and indexes."""
+        schema = self._resolve(target.schema)
+        exists = self._rows(
+            "SELECT 1 AS x FROM information_schema.triggers WHERE trigger_schema = %s AND trigger_name = %s",
+            (schema, target.name),
+        )
+        if target.drop:
+            if not exists and target.if_exists:
+                return _noop()
+            if not exists:
+                raise DDLNotAllowedError(f"trigger {schema}.{target.name} does not exist: {sql.strip()[:80]}")
+            raise DDLNotAllowedError(
+                "schema changes are made by the migration step only, never inside a "
+                f"unit of work: {sql.strip()[:80]}"
+            )
+        if exists:
+            return _noop()
+        raise DDLNotAllowedError(
+            f"trigger {schema}.{target.name} does not exist; on MySQL the schema is created only by the "
             f"migration step (refused inside a unit of work): {sql.strip()[:80]}"
         )
 
@@ -738,6 +782,9 @@ class MySQLUnitOfWork:
         column = compat.alter_add(text)
         if column is not None:
             return self._ensure_object("column", column, text)
+        trigger = compat.trigger_statement(text)
+        if trigger is not None:
+            return self._ensure_trigger(trigger, text)
         if compat.is_ddl(text):
             raise DDLNotAllowedError(
                 "schema changes are made by the migration step only, never inside a "

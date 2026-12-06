@@ -30,6 +30,38 @@ TABLE = (
 LEGACY_DDL = "CREATE TABLE IF NOT EXISTS t (id INTEGER PRIMARY KEY AUTOINCREMENT, k TEXT DEFAULT 'x', n NUMERIC)"
 
 
+class StatementShapeTests(unittest.TestCase):
+    """Recognition helpers; pure text, no MySQL needed."""
+
+    def test_index_expression_detection(self) -> None:
+        from nonebot_plugin_xiuxian_2.infrastructure.database import mysql_compat as compat
+
+        expression = (
+            'CREATE INDEX IF NOT EXISTS "arena_score_exact_order_v1" ON "arena" '
+            "(CASE WHEN score IS NULL THEN 0 ELSE 1 END, CAST(score AS INTEGER) DESC, user_id)"
+        )
+        self.assertTrue(compat.index_is_expression_only(expression))
+        self.assertTrue(compat.index_is_expression_only("CREATE INDEX i ON t (xiuxian_int_sort_key(n))"))
+        for plain in (
+            "CREATE INDEX i ON t (a, b DESC)",
+            'CREATE INDEX i ON t ("a" COLLATE NOCASE, `b`)',
+            "CREATE INDEX i ON main.t (a ASC)",
+            "CREATE UNIQUE INDEX u ON t (CAST(a AS INTEGER))",  # a rule, never skipped
+            "SELECT 1",
+        ):
+            self.assertFalse(compat.index_is_expression_only(plain), plain)
+
+    def test_trigger_statements(self) -> None:
+        from nonebot_plugin_xiuxian_2.infrastructure.database import mysql_compat as compat
+
+        create = compat.trigger_statement("CREATE TRIGGER IF NOT EXISTS main.guard BEFORE UPDATE ON t BEGIN SELECT 1; END")
+        self.assertEqual((create.schema, create.name, create.drop), ("main", "guard", False))
+        drop = compat.trigger_statement('DROP TRIGGER IF EXISTS "guard"')
+        self.assertEqual((drop.name, drop.drop, drop.if_exists), ("guard", True, True))
+        self.assertFalse(compat.trigger_statement("DROP TRIGGER guard").if_exists)
+        self.assertIsNone(compat.trigger_statement("SELECT 'CREATE TRIGGER x'"))
+
+
 @unittest.skipUnless(SUPPORTED, "needs XIUXIAN_TEST_MYSQL_SOCKET or XIUXIAN_TEST_MYSQL_HOST")
 class SQLiteStatementCompatibilityTests(_MySQLEnv):
     """Reuses the environment set-up of the unit-of-work tests."""
@@ -74,6 +106,21 @@ class SQLiteStatementCompatibilityTests(_MySQLEnv):
     def test_pragma_table_info_of_a_missing_table_is_empty(self) -> None:
         with DatabaseUnitOfWork(self.db_a, read_only=True) as uow:
             self.assertEqual(uow.query_all("PRAGMA table_info(nope)"), [])
+
+    def test_main_is_the_current_database(self) -> None:
+        """SQLite's ``main`` is the database the connection was opened on; 30
+        migrations and repositories read ``PRAGMA main.table_info(...)``."""
+        with DatabaseUnitOfWork(self.db_a, read_only=True) as uow:
+            names = [row["name"] for row in uow.query_all('PRAGMA main.table_info("t")')]
+            self.assertEqual(names, ["id", "k", "n"])
+            self.assertEqual([row["name"] for row in uow.query_all("PRAGMA temp.table_info(t)")], names)
+            # an ATTACH alias is still its own schema
+            uow.attach_database(self.db_b, "other")
+            self.assertEqual(uow.query_one('PRAGMA "other".table_info("t")')["name"], "id")
+            self.assertEqual(
+                uow.query_one("SELECT COUNT(*) c FROM information_schema.tables "
+                              "WHERE table_schema = ? AND table_name = 't'", (self.schema_a,))["c"], 1,
+            )
 
     # -- other pragmas -----------------------------------------------------
 
@@ -167,6 +214,32 @@ class SQLiteStatementCompatibilityTests(_MySQLEnv):
         with self.assertRaises(DDLNotAllowedError):
             with DatabaseUnitOfWork(self.db_a) as uow:
                 uow.execute("CREATE INDEX IF NOT EXISTS idx_n ON t (n)")
+
+    def test_expression_index_on_an_existing_table_is_skipped(self) -> None:
+        """SQLite orders overflow-capable columns through expression indexes;
+        MySQL's DECIMAL(65,0) orders natively and has no such index to build."""
+        with DatabaseUnitOfWork(self.db_a) as uow:
+            uow.execute(
+                "CREATE INDEX IF NOT EXISTS t_rank_v1 ON t (CASE WHEN n IS NULL THEN 0 ELSE 1 END, "
+                "CAST(n AS INTEGER) DESC, k)"
+            )
+        # a table that is not there is still an error, and so is a UNIQUE one
+        with self.assertRaises(DDLNotAllowedError):
+            with DatabaseUnitOfWork(self.db_a) as uow:
+                uow.execute("CREATE INDEX IF NOT EXISTS nope_v1 ON missing_table (CAST(n AS INTEGER))")
+        with self.assertRaises(DDLNotAllowedError):
+            with DatabaseUnitOfWork(self.db_a) as uow:
+                uow.execute("CREATE UNIQUE INDEX IF NOT EXISTS uq_expr ON t (CAST(n AS INTEGER))")
+
+    def test_triggers_are_created_by_the_schema_step_only(self) -> None:
+        with self.assertRaises(DDLNotAllowedError):
+            with DatabaseUnitOfWork(self.db_a) as uow:
+                uow.execute("CREATE TRIGGER IF NOT EXISTS t_guard BEFORE UPDATE ON t BEGIN SELECT 1; END")
+        with DatabaseUnitOfWork(self.db_a) as uow:  # a trigger that is not there: nothing to drop
+            uow.execute("DROP TRIGGER IF EXISTS t_guard")
+        with self.assertRaises(DDLNotAllowedError):
+            with DatabaseUnitOfWork(self.db_a) as uow:
+                uow.execute("DROP TRIGGER t_guard")
 
     def test_alter_table_add_an_existing_column_is_a_noop(self) -> None:
         with self.assertRaises(RuntimeError):

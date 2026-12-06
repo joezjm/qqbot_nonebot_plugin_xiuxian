@@ -31,7 +31,7 @@ ROOT = Path(__file__).resolve().parents[2]
 DDL_DIR = ROOT / "docs-bk" / "database-info" / "mysql-db"
 IMPORT_SCHEMAS = ("game_data", "player_data", "trade_data", "impart_data", "message_data")
 FILES = ["00-create-schemas.sql", "10-game_data.sql", "20-player_data.sql", "30-trade_data.sql",
-        "40-impart_data.sql", "50-message_data.sql", "90-indexes.sql"]
+        "40-impart_data.sql", "50-message_data.sql", "90-indexes.sql", "95-triggers.sql"]
 # Legacy activity database is a migration source only; not imported.
 
 

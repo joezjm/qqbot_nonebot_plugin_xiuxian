@@ -42,6 +42,19 @@ _ALTER_ADD_RE = re.compile(
     r"^\s*ALTER\s+TABLE\s+" + _QUALIFIED + r"\s+ADD\s+(?:COLUMN\s+)?(?P<column>[^\s(,]+)",
     re.IGNORECASE | re.DOTALL,
 )
+_CREATE_TRIGGER_RE = re.compile(
+    r"^\s*CREATE\s+(?:TEMP(?:ORARY)?\s+)?TRIGGER\s+(?:IF\s+NOT\s+EXISTS\s+)?" + _QUALIFIED + r"\b",
+    re.IGNORECASE,
+)
+_DROP_TRIGGER_RE = re.compile(
+    r"^\s*DROP\s+TRIGGER\s+(?P<if_exists>IF\s+EXISTS\s+)?" + _QUALIFIED + r"\s*;?\s*$",
+    re.IGNORECASE,
+)
+# One element of an index column list that is just a column: optional
+# ``COLLATE x`` and ``ASC``/``DESC``. Anything else is an expression.
+_PLAIN_INDEX_COLUMN_RE = re.compile(
+    rf"^{_IDENT}(?:\s+COLLATE\s+\w+)?(?:\s+(?:ASC|DESC))?$", re.IGNORECASE
+)
 # Any other statement MySQL treats as DDL.
 _OTHER_DDL_RE = re.compile(
     r"^\s*(CREATE\s+(?:TEMPORARY\s+)?(?:TABLE|INDEX|UNIQUE\s+INDEX|TRIGGER|VIEW)|"
@@ -51,15 +64,19 @@ _OTHER_DDL_RE = re.compile(
 
 _TABLE_INFO_SQL = """
 SELECT
-  ORDINAL_POSITION - 1 AS cid,
-  COLUMN_NAME AS name,
-  UPPER(DATA_TYPE) AS type,
-  IF(IS_NULLABLE = 'NO', 1, 0) AS `notnull`,
-  COLUMN_DEFAULT AS dflt_value,
-  IF(COLUMN_KEY = 'PRI', 1, 0) AS pk
-FROM information_schema.columns
-WHERE table_schema = %s AND table_name = %s
-ORDER BY ORDINAL_POSITION
+  c.ORDINAL_POSITION - 1 AS cid,
+  c.COLUMN_NAME AS name,
+  UPPER(c.DATA_TYPE) AS type,
+  IF(c.IS_NULLABLE = 'NO', 1, 0) AS `notnull`,
+  c.COLUMN_DEFAULT AS dflt_value,
+  COALESCE((
+    SELECT s.SEQ_IN_INDEX FROM information_schema.statistics s
+    WHERE s.table_schema = c.table_schema AND s.table_name = c.table_name
+      AND s.index_name = 'PRIMARY' AND s.column_name = c.column_name
+  ), 0) AS pk
+FROM information_schema.columns c
+WHERE c.table_schema = %s AND c.table_name = %s
+ORDER BY c.ORDINAL_POSITION
 """
 
 _SCHEMA_OBJECTS_SQL = """
@@ -110,6 +127,13 @@ class ColumnTarget(NamedTuple):
     schema: str | None
     table: str
     column: str
+
+
+class TriggerTarget(NamedTuple):
+    schema: str | None
+    name: str
+    drop: bool
+    if_exists: bool
 
 
 def strip_ident(token: str | None) -> str | None:
@@ -176,6 +200,65 @@ def alter_add(sql: str) -> ColumnTarget | None:
     )
 
 
+def trigger_statement(sql: str) -> TriggerTarget | None:
+    """``CREATE TRIGGER`` / ``DROP TRIGGER`` and the trigger they name."""
+    text = str(sql)
+    match = _CREATE_TRIGGER_RE.match(text)
+    if match is not None:
+        return TriggerTarget(strip_ident(match.group("schema")), strip_ident(match.group("name")) or "", False, False)
+    match = _DROP_TRIGGER_RE.match(text)
+    if match is not None:
+        return TriggerTarget(
+            strip_ident(match.group("schema")), strip_ident(match.group("name")) or "", True, bool(match.group("if_exists"))
+        )
+    return None
+
+
+def index_is_expression_only(sql: str) -> bool:
+    """A non-unique index over an expression (``CASE``, ``CAST``, a call).
+
+    SQLite uses such indexes to order columns that may hold numbers beyond int64.
+    MySQL stores those columns as ``DECIMAL(65,0)``, which orders natively, and
+    has no plain equivalent of an expression index. They only speed up reads, so
+    a missing one is not an error; a UNIQUE one enforces a rule and is never
+    skipped.
+    """
+    text = str(sql)
+    match = _CREATE_INDEX_RE.match(text)
+    if match is None or re.match(r"^\s*CREATE\s+UNIQUE\b", text, re.IGNORECASE):
+        return False
+    start = text.find("(", match.start("name"))
+    if start < 0:
+        return False
+    depth = 0
+    end = -1
+    for position in range(start, len(text)):
+        char = text[position]
+        if char == "(":
+            depth += 1
+        elif char == ")":
+            depth -= 1
+            if depth == 0:
+                end = position
+                break
+    if end < 0:
+        return False
+    inner = text[start + 1:end]
+    parts: list[str] = []
+    depth = 0
+    last = 0
+    for position, char in enumerate(inner):
+        if char == "(":
+            depth += 1
+        elif char == ")":
+            depth -= 1
+        elif char == "," and depth == 0:
+            parts.append(inner[last:position])
+            last = position + 1
+    parts.append(inner[last:])
+    return any(not _PLAIN_INDEX_COLUMN_RE.match(part.strip()) for part in parts if part.strip())
+
+
 def rewrite_sqlite_master(sql: str, current_schema: str, schema_of_alias) -> str:
     """Replace ``sqlite_master`` with an information_schema derived table.
 
@@ -216,9 +299,11 @@ __all__ = [
     "IndexTarget",
     "TableInfo",
     "TableTarget",
+    "TriggerTarget",
     "alter_add",
     "create_index",
     "create_table",
+    "index_is_expression_only",
     "is_ddl",
     "pragma_setting",
     "rewrite_sqlite_master",
@@ -226,4 +311,5 @@ __all__ = [
     "strip_ident",
     "table_info",
     "table_info_sql",
+    "trigger_statement",
 ]
