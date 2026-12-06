@@ -189,6 +189,37 @@ MySQL：game_data | player_data | trade_data | impart_data | message_data
 
 未做——请求路径的 986 处建表、822 处 `PRAGMA`/`sqlite_master` 尚未改写；列长度是按规则推导的，未经线上数据核对；未迁移任何数据。
 
+**进度（2026-12-06）已按调整后的做法完成——与原计划的做法不同，请留意**
+
+原计划是把 550 处 `PRAGMA`、272 处 `sqlite_master`、986 处请求路径建表逐处改成封装函数。实际统计后改了做法：这些语句**全部经过事务对象执行**（`query_all` / `query_one` / `uow.execute`），所以在 `MySQLUnitOfWork` 这一个入口统一兼容，而不是改 1,800 多处调用点。
+
+| 语句 | 处数 | MySQL 事务里的行为 |
+|---|---:|---|
+| `PRAGMA table_info / table_xinfo` | 470 | 查 `information_schema.columns`，返回与 SQLite 相同的列（`cid/name/type/notnull/dflt_value/pk`） |
+| 查询 `sqlite_master` | 272 | 改写成对 `information_schema` 的查询，支持 `main.` 和附加库别名限定；`sql` 列返回空（见下） |
+| `CREATE TABLE IF NOT EXISTS` | 986 | 表已存在 → 不执行；不存在 → 报错，提示走迁移 |
+| `CREATE [UNIQUE] INDEX IF NOT EXISTS` | 107 | 索引已存在 → 不执行；不存在 → 报错 |
+| `ALTER TABLE ... ADD COLUMN` | 210 | 列已存在 → 不执行；不存在 → 报错 |
+| `DROP/ALTER/CREATE TRIGGER` 等 | 少量 | 一律拒绝 |
+| 调优类 `PRAGMA`（`busy_timeout` 等） | 约 30 | 空操作 |
+| 其他 `PRAGMA` | — | 明确报不支持 |
+
+为什么这样做更安全：原计划靠“移除请求路径建表”来避免 MySQL 的隐式提交；这个做法让规则在机制上成立——**事务里只要执行过业务语句，就绝不会执行 DDL**，不依赖逐处改写时不出错。实际效果是：代码里大量的“先确保表存在、再加列、再写入”在表已存在时保持原来的单事务语义。
+
+代价与未做：
+
+- 这些调用点的文字没有清理，SQLite 专有写法仍在业务代码里；第 3 步做 SQL 改写时应顺手把“确保表存在”这类调用删掉，而不是长期依赖兼容层。
+- `sqlite_master` 的 `sql` 列返回空。依赖“从建表语句文本里找列名”的代码会判断列不存在，随后执行 `ALTER TABLE ADD COLUMN`，被转成空操作，结果正确但多一次查询。
+- 表、列、索引不存在时不会自动创建。**启动时必须先执行迁移**（`apply_ddl` 是唯一的建表通道，`tests/test_mysql_uow.py` 和迁移共用）。启动迁移步骤尚未接入启动流程，属于第 4 步试点的前提。
+- 只读直连（`ReadOnlyQuery`）和 `backend.py` 的直连查询还没有 MySQL 实现，这些路径上的 `PRAGMA`/`sqlite_master` 尚未覆盖。
+
+验证：`tests/test_mysql_uow.py` 与 `tests/test_mysql_uow_compat.py` 共 44 项在 MySQL 8.0.46 上通过，未配置实例时自动跳过；SQLite 侧数据库层回归 368 通过，唯一失败仍是已知的 macOS 路径问题。
+
+实测补充到的驱动行为：预编译语句有语法错误时，驱动报“连接断开”（2006）而不是语法错误。排查时要把语句用普通游标再执行一次才能看到真正的报错。
+
+同时修正：生成脚本里的索引名改回源码原名（代码用原名引用索引），只有库内重名时才加表名；已在 8.0.46 上复验整库导入通过。
+
+
 ### 第 3 步：SQL 改写（工作量最大，按功能模块分批）
 
 按依赖顺序分批：资产与基础（`economy_ledger`、`sign_in`、`bank`、`back`、`buff`）→ 宗门、任务、活动 → 战斗、副本、地图 → 交易、拍卖、传承 → 其余。

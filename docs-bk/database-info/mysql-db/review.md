@@ -599,7 +599,7 @@ MySQL InnoDB 无主键会生成隐藏聚簇索引，且原 `rowid` 语义丢失�
   ```sql
   ALTER TABLE world_event_state ADD COLUMN "{name}" {data_type}
   ```
-- `infrastructure/database/backend.py:478` unclassified
+- `infrastructure/database/backend.py:496` unclassified
   ```sql
   ALTER TABLE {expr} ADD COLUMN {expr} {definition}
   ```
@@ -654,13 +654,13 @@ MySQL InnoDB 无主键会生成隐藏聚簇索引，且原 `rowid` 语义丢失�
 - game_data.dufang_share_progress.dufang_share_progress_pending_idx ← features/dufang/migrations.py:30
 - game_data.economy_log.idx_economy_log_created_at ← features/economy_ledger/migrations.py:27
 - game_data.economy_log.idx_economy_log_event_id ← features/auction/migrations.py:113
-- game_data.economy_log.idx_economy_log_event_id 重复，已跳过
+- game_data.economy_log.idx_economy_log_event_id ← infrastructure/database/economy.py:54
 - game_data.economy_log.idx_economy_log_sect_time ← infrastructure/database/economy.py:51
 - game_data.economy_log.idx_economy_log_source_action ← infrastructure/database/economy.py:52
 - game_data.economy_log.idx_economy_log_source_action_time ← features/economy_ledger/migrations.py:32
 - game_data.economy_log.idx_economy_log_stone_delta ← features/economy_ledger/migrations.py:47
 - game_data.economy_log.idx_economy_log_trace_id ← features/economy_ledger/migrations.py:42
-- game_data.economy_log.idx_economy_log_trace_id 重复，已跳过
+- game_data.economy_log.idx_economy_log_trace_id ← infrastructure/database/economy.py:53
 - game_data.economy_log.idx_economy_log_user_source_time ← features/economy_ledger/migrations.py:37
 - game_data.economy_log.idx_economy_log_user_time ← infrastructure/database/economy.py:50
 - game_data.entertainment_game_rooms.entertainment_game_rooms_status_idx ← features/entertainment/migrations.py:188
@@ -699,13 +699,13 @@ MySQL InnoDB 无主键会生成隐藏聚簇索引，且原 `rowid` 语义丢失�
 - game_data.void_realm_runs.void_realm_one_active_run ← features/void_realm/migrations.py:9
 - game_data.void_realm_runs.void_realm_owner_records ← features/void_realm/migrations.py:10
 - player_data.dungeon_reset_operations.dungeon_reset_business_date_idx ← compatibility/legacy_dungeon_reset.py:188
-- player_data.dungeon_reset_operations.dungeon_reset_business_date_idx 重复，已跳过
+- player_data.dungeon_reset_operations.dungeon_reset_business_date_idx ← features/dungeon/migrations.py:261
 - player_data.dungeon_reset_operations.dungeon_reset_operation_id_uq ← compatibility/legacy_dungeon_reset.py:184
-- player_data.dungeon_reset_operations.dungeon_reset_operation_id_uq 重复，已跳过
+- player_data.dungeon_reset_operations.dungeon_reset_operation_id_uq ← features/dungeon/migrations.py:257
 - player_data.dungeon_team_invites.dungeon_team_invites_expiry_idx ← features/dungeon/migrations.py:189
 - player_data.dungeon_team_invites.idx_dungeon_team_invites_pending ← compatibility/legacy_dungeon_team_transactions.py:138
-- player_data.dungeon_team_invites.idx_dungeon_team_invites_pending 重复，已跳过
-- player_data.dungeon_team_invites.idx_dungeon_team_invites_pending 重复，已跳过
+- player_data.dungeon_team_invites.idx_dungeon_team_invites_pending ← features/dungeon/migrations.py:52
+- player_data.dungeon_team_invites.idx_dungeon_team_invites_pending 名称重复，已跳过
 - player_data.dungeon_team_members.dungeon_team_members_member_idx ← features/dungeon/migrations.py:155
 - player_data.map_status.map_nearby_position_text_uid — 跳过表达式列 ['CAST(user_id AS TEXT']（MySQL 函数索引需改写为 ((expr)) 语法）
 - player_data.map_status.map_nearby_position_text_uid ← features/map/migrations.py:202

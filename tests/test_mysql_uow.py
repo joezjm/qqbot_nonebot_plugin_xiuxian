@@ -23,7 +23,17 @@ from nonebot_plugin_xiuxian_2.infrastructure.database.mysql_settings import MySQ
 from nonebot_plugin_xiuxian_2.infrastructure.database.mysql_uow import (
     MySQLOperationalError,
     MySQLUnitOfWork,
+    apply_ddl,
     close_pool,
+)
+
+# Table used by the unit-of-work tests (valid MySQL DDL).
+TEST_TABLE = (
+    "CREATE TABLE IF NOT EXISTS t ("
+    "id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY, "
+    "k VARCHAR(64) NOT NULL, "
+    "n DECIMAL(65,0) NOT NULL DEFAULT 0, "
+    "UNIQUE KEY uk_k (k))"
 )
 from nonebot_plugin_xiuxian_2.infrastructure.database.uow import (
     DatabaseUnitOfWork,
@@ -48,8 +58,13 @@ def _drop_schemas(prefix: str) -> None:
     cnx.close()
 
 
-@unittest.skipUnless(SUPPORTED, "needs XIUXIAN_TEST_MYSQL_SOCKET or XIUXIAN_TEST_MYSQL_HOST")
-class MySQLUnitOfWorkTests(unittest.TestCase):
+class _MySQLEnv(unittest.TestCase):
+    """Shared set-up: MySQL environment, two throwaway schemas, clean-up.
+
+    Not collected on its own (no ``test`` methods). Subclasses decide whether
+    to skip when no server is configured.
+    """
+
     def setUp(self) -> None:
         self.directory = tempfile.TemporaryDirectory()
         root = Path(self.directory.name)
@@ -84,8 +99,12 @@ class MySQLUnitOfWorkTests(unittest.TestCase):
             self.directory.cleanup()
 
     def _create(self, database=None) -> None:
-        with DatabaseUnitOfWork(database or self.db_a) as uow:
-            uow.execute("CREATE TABLE t (id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY, k VARCHAR(64) NOT NULL, n DECIMAL(65,0) NOT NULL DEFAULT 0, UNIQUE KEY uk_k (k))")
+        # Schema is created outside any transaction: a unit of work refuses DDL.
+        apply_ddl(database or self.db_a, [TEST_TABLE])
+
+
+@unittest.skipUnless(SUPPORTED, "needs XIUXIAN_TEST_MYSQL_SOCKET or XIUXIAN_TEST_MYSQL_HOST")
+class MySQLUnitOfWorkTests(_MySQLEnv):
 
     # -- construction ------------------------------------------------------
 
@@ -314,11 +333,11 @@ class MySQLUnitOfWorkTests(unittest.TestCase):
 
     # -- SQLite-only statements --------------------------------------------
 
-    def test_pragma_is_rejected_loudly(self) -> None:
+    def test_an_unsupported_pragma_is_rejected_loudly(self) -> None:
         self._create()
         with self.assertRaises(NotImplementedError):
             with DatabaseUnitOfWork(self.db_a) as uow:
-                uow.execute("PRAGMA table_info(t)")
+                uow.execute("PRAGMA integrity_check")
 
     def test_unconfigured_endpoint_is_reported(self) -> None:
         os.environ.pop("XIUXIAN_MYSQL_SOCKET", None)

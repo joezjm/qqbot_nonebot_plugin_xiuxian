@@ -29,6 +29,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Any, Iterator, Mapping
 
+from . import mysql_compat as compat
 from .mysql_settings import MySQLNotConfigured, pool_size, read_settings, schema_for
 
 # MySQL error codes. The first two mean "database is busy", like SQLITE_BUSY.
@@ -38,9 +39,27 @@ ER_BAD_DB_ERROR = 1049
 
 WRITE_LOCK_PREFIX = "xiuxian:write:"
 
+# PRAGMA settings that only tune the SQLite connection. On MySQL they have no
+# counterpart and are accepted as no-ops; anything not listed is rejected.
+_IGNORED_PRAGMAS = frozenset(
+    {"foreign_keys", "busy_timeout", "synchronous", "temp_store", "cache_size",
+     "page_size", "page_count", "journal_mode", "wal_checkpoint", "optimize", "analysis_limit"}
+)
+
 _decimal_max = 10 ** 65 - 1
 _INT64_MAX = 2 ** 63 - 1
 _INT64_MIN = -(2 ** 63)
+
+
+class DDLNotAllowedError(RuntimeError):
+    """A schema change was requested inside a unit of work.
+
+    On MySQL, DDL commits the current transaction implicitly and cannot be
+    rolled back, so tables, columns and indexes are created by the migration
+    step only. The existing "ensure table / ensure column" code paths are
+    no-ops when the object already exists; when it is missing this error says
+    so instead of silently committing whatever the transaction had done.
+    """
 
 
 class MySQLOperationalError(Exception):
@@ -129,6 +148,43 @@ def _wrap(cursor):
 
 def _noop():
     return _wrap(_NoopCursor())
+
+
+def _fetched(rows: list) -> "_Fetched":
+    """A cursor over rows that were produced by a compatibility rewrite.
+
+    Works both for ``query_one/query_all`` (which fetch from it) and for code
+    that calls ``execute(...)`` and fetches itself.
+    """
+    return _Fetched(rows)
+
+
+class _Fetched:
+    def __init__(self, rows: list) -> None:
+        self._rows = rows
+        self.rowcount = len(rows)
+        self.lastrowid = 0
+
+    def _row(self, values: dict) -> _Row:
+        return _Row(list(values.values()), list(values.keys()))
+
+    def fetchone(self):
+        return self._row(self._rows[0]) if self._rows else None
+
+    def fetchall(self):
+        return [self._row(row) for row in self._rows]
+
+    def fetchmany(self, size=None):
+        return self.fetchall()[: size or len(self._rows)]
+
+    def close(self) -> None:
+        return None
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc) -> bool:
+        return False
 
 
 class _Session:
@@ -233,6 +289,34 @@ def _require_driver() -> None:
         import mysql.connector  # noqa: F401
     except ImportError as exc:  # pragma: no cover - dependency is declared
         raise MySQLNotConfigured("缺少 MySQL 驱动，请安装 mysql-connector-python") from exc
+
+
+def apply_ddl(database: str | Path, statements: Any) -> None:
+    """Run schema statements outside any transaction: the migration channel.
+
+    A unit of work refuses DDL (MySQL commits implicitly on DDL). This helper
+    is the one place that creates tables, columns and indexes: the startup
+    migration and tests use it. It opens its own connection, creates the
+    schema when needed and runs every statement to completion.
+    """
+    _require_driver()
+    settings = read_settings()
+    schema, _ = schema_for(database)
+    cnx = get_pool(settings).get_connection()
+    try:
+        plain = cnx.cursor()
+        plain.execute(f"CREATE DATABASE IF NOT EXISTS `{schema}` CHARACTER SET utf8mb4")
+        plain.execute(f"USE `{schema}`")
+        for statement in statements:
+            plain.execute(str(statement))
+            plain.fetchall()
+        cnx.commit()
+        plain.close()
+    finally:
+        try:
+            cnx.close()
+        except Exception:  # noqa: BLE001 - closing a broken connection
+            pass
 
 
 # ---------------------------------------------------------------------------
@@ -450,15 +534,98 @@ class MySQLUnitOfWork:
         if not found:
             raise FileNotFoundError(schema)
 
+    # -- SQLite-statement compatibility (see mysql_compat.py) ----------------
+
+    def _resolve(self, qualifier: str | None) -> str:
+        """Schema for a qualifier in a statement: none = current, else alias."""
+        if not qualifier:
+            return self.schema
+        return self._alias_schemas.get(qualifier, qualifier)
+
+    def _rows(self, sql: str, params: Any) -> list[dict]:
+        plain = self._conn().cnx.cursor()
+        try:
+            plain.execute(sql, params)
+            rows = plain.fetchall()
+            names = tuple(getattr(plain, "column_names", ()) or ())
+            return [dict(zip(names, row)) for row in rows]
+        finally:
+            plain.close()
+
+    def _pragma(self, sql: str):
+        info = compat.table_info(sql, self.schema)
+        if info is not None:
+            rows = self._rows(compat.table_info_sql(info), (self._resolve(info.schema), info.table))
+            return _fetched(rows)
+        name = compat.pragma_setting(sql)
+        if name in _IGNORED_PRAGMAS:
+            # Connection tuning that has no MySQL counterpart; journal_mode is
+            # answered so callers that read it keep working.
+            if name == "journal_mode":
+                return _fetched([{"journal_mode": "wal"}])
+            if name == "wal_checkpoint":
+                return _fetched([{"busy": 0, "log": 0, "checkpointed": 0}])
+            return _fetched([])
+        raise NotImplementedError(f"PRAGMA is SQLite-only and not supported: {sql.strip()[:60]}")
+
+    def _ensure_object(self, kind: str, target, sql: str):
+        """No-op when the schema object exists; refuse when it does not.
+
+        Never runs DDL: MySQL would commit the open transaction implicitly.
+        """
+        schema = self._resolve(target.schema)
+        if kind == "table":
+            exists = self._rows(
+                "SELECT 1 AS x FROM information_schema.tables WHERE table_schema = %s AND table_name = %s",
+                (schema, target.table),
+            )
+            missing = f"table {schema}.{target.table}"
+        elif kind == "column":
+            exists = self._rows(
+                "SELECT 1 AS x FROM information_schema.columns WHERE table_schema = %s "
+                "AND table_name = %s AND column_name = %s",
+                (schema, target.table, target.column),
+            )
+            missing = f"column {schema}.{target.table}.{target.column}"
+        else:
+            exists = self._rows(
+                "SELECT 1 AS x FROM information_schema.statistics WHERE table_schema = %s "
+                "AND table_name = %s AND index_name = %s",
+                (schema, target.table, target.index),
+            )
+            missing = f"index {target.index} on {schema}.{target.table}"
+        if exists:
+            return _noop()
+        raise DDLNotAllowedError(
+            f"{missing} does not exist; on MySQL the schema is created only by the "
+            f"migration step (refused inside a unit of work): {sql.strip()[:80]}"
+        )
+
     def execute(self, sql: str, params: Any = ()):
         text = str(sql)
         head = text.lstrip().upper()
         # Transaction-control statements the SQLite path issues are already
         # handled by the unit of work itself.
+        if head.startswith("PRAGMA"):
+            return self._pragma(text)
+        target = compat.create_table(text)
+        if target is not None:
+            return self._ensure_object("table", target, text)
+        index = compat.create_index(text)
+        if index is not None:
+            return self._ensure_object("index", index, text)
+        column = compat.alter_add(text)
+        if column is not None:
+            return self._ensure_object("column", column, text)
+        if compat.is_ddl(text):
+            raise DDLNotAllowedError(
+                "schema changes are made by the migration step only, never inside a "
+                f"unit of work: {text.strip()[:80]}"
+            )
+        if compat.sqlite_master_target(text):
+            sql = compat.rewrite_sqlite_master(text, self.schema, self._resolve)
         if head.startswith("DETACH DATABASE"):
             return _noop()
-        if head.startswith("PRAGMA"):
-            raise NotImplementedError("PRAGMA is SQLite-only; use information_schema")
         if head == "BEGIN" or head.startswith("BEGIN IMMEDIATE"):
             return _noop()
         if head in {"COMMIT", "END", "END TRANSACTION"}:
@@ -529,6 +696,8 @@ class MySQLUnitOfWork:
 
 
 __all__ = [
+    "DDLNotAllowedError",
+    "apply_ddl",
     "MySQLOperationalError",
     "MySQLUnitOfWork",
     "adapt_mysql_param",

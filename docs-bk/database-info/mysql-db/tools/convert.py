@@ -1262,11 +1262,16 @@ def emit(result: dict[str, Any]) -> dict[str, Any]:
             unique = "UNIQUE " if index["unique"] else ""
             # MySQL has no CREATE INDEX IF NOT EXISTS and requires index names
             # to be unique per schema; derive a deterministic name.
-            index_name = index["name"] if NAME_RE.match(index["name"]) else "idx"
-            index_name = f"{index_name}_{index['table']}"[:64]
+            # Keep the source name: application code refers to it
+            # (``CREATE INDEX IF NOT EXISTS <name>``). MySQL requires index
+            # names to be unique per schema, so a clash gets the table appended.
+            base = index["name"] if NAME_RE.match(index["name"]) else "idx"
             used = used_index_names.setdefault(schema, set())
+            index_name = base
             if index_name in used:
-                index_notes.append(f"{schema}.{index['table']}.{index['name']} 重复，已跳过")
+                index_name = f"{base}_{index['table']}"[:64]
+            if index_name in used:
+                index_notes.append(f"{schema}.{index['table']}.{index['name']} 名称重复，已跳过")
                 continue
             used.add(index_name)
             index_lines.append(
