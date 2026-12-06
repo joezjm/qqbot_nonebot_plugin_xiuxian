@@ -1,8 +1,25 @@
 # MySQL 建表语句生成方案
 
 > 目标：生成经过结构核验和隔离实例导入验证的 MySQL 8.0.36+ 建表脚本，库、表、字段三级注释齐备。
-> **当前状态：现有 SQL 是兼容结构草稿，不是已验证的正式导入包。包含 DROP TABLE、类型推断、默认值和复合索引等待修问题，不要直接导入已有数据的库。下文旧生成统计/完成标记不代表真实 MySQL 验证通过。**
+> **当前状态（2026-12-06）：建表脚本已在隔离的 MySQL 8.0.46 实例上整库导入验证通过**（`import-record.md`：首次导入、重复导入、逐库表数比对均通过）。这只证明结构能被目标版本接受，**不代表可以迁移数据**：列长度未经线上数据核对，`back` 仍无主键，请求路径建表与 SQL 方言改写尚未进行。
+> 本目录下方的第 1–11 节是 12 月 4 日的早期方案记录，其中的表数、库名（`activity_data`、`guishi_trade_data` 已确认为误设）和“完成”标记已过时，以本节和 `review.md` 为准。
 > 产物目录：`docs-bk/database-info/mysql-db/`
+
+### 当前产物与验证入口
+
+| 文件 | 说明 |
+|---|---|
+| `00-create-schemas.sql` | 建 5 个库（`utf8mb4_bin`），不建账号 |
+| `10`~`50-*.sql` | 556 张表：主库 445、玩家库 89、交易库 11、传承库 7、消息库 4 |
+| `90-indexes.sql` | 普通索引（目标库内唯一命名） |
+| `60-legacy-activity.sql` | 旧活动库，**默认不导入**，仅作迁移来源说明 |
+| `95-triggers.sql` | 触发器原文与改写提示，未启用 |
+| `99-verify.sql` | 导入后的自检查询 |
+| `import-record.md` / `step0-record*.md` | 8.0.46 上的导入验证与技术假设复验记录 |
+| `review.md` | 自动生成的复核清单（含未生成的 CHECK、被跳过的项） |
+
+重新生成并校验：`python tools/run.py`（提取 → 文档注释 → 配置列 → 转换 → 语法校验）。
+整库导入验证：`python scripts/sqlite_to_mysql/import_verify.py --socket <隔离实例> --client <mysql> --i-am-a-throwaway-instance --out import-record.md`。该脚本会先删除 5 个业务库，只能对临时实例使用。
 > 最新设计评估：[MySQL 数据库设计重新评估与优化方案](../07-schema-consolidation.md)。
 > 关联方案：`../06-mysql-migration-plan.md`（迁移路线）、`../01-core.md` ~ `../05-legacy-compat.md`（表/字段人工说明）
 

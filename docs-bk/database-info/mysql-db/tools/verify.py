@@ -23,8 +23,7 @@ SQL_FILES = [
     "30-trade_data.sql",
     "40-impart_data.sql",
     "50-message_data.sql",
-    "60-optional-activity_data.sql",
-    "65-optional-guishi_trade_data.sql",
+    "60-legacy-activity.sql",
     "90-indexes.sql",
     "99-verify.sql",
 ]

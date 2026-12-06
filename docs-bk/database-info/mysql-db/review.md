@@ -6,17 +6,16 @@
 
 | schema | 表数 |
 | --- | ---: |
-| game_data | 486 |
-| player_data | 51 |
-| trade_data | 7 |
-| impart_data | 6 |
+| game_data | 445 |
+| player_data | 89 |
+| trade_data | 11 |
+| impart_data | 7 |
 | message_data | 4 |
-| activity_data | 4 |
-| guishi_trade_data | 2 |
+| legacy_activity | 4 |
 
 - 表总数：**560**
-- 字段总数：**3282**
-- 注释来自人工文档：**2030**
+- 字段总数：**3287**
+- 注释来自人工文档：**2035**
 - 注释由规则生成 `[auto]`：**1252**
 - 注释缺失 `[TODO]`：**0**
 - 索引：**97**
@@ -27,6 +26,10 @@
 MySQL InnoDB 无主键会生成隐藏聚簇索引，且原 `rowid` 语义丢失。建议补 `id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY`：
 
 - `game_data.back`
+
+### 表归属冲突
+
+无。
 
 ### 主键修正
 
@@ -40,13 +43,13 @@ MySQL InnoDB 无主键会生成隐藏聚簇索引，且原 `rowid` 语义丢失�
 同表多处以「后定义优先 + 字段并集」合并。定义次数 ≥2 的清单：
 
 - `player_data.statistics` — 100 处
-- `game_data.world_event_state` — 32 处
+- `player_data.world_event_state` — 32 处
 - `game_data.economy_log` — 25 处
 - `player_data.tianti_info` — 25 处
 - `impart_data.xiuxian_impart` — 22 处
 - `player_data.player_accessory` — 21 处
-- `game_data.training` — 18 处
-- `game_data.arena` — 16 处
+- `player_data.training` — 18 处
+- `player_data.arena` — 16 处
 - `player_data.xiuxian_tasks` — 15 处
 - `player_data.map_cooldown` — 13 处
 - `player_data.world_boss_state` — 12 处
@@ -55,25 +58,24 @@ MySQL InnoDB 无主键会生成隐藏聚簇索引，且原 `rowid` 语义丢失�
 - `player_data.past_life` — 9 处
 - `game_data.training_purchase_operations` — 8 处
 - `game_data.rift_speedup_operations` — 7 处
-- `game_data.tower` — 7 处
 - `player_data.boss` — 7 处
+- `player_data.tower` — 7 处
 - `game_data.demon_claim_operations` — 6 处
 - `game_data.impart_draw_operations` — 6 处
 - `game_data.pet_hatch_operations` — 6 处
-- `game_data.title` — 6 处
 - `game_data.trade_feature_migrations` — 6 处
 - `player_data.bankinfo` — 6 处
 - `player_data.boss_limit` — 6 处
+- `player_data.title` — 6 处
 - `game_data.admin_training_reset_targets` — 5 处
-- `game_data.dao_record` — 5 处
 - `player_data.accessory_package_operations` — 5 处
 - `player_data.avatar` — 5 处
+- `player_data.dao_record` — 5 处
 - `game_data.arena_purchase_operations` — 4 处
 - `game_data.auction_feature_migrations` — 4 处
 - `game_data.closing_settlement_operations` — 4 处
 - `game_data.dungeon_explore_operations` — 4 处
 - `game_data.equipment_operations` — 4 处
-- `game_data.impart_pk_feature_migrations` — 4 处
 - `game_data.mentor` — 4 处
 - `game_data.rift_settlement_operations` — 4 处
 - `game_data.sect_task_settlement_operations` — 4 处
@@ -84,6 +86,7 @@ MySQL InnoDB 无主键会生成隐藏聚簇索引，且原 `rowid` 语义丢失�
 - `game_data.xianshi_listing_operations` — 4 处
 - `game_data.xianshi_operations` — 4 处
 - `game_data.xianshi_plan_listing_operations` — 4 处
+- `player_data.impart_pk_feature_migrations` — 4 处
 - `player_data.impart_pk_state` — 4 处
 - `player_data.map_explore_status` — 4 处
 - `player_data.partner_two_exp_usage` — 4 处
@@ -92,7 +95,6 @@ MySQL InnoDB 无主键会生成隐藏聚簇索引，且原 `rowid` 语义丢失�
 - `game_data.auction_current` — 3 处
 - `game_data.auction_history` — 3 处
 - `game_data.auction_sessions` — 3 处
-- `game_data.demon_attack_settlement_operations` — 3 处
 - `game_data.direct_breakthrough_operations` — 3 处
 - `game_data.dongfu_accelerate_operations` — 3 处
 - `game_data.dongfu_fertilize_operations` — 3 处
@@ -103,8 +105,6 @@ MySQL InnoDB 无主键会生成隐藏聚簇索引，且原 `rowid` 语义丢失�
 - `game_data.dufang_bet_operations` — 3 处
 - `game_data.dufang_payout_operations` — 3 处
 - `game_data.dungeon_purchase_operations` — 3 处
-- `game_data.dungeon_team_invites` — 3 处
-- `game_data.dungeon_team_operations` — 3 处
 - `game_data.impart_battle_batch_operations` — 3 处
 - `game_data.impart_card_compose_operations` — 3 处
 - `game_data.impart_card_disassemble_operations` — 3 处
@@ -119,6 +119,9 @@ MySQL InnoDB 无主键会生成隐藏聚簇索引，且原 `rowid` 语义丢失�
 - `game_data.mixelixir_refine_cost_operations` — 3 处
 - `game_data.mixelixir_refine_reward_operations` — 3 处
 - `game_data.mixelixir_refine_tasks` — 3 处
+- `game_data.mixelixir_settlement_operations` — 3 处
+- `game_data.natal_awaken_operations` — 3 处
+- `game_data.natal_effect_upgrade_operations` — 3 处
 - …… 其余 232 项见 `_build/ddl.json`
 
 ## 4. 表注释缺失 `[TODO]`
@@ -649,23 +652,15 @@ MySQL InnoDB 无主键会生成隐藏聚簇索引，且原 `rowid` 语义丢失�
 - game_data.dufang_bets.dufang_bets_user_idx ← features/dufang/migrations.py:161
 - game_data.dufang_player_outbox.dufang_player_outbox_pending_idx ← features/dufang/migrations.py:157
 - game_data.dufang_share_progress.dufang_share_progress_pending_idx ← features/dufang/migrations.py:30
-- game_data.dungeon_reset_operations.dungeon_reset_business_date_idx ← compatibility/legacy_dungeon_reset.py:188
-- game_data.dungeon_reset_operations.dungeon_reset_business_date_idx ← features/dungeon/migrations.py:261
-- game_data.dungeon_reset_operations.dungeon_reset_operation_id_uq ← compatibility/legacy_dungeon_reset.py:184
-- game_data.dungeon_reset_operations.dungeon_reset_operation_id_uq ← features/dungeon/migrations.py:257
-- game_data.dungeon_team_invites.dungeon_team_invites_expiry_idx ← features/dungeon/migrations.py:189
-- game_data.dungeon_team_invites.idx_dungeon_team_invites_pending ← compatibility/legacy_dungeon_team_transactions.py:138
-- game_data.dungeon_team_invites.idx_dungeon_team_invites_pending ← features/dungeon/migrations.py:52
-- game_data.dungeon_team_invites.idx_dungeon_team_invites_pending ← features/dungeon/migrations.py:117
 - game_data.economy_log.idx_economy_log_created_at ← features/economy_ledger/migrations.py:27
 - game_data.economy_log.idx_economy_log_event_id ← features/auction/migrations.py:113
-- game_data.economy_log.idx_economy_log_event_id ← infrastructure/database/economy.py:54
+- game_data.economy_log.idx_economy_log_event_id 重复，已跳过
 - game_data.economy_log.idx_economy_log_sect_time ← infrastructure/database/economy.py:51
 - game_data.economy_log.idx_economy_log_source_action ← infrastructure/database/economy.py:52
 - game_data.economy_log.idx_economy_log_source_action_time ← features/economy_ledger/migrations.py:32
 - game_data.economy_log.idx_economy_log_stone_delta ← features/economy_ledger/migrations.py:47
 - game_data.economy_log.idx_economy_log_trace_id ← features/economy_ledger/migrations.py:42
-- game_data.economy_log.idx_economy_log_trace_id ← infrastructure/database/economy.py:53
+- game_data.economy_log.idx_economy_log_trace_id 重复，已跳过
 - game_data.economy_log.idx_economy_log_user_source_time ← features/economy_ledger/migrations.py:37
 - game_data.economy_log.idx_economy_log_user_time ← infrastructure/database/economy.py:50
 - game_data.entertainment_game_rooms.entertainment_game_rooms_status_idx ← features/entertainment/migrations.py:188
@@ -689,10 +684,6 @@ MySQL InnoDB 无主键会生成隐藏聚簇索引，且原 `rowid` 语义丢失�
 - game_data.sect_task_state.idx_sect_task_state_sect_period ← features/sect/migrations.py:118
 - game_data.sect_weekly_goal.idx_sect_weekly_goal_week ← features/sect/migrations.py:64
 - game_data.sign_in_daily.sign_in_daily_date ← features/sign_in/migrations.py:35
-- game_data.teams.dungeon_teams_leader_idx — 跳过表达式列 ['leader']（MySQL 函数索引需改写为 ((expr)) 语法）
-- game_data.teams.dungeon_teams_leader_idx ← features/dungeon/migrations.py:160
-- game_data.training.training_completed_rank_idx — 跳过表达式列 ['CAST(COALESCE(completed,0']（MySQL 函数索引需改写为 ((expr)) 语法）
-- game_data.training.training_points_rank_idx — 跳过表达式列 ['CAST(COALESCE(points,0']（MySQL 函数索引需改写为 ((expr)) 语法）
 - game_data.user_nicknames.idx_user_nicknames_source_group_id ← infrastructure/database/message_store.py:121
 - game_data.user_nicknames.idx_user_nicknames_username ← infrastructure/database/message_store.py:120
 - game_data.user_xiuxian.idx_user_xiuxian_realm_rank_v1 — 跳过表达式列 ['xiuxian_int_sort_key_compact("exp"']（MySQL 函数索引需改写为 ((expr)) 语法）
@@ -707,6 +698,14 @@ MySQL InnoDB 无主键会生成隐藏聚簇索引，且原 `rowid` 语义丢失�
 - game_data.void_realm_previews.void_realm_preview_expiry ← features/void_realm/interaction_migration.py:8
 - game_data.void_realm_runs.void_realm_one_active_run ← features/void_realm/migrations.py:9
 - game_data.void_realm_runs.void_realm_owner_records ← features/void_realm/migrations.py:10
+- player_data.dungeon_reset_operations.dungeon_reset_business_date_idx ← compatibility/legacy_dungeon_reset.py:188
+- player_data.dungeon_reset_operations.dungeon_reset_business_date_idx 重复，已跳过
+- player_data.dungeon_reset_operations.dungeon_reset_operation_id_uq ← compatibility/legacy_dungeon_reset.py:184
+- player_data.dungeon_reset_operations.dungeon_reset_operation_id_uq 重复，已跳过
+- player_data.dungeon_team_invites.dungeon_team_invites_expiry_idx ← features/dungeon/migrations.py:189
+- player_data.dungeon_team_invites.idx_dungeon_team_invites_pending ← compatibility/legacy_dungeon_team_transactions.py:138
+- player_data.dungeon_team_invites.idx_dungeon_team_invites_pending 重复，已跳过
+- player_data.dungeon_team_invites.idx_dungeon_team_invites_pending 重复，已跳过
 - player_data.dungeon_team_members.dungeon_team_members_member_idx ← features/dungeon/migrations.py:155
 - player_data.map_status.map_nearby_position_text_uid — 跳过表达式列 ['CAST(user_id AS TEXT']（MySQL 函数索引需改写为 ((expr)) 语法）
 - player_data.map_status.map_nearby_position_text_uid ← features/map/migrations.py:202
@@ -716,6 +715,8 @@ MySQL InnoDB 无主键会生成隐藏聚簇索引，且原 `rowid` 语义丢失�
 - player_data.partner_cultivation_invites.partner_invite_pending_inviter ← features/buff/migrations.py:73
 - player_data.partner_cultivation_invites.partner_invite_pending_target ← features/buff/migrations.py:77
 - player_data.task_reward_claim_reservations.idx_task_reward_claim_reservations_operation ← features/tasks/migrations.py:102
+- player_data.teams.dungeon_teams_leader_idx — 跳过表达式列 ['leader']（MySQL 函数索引需改写为 ((expr)) 语法）
+- player_data.teams.dungeon_teams_leader_idx ← features/dungeon/migrations.py:160
+- player_data.training.training_completed_rank_idx — 跳过表达式列 ['CAST(COALESCE(completed,0']（MySQL 函数索引需改写为 ((expr)) 语法）
+- player_data.training.training_points_rank_idx — 跳过表达式列 ['CAST(COALESCE(points,0']（MySQL 函数索引需改写为 ((expr)) 语法）
 - impart_data.xiuxian_impart.xiuxian_impart_user_id_unique ← features/impart/migrations.py:339
-- activity_data.activity_boss_damage.idx_activity_boss_damage_rank ← features/activity/migrations.py:188
-- activity_data.activity_boss_fight_log.idx_activity_boss_fight_daily ← features/activity/migrations.py:43

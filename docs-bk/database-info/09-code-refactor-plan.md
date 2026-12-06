@@ -1,6 +1,6 @@
 # 09 SQLite → MySQL 项目代码整改技术方案
 
-> 状态：**待确认，未开始写代码**。本方案确认后才进入实施。
+> 状态：已确认，实施中。第 0 步技术验证已完成，进入第 1 步。
 > 日期：2026-12-06。
 > 依据：对源码的只读统计（数字为本机快照）、`06-mysql-migration-plan.md`、`07-schema-consolidation.md`、`mysql-db/` 现有产物。
 > 约束：不合并表、不改业务规则；先把数据库换掉，结构精简单独立项。
@@ -50,16 +50,16 @@
 | D3 | 库划分 | 5 个 schema，沿用 ATTACH 别名 | 119 处 `player_data.xxx` 写法直接可用；确有同名不同表 | 合并：需改名约 12 组表并重写迁移路由 |
 | D4 | `guishi_trade`、`activity` | 不建库：前者是交易库别名，旧活动文件只作导入源 | 源码中它们是 ATTACH 别名和外部文件 | — |
 | D5 | 事务与回滚 | `DatabaseUnitOfWork` 接口和语义不变（进入即开事务、异常回滚、`savepoint`） | 991 处调用点不动 | — |
-| D6 | `immediate=True` 的并发语义 | 迁移期用 MySQL 命名锁（`GET_LOCK`，按库一把）保持“全局串行写”，与 SQLite 行为一致 | 367 处代码假设单写者，直接放开会暴露死锁和竞态 | 直接行锁：风险高，放到切换稳定后单独评估 |
+| D6 | `immediate=True` 的并发语义 | 迁移期用 MySQL 命名锁（`GET_LOCK`，按库一把）保持“全局串行写”；锁由事务层随连接获取和释放，提交时显式释放 | 367 处代码假设单写者；实测命名锁在事务提交后不释放，同会话可重入 | 直接行锁：风险高，放到切换稳定后单独评估 |
 | D7 | 跨库 | 同实例跨 schema 写入放进一个事务；`CrossDatabaseCoordinator` 保留接口，内部改为单事务 | 消除“部分提交后对账”的主要来源 | 保持逐步提交：稳妥但遗留复杂度 |
 | D8 | 元数据查询 | 封装 `table_exists / columns / indexes`，内部查 `information_schema` | 替代 822 处 `PRAGMA`/`sqlite_master` | — |
-| D9 | `INSERT OR IGNORE` | `INSERT IGNORE` + **受影响行数校验** | 两边对“是否插入”的判定方式不同；现有代码普遍用 `rowcount==1` 判定成功 | — |
+| D9 | `INSERT OR IGNORE` | `INSERT IGNORE` + **受影响行数判定**（1 插入、0 已存在），不依赖异常 | 实测重复键不抛异常，只在紧随的 `SHOW WARNINGS` 里有警告 | — |
 | D10 | `ON CONFLICT ... DO UPDATE` | 逐条改 `ON DUPLICATE KEY UPDATE` | 前者可指定冲突列，后者只认唯一索引；更新时受影响行数是 2 而不是 1 | 加 `ROWS()` 等驱动特性，仍需逐条核对 |
 | D11 | `rowid` | 改为显式主键列；无主键表先补行身份 | MySQL 无 `rowid` | — |
-| D12 | 自定义数值函数 | 列类型按 `OVERFLOW_NUM_FIELDS` 改 `DECIMAL(65,0)` 后改普通算术 | 483 处调用集中在资产增减 SQL | 自定义 UDF 插件：需 C 扩展，不可取 |
+| D12 | 自定义数值函数 | 列类型按 `OVERFLOW_NUM_FIELDS` 改 `DECIMAL(65,0)` 后改普通算术；**绑定参数前在客户端校验范围**，超出按业务拒绝并保留原因 | 483 处调用集中在资产增减 SQL；实测超范围值会让驱动抛 `SystemError` | 自定义 UDF 插件：需 C 扩展，不可取 |
 | D13 | 排序规则 `COLLATE xiuxian_integer` | 列改数值类型后删除该子句 | 32 处，全是按数值排文本列 | 函数索引 `CAST(...)`：不能走索引 |
 | D14 | 建表位置 | 所有 DDL 只在启动的迁移阶段执行，请求路径不再建表 | MySQL 的 `CREATE/ALTER` 会隐式提交，无法随事务回滚，违反“多步写入整事务回滚”约定 | — |
-| D15 | 表名大小写 | 统一小写命名并在建库时固定 `lower_case_table_names` | SQLite 不区分大小写；Linux 上 MySQL 区分。已发现 `BuffInfo`/`buffinfo` 两种写法 | — |
+| D15 | 表名大小写 | 建表脚本里**表名统一小写**，Linux 部署时初始化参数固定 `lower_case_table_names=1` | SQLite 不区分大小写；macOS 上 MySQL 固定为 2，Linux 默认 0（区分）。已发现 `BuffInfo`/`buffinfo` 两种写法 | — |
 | D16 | 幂等键比较 | 操作 ID 用 `utf8mb4_bin` 或验证后的精确比较 | 默认排序规则不区分大小写，两个仅大小写不同的 ID 会被视为同一操作 | — |
 | D17 | 入口身份 | 已实施的入口修正保留（操作者取自会话、幂等键格式校验、无消息 ID 时生成新键） | 已有 31 项测试通过 | — |
 | D18 | 时间 | 统一 `DATETIME(6)` 存 UTC，业务日期按原有时区计算 | 迁移时显式转换历史字符串时间 | — |
@@ -105,13 +105,31 @@ MySQL：game_data | player_data | trade_data | impart_data | message_data
 
 ## 6. 实施步骤（每步有独立验收，前一步通过才做下一步）
 
-### 第 0 步：技术验证（约 2–3 天）
+### 第 0 步：技术验证（已完成）
 
 目的：用最小代码证明 D1、D6、D7 在真实 MySQL 上成立，避免后期返工。
 
-- 在隔离实例上验证：prepared cursor 的 `?` 与字面 `%`、`INSERT IGNORE` 的受影响行数、`ON DUPLICATE KEY UPDATE` 的行数、`GET_LOCK` 的阻塞行为、跨 schema 单事务回滚、`DECIMAL(65,0)` 超范围报错。
-- 产出：一份验证记录，附在 `mysql-db/README.md`。
-- **验收**：以上行为均有实测结果；与假设不符的回到第 3 节改决策。
+- 脚本：`scripts/sqlite_to_mysql/step0_verify.py`；记录：`mysql-db/step0-record.md`。
+- 实例：本机隔离实例 MySQL 9.2.0（临时数据目录，已停止）。
+- 结果：29 项验证全部符合实测预期。**与原假设不同的结论如下，已更新第 3 节决策。**
+
+| 实测结论 | 对方案的影响 |
+|---|---|
+| 超出 `DECIMAL(65,0)` 的数值经 prepared cursor 发出时，驱动抛 `SystemError`，行未写入，连接状态不可信 | 数值范围必须在客户端绑定前校验并给出业务拒绝原因（D12） |
+| `INSERT IGNORE` 重复键：0 行、不抛异常；警告要在紧跟着的 `SHOW WARNINGS` 里读，提交后清除 | 判定“是否插入”只能用受影响行数，不能靠异常（D9） |
+| `ON DUPLICATE KEY UPDATE` 受影响行数：插入 1、更新 2、值未变 0 | 沿用 `rowcount==1` 判定成功的代码会误判，逐条核对（D10） |
+| 命名锁：同会话可重入；事务提交**不**释放；释放次数需与获取次数一致；连接断开自动释放 | 命名锁必须绑定到连接生命周期，由事务层统一获取和释放（D6） |
+| 同一实例跨 schema 写入在一个事务内，可一起回滚 | D7 成立 |
+| 事务内 `CREATE TABLE` 会隐式提交之前的写入；建表还会使已有保存点失效，之后回滚无效 | 请求路径内的任何建表都会破坏“多步写入整事务回滚”，第 2 步必须彻底移除（D14） |
+| `lower_case_table_names` 在 macOS 固定为 2（不区分大小写），但 Linux 默认为 0（区分大小写） | 仅靠服务器参数不够，表名必须在建表脚本里统一小写（D15） |
+| 5 列 `VARCHAR(191)` 复合主键建不起来（上限 3072 字节），3 列可以 | 复合键必须缩短（第 5 节） |
+| `TEXT` 不能带字面量默认值、`DEFAULT ('...')` 可以 | 现有 SQL 的 137 处必须改（第 5 节） |
+| 空字符串写入 `DATETIME` 在严格模式下被拒绝 | 时间列迁移需显式转换空值（D18） |
+| `CREATE INDEX IF NOT EXISTS`、带 `WHERE` 的部分索引都不支持 | 索引改为迁移里先查后建（第 5 节） |
+
+**目标版本复验**：同样 29 项已在 **MySQL 8.0.46**（官方 macOS ARM 预编译包，独立数据目录）上重跑，全部符合，记录见 `mysql-db/step0-record-mysql80.md`。9.2.0 上的原始记录保留在 `mysql-db/step0-record.md`。
+
+安装方式说明：本机用包管理器装不到 8.0/8.4 的预编译包（只有源码编译），所以改用官方通用二进制包，解压到临时目录运行，不写系统目录、不注册服务。
 
 ### 第 1 步：方言层与事务层（不切库，SQLite 行为不变）
 
@@ -125,6 +143,27 @@ MySQL：game_data | player_data | trade_data | impart_data | message_data
 - 822 处 `PRAGMA` / `sqlite_master` 改为调用封装函数；保留各处“形状不符合预期则拒绝”的判定逻辑。
 - 986 处请求路径建表：删除，统一由迁移建表；迁移按库执行。
 - **验收**：无请求路径 DDL（用静态检查规则守住）；隔离库上从零启动，所有表、索引、主键、注释与基线一致。
+
+**进度（2026-12-06）**
+
+已完成——建表基线修复并在 MySQL 8.0.46 上整库导入验证通过（`scripts/sqlite_to_mysql/import_verify.py`，记录 `mysql-db/import-record.md`）：
+
+| 修复 | 说明 |
+|---|---|
+| 去掉清表语句 | 正式脚本不再含 `DROP TABLE`，全部 `CREATE TABLE IF NOT EXISTS`，重复导入通过 |
+| 去掉内置账号 | `00-create-schemas.sql` 只建 5 个库，不再生成带弱口令的账号和授权 |
+| 表归属 | 改为“任一定义命中库白名单即归该库”；`guishi_trade` 归交易库，旧活动库不再创建 |
+| 表名统一小写 | `BuffInfo` → `buffinfo`，实例参数按 Linux 目标值 `lower_case_table_names=1` 验证无重复 |
+| 默认值 | TEXT 列的 137 个字面量默认值：文本类收窄为 `VARCHAR`，JSON 类改表达式默认值，数值类改 `DECIMAL(65,0)` |
+| 不再按名字猜 JSON | `result_status` 等状态列恢复为普通字符串列 |
+| 索引列长度 | 主键、唯一键、列级 UNIQUE、普通索引涉及的文本列都按复合键字节预算收窄 |
+| CHECK | 表达式内列名加引号（`rank` 等保留字）；含 `||` 的约束不生成，列入复核 |
+| 自增主键 | `user_xiuxian`、`buffinfo`、`sects` 补自增；`xiuxian_impart` 主键改为 `user_id` |
+| `schema_migrations` | 补 `checksum` 列 |
+
+导入结果：`game_data` 445、`player_data` 89、`trade_data` 11、`impart_data` 7、`message_data` 4，共 556 张表；与脚本中的表数逐库一致，表注释无缺失，无大小写重复表名；`back` 是唯一无主键的表（待确认物品唯一规则）。
+
+未做——请求路径的 986 处建表、822 处 `PRAGMA`/`sqlite_master` 尚未改写；列长度是按规则推导的，未经线上数据核对；未迁移任何数据。
 
 ### 第 3 步：SQL 改写（工作量最大，按功能模块分批）
 

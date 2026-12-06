@@ -32,28 +32,33 @@ SCHEMA_ORDER = [
     "trade_data",
     "impart_data",
     "message_data",
-    "activity_data",
-    "guishi_trade_data",
+    "legacy_activity",
 ]
+
+# Schemas that belong to the normal import flow.
+IMPORT_SCHEMAS = ("game_data", "player_data", "trade_data", "impart_data", "message_data")
 
 SCHEMA_TITLE = {
     "game_data": ("game_data", "xiuxian.db", "主游戏库：玩家主表、宗门、背包、副本、战斗、经济、活动回执"),
-    "player_data": ("player_data", "player.db", "玩家个人数据：伙伴、命途、统计宽表、天赋、附灵"),
-    "trade_data": ("trade_data", "trade.db", "交易：挂单、成交、拍卖、平台回执"),
-    "impart_data": ("impart_data", "xiuxian_impart.db", "传承/虚神界：传承任务、属性继承"),
-    "message_data": ("message_data", "message.db", "消息归档：群消息落库与检索"),
-    "activity_data": ("activity_data", "activity.db（运行时 ATTACH）", "可选库：活动 BOSS 伤害/里程碑/状态"),
-    "guishi_trade_data": ("guishi_trade_data", "guishi_trade.db（运行时 ATTACH）", "可选库：鬼市交易"),
+    "player_data": ("player_data", "player.db", "玩家个人数据：竞技场、塔、统计宽表、传承、命途"),
+    "trade_data": ("trade_data", "trade.db", "交易：鬼市账户、挂单、成交、拍卖"),
+    "impart_data": ("impart_data", "xiuxian_impart.db", "传承/虚神界：传承主表与传承卡"),
+    "message_data": ("message_data", "message.db", "消息归档与昵称"),
+    "legacy_activity": ("legacy_activity", "activity/activity.db（旧活动库，运行时迁移来源）",
+                         "旧活动库：仅存在于历史目录，已被迁移流程读取并导入主库，默认不创建"),
 }
 
+# ATTACH aliases are *not* extra databases:
+#   guishi_trade / legacy_trade -> attached trade.db under another name
+#   activity                   -> the legacy activity/activity.db file
 PREFIX_TO_SCHEMA = {
     "player_data": "player_data",
     "game_data": "game_data",
     "trade_data": "trade_data",
     "impart_data": "impart_data",
     "message_data": "message_data",
-    "activity": "activity_data",
-    "guishi_trade": "guishi_trade_data",
+    "activity": "legacy_activity",
+    "guishi_trade": "trade_data",
     "legacy_trade": "trade_data",
 }
 
@@ -111,7 +116,7 @@ OVERFLOW_HINTS = (
     "value",
 )
 
-JSON_HINTS = ("payload", "result", "json", "items", "snapshot", "state", "metadata", "config")
+JSON_HINTS = ("payload", "request_json", "result_json")
 
 # Documentation cells sometimes carry the migration id (``base.005``) instead
 # of a description; those must not become field comments.
@@ -486,10 +491,58 @@ def resolve_schema(
 
 
 def is_json_column(name: str, type_sql: str) -> bool:
+    """Only columns whose *name* states JSON are typed JSON.
+
+    Guessing from loose words (``result``, ``state``) turned status strings
+    such as ``result_status='granted'`` into JSON columns.
+    """
     if not any(type_sql.upper().startswith(t) for t in TEXT_TYPES):
         return False
     lowered = name.lower()
-    return any(hint in lowered for hint in JSON_HINTS)
+    return lowered in JSON_HINTS or lowered.endswith(("_payload", "_request_json", "_result_json"))
+
+
+def literal_default(column: "Column") -> str | None:
+    """The quoted string of a literal string default, if the column has one."""
+    value = column.default
+    if value is None or value.upper() == "NULL" or value.startswith("("):
+        return None
+    if "CURRENT_TIMESTAMP" in value.upper():
+        return None
+    if len(value) >= 2 and value[0] == value[-1] and value[0] in {"'", '"'}:
+        return value[1:-1].replace(value[0] * 2, value[0])
+    # Unquoted literal such as ``DEFAULT 0``: SQLite accepted it on a TEXT
+    # column; MySQL does not, so it goes through the same narrowing rule.
+    if re.fullmatch(r"-?\d+(\.\d+)?", value):
+        return value
+    return None
+
+
+def looks_like_json(text: str) -> bool:
+    stripped = text.strip()
+    return stripped in {"{}", "[]"} or (
+        bool(stripped) and stripped[0] in "{[" and stripped[-1] in "}]"
+    )
+
+
+def default_target_type(column: Column) -> str | None:
+    """MySQL type for a TEXT column that carries a literal default.
+
+    TEXT/JSON columns accept only expression defaults; a status column with
+    ``DEFAULT 'pending'`` really wants to be a bounded VARCHAR.
+    """
+    text = literal_default(column)
+    if text is None:
+        return None
+    # A column whose default is text is a text column, whatever its name says
+    # (``previous_stone_precision_state DEFAULT 'exact'`` is a status).
+    # A numeric default leaves the decision to the magnitude rule.
+    if is_overflow_column(column.name) and re.fullmatch(r"-?\d+(\.\d+)?", text):
+        return None
+    if looks_like_json(text):
+        return "JSON"
+    length = max(32, min(255, len(text) * 2))
+    return f"VARCHAR({length})" if len(text) <= length else None
 
 
 def is_overflow_column(name: str) -> bool:
@@ -516,12 +569,20 @@ def mysql_type(column: Column, indexed: bool) -> str:
     if base in {"BOOLEAN", "BOOL"}:
         return "TINYINT(1)"
     if base in TEXT_TYPES or not base:
+        if not column.primary_key and not indexed and default_target_type(column):
+            return default_target_type(column)
+        if not column.primary_key and not indexed and is_overflow_column(column.name):
+            literal = literal_default(column)
+            if literal is not None and re.fullmatch(r"-?\d+", literal or ""):
+                # Numeric state column kept out of VARCHAR because of its
+                # magnitude semantics; a DECIMAL column takes the default as is.
+                return "DECIMAL(65,0)"
         if column.default and "CURRENT_TIMESTAMP" in column.default.upper():
             # TEXT cannot carry CURRENT_TIMESTAMP in MySQL; the source intent
             # is clearly a timestamp column.
             return "DATETIME(6)"
         if column.primary_key or indexed:
-            return f"VARCHAR({INDEX_COLUMN_LIMIT})"
+            return f"VARCHAR({getattr(column, 'key_len', INDEX_COLUMN_LIMIT)})"
         if is_json_column(column.name, declared):
             return "JSON"
         if is_overflow_column(column.name) and not declared.upper().startswith("VARCHAR"):
@@ -538,9 +599,15 @@ def mysql_default(column: Column, mysql_type_sql: str) -> str | None:
         return None if column.not_null else "NULL"
     if "CURRENT_TIMESTAMP" in value.upper():
         return "CURRENT_TIMESTAMP(6)"
-    if mysql_type_sql == "JSON":
-        # MySQL forbids defaults on JSON before 8.0.13; keep the expression form.
-        return value
+    text = literal_default(column)
+    if text is not None:
+        # Expression form, as required for TEXT/JSON/BLOB defaults.
+        if mysql_type_sql == "JSON":
+            return "(JSON_OBJECT())" if text.strip() == "{}" else f"({value})"
+        if text == "":
+            return "('')"
+        if "TEXT" in mysql_type_sql:
+            return f"('{sql_comment(text)}')"
     return value
 
 
@@ -567,13 +634,53 @@ def column_comment(column: Column) -> str:
     return text
 
 
+check_notes: list[str] = []
+
+
+def quote_check_expression(expression: str, column_names: set[str]) -> str:
+    """Backtick column references inside CHECK expressions.
+
+    ``rank`` is a reserved word since MySQL 8.0.2: ``CHECK (rank BETWEEN 1
+    AND 5)`` fails to parse while ``CHECK (`rank` BETWEEN 1 AND 5)`` works.
+    Identifiers already quoted, function calls and string literals are untouched.
+    """
+    names = sorted((n for n in column_names if n), key=len, reverse=True)
+    if not names:
+        return expression
+    pattern = re.compile(
+        r"(?<![`\w.])(?P<name>" + "|".join(re.escape(n) for n in names) + r")\b(?!\s*\()"
+    )
+
+    def replace(match: re.Match) -> str:
+        return qi(match.group("name"))
+
+    return "".join(
+        match[0] if match[0][0] in "'\"`" else pattern.sub(replace, match[0])
+        for match in re.finditer(r"'(?:[^']|'')*'|\"(?:[^\"]|\"\")*\"|`[^`]*`|[^'\"`]+", expression)
+    )
+
+
 def render_table(table: Table, indexed_columns: set[str], doc_columns: dict[str, str]) -> str:
     lines: list[str] = []
     comment_notes: list[str] = []
 
+    # Every column the server has to index must be sized: primary key,
+    # UNIQUE constraints and CREATE INDEX targets alike.
+    key_columns = (
+        set(indexed_columns)
+        | set(table.primary_key)
+        | {column for unique in table.uniques for column in unique}
+        | {c.name for c in table.columns.values() if c.unique or c.primary_key}
+    )
+    for name in key_columns:
+        if name in table.columns and not hasattr(table.columns[name], "key_len"):
+            table.columns[name].key_len = min(
+                INDEX_COLUMN_LIMIT, max(8, 768 // max(1, len(key_columns)))
+            )
+
     for column in table.columns.values():
         declared = column.type_sql.upper()
-        type_sql = mysql_type(column, column.name in indexed_columns)
+        type_sql = mysql_type(column, column.name in key_columns)
         if column.primary_key:
             column.not_null = True
         if column.name in table.primary_key:
@@ -596,13 +703,9 @@ def render_table(table: Table, indexed_columns: set[str], doc_columns: dict[str,
 
         if column.unique and not column.primary_key and column.name not in table.primary_key:
             pieces.append("UNIQUE")
-        if column.check and not column.primary_key:
-            check_sql = column.check.replace("||", "CONCAT")
-            if "||" in column.check:
-                comment_notes.append(
-                    f"列 `{column.name}` 的 CHECK 含 `||`，已改为 CONCAT，需复核：{column.check}"
-                )
-            pieces.append("CHECK " + check_sql)
+        if column.check and not column.primary_key and "||" not in column.check:
+            expression = column.check if column.check.startswith("(") else f"({column.check})"
+            pieces.append("CHECK " + quote_check_expression(expression, set(table.columns)))
 
         pieces.append("COMMENT '" + sql_comment(column_comment(column)) + "'")
         lines.append("  " + " ".join(pieces))
@@ -622,12 +725,18 @@ def render_table(table: Table, indexed_columns: set[str], doc_columns: dict[str,
             "  UNIQUE KEY " + qi("uk_" + "_".join(unique)[:60]) + " ("
             + ", ".join(qi(c) for c in unique) + ")"
         )
+    # A CHECK that uses SQLite string concatenation (``||``) has no automatic
+    # MySQL equivalent; it is left out and listed for review instead of being
+    # emitted in a form that changes its meaning.
     for check in table.checks:
-        rendered = check
-        if "||" in rendered:
-            rendered = rendered.replace("||", "CONCAT")
-            comment_notes.append(f"表级 CHECK 含 `||`，已改为 CONCAT，需复核：{check}")
-        lines.append("  CHECK " + rendered)
+        if "||" in check:
+            comment_notes.append(f"表级 CHECK 含 `||`，未生成，需人工改写：{check}")
+            continue
+        lines.append("  CHECK " + quote_check_expression(check, set(table.columns)))
+    for column in table.columns.values():
+        if column.check and "||" in column.check:
+            comment_notes.append(f"列 `{column.name}` 的 CHECK 含 `||`，未生成，需人工改写：{column.check}")
+    check_notes.extend(comment_notes)
 
     purpose = table.purpose or f"[TODO] {table.name} 用途待补充"
     prefix_comment = ""
@@ -635,9 +744,8 @@ def render_table(table: Table, indexed_columns: set[str], doc_columns: dict[str,
         prefix_comment = "[auto] "
     body = ",\n".join(lines)
     ddl = (
-        f"DROP TABLE IF EXISTS {qi(table.name)};\n"
-        f"CREATE TABLE {qi(table.name)} (\n{body}\n) "
-        f"ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci "
+        f"CREATE TABLE IF NOT EXISTS {qi(table.name.lower())} (\n{body}\n) "
+        f"ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin "
         f"COMMENT='{sql_comment(prefix_comment + purpose)}';"
     )
     return ddl
@@ -653,7 +761,7 @@ def schema_header(schema: str) -> str:
         "SET NAMES utf8mb4;\n"
         "SET FOREIGN_KEY_CHECKS = 0;\n"
         f"CREATE DATABASE IF NOT EXISTS {qi(name)} "
-        "DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;\n"
+        "DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_bin;\n"
         f"USE {qi(name)};\n"
     )
 
@@ -749,11 +857,30 @@ def build() -> dict[str, Any]:
                 explicit.setdefault(bare, schema)
 
     merged: dict[tuple[str, str], Table] = {}
-    # A table belongs to the schema of the *earliest* migration that creates
-    # it. Later migrations may run against another database's version list
-    # (arena.001 in game_db, arena.006 in player_db) but they extend the same
-    # physical table, so the first owner wins.
-    owner: dict[str, str] = dict(explicit)
+
+    # A table belongs to the database of any migration that creates it. Plain
+    # ``training`` in the compatibility layer and ``training`` created by a
+    # player-db migration are the same physical table: the compatibility copy
+    # runs inside a transaction whose ATTACH target is that database. A table
+    # with no whitelisted migration is a game_db table.
+    allow_sets = {key: set(values) for key, values in allow.items()}
+    whitelisted: dict[str, str] = {}
+    ownership_conflicts: list[str] = []
+    for statement in create_statements:
+        version = version_of(statement["scope"], migrations)
+        if not version:
+            continue
+        for key, schema in ALLOW_KEY_TO_SCHEMA.items():
+            if version in allow_sets.get(key, set()):
+                bare = statement["table"].split(".", 1)[-1]
+                previous = whitelisted.get(bare)
+                if previous and previous != schema:
+                    ownership_conflicts.append(f"{bare}: {previous} / {schema}")
+                else:
+                    whitelisted.setdefault(bare, schema)
+                break
+    # An explicit prefix (``player_data.boss``) is the strongest evidence.
+    owner: dict[str, str] = {**whitelisted, **explicit}
 
     def sort_key(item: dict[str, Any]) -> tuple[str, int, str]:
         version = version_of(item["scope"], migrations)
@@ -769,11 +896,8 @@ def build() -> dict[str, Any]:
         if table is None:
             continue
         version = version_of(statement["scope"], migrations)
-        if table.name in owner:
-            table.schema = owner[table.name]
-        else:
-            table.schema = resolve_schema(table, version, allow, excluded)
-            owner[table.name] = table.schema
+        table.schema = owner.get(table.name) or resolve_schema(table, version, allow, excluded)
+        owner.setdefault(table.name, table.schema)
         key = (table.schema, table.name)
         if key not in merged:
             merged[key] = table
@@ -857,8 +981,8 @@ def build() -> dict[str, Any]:
         candidates = by_name.get(bare, [])
         if prefix:
             schema = PREFIX_TO_SCHEMA.get(prefix, "game_data")
-        elif bare in explicit:
-            schema = explicit[bare]
+        elif bare in owner:
+            schema = owner[bare]
         elif len(set(candidates)) == 1:
             schema = candidates[0]
         else:
@@ -935,6 +1059,14 @@ def build() -> dict[str, Any]:
         impart.conflicts.append("主键由合并产物 (NO, id) 改为 user_id（按源码读写方式）")
         pk_fixes.append("impart_data.xiuxian_impart 主键改为 user_id")
 
+    # The migration runner records a checksum for every applied version.
+    for schema in PLATFORM_SCHEMAS:
+        marker = find_table(schema, "schema_migrations")
+        if marker is not None and "checksum" not in marker.columns:
+            marker.add_column(Column(name="checksum", type_sql="VARCHAR(64)", origin="migrations.py"))
+            marker.columns["checksum"].comment = "已应用迁移版本的校验和"
+            marker.columns["checksum"].comment_source = "docs"
+
     # Pass 3: platform tables exist in every database.
     for name in PLATFORM_TABLES:
         source = merged.get(("game_data", name))
@@ -983,6 +1115,8 @@ def build() -> dict[str, Any]:
         candidates = by_name.get(index["table"], [])
         if index["schema"]:
             pass
+        elif index["table"] in owner:
+            index["schema"] = owner[index["table"]]
         elif len(set(candidates)) == 1:
             index["schema"] = candidates[0]
         else:
@@ -1000,8 +1134,18 @@ def build() -> dict[str, Any]:
         for unique in table.uniques:
             index_columns.setdefault(key, set()).update(unique)
 
+    # Composite keys of VARCHAR(191) overflow InnoDB's 3072-byte limit from
+    # four columns on. Size every indexed string column of a table so that all
+    # of its key columns together stay within budget.
+    for key, table in merged.items():
+        key_columns = {c for c in index_columns.get(key, set()) if c in table.columns}
+        limit = min(INDEX_COLUMN_LIMIT, max(8, 768 // max(1, len(key_columns))))
+        for name in key_columns:
+            table.columns[name].key_len = limit
+
     return {
         "tables": merged,
+        "ownership_conflicts": ownership_conflicts,
         "indexes": indexes,
         "index_columns": index_columns,
         "pk_fixes": pk_fixes,
@@ -1018,8 +1162,7 @@ SCHEMA_FILES = {
     "trade_data": "30-trade_data.sql",
     "impart_data": "40-impart_data.sql",
     "message_data": "50-message_data.sql",
-    "activity_data": "60-optional-activity_data.sql",
-    "guishi_trade_data": "65-optional-guishi_trade_data.sql",
+    "legacy_activity": "60-legacy-activity.sql",
 }
 
 NAME_RE = re.compile(r"^[A-Za-z0-9_]+$")
@@ -1035,6 +1178,7 @@ def emit(result: dict[str, Any]) -> dict[str, Any]:
     todo_tables: list[str] = []
     todo_columns: list[tuple[str, str]] = []
     index_notes: list[str] = []
+    used_index_names: dict[str, set[str]] = {}
     no_pk: list[str] = []
     duplicate_tables: list[tuple[str, int]] = []
 
@@ -1084,7 +1228,7 @@ def emit(result: dict[str, Any]) -> dict[str, Any]:
     grouped: dict[str, list[dict[str, Any]]] = {}
     for index in indexes:
         grouped.setdefault(index["schema"], []).append(index)
-    for schema in SCHEMA_ORDER:
+    for schema in IMPORT_SCHEMAS:
         entries = grouped.get(schema)
         if not entries:
             continue
@@ -1116,9 +1260,18 @@ def emit(result: dict[str, Any]) -> dict[str, Any]:
                 continue
             columns = ", ".join(qi(c) for c in usable)
             unique = "UNIQUE " if index["unique"] else ""
+            # MySQL has no CREATE INDEX IF NOT EXISTS and requires index names
+            # to be unique per schema; derive a deterministic name.
+            index_name = index["name"] if NAME_RE.match(index["name"]) else "idx"
+            index_name = f"{index_name}_{index['table']}"[:64]
+            used = used_index_names.setdefault(schema, set())
+            if index_name in used:
+                index_notes.append(f"{schema}.{index['table']}.{index['name']} 重复，已跳过")
+                continue
+            used.add(index_name)
             index_lines.append(
-                f"CREATE {unique}INDEX IF NOT EXISTS {qi(index['name'])} "
-                f"ON {qi(index['table'])} ({columns});"
+                f"CREATE {unique}INDEX {qi(index_name)} "
+                f"ON {qi(index['table'].lower())} ({columns});"
             )
             index_notes.append(
                 f"{schema}.{index['table']}.{index['name']} ← {index['file']}:{index['lineno']}"
@@ -1166,40 +1319,25 @@ def emit(result: dict[str, Any]) -> dict[str, Any]:
     (OUT / "99-verify.sql").write_text("".join(verify), encoding="utf-8")
 
     # --- schemas ---------------------------------------------------------
+    # Databases only. Accounts and grants are deliberately not created here:
+    # built-in weak passwords must never ship with a project.
     schema_sql = [
         "-- " + "=" * 74 + "\n",
-        "-- 新建 5 个主库与 2 个可选库，以及三个账号（按需改密码）\n",
+        "-- 新建 5 个业务库（旧活动库不创建，只作迁移来源）\n",
+        "-- 排序规则用 utf8mb4_bin：操作 ID 等标识按字节精确比较，与 SQLite 的 = 行为一致\n",
         "-- " + "=" * 74 + "\n",
         "SET NAMES utf8mb4;\n\n",
     ]
     for schema in SCHEMA_ORDER:
         name, source, purpose = SCHEMA_TITLE[schema]
-        optional = "（可选库，使用前请确认部署配置）" if schema.startswith(("activity", "guishi")) else ""
-        schema_sql.append(
-            f"-- {name}: {purpose}{optional}\n"
-            f"--   原 SQLite 文件: {source}\n"
-            f"CREATE DATABASE IF NOT EXISTS {qi(name)} "
-            "DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;\n\n"
-        )
-    schema_sql.append(
-        "-- 账号：运行时读写 / 只读 / 迁移\n"
-        "-- 生产环境请替换密码并限制来源主机\n"
-        "CREATE USER IF NOT EXISTS 'xiuxian_rw'@'%' IDENTIFIED BY 'change-me-rw';\n"
-        "CREATE USER IF NOT EXISTS 'xiuxian_ro'@'%' IDENTIFIED BY 'change-me-ro';\n"
-        "CREATE USER IF NOT EXISTS 'xiuxian_migrate'@'%' IDENTIFIED BY 'change-me-migrate';\n\n"
-    )
-    main_schemas = "('game_data','player_data','trade_data','impart_data','message_data')"
-    for grant, user in (
-        ("SELECT, INSERT, UPDATE, DELETE", "xiuxian_rw"),
-        ("SELECT", "xiuxian_ro"),
-        ("ALL PRIVILEGES", "xiuxian_migrate"),
-    ):
-        for schema in SCHEMA_ORDER:
+        schema_sql.append(f"-- {name}: {purpose}\n--   原 SQLite 文件: {source}\n")
+        if schema in IMPORT_SCHEMAS:
             schema_sql.append(
-                f"GRANT {grant} ON {qi(schema)}.* TO '{user}'@'%';\n"
+                f"CREATE DATABASE IF NOT EXISTS {qi(name)} "
+                "DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_bin;\n\n"
             )
-        schema_sql.append("\n")
-    schema_sql.append("FLUSH PRIVILEGES;\n")
+        else:
+            schema_sql.append("-- 非目标库，不创建。\n\n")
     (OUT / "00-create-schemas.sql").write_text("".join(schema_sql), encoding="utf-8")
 
     # --- review ----------------------------------------------------------
@@ -1240,6 +1378,9 @@ def emit(result: dict[str, Any]) -> dict[str, Any]:
     else:
         review.append("无。\n")
 
+    review.append("\n### 表归属冲突\n\n")
+    conflicts = result.get("ownership_conflicts") or []
+    review.extend(f"- {c}\n" for c in conflicts) if conflicts else review.append("无。\n")
     review.append("\n### 主键修正\n\n")
     for note in result["pk_fixes"]:
         review.append(f"- {note}\n")

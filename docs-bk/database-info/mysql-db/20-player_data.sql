@@ -1,75 +1,133 @@
 -- ==========================================================================
 -- schema: player_data    来源: player.db
--- 用途: 玩家个人数据：伙伴、命途、统计宽表、天赋、附灵
+-- 用途: 玩家个人数据：竞技场、塔、统计宽表、传承、命途
 -- ==========================================================================
 SET NAMES utf8mb4;
 SET FOREIGN_KEY_CHECKS = 0;
-CREATE DATABASE IF NOT EXISTS `player_data` DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
+CREATE DATABASE IF NOT EXISTS `player_data` DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_bin;
 USE `player_data`;
 
 
 -- 定义: compatibility/legacy_back_accessory_package.py:45
-DROP TABLE IF EXISTS `accessory_package_operations`;
-CREATE TABLE `accessory_package_operations` (
+CREATE TABLE IF NOT EXISTS `accessory_package_operations` (
   `operation_id` VARCHAR(191) NOT NULL COMMENT '幂等键',
   `user_id` TEXT NOT NULL COMMENT '开启礼包的玩家 QQ',
   `package_id` BIGINT NOT NULL COMMENT '礼包 ID（对应礼包配置，推断）',
   `quantity` BIGINT NOT NULL COMMENT '开启数量',
-  `rewards_json` JSON NOT NULL COMMENT '获得奖励的 JSON',
-  `accessories_json` JSON NOT NULL COMMENT '获得饰品的 JSON',
+  `rewards_json` TEXT NOT NULL COMMENT '获得奖励的 JSON',
+  `accessories_json` TEXT NOT NULL COMMENT '获得饰品的 JSON',
   `created_at` DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) COMMENT '创建时间',
-  `before_json` JSON NOT NULL COMMENT '开启前饰品背包快照 JSON',
+  `before_json` TEXT NOT NULL COMMENT '开启前饰品背包快照 JSON',
   `status` TEXT NOT NULL COMMENT '操作状态（取值待确认）',
-  `error` TEXT NOT NULL DEFAULT '' COMMENT '错误信息，空串表示无错误',
+  `error` VARCHAR(32) NOT NULL DEFAULT ('') COMMENT '错误信息，空串表示无错误',
   `updated_at` DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) COMMENT '更新时间',
   PRIMARY KEY (`operation_id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='饰品礼包开启操作的幂等回执';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='饰品礼包开启操作的幂等回执';
+
+-- 定义: compatibility/legacy_arena_transactions.py:193
+CREATE TABLE IF NOT EXISTS `arena` (
+  `user_id` VARCHAR(191) NOT NULL COMMENT '玩家',
+  `score` DECIMAL(65,0) NULL DEFAULT 1000 COMMENT '论剑积分，初始 1000',
+  `total_wins` VARCHAR(32) NULL DEFAULT 0 COMMENT '累计胜场',
+  `total_losses` VARCHAR(32) NULL DEFAULT 0 COMMENT '累计负场',
+  `daily_challenges_used` VARCHAR(32) NULL DEFAULT 0 COMMENT '当日已用挑战次数',
+  `daily_extra_challenges` VARCHAR(32) NULL DEFAULT 0 COMMENT '当日额外挑战次数',
+  `daily_challenge_buys` VARCHAR(32) NULL DEFAULT 0 COMMENT '当日购买次数',
+  `last_reset_date` VARCHAR(32) NULL DEFAULT ('') COMMENT '每日计数最近重置日期',
+  `last_buy_date` VARCHAR(32) NULL DEFAULT ('') COMMENT '最近购买日期',
+  `last_challenge_time` VARCHAR(32) NULL DEFAULT ('') COMMENT '最近挑战时间',
+  `win_streak` VARCHAR(32) NULL DEFAULT 0 COMMENT '当前连胜',
+  `max_win_streak` VARCHAR(32) NULL DEFAULT 0 COMMENT '最高连胜',
+  `rank` VARCHAR(32) NULL DEFAULT '青铜' COMMENT '段位名',
+  `honor_points` VARCHAR(32) NULL DEFAULT 0 COMMENT '可用荣誉点',
+  `total_honor_earned` VARCHAR(32) NULL DEFAULT 0 COMMENT '累计获得荣誉',
+  `weekly_purchases` TEXT NULL DEFAULT NULL COMMENT '本周购买记录 JSON',
+  PRIMARY KEY (`user_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='玩家论剑积分与段位';
+
+-- 定义: compatibility/legacy_arena_transactions.py:207
+CREATE TABLE IF NOT EXISTS `arena_state_operations` (
+  `operation_id` VARCHAR(191) NOT NULL COMMENT '幂等键',
+  `user_id` TEXT NOT NULL COMMENT '玩家',
+  `kind` TEXT NOT NULL COMMENT '快照类型（如每日重置，推断）',
+  `period_key` TEXT NOT NULL COMMENT '周期键',
+  `snapshot` TEXT NOT NULL COMMENT '变更前/后状态 JSON 快照',
+  `created_at` DATETIME(6) NULL DEFAULT CURRENT_TIMESTAMP(6) COMMENT '创建时间',
+  PRIMARY KEY (`operation_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='论剑状态变更快照回执';
+
+-- 定义: compatibility/legacy_arena_transactions.py:1243
+CREATE TABLE IF NOT EXISTS `arena_weekly_rank_reduction_operations` (
+  `business_week` VARCHAR(191) NOT NULL COMMENT '业务周键，每周一条',
+  `reduce_steps` BIGINT NOT NULL COMMENT '本次降分段数',
+  `total` BIGINT NOT NULL COMMENT '目标玩家总数',
+  `completed` BIGINT NOT NULL DEFAULT 0 COMMENT '已处理数',
+  `changed` BIGINT NOT NULL DEFAULT 0 COMMENT '实际修改数',
+  `skipped` BIGINT NOT NULL DEFAULT 0 COMMENT '跳过数',
+  `conflicted` BIGINT NOT NULL DEFAULT 0 COMMENT '版本冲突数',
+  `status` VARCHAR(32) NOT NULL DEFAULT 'running' COMMENT '批处理状态',
+  `last_error` VARCHAR(32) NOT NULL DEFAULT ('') COMMENT '最近错误',
+  `created_at` TEXT NOT NULL COMMENT '创建时间',
+  `updated_at` TEXT NOT NULL COMMENT '更新时间',
+  PRIMARY KEY (`business_week`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='周降段批处理回执';
+
+-- 定义: compatibility/legacy_arena_transactions.py:1251
+CREATE TABLE IF NOT EXISTS `arena_weekly_rank_reduction_targets` (
+  `business_week` VARCHAR(191) NOT NULL COMMENT '业务周键',
+  `user_id` VARCHAR(191) NOT NULL COMMENT '玩家',
+  `ordinal` BIGINT NOT NULL COMMENT '处理顺序',
+  `previous_score` BIGINT NOT NULL COMMENT '处理前积分',
+  `previous_rank` TEXT NOT NULL COMMENT '处理前段位',
+  `previous_win_streak` BIGINT NOT NULL COMMENT '处理前连胜',
+  `target_score` BIGINT NOT NULL COMMENT '目标积分',
+  `target_rank` TEXT NOT NULL COMMENT '目标段位',
+  `status` VARCHAR(32) NOT NULL DEFAULT 'pending' COMMENT '处理状态',
+  `error_text` VARCHAR(32) NOT NULL DEFAULT ('') COMMENT '错误文本',
+  `updated_at` TEXT NOT NULL COMMENT '更新时间',
+  PRIMARY KEY (`business_week`, `user_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='周降段目标明细';
 
 -- 定义: features/accessory_package/attached_migrations.py:24
-DROP TABLE IF EXISTS `attached_schema_migrations`;
-CREATE TABLE `attached_schema_migrations` (
+CREATE TABLE IF NOT EXISTS `attached_schema_migrations` (
   `version` VARCHAR(191) NOT NULL COMMENT '[auto] version（主键）',
   `name` TEXT NOT NULL COMMENT '[auto] name（NOT NULL）',
   `applied_at` TEXT NOT NULL COMMENT '[auto] applied_at（NOT NULL）',
   PRIMARY KEY (`version`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='[auto] [TODO] attached_schema_migrations 用途待补充';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='[auto] [TODO] attached_schema_migrations 用途待补充';
 
 -- 定义: features/auction/migrations.py:88
-DROP TABLE IF EXISTS `auction_bid_statistics_events`;
-CREATE TABLE `auction_bid_statistics_events` (
+CREATE TABLE IF NOT EXISTS `auction_bid_statistics_events` (
   `operation_id` VARCHAR(191) NOT NULL COMMENT '操作 ID',
   `event_key` VARCHAR(191) NOT NULL COMMENT '事件键（统计项名，推断）',
   `user_id` TEXT NOT NULL COMMENT '玩家 QQ',
   `increment` BIGINT NOT NULL COMMENT '累加值',
   `created_at` TEXT NOT NULL COMMENT '创建时间（应用层写入）',
   PRIMARY KEY (`operation_id`, `event_key`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='出价统计事件回放账本';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='出价统计事件回放账本';
 
 -- 定义: features/auction/migrations.py:128
-DROP TABLE IF EXISTS `auction_settlement_statistics_events`;
-CREATE TABLE `auction_settlement_statistics_events` (
+CREATE TABLE IF NOT EXISTS `auction_settlement_statistics_events` (
   `event_id` VARCHAR(191) NOT NULL COMMENT '事件 ID',
   `event_key` VARCHAR(191) NOT NULL COMMENT '事件键',
   `user_id` TEXT NOT NULL COMMENT '玩家 QQ',
   `increment` BIGINT NOT NULL COMMENT '累加值',
   `created_at` TEXT NOT NULL COMMENT '创建时间（应用层写入）',
   PRIMARY KEY (`event_id`, `event_key`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='结算统计事件回放账本';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='结算统计事件回放账本';
 
 -- 定义: features/info/migrations.py:16
-DROP TABLE IF EXISTS `avatar`;
-CREATE TABLE `avatar` (
+CREATE TABLE IF NOT EXISTS `avatar` (
   `user_id` VARCHAR(191) NOT NULL COMMENT '[auto] 玩家 QQ 号',
   `main_id` TEXT NULL COMMENT '主头像编号',
   `avatar_id` TEXT NULL COMMENT '当前头像',
   `active_id` TEXT NULL COMMENT '当前生效头像',
   `create_time` TEXT NULL COMMENT '[auto] 创建时间',
   PRIMARY KEY (`user_id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='玩家头像';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='玩家头像';
 
 -- 定义: features/info/migrations.py:36
-DROP TABLE IF EXISTS `avatar_initialization_plans`;
-CREATE TABLE `avatar_initialization_plans` (
+CREATE TABLE IF NOT EXISTS `avatar_initialization_plans` (
   `operation_id` VARCHAR(191) NOT NULL COMMENT '[auto] 操作幂等键，重复提交返回同一回执',
   `user_id` TEXT NOT NULL COMMENT '[auto] 玩家 QQ 号',
   `avatar_id` TEXT NOT NULL COMMENT '[auto] avatar 标识',
@@ -77,95 +135,122 @@ CREATE TABLE `avatar_initialization_plans` (
   `request_hash` TEXT NOT NULL COMMENT '[auto] request_hash（NOT NULL）',
   `created_at` TEXT NOT NULL COMMENT '[auto] 创建时间',
   PRIMARY KEY (`operation_id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='头像初始化计划';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='头像初始化计划';
 
 -- 定义: features/info/migrations.py:27
-DROP TABLE IF EXISTS `avatar_operation_receipts`;
-CREATE TABLE `avatar_operation_receipts` (
+CREATE TABLE IF NOT EXISTS `avatar_operation_receipts` (
   `operation_id` VARCHAR(191) NOT NULL COMMENT '均 TEXT NOT NULL',
   `action` VARCHAR(191) NOT NULL COMMENT '[auto] action（NOT NULL）',
   `request_hash` TEXT NOT NULL COMMENT '请求哈希，重放比对',
   `result_json` JSON NOT NULL COMMENT '[auto] 业务结果快照（JSON）',
   `created_at` TEXT NOT NULL COMMENT '[auto] 创建时间',
   PRIMARY KEY (`operation_id`, `action`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='头像操作回执';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='头像操作回执';
 
 -- 定义: compatibility/legacy_bank_upgrade_interest.py:105
-DROP TABLE IF EXISTS `bankinfo`;
-CREATE TABLE `bankinfo` (
+CREATE TABLE IF NOT EXISTS `bankinfo` (
   `user_id` VARCHAR(191) NOT NULL COMMENT '[auto] 玩家 QQ 号',
   `savestone` BIGINT NULL COMMENT '[auto] savestone',
   `savetime` TEXT NULL COMMENT '[auto] savetime',
   `banklevel` TEXT NULL COMMENT '[auto] banklevel',
   PRIMARY KEY (`user_id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='钱庄存款（存款额、存储时间、钱庄等级）';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='钱庄存款（存款额、存储时间、钱庄等级）';
 
 -- 定义: features/boss/transaction_service.py:547
-DROP TABLE IF EXISTS `boss`;
-CREATE TABLE `boss` (
+CREATE TABLE IF NOT EXISTS `boss` (
   `user_id` VARCHAR(191) NOT NULL COMMENT '玩家',
   `boss_integral` BIGINT NULL DEFAULT 0 COMMENT '累计 BOSS 积分',
   `boss_stone` BIGINT NULL DEFAULT 0 COMMENT '累计获得灵石',
   `boss_battle_count` BIGINT NULL DEFAULT 0 COMMENT '累计讨伐次数',
   PRIMARY KEY (`user_id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='玩家世界 BOSS 累计积分/灵石/次数';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='玩家世界 BOSS 累计积分/灵石/次数';
 
 -- 定义: compatibility/legacy_sect_weekly_reward_claim.py:48
-DROP TABLE IF EXISTS `boss_limit`;
-CREATE TABLE `boss_limit` (
+CREATE TABLE IF NOT EXISTS `boss_limit` (
   `user_id` VARCHAR(191) NOT NULL COMMENT '玩家',
   `integral` BIGINT NOT NULL DEFAULT 0 COMMENT '当日累计积分',
   PRIMARY KEY (`user_id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='周目标个人领取上限';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='周目标个人领取上限';
 
 -- 定义: features/boss/migrations.py:35
-DROP TABLE IF EXISTS `boss_weekly_purchases`;
-CREATE TABLE `boss_weekly_purchases` (
+CREATE TABLE IF NOT EXISTS `boss_weekly_purchases` (
   `user_id` VARCHAR(191) NOT NULL COMMENT '玩家',
-  `weekly_purchases` TEXT NOT NULL DEFAULT '{}' COMMENT '本周各商品购买次数 JSON',
+  `weekly_purchases` JSON NOT NULL DEFAULT (JSON_OBJECT()) COMMENT '本周各商品购买次数 JSON',
   PRIMARY KEY (`user_id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='玩家 BOSS 周购买记录';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='玩家 BOSS 周购买记录';
 
 -- 定义: features/buff/migrations.py:122
-DROP TABLE IF EXISTS `closing_statistics_events`;
-CREATE TABLE `closing_statistics_events` (
+CREATE TABLE IF NOT EXISTS `closing_statistics_events` (
   `event_id` VARCHAR(191) NOT NULL COMMENT '[auto] event 标识',
   `event_key` VARCHAR(191) NOT NULL COMMENT '[auto] event_key（NOT NULL）',
   `user_id` TEXT NOT NULL COMMENT '[auto] 玩家 QQ 号',
   `increment` BIGINT NOT NULL COMMENT '增量',
   `created_at` TEXT NOT NULL COMMENT '[auto] 创建时间',
   PRIMARY KEY (`event_id`, `event_key`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='闭关统计增量事件';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='闭关统计增量事件';
+
+-- 定义: compatibility/legacy_map_transactions.py:1731
+CREATE TABLE IF NOT EXISTS `dao_record` (
+  `user_id` VARCHAR(191) NOT NULL COMMENT '玩家',
+  `total` BIGINT NOT NULL DEFAULT 0 COMMENT '总场次',
+  `win` BIGINT NOT NULL DEFAULT 0 COMMENT '胜场',
+  `lose` BIGINT NOT NULL DEFAULT 0 COMMENT '负场',
+  PRIMARY KEY (`user_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='玩家切磋胜负统计';
+
+-- 定义: compatibility/legacy_demon_attack_settlement.py:52
+CREATE TABLE IF NOT EXISTS `demon_attack_settlement_operations` (
+  `operation_id` VARCHAR(191) NOT NULL COMMENT '[auto] 操作幂等键，重复提交返回同一回执',
+  `payload` JSON NOT NULL COMMENT '[auto] 请求快照（JSON）',
+  `result_json` JSON NOT NULL COMMENT '[auto] 业务结果快照（JSON）',
+  `created_at` TEXT NOT NULL COMMENT '[auto] 创建时间',
+  PRIMARY KEY (`operation_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='魔修入侵攻击结算回执';
+
+-- 定义: compatibility/legacy_demon_event_lifecycle.py:58
+CREATE TABLE IF NOT EXISTS `demon_event_lifecycle_operations` (
+  `operation_id` VARCHAR(191) NOT NULL COMMENT '[auto] 操作幂等键，重复提交返回同一回执',
+  `payload` JSON NOT NULL COMMENT '[auto] 请求快照（JSON）',
+  `result_json` JSON NOT NULL COMMENT '[auto] 业务结果快照（JSON）',
+  `created_at` TEXT NOT NULL COMMENT '[auto] 创建时间',
+  PRIMARY KEY (`operation_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='魔修入侵事件生命周期回执';
+
+-- 定义: compatibility/legacy_demon_wave_refresh.py:61
+CREATE TABLE IF NOT EXISTS `demon_wave_refresh_operations` (
+  `operation_id` VARCHAR(191) NOT NULL COMMENT '[auto] 操作幂等键，重复提交返回同一回执',
+  `payload` JSON NOT NULL COMMENT '[auto] 请求快照（JSON）',
+  `result_json` JSON NOT NULL COMMENT '[auto] 业务结果快照（JSON）',
+  `created_at` TEXT NOT NULL COMMENT '[auto] 创建时间',
+  PRIMARY KEY (`operation_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='魔修入侵波次刷新回执';
 
 -- 定义: features/base/migrations.py:78
-DROP TABLE IF EXISTS `direct_breakthrough_relation_receipts`;
-CREATE TABLE `direct_breakthrough_relation_receipts` (
+CREATE TABLE IF NOT EXISTS `direct_breakthrough_relation_receipts` (
   `event_id` VARCHAR(191) NOT NULL COMMENT '对应 game 侧奖励事件',
   `intent` TEXT NOT NULL COMMENT '奖励意图（给道侣/师傅/徒弟，推断）',
   `payload` JSON NOT NULL COMMENT '奖励内容',
-  `status` TEXT NOT NULL CHECK (status IN ('prepared','applied','skipped')) COMMENT '落地状态',
+  `status` TEXT NOT NULL CHECK (`status` IN ('prepared','applied','skipped')) COMMENT '落地状态',
   PRIMARY KEY (`event_id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='突破关系奖励 player 侧回执';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='突破关系奖励 player 侧回执';
 
 -- 定义: infrastructure/database/ledger.py:317
-DROP TABLE IF EXISTS `domain_outbox`;
-CREATE TABLE `domain_outbox` (
+CREATE TABLE IF NOT EXISTS `domain_outbox` (
   `event_id` VARCHAR(191) NOT NULL COMMENT '[auto] event 标识',
   `aggregate_type` TEXT NOT NULL COMMENT '[auto] aggregate_type（NOT NULL）',
   `aggregate_id` TEXT NOT NULL COMMENT '[auto] aggregate 标识',
   `event_type` TEXT NOT NULL COMMENT '[auto] event_type（NOT NULL）',
-  `payload_json` JSON NOT NULL COMMENT '[auto] payload_json（NOT NULL）',
-  `status` TEXT NOT NULL DEFAULT 'pending' COMMENT '[auto] 状态机当前状态',
+  `payload_json` TEXT NOT NULL COMMENT '[auto] payload_json（NOT NULL）',
+  `status` VARCHAR(32) NOT NULL DEFAULT 'pending' COMMENT '[auto] 状态机当前状态',
   `attempts` BIGINT NOT NULL DEFAULT 0 COMMENT '[auto] attempts（NOT NULL）',
   `next_attempt_at` TEXT NULL COMMENT '[auto] next_attempt_at',
   `created_at` TEXT NOT NULL COMMENT '[auto] 创建时间',
   `updated_at` TEXT NOT NULL COMMENT '[auto] 最后更新时间',
   PRIMARY KEY (`event_id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='领域事件发件箱';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='领域事件发件箱';
 
 -- 定义: features/map/migrations.py:81
-DROP TABLE IF EXISTS `dongfu_status`;
-CREATE TABLE `dongfu_status` (
+CREATE TABLE IF NOT EXISTS `dongfu_status` (
   `user_id` VARCHAR(191) NOT NULL COMMENT '玩家 QQ 号',
   `built` BIGINT NOT NULL DEFAULT 0 COMMENT '是否已建造洞府（0/1）',
   `realm` TEXT NULL COMMENT '洞府所在境界 / 天',
@@ -174,31 +259,97 @@ CREATE TABLE `dongfu_status` (
   `node_name` TEXT NULL COMMENT '洞府所在地图节点',
   `node_type` TEXT NULL COMMENT '洞府所在地图节点',
   PRIMARY KEY (`user_id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='用户洞府状态投影（位置、阵法、种植、巡逻、潜入计数）';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='用户洞府状态投影（位置、阵法、种植、巡逻、潜入计数）';
+
+-- 定义: compatibility/legacy_dungeon_reset.py:160
+CREATE TABLE IF NOT EXISTS `dungeon_global_state` (
+  `user_id` VARCHAR(191) NOT NULL COMMENT '玩家',
+  `dungeon_id` TEXT NULL COMMENT '秘境 ID',
+  `dungeon_name` TEXT NULL COMMENT '秘境名',
+  `date` TEXT NULL COMMENT '日期',
+  PRIMARY KEY (`user_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='当前秘境全局状态';
+
+-- 定义: compatibility/legacy_dungeon_reset.py:174
+CREATE TABLE IF NOT EXISTS `dungeon_reset_operations` (
+  `operation_id` VARCHAR(191) NOT NULL COMMENT '幂等键',
+  `business_date` VARCHAR(191) NOT NULL COMMENT '业务日期',
+  `generation` BIGINT NOT NULL COMMENT '重置代际号',
+  `source` TEXT NOT NULL COMMENT '触发来源（默认 `legacy`）',
+  `dungeon_snapshot` TEXT NOT NULL COMMENT '新秘境快照 JSON',
+  `result_json` JSON NOT NULL COMMENT '结果 JSON',
+  `status` TEXT NOT NULL COMMENT '状态',
+  `created_at` TEXT NOT NULL COMMENT '创建时间',
+  `updated_at` TEXT NOT NULL COMMENT '更新时间',
+  PRIMARY KEY (`operation_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='秘境重置批处理回执';
+
+-- 定义: compatibility/legacy_dungeon_session.py:35
+CREATE TABLE IF NOT EXISTS `dungeon_session_operations` (
+  `operation_id` VARCHAR(191) NOT NULL COMMENT '幂等键',
+  `payload` JSON NOT NULL COMMENT '请求快照',
+  `result_status` TEXT NOT NULL COMMENT '回执状态',
+  `dungeon_status` TEXT NOT NULL COMMENT '会话后秘境状态',
+  `created_at` DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) COMMENT '创建时间',
+  PRIMARY KEY (`operation_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='秘境会话回执';
+
+-- 定义: compatibility/legacy_dungeon_team_transactions.py:155
+CREATE TABLE IF NOT EXISTS `dungeon_team_exit_operations` (
+  `operation_id` VARCHAR(191) NOT NULL COMMENT '[auto] 操作幂等键，重复提交返回同一回执',
+  `payload` VARCHAR(32) NOT NULL DEFAULT ('') COMMENT '[auto] 请求快照（JSON）',
+  `result_json` JSON NOT NULL DEFAULT (JSON_OBJECT()) COMMENT '[auto] 业务结果快照（JSON）',
+  `created_at` DATETIME(6) NULL DEFAULT CURRENT_TIMESTAMP(6) COMMENT '[auto] 创建时间',
+  PRIMARY KEY (`operation_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='秘境退队回执';
+
+-- 定义: compatibility/legacy_dungeon_team_transactions.py:114
+CREATE TABLE IF NOT EXISTS `dungeon_team_invites` (
+  `invite_id` VARCHAR(191) NOT NULL COMMENT '邀请 ID',
+  `team_id` VARCHAR(32) NOT NULL DEFAULT ('') COMMENT '目标队伍',
+  `inviter_id` VARCHAR(32) NOT NULL DEFAULT ('') COMMENT '邀请人',
+  `invitee_id` VARCHAR(191) NOT NULL DEFAULT ('') COMMENT '被邀请人',
+  `group_id` VARCHAR(32) NOT NULL DEFAULT ('') COMMENT '群号',
+  `expires_at` DOUBLE NOT NULL DEFAULT 0 COMMENT '过期时间（Unix 秒）',
+  `consumed_at` DATETIME(6) NULL DEFAULT NULL COMMENT '被接受/拒绝时间，NULL 表示未处理',
+  `status` VARCHAR(191) NOT NULL DEFAULT 'pending' COMMENT '邀请状态',
+  `created_at` DOUBLE NOT NULL DEFAULT 0 COMMENT '创建时间（Unix 秒）',
+  `resolved_operation_id` TEXT NULL DEFAULT NULL COMMENT '处理该邀请的回执 ID',
+  PRIMARY KEY (`invite_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='秘境组队邀请';
 
 -- 定义: features/dungeon/migrations.py:150
-DROP TABLE IF EXISTS `dungeon_team_members`;
-CREATE TABLE `dungeon_team_members` (
+CREATE TABLE IF NOT EXISTS `dungeon_team_members` (
   `team_id` VARCHAR(191) NOT NULL COMMENT '队伍 ID（取自 `teams.user_id`）',
   `member_id` VARCHAR(191) NOT NULL COMMENT '成员 ID',
   `version` BIGINT NOT NULL DEFAULT 0 COMMENT '来源队伍行的 `version`',
   PRIMARY KEY (`team_id`, `member_id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='队伍成员索引投影';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='队伍成员索引投影';
+
+-- 定义: compatibility/legacy_dungeon_team_transactions.py:99
+CREATE TABLE IF NOT EXISTS `dungeon_team_operations` (
+  `operation_id` VARCHAR(191) NOT NULL COMMENT '幂等键',
+  `payload` VARCHAR(32) NOT NULL DEFAULT ('') COMMENT '请求快照',
+  `result_status` VARCHAR(32) NOT NULL DEFAULT ('') COMMENT '回执状态',
+  `team_id` VARCHAR(32) NOT NULL DEFAULT ('') COMMENT '目标队伍',
+  `result_json` JSON NOT NULL DEFAULT (JSON_OBJECT()) COMMENT '结果 JSON',
+  `action` VARCHAR(32) NOT NULL DEFAULT ('') COMMENT '操作类型',
+  `created_at` DATETIME(6) NULL DEFAULT CURRENT_TIMESTAMP(6) COMMENT '创建时间',
+  PRIMARY KEY (`operation_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='秘境组队操作回执';
 
 -- 定义: features/game_events/migrations.py:14
-DROP TABLE IF EXISTS `game_event_statistics_events`;
-CREATE TABLE `game_event_statistics_events` (
+CREATE TABLE IF NOT EXISTS `game_event_statistics_events` (
   `event_id` VARCHAR(191) NOT NULL COMMENT '事件 ID',
   `event_key` VARCHAR(191) NOT NULL COMMENT '统计项键',
   `user_id` TEXT NOT NULL COMMENT '玩家',
   `increment` BIGINT NOT NULL COMMENT '累加值',
   `created_at` TEXT NOT NULL COMMENT '创建时间',
   PRIMARY KEY (`event_id`, `event_key`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='游戏事件统计幂等日志';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='游戏事件统计幂等日志';
 
 -- 定义: features/impart_pk/settlement_state.py:11
-DROP TABLE IF EXISTS `impart_pk_daily`;
-CREATE TABLE `impart_pk_daily` (
+CREATE TABLE IF NOT EXISTS `impart_pk_daily` (
   `user_id` VARCHAR(191) NOT NULL COMMENT '[auto] 玩家 QQ 号',
   `pk_num` BIGINT NOT NULL DEFAULT 7 COMMENT '[auto] pk_num（NOT NULL）',
   `impart_num` BIGINT NOT NULL DEFAULT 10 COMMENT '[auto] impart_num（NOT NULL）',
@@ -207,171 +358,189 @@ CREATE TABLE `impart_pk_daily` (
   `exp_load` BIGINT NOT NULL DEFAULT 0 COMMENT '[auto] exp_load（NOT NULL）',
   `exp_gain` BIGINT NOT NULL DEFAULT 0 COMMENT '[auto] exp_gain（NOT NULL）',
   PRIMARY KEY (`user_id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='[auto] [TODO] impart_pk_daily 用途待补充';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='[auto] [TODO] impart_pk_daily 用途待补充';
+
+-- 定义: features/impart_pk/migrations.py:105
+CREATE TABLE IF NOT EXISTS `impart_pk_feature_migrations` (
+  `version` VARCHAR(191) NOT NULL COMMENT '[auto] version（主键）',
+  PRIMARY KEY (`version`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='虚神界功能迁移标记';
 
 -- 定义: features/impart_pk/migrations.py:40
-DROP TABLE IF EXISTS `impart_pk_state`;
-CREATE TABLE `impart_pk_state` (
+CREATE TABLE IF NOT EXISTS `impart_pk_state` (
   `user_id` VARCHAR(191) NOT NULL COMMENT '玩家',
   `pk_num` BIGINT NOT NULL DEFAULT 7 COMMENT '剩余 PK 次数（初始 7）',
   `win_num` BIGINT NOT NULL DEFAULT 0 COMMENT '胜场',
   PRIMARY KEY (`user_id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='玩家虚神界 PK 次数与胜场';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='玩家虚神界 PK 次数与胜场';
 
 -- 定义: features/map/migrations.py:129
-DROP TABLE IF EXISTS `map_combat_plan_operations`;
-CREATE TABLE `map_combat_plan_operations` (
+CREATE TABLE IF NOT EXISTS `map_combat_plan_operations` (
   `operation_id` VARCHAR(191) NOT NULL COMMENT '操作 ID',
   `user_id` TEXT NOT NULL COMMENT '玩家 QQ 号',
   `task_id` TEXT NOT NULL COMMENT '战斗任务 ID',
   `payload` JSON NOT NULL COMMENT '请求摘要 JSON（代码中传入的是 snapshot，推断两者同值）',
-  `snapshot` JSON NOT NULL COMMENT '战斗快照 JSON',
+  `snapshot` TEXT NOT NULL COMMENT '战斗快照 JSON',
   `created_at` DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) COMMENT '创建时间',
   PRIMARY KEY (`operation_id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='地图战斗计划回执';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='地图战斗计划回执';
 
 -- 定义: compatibility/legacy_map_transactions.py:1172
-DROP TABLE IF EXISTS `map_combat_settlement`;
-CREATE TABLE `map_combat_settlement` (
+CREATE TABLE IF NOT EXISTS `map_combat_settlement` (
   `user_id` VARCHAR(191) NOT NULL COMMENT '玩家 QQ 号',
-  `snapshot` JSON NOT NULL DEFAULT '' COMMENT '战斗快照 JSON',
+  `snapshot` VARCHAR(32) NOT NULL DEFAULT ('') COMMENT '战斗快照 JSON',
   PRIMARY KEY (`user_id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='用户地图战斗结算快照';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='用户地图战斗结算快照';
 
 -- 定义: compatibility/legacy_map_transactions.py:592
-DROP TABLE IF EXISTS `map_cooldown`;
-CREATE TABLE `map_cooldown` (
+CREATE TABLE IF NOT EXISTS `map_cooldown` (
   `user_id` VARCHAR(191) NOT NULL COMMENT '玩家 QQ 号',
   `gather_cd_until` TEXT NULL DEFAULT NULL COMMENT '采集冷却截止时间',
   `combat_cd_until` TEXT NULL DEFAULT NULL COMMENT '战斗冷却截止时间',
   `explore_start_cd_until` DECIMAL(65,0) NULL DEFAULT NULL COMMENT '探索开始冷却截止时间',
   PRIMARY KEY (`user_id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='地图采集/探索/战斗冷却截止时间';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='地图采集/探索/战斗冷却截止时间';
 
 -- 定义: features/map/migrations.py:139
-DROP TABLE IF EXISTS `map_daily_limit`;
-CREATE TABLE `map_daily_limit` (
+CREATE TABLE IF NOT EXISTS `map_daily_limit` (
   `user_id` VARCHAR(191) NOT NULL COMMENT '玩家 QQ 号',
-  `date` TEXT NOT NULL DEFAULT '' COMMENT '业务日期',
+  `date` VARCHAR(32) NOT NULL DEFAULT ('') COMMENT '业务日期',
   `gather_count` BIGINT NULL DEFAULT 0 COMMENT '当日采集次数',
   `combat_count` BIGINT NULL DEFAULT 0 COMMENT '当日战斗次数',
   `explore_count` BIGINT NULL DEFAULT 0 COMMENT '当日探索次数',
   `resource_total_count` BIGINT NULL DEFAULT 0 COMMENT '当日资源累计',
   PRIMARY KEY (`user_id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='用户每日采集/战斗/探索次数限制';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='用户每日采集/战斗/探索次数限制';
+
+-- 定义: compatibility/legacy_map_transactions.py:1700
+CREATE TABLE IF NOT EXISTS `map_dao_battle_operations` (
+  `operation_id` VARCHAR(191) NOT NULL COMMENT '[auto] 操作幂等键，重复提交返回同一回执',
+  `payload` JSON NOT NULL COMMENT '[auto] 请求快照（JSON）',
+  `created_at` DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) COMMENT '[auto] 创建时间',
+  PRIMARY KEY (`operation_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='地图道童切磋回执（推断）';
 
 -- 定义: features/map/migrations.py:55
-DROP TABLE IF EXISTS `map_explore_status`;
-CREATE TABLE `map_explore_status` (
+CREATE TABLE IF NOT EXISTS `map_explore_status` (
   `user_id` VARCHAR(191) NOT NULL COMMENT '玩家 QQ 号',
   `running` BIGINT NOT NULL DEFAULT 0 COMMENT '是否探索中（0/1）',
-  `node_type` TEXT NOT NULL DEFAULT '' COMMENT '探索节点类型',
-  `node_name` TEXT NOT NULL DEFAULT '' COMMENT '探索节点名',
-  `start_time` TEXT NOT NULL DEFAULT '' COMMENT '开始时间',
+  `node_type` VARCHAR(32) NOT NULL DEFAULT ('') COMMENT '探索节点类型',
+  `node_name` VARCHAR(32) NOT NULL DEFAULT ('') COMMENT '探索节点名',
+  `start_time` VARCHAR(32) NOT NULL DEFAULT ('') COMMENT '开始时间',
   `duration_min` BIGINT NOT NULL DEFAULT 0 COMMENT '已持续分钟数（推断）',
-  `settlement` TEXT NOT NULL DEFAULT '' COMMENT '结算快照 JSON',
+  `settlement` VARCHAR(32) NOT NULL DEFAULT ('') COMMENT '结算快照 JSON',
   `max_duration_min` BIGINT NOT NULL DEFAULT 0 COMMENT '最长探索时长（分钟）',
   `interval_min` BIGINT NOT NULL DEFAULT 0 COMMENT '结算间隔（分钟）',
   PRIMARY KEY (`user_id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='用户探索进行状态';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='用户探索进行状态';
+
+-- 定义: compatibility/legacy_map_transactions.py:225
+CREATE TABLE IF NOT EXISTS `map_home_return_operations` (
+  `operation_id` VARCHAR(191) NOT NULL COMMENT '[auto] 操作幂等键，重复提交返回同一回执',
+  `payload` JSON NOT NULL COMMENT '[auto] 请求快照（JSON）',
+  `result_status` TEXT NOT NULL COMMENT '[auto] 状态机当前状态',
+  `realm` VARCHAR(32) NOT NULL DEFAULT ('') COMMENT '[auto] realm（NOT NULL）',
+  `heaven` VARCHAR(32) NOT NULL DEFAULT ('') COMMENT '[auto] heaven（NOT NULL）',
+  `node_id` VARCHAR(32) NOT NULL DEFAULT ('') COMMENT '[auto] node 标识',
+  `node_name` VARCHAR(32) NOT NULL DEFAULT ('') COMMENT '[auto] node_name（NOT NULL）',
+  `created_at` DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) COMMENT '[auto] 创建时间',
+  PRIMARY KEY (`operation_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='回城回执';
 
 -- 定义: compatibility/legacy_map_transactions.py:578
-DROP TABLE IF EXISTS `map_interactive_actions`;
-CREATE TABLE `map_interactive_actions` (
+CREATE TABLE IF NOT EXISTS `map_interactive_actions` (
   `user_id` VARCHAR(191) NOT NULL COMMENT '玩家 QQ 号',
-  `action_id` TEXT NOT NULL UNIQUE COMMENT '动作 ID',
+  `action_id` VARCHAR(191) NOT NULL UNIQUE COMMENT '动作 ID',
   `action_type` TEXT NOT NULL COMMENT '动作类型（如采集；推断）',
   `status` TEXT NOT NULL COMMENT '`active` / `expired` / 结算状态',
-  `state_json` JSON NOT NULL COMMENT '动作状态 JSON',
-  `settlement_json` JSON NOT NULL DEFAULT '' COMMENT '结算结果 JSON，未结算为空',
+  `state_json` TEXT NOT NULL COMMENT '动作状态 JSON',
+  `settlement_json` VARCHAR(32) NOT NULL DEFAULT ('') COMMENT '结算结果 JSON，未结算为空',
   `ready_at` TEXT NOT NULL COMMENT '可结算时间',
   `expires_at` DECIMAL(65,0) NOT NULL COMMENT '过期时间',
   `cooldown_seconds` BIGINT NOT NULL COMMENT '结算后的冷却秒数',
   `updated_at` TEXT NOT NULL COMMENT '更新时间（也用于写入冷却截止，推断）',
   PRIMARY KEY (`user_id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='用户当前进行中的地图互动动作';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='用户当前进行中的地图互动动作';
 
 -- 定义: compatibility/legacy_map_transactions.py:586
-DROP TABLE IF EXISTS `map_interactive_terminal_operations`;
-CREATE TABLE `map_interactive_terminal_operations` (
+CREATE TABLE IF NOT EXISTS `map_interactive_terminal_operations` (
   `operation_id` VARCHAR(191) NOT NULL COMMENT '[auto] 操作幂等键，重复提交返回同一回执',
   `payload` JSON NOT NULL COMMENT '[auto] 请求快照（JSON）',
-  `result_status` JSON NOT NULL COMMENT '[auto] 状态机当前状态',
-  `action_json` JSON NOT NULL DEFAULT '{}' COMMENT '[auto] action_json（NOT NULL）',
+  `result_status` TEXT NOT NULL COMMENT '[auto] 状态机当前状态',
+  `action_json` JSON NOT NULL DEFAULT (JSON_OBJECT()) COMMENT '[auto] action_json（NOT NULL）',
   `created_at` DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) COMMENT '[auto] 创建时间',
   PRIMARY KEY (`operation_id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='地图互动动作结算回执';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='地图互动动作结算回执';
 
 -- 定义: features/map/migrations.py:163
-DROP TABLE IF EXISTS `map_mission`;
-CREATE TABLE `map_mission` (
+CREATE TABLE IF NOT EXISTS `map_mission` (
   `user_id` VARCHAR(191) NOT NULL COMMENT '玩家 QQ 号',
-  `date` TEXT NOT NULL DEFAULT '' COMMENT '任务日期',
+  `date` VARCHAR(32) NOT NULL DEFAULT ('') COMMENT '任务日期',
   `mission_type` TEXT NULL COMMENT '任务类型',
   `target` BIGINT NULL DEFAULT 0 COMMENT '目标数量',
   `claimed` BIGINT NULL DEFAULT 0 COMMENT '是否已领取（0/1）',
-  `settlement` TEXT NULL DEFAULT '' COMMENT '结算快照 JSON',
+  `settlement` VARCHAR(32) NULL DEFAULT ('') COMMENT '结算快照 JSON',
   PRIMARY KEY (`user_id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='用户当日地图任务进度';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='用户当日地图任务进度';
 
 -- 定义: features/map/migrations.py:150
-DROP TABLE IF EXISTS `map_status`;
-CREATE TABLE `map_status` (
+CREATE TABLE IF NOT EXISTS `map_status` (
   `user_id` VARCHAR(191) NOT NULL COMMENT '玩家 QQ 号',
-  `realm` VARCHAR(191) NULL DEFAULT '' COMMENT '当前境界',
-  `heaven` VARCHAR(191) NULL DEFAULT '' COMMENT '当前天',
-  `node_id` VARCHAR(191) NULL DEFAULT '' COMMENT '当前节点 ID',
-  `visited_nodes` TEXT NULL DEFAULT '[]' COMMENT '已访问节点 JSON 数组',
+  `realm` VARCHAR(191) NULL DEFAULT ('') COMMENT '当前境界',
+  `heaven` VARCHAR(191) NULL DEFAULT ('') COMMENT '当前天',
+  `node_id` VARCHAR(191) NULL DEFAULT ('') COMMENT '当前节点 ID',
+  `visited_nodes` JSON NULL DEFAULT ('[]') COMMENT '已访问节点 JSON 数组',
   PRIMARY KEY (`user_id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='用户当前地图位置与已访问节点';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='用户当前地图位置与已访问节点';
 
 -- 定义: features/buff/transaction_service.py:1291
-DROP TABLE IF EXISTS `mentor_applications`;
-CREATE TABLE `mentor_applications` (
-  `invite_id` VARCHAR(191) NOT NULL COMMENT '[auto] invite 标识',
-  `mentor_id` VARCHAR(191) NOT NULL COMMENT '[auto] mentor 标识',
-  `apprentice_id` VARCHAR(191) NOT NULL COMMENT '[auto] apprentice 标识',
+CREATE TABLE IF NOT EXISTS `mentor_applications` (
+  `invite_id` VARCHAR(153) NOT NULL COMMENT '[auto] invite 标识',
+  `mentor_id` VARCHAR(153) NOT NULL COMMENT '[auto] mentor 标识',
+  `apprentice_id` VARCHAR(153) NOT NULL COMMENT '[auto] apprentice 标识',
   `status` TEXT NOT NULL COMMENT '[auto] 状态机当前状态',
   `created_at` DOUBLE NOT NULL COMMENT '[auto] 创建时间',
   `expires_at` DOUBLE NOT NULL COMMENT '[auto] expires_at（NOT NULL）',
   `resolved_at` DOUBLE NULL COMMENT '[auto] resolved_at',
   PRIMARY KEY (`invite_id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='拜师申请';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='拜师申请';
 
 -- 定义: features/buff/transaction_service.py:2329
-DROP TABLE IF EXISTS `mix_elixir_info`;
-CREATE TABLE `mix_elixir_info` (
+CREATE TABLE IF NOT EXISTS `mix_elixir_info` (
   `user_id` VARCHAR(191) NOT NULL COMMENT '[auto] 玩家 QQ 号',
   PRIMARY KEY (`user_id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='[auto] [TODO] mix_elixir_info 用途待补充';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='[auto] [TODO] mix_elixir_info 用途待补充';
 
 -- 定义: features/natal_treasure/transaction_service.py:82
-DROP TABLE IF EXISTS `natal_treasure`;
-CREATE TABLE `natal_treasure` (
+CREATE TABLE IF NOT EXISTS `natal_treasure` (
   `user_id` VARCHAR(191) NOT NULL COMMENT '[auto] 玩家 QQ 号',
   PRIMARY KEY (`user_id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='[auto] [TODO] natal_treasure 用途待补充';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='[auto] [TODO] natal_treasure 用途待补充';
+
+-- 定义: features/natal_treasure/migrations.py:80
+CREATE TABLE IF NOT EXISTS `natal_treasure_feature_migrations` (
+  `version` VARCHAR(191) NOT NULL COMMENT '[auto] version（主键）',
+  PRIMARY KEY (`version`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='本命法宝功能迁移标记';
 
 -- 定义: infrastructure/database/ledger.py:117
-DROP TABLE IF EXISTS `operation_audit`;
-CREATE TABLE `operation_audit` (
+CREATE TABLE IF NOT EXISTS `operation_audit` (
   `audit_id` BIGINT NOT NULL AUTO_INCREMENT COMMENT '[auto] audit 标识',
   `operation_id` TEXT NOT NULL COMMENT '[auto] 操作幂等键，重复提交返回同一回执',
   `action` TEXT NOT NULL COMMENT '[auto] action（NOT NULL）',
   `status` TEXT NOT NULL COMMENT '[auto] 状态机当前状态',
-  `before_json` JSON NOT NULL DEFAULT '{}' COMMENT '[auto] before_json（NOT NULL）',
-  `after_json` JSON NOT NULL DEFAULT '{}' COMMENT '[auto] after_json（NOT NULL）',
-  `consumed_json` JSON NOT NULL DEFAULT '{}' COMMENT '[auto] consumed_json（NOT NULL）',
-  `granted_json` JSON NOT NULL DEFAULT '{}' COMMENT '[auto] granted_json（NOT NULL）',
-  `category` TEXT NOT NULL DEFAULT '' COMMENT '[auto] category（NOT NULL）',
+  `before_json` JSON NOT NULL DEFAULT (JSON_OBJECT()) COMMENT '[auto] before_json（NOT NULL）',
+  `after_json` JSON NOT NULL DEFAULT (JSON_OBJECT()) COMMENT '[auto] after_json（NOT NULL）',
+  `consumed_json` JSON NOT NULL DEFAULT (JSON_OBJECT()) COMMENT '[auto] consumed_json（NOT NULL）',
+  `granted_json` JSON NOT NULL DEFAULT (JSON_OBJECT()) COMMENT '[auto] granted_json（NOT NULL）',
+  `category` VARCHAR(32) NOT NULL DEFAULT ('') COMMENT '[auto] category（NOT NULL）',
   `occurred_at` TEXT NOT NULL COMMENT '[auto] occurred_at（NOT NULL）',
   `created_at` TEXT NOT NULL COMMENT '[auto] 创建时间',
   PRIMARY KEY (`audit_id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='操作审计流水';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='操作审计流水';
 
 -- 定义: infrastructure/database/ledger.py:103
-DROP TABLE IF EXISTS `operation_ledger`;
-CREATE TABLE `operation_ledger` (
+CREATE TABLE IF NOT EXISTS `operation_ledger` (
   `operation_id` VARCHAR(191) NOT NULL COMMENT '操作幂等键',
   `action` VARCHAR(191) NOT NULL COMMENT '动作名；同一操作的不同动作各一行',
   `request_hash` TEXT NOT NULL COMMENT '请求哈希，重放时比对',
@@ -380,18 +549,16 @@ CREATE TABLE `operation_ledger` (
   `created_at` TEXT NOT NULL COMMENT '时间',
   `updated_at` TEXT NOT NULL COMMENT '时间',
   PRIMARY KEY (`operation_id`, `action`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='幂等台账';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='幂等台账';
 
 -- 定义: features/buff/migrations.py:40
-DROP TABLE IF EXISTS `partner`;
-CREATE TABLE `partner` (
+CREATE TABLE IF NOT EXISTS `partner` (
   `user_id` VARCHAR(191) NOT NULL COMMENT '[auto] 玩家 QQ 号',
   PRIMARY KEY (`user_id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='道侣关系';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='道侣关系';
 
 -- 定义: features/buff/migrations.py:67
-DROP TABLE IF EXISTS `partner_cultivation_invites`;
-CREATE TABLE `partner_cultivation_invites` (
+CREATE TABLE IF NOT EXISTS `partner_cultivation_invites` (
   `invite_id` VARCHAR(191) NOT NULL COMMENT '邀请编号',
   `inviter_id` VARCHAR(191) NOT NULL COMMENT '发起方/目标',
   `target_id` VARCHAR(191) NOT NULL COMMENT '发起方/目标',
@@ -401,27 +568,33 @@ CREATE TABLE `partner_cultivation_invites` (
   `expires_at` DOUBLE NOT NULL COMMENT '创建与过期时间（Unix 秒，推断）',
   `resolved_at` DOUBLE NULL COMMENT '处理时间',
   PRIMARY KEY (`invite_id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='双修邀请';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='双修邀请';
 
 -- 定义: features/buff/presentation/two_exp_cd.py:33
-DROP TABLE IF EXISTS `partner_two_exp_usage`;
-CREATE TABLE `partner_two_exp_usage` (
+CREATE TABLE IF NOT EXISTS `partner_two_exp_usage` (
   `user_id` VARCHAR(191) NOT NULL COMMENT '[auto] 玩家 QQ 号',
   `used_count` BIGINT NOT NULL DEFAULT 0 COMMENT '[auto] 计数',
   `updated_at` DATETIME(6) NULL DEFAULT CURRENT_TIMESTAMP(6) COMMENT '[auto] 最后更新时间',
   PRIMARY KEY (`user_id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='双修经验次数计数';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='双修经验次数计数';
 
 -- 定义: features/past_life/migrations.py:16
-DROP TABLE IF EXISTS `past_life`;
-CREATE TABLE `past_life` (
+CREATE TABLE IF NOT EXISTS `past_life` (
   `user_id` VARCHAR(191) NOT NULL COMMENT '[auto] 玩家 QQ 号',
   PRIMARY KEY (`user_id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='前世数据';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='前世数据';
+
+-- 定义: compatibility/legacy_pet_transactions.py:193
+CREATE TABLE IF NOT EXISTS `pet_skill_replace_operations` (
+  `operation_id` VARCHAR(191) NOT NULL COMMENT '[auto] 操作幂等键，重复提交返回同一回执',
+  `payload` JSON NOT NULL COMMENT '[auto] 请求快照（JSON）',
+  `skill_id` TEXT NOT NULL COMMENT '[auto] skill 标识',
+  `created_at` DATETIME(6) NULL DEFAULT CURRENT_TIMESTAMP(6) COMMENT '[auto] 创建时间',
+  PRIMARY KEY (`operation_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='宠物技能替换回执';
 
 -- 定义: compatibility/legacy_back_accessory_package.py:58
-DROP TABLE IF EXISTS `player_accessory`;
-CREATE TABLE `player_accessory` (
+CREATE TABLE IF NOT EXISTS `player_accessory` (
   `user_id` VARCHAR(191) NOT NULL COMMENT '玩家 QQ',
   `equipped` TEXT NULL COMMENT '已装备饰品 JSON（推断）',
   `bag` TEXT NULL COMMENT '饰品背包 JSON（推断）',
@@ -429,39 +602,70 @@ CREATE TABLE `player_accessory` (
   `preset_2` TEXT NULL COMMENT '[auto] preset_2',
   `preset_3` TEXT NULL COMMENT '[auto] preset_3',
   PRIMARY KEY (`user_id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='玩家饰品栏与饰品背包';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='玩家饰品栏与饰品背包';
+
+-- 定义: compatibility/legacy_dungeon_reset.py:166
+CREATE TABLE IF NOT EXISTS `player_dungeon_status` (
+  `user_id` VARCHAR(191) NOT NULL COMMENT '玩家',
+  `dungeon_id` TEXT NULL COMMENT '秘境 ID',
+  `dungeon_name` TEXT NULL COMMENT '秘境名',
+  `dungeon_status` TEXT NULL COMMENT '状态',
+  `current_layer` BIGINT NULL COMMENT '当前层',
+  `total_layers` BIGINT NULL COMMENT '总层数',
+  `last_reset_date` TEXT NULL COMMENT '最近重置日期',
+  PRIMARY KEY (`user_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='玩家秘境进度';
 
 -- 定义: features/rift/migrations.py:18
-DROP TABLE IF EXISTS `rift`;
-CREATE TABLE `rift` (
+CREATE TABLE IF NOT EXISTS `rift` (
   `user_id` VARCHAR(191) NOT NULL COMMENT '玩家',
   `explore_count` BIGINT NULL DEFAULT 0 COMMENT '累计探索次数',
   PRIMARY KEY (`user_id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='玩家秘境探索次数';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='玩家秘境探索次数';
 
 -- 定义: infrastructure/database/migrations.py:39
-DROP TABLE IF EXISTS `schema_migrations`;
-CREATE TABLE `schema_migrations` (
+CREATE TABLE IF NOT EXISTS `schema_migrations` (
   `version` VARCHAR(191) NOT NULL COMMENT '如 `base.001`、`arena.011`、`legacy.dufang.003`',
   `name` TEXT NOT NULL COMMENT '[auto] name（NOT NULL）',
   `applied_at` TEXT NOT NULL COMMENT '[auto] applied_at（NOT NULL）',
   `duration_ms` BIGINT NOT NULL COMMENT '[auto] duration_ms（NOT NULL）',
+  `checksum` TEXT NULL COMMENT '已应用迁移版本的校验和',
   PRIMARY KEY (`version`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='迁移版本记录';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='迁移版本记录';
 
 -- 定义: features/sect_fairyland/migrations.py:19
-DROP TABLE IF EXISTS `sect_fairyland_claim_days`;
-CREATE TABLE `sect_fairyland_claim_days` (
+CREATE TABLE IF NOT EXISTS `sect_fairyland_claim_days` (
   `user_id` VARCHAR(191) NOT NULL COMMENT '[auto] 玩家 QQ 号',
   `sect_id` VARCHAR(191) NOT NULL COMMENT '[auto] sect 标识',
   `claim_day` TEXT NOT NULL COMMENT '[auto] claim_day（NOT NULL）',
   `updated_at` DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) COMMENT '[auto] 最后更新时间',
   PRIMARY KEY (`user_id`, `sect_id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='仙府领取天数';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='仙府领取天数';
+
+-- 定义: compatibility/legacy_sect_fairyland_claim.py:44
+CREATE TABLE IF NOT EXISTS `sect_fairyland_claim_operations` (
+  `operation_id` VARCHAR(191) NOT NULL COMMENT '[auto] 操作幂等键，重复提交返回同一回执',
+  `user_id` TEXT NOT NULL COMMENT '此处 `sect_id` 为 TEXT',
+  `sect_id` TEXT NOT NULL COMMENT '[auto] sect 标识',
+  `claim_day` TEXT NOT NULL COMMENT '领取日',
+  `level` BIGINT NOT NULL COMMENT '仙府等级',
+  `minutes` BIGINT NOT NULL COMMENT '累计分钟',
+  `detail_json` TEXT NOT NULL COMMENT '[auto] detail_json（NOT NULL）',
+  `created_at` DATETIME(6) NULL DEFAULT CURRENT_TIMESTAMP(6) COMMENT '[auto] 创建时间',
+  PRIMARY KEY (`operation_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='仙府领取回执';
+
+-- 定义: compatibility/legacy_spirit_vein_lifecycle.py:58
+CREATE TABLE IF NOT EXISTS `spirit_vein_lifecycle_operations` (
+  `operation_id` VARCHAR(191) NOT NULL COMMENT '[auto] 操作幂等键，重复提交返回同一回执',
+  `payload` JSON NOT NULL COMMENT '[auto] 请求快照（JSON）',
+  `result_json` JSON NOT NULL COMMENT '[auto] 业务结果快照（JSON）',
+  `created_at` TEXT NOT NULL COMMENT '[auto] 创建时间',
+  PRIMARY KEY (`operation_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='灵脉事件生命周期回执';
 
 -- 定义: compatibility/legacy_demon_attack_settlement.py:88
-DROP TABLE IF EXISTS `statistics`;
-CREATE TABLE `statistics` (
+CREATE TABLE IF NOT EXISTS `statistics` (
   `user_id` VARCHAR(191) NOT NULL COMMENT '[auto] 玩家 QQ 号',
   `拍卖出价次数` BIGINT NULL DEFAULT 0 COMMENT '[auto] 拍卖出价次数',
   `拍卖出价灵石` BIGINT NULL DEFAULT 0 COMMENT '[auto] 拍卖出价灵石',
@@ -525,47 +729,81 @@ CREATE TABLE `statistics` (
   `魔修入侵击退` BIGINT NULL COMMENT '[auto] 魔修入侵击退',
   `魔修入侵领奖` BIGINT NULL COMMENT '[auto] 魔修入侵领奖',
   PRIMARY KEY (`user_id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='玩家统计宽表（中文列名）';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='玩家统计宽表（中文列名）';
 
 -- 定义: features/buff/migrations.py:52
-DROP TABLE IF EXISTS `status`;
-CREATE TABLE `status` (
+CREATE TABLE IF NOT EXISTS `status` (
   `user_id` VARCHAR(191) NOT NULL COMMENT '[auto] 玩家 QQ 号',
   `two_exp_protect` DECIMAL(65,0) NULL COMMENT '[auto] two_exp_protect',
   PRIMARY KEY (`user_id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='玩家状态标记';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='玩家状态标记';
+
+-- 定义: compatibility/legacy_task_transactions.py:405
+CREATE TABLE IF NOT EXISTS `task_progress_event_operations` (
+  `operation_id` VARCHAR(191) NOT NULL COMMENT '[auto] 操作幂等键，重复提交返回同一回执',
+  `payload` JSON NOT NULL COMMENT '[auto] 请求快照（JSON）',
+  `result_json` JSON NOT NULL COMMENT '[auto] 业务结果快照（JSON）',
+  `created_at` DATETIME(6) NULL DEFAULT CURRENT_TIMESTAMP(6) COMMENT '[auto] 创建时间',
+  PRIMARY KEY (`operation_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='任务进度事件回执';
 
 -- 定义: features/tasks/migrations.py:89
-DROP TABLE IF EXISTS `task_reward_claim_player_operations`;
-CREATE TABLE `task_reward_claim_player_operations` (
+CREATE TABLE IF NOT EXISTS `task_reward_claim_player_operations` (
   `operation_id` VARCHAR(191) NOT NULL COMMENT '[auto] 操作幂等键，重复提交返回同一回执',
   `user_id` TEXT NOT NULL COMMENT '[auto] 玩家 QQ 号',
   `payload` JSON NOT NULL COMMENT '[auto] 请求快照（JSON）',
-  `prepared_json` JSON NOT NULL COMMENT '[auto] prepared_json（NOT NULL）',
+  `prepared_json` TEXT NOT NULL COMMENT '[auto] prepared_json（NOT NULL）',
   `status` TEXT NOT NULL COMMENT '[auto] 状态机当前状态',
-  `result_status` JSON NOT NULL COMMENT '[auto] 状态机当前状态',
+  `result_status` TEXT NOT NULL COMMENT '[auto] 状态机当前状态',
   `result_json` JSON NOT NULL COMMENT '[auto] 业务结果快照（JSON）',
   `created_at` DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) COMMENT '[auto] 创建时间',
   `updated_at` DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) COMMENT '[auto] 最后更新时间',
   PRIMARY KEY (`operation_id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='任务奖励领取 player 侧回执';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='任务奖励领取 player 侧回执';
 
 -- 定义: features/tasks/migrations.py:96
-DROP TABLE IF EXISTS `task_reward_claim_reservations`;
-CREATE TABLE `task_reward_claim_reservations` (
-  `user_id` VARCHAR(191) NOT NULL COMMENT '[auto] 玩家 QQ 号',
-  `cycle` VARCHAR(191) NOT NULL COMMENT '[auto] cycle（NOT NULL）',
-  `period` VARCHAR(191) NOT NULL COMMENT '[auto] period（NOT NULL）',
-  `task_key` VARCHAR(191) NOT NULL COMMENT '[auto] task_key（NOT NULL）',
-  `operation_id` VARCHAR(191) NOT NULL COMMENT '[auto] 操作幂等键，重复提交返回同一回执',
+CREATE TABLE IF NOT EXISTS `task_reward_claim_reservations` (
+  `user_id` VARCHAR(153) NOT NULL COMMENT '[auto] 玩家 QQ 号',
+  `cycle` VARCHAR(153) NOT NULL COMMENT '[auto] cycle（NOT NULL）',
+  `period` VARCHAR(153) NOT NULL COMMENT '[auto] period（NOT NULL）',
+  `task_key` VARCHAR(153) NOT NULL COMMENT '[auto] task_key（NOT NULL）',
+  `operation_id` VARCHAR(153) NOT NULL COMMENT '[auto] 操作幂等键，重复提交返回同一回执',
   `created_at` DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) COMMENT '[auto] 创建时间',
   PRIMARY KEY (`user_id`, `cycle`, `period`, `task_key`),
   UNIQUE KEY `uk_operation_id_cycle_task_key` (`operation_id`, `cycle`, `task_key`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='任务奖励领取预留';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='任务奖励领取预留';
+
+-- 定义: compatibility/legacy_dungeon_team_transactions.py:142
+CREATE TABLE IF NOT EXISTS `team_cd` (
+  `user_id` VARCHAR(191) NOT NULL COMMENT '玩家',
+  `join_cd_until` VARCHAR(32) NULL DEFAULT ('') COMMENT '入队冷却截止时间',
+  `had_first_join` BIGINT NULL DEFAULT 0 COMMENT '是否已加入过队伍（首次免冷却，推断）',
+  PRIMARY KEY (`user_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='玩家入队冷却';
+
+-- 定义: compatibility/legacy_dungeon_team_transactions.py:82
+CREATE TABLE IF NOT EXISTS `teams` (
+  `user_id` VARCHAR(191) NOT NULL COMMENT '玩家',
+  PRIMARY KEY (`user_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='秘境队伍投影';
+
+-- 定义: features/tianti/transaction_service.py:431
+CREATE TABLE IF NOT EXISTS `tianti_breakthrough_operations` (
+  `operation_id` VARCHAR(191) NOT NULL COMMENT '幂等键',
+  `user_id` TEXT NOT NULL COMMENT '玩家',
+  `cultivation_rank` BIGINT NOT NULL COMMENT '突破时的境界排名值',
+  `roll_success` BIGINT NOT NULL COMMENT '随机判定是否成功',
+  `old_level` TEXT NOT NULL COMMENT '突破前等级',
+  `new_level` TEXT NOT NULL COMMENT '突破后等级',
+  `hp_cost` BIGINT NOT NULL COMMENT '消耗天梯血量',
+  `new_hp` BIGINT NOT NULL COMMENT '突破后天梯血量',
+  `success` BIGINT NOT NULL COMMENT '最终是否成功',
+  `created_at` DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) COMMENT '创建时间',
+  PRIMARY KEY (`operation_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='天梯突破回执';
 
 -- 定义: compatibility/legacy_sect_fairyland_claim.py:49
-DROP TABLE IF EXISTS `tianti_info`;
-CREATE TABLE `tianti_info` (
+CREATE TABLE IF NOT EXISTS `tianti_info` (
   `user_id` VARCHAR(191) NOT NULL COMMENT '玩家',
   `tianti_level` TEXT NULL COMMENT '天梯等级',
   `tianti_hp` TEXT NULL COMMENT '天梯血量',
@@ -578,18 +816,104 @@ CREATE TABLE `tianti_info` (
   `opened_qiaoxue_detail` TEXT NULL COMMENT '已开启窍穴明细（JSON）',
   `qiaoxue_stage_opened` TEXT NULL COMMENT '已开启的窍穴阶段（JSON）',
   PRIMARY KEY (`user_id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='玩家天梯信息';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='玩家天梯信息';
+
+-- 定义: features/tianti/transaction_service.py:583
+CREATE TABLE IF NOT EXISTS `tianti_qiaoxue_operations` (
+  `operation_id` VARCHAR(191) NOT NULL COMMENT '幂等键',
+  `user_id` TEXT NOT NULL COMMENT '玩家',
+  `roll` BIGINT NOT NULL COMMENT '随机结果',
+  `qiaoxue_json` TEXT NOT NULL COMMENT '开启的窍穴数据 JSON',
+  `hp_cost` BIGINT NOT NULL COMMENT '消耗天梯血量',
+  `new_hp` BIGINT NOT NULL COMMENT '开启后天梯血量',
+  `opened_count` BIGINT NOT NULL COMMENT '开启后已开启窍穴数',
+  `unlock_limit` BIGINT NOT NULL COMMENT '当前解锁上限',
+  `created_at` DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) COMMENT '创建时间',
+  PRIMARY KEY (`operation_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='天梯窍穴回执';
+
+-- 定义: features/tianti/transaction_service.py:162
+CREATE TABLE IF NOT EXISTS `tianti_settlement_operations` (
+  `operation_id` VARCHAR(191) NOT NULL COMMENT '幂等键',
+  `user_id` TEXT NOT NULL COMMENT '玩家',
+  `sect_level` BIGINT NOT NULL COMMENT '结算时的仙府等级（`sect_fairyland_level`）',
+  `result_status` TEXT NOT NULL COMMENT '结算明细中的 status',
+  `detail_json` TEXT NOT NULL COMMENT '结算明细 JSON',
+  `created_at` DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) COMMENT '创建时间',
+  PRIMARY KEY (`operation_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='天梯收益结算回执';
+
+-- 定义: features/title/repository.py:169
+CREATE TABLE IF NOT EXISTS `title` (
+  `user_id` VARCHAR(191) NOT NULL COMMENT '[auto] 玩家 QQ 号',
+  `unlocked` TEXT NULL COMMENT '已解锁称号 JSON',
+  `equipped` TEXT NULL COMMENT '[auto] equipped',
+  PRIMARY KEY (`user_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='玩家称号';
 
 -- 定义: features/title/migrations.py:5
-DROP TABLE IF EXISTS `title_feature_migrations`;
-CREATE TABLE `title_feature_migrations` (
+CREATE TABLE IF NOT EXISTS `title_feature_migrations` (
   `version` VARCHAR(191) NOT NULL COMMENT '[auto] version（主键）',
   PRIMARY KEY (`version`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='title 领域迁移版本';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='title 领域迁移版本';
+
+-- 定义: features/title/repository.py:176
+CREATE TABLE IF NOT EXISTS `title_transaction_operations` (
+  `operation_id` VARCHAR(191) NOT NULL COMMENT '[auto] 操作幂等键，重复提交返回同一回执',
+  `payload` JSON NOT NULL COMMENT '[auto] 请求快照（JSON）',
+  `result_status` TEXT NOT NULL COMMENT '[auto] 状态机当前状态',
+  `title_id` TEXT NOT NULL COMMENT '[auto] title 标识',
+  `created_at` DATETIME(6) NULL DEFAULT CURRENT_TIMESTAMP(6) COMMENT '[auto] 创建时间',
+  PRIMARY KEY (`operation_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='称号变更回执';
+
+-- 定义: features/tower/transaction_service.py:120
+CREATE TABLE IF NOT EXISTS `tower` (
+  `user_id` VARCHAR(191) NOT NULL COMMENT '玩家',
+  `current_floor` VARCHAR(32) NULL DEFAULT 0 COMMENT '当前层',
+  `max_floor` VARCHAR(32) NULL DEFAULT 0 COMMENT '历史最高层',
+  `score` DECIMAL(65,0) NULL DEFAULT 0 COMMENT '爬塔积分',
+  `weekly_purchases` TEXT NULL DEFAULT NULL COMMENT '本周购买记录 JSON',
+  PRIMARY KEY (`user_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='玩家爬塔进度与积分';
+
+-- 定义: features/tower/transaction_service.py:129
+CREATE TABLE IF NOT EXISTS `tower_state_operations` (
+  `operation_id` VARCHAR(191) NOT NULL COMMENT '[auto] 操作幂等键，重复提交返回同一回执',
+  `user_id` TEXT NOT NULL COMMENT '[auto] 玩家 QQ 号',
+  `kind` TEXT NOT NULL COMMENT '[auto] kind（NOT NULL）',
+  `period_key` TEXT NOT NULL COMMENT '[auto] period_key（NOT NULL）',
+  `snapshot` TEXT NOT NULL COMMENT '[auto] 状态快照（JSON）',
+  `created_at` DATETIME(6) NULL DEFAULT CURRENT_TIMESTAMP(6) COMMENT '[auto] 创建时间',
+  PRIMARY KEY (`operation_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='爬塔状态变更快照回执';
+
+-- 定义: features/training/transaction_service.py:150
+CREATE TABLE IF NOT EXISTS `training` (
+  `user_id` VARCHAR(191) NOT NULL COMMENT '玩家',
+  `progress` VARCHAR(32) NULL DEFAULT 0 COMMENT '当前修炼进度',
+  `last_time` TEXT NULL DEFAULT NULL COMMENT '上次修炼时间',
+  `points` VARCHAR(32) NULL DEFAULT 0 COMMENT '修炼点数',
+  `completed` VARCHAR(32) NULL DEFAULT 0 COMMENT '已完成次数',
+  `max_progress` VARCHAR(32) NULL DEFAULT 0 COMMENT '最大进度',
+  `last_event` VARCHAR(32) NULL DEFAULT ('') COMMENT '最近事件',
+  `weekly_purchases` TEXT NULL DEFAULT NULL COMMENT '每周购买记录 JSON',
+  PRIMARY KEY (`user_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='天梯修炼状态';
+
+-- 定义: features/training/transaction_service.py:160
+CREATE TABLE IF NOT EXISTS `training_state_operations` (
+  `operation_id` VARCHAR(191) NOT NULL COMMENT '[auto] 操作幂等键，重复提交返回同一回执',
+  `user_id` TEXT NOT NULL COMMENT '[auto] 玩家 QQ 号',
+  `kind` TEXT NOT NULL COMMENT '[auto] kind（NOT NULL）',
+  `period_key` TEXT NOT NULL COMMENT '[auto] period_key（NOT NULL）',
+  `snapshot` TEXT NOT NULL COMMENT '[auto] 状态快照（JSON）',
+  `created_at` DATETIME(6) NULL DEFAULT CURRENT_TIMESTAMP(6) COMMENT '[auto] 创建时间',
+  PRIMARY KEY (`operation_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='修炼状态变更回执';
 
 -- 定义: features/dufang/migrations.py:69
-DROP TABLE IF EXISTS `unseal_data`;
-CREATE TABLE `unseal_data` (
+CREATE TABLE IF NOT EXISTS `unseal_data` (
   `user_id` VARCHAR(191) NOT NULL COMMENT '玩家 QQ',
   `count` BIGINT NULL COMMENT '解封次数',
   `total_cost` BIGINT NULL COMMENT '累计花费',
@@ -601,31 +925,81 @@ CREATE TABLE `unseal_data` (
   `received_loss` BIGINT NULL COMMENT '从他人分享收到的亏损',
   `last_update` TEXT NULL COMMENT '最后更新时间',
   PRIMARY KEY (`user_id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='玩家解封（开箱）统计';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='玩家解封（开箱）统计';
+
+-- 定义: features/boss/transaction_service.py:1278
+CREATE TABLE IF NOT EXISTS `world_boss_daily_limit_reset_operations` (
+  `business_date` VARCHAR(191) NOT NULL COMMENT '业务日期',
+  `total` BIGINT NOT NULL COMMENT '目标玩家总数',
+  `completed` BIGINT NOT NULL DEFAULT 0 COMMENT '已处理数',
+  `changed` BIGINT NOT NULL DEFAULT 0 COMMENT '实际修改数',
+  `skipped` BIGINT NOT NULL DEFAULT 0 COMMENT '跳过数',
+  `status` VARCHAR(32) NOT NULL DEFAULT 'running' COMMENT '批处理状态',
+  `created_at` TEXT NOT NULL COMMENT '创建时间',
+  `updated_at` TEXT NOT NULL COMMENT '更新时间',
+  PRIMARY KEY (`business_date`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='每日限额重置批处理回执';
+
+-- 定义: features/boss/transaction_service.py:1285
+CREATE TABLE IF NOT EXISTS `world_boss_daily_limit_reset_targets` (
+  `business_date` VARCHAR(191) NOT NULL COMMENT '业务日期',
+  `user_id` VARCHAR(191) NOT NULL COMMENT '玩家',
+  `status` VARCHAR(32) NOT NULL DEFAULT 'pending' COMMENT '处理状态',
+  `previous_integral` BIGINT NULL COMMENT '重置前 `boss_limit.integral`',
+  `previous_stone` BIGINT NULL COMMENT '重置前 `boss.boss_stone`',
+  `previous_battle_count` BIGINT NULL COMMENT '重置前 `boss.boss_battle_count`',
+  `updated_at` TEXT NOT NULL COMMENT '更新时间',
+  PRIMARY KEY (`business_date`, `user_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='每日限额重置目标明细';
+
+-- 定义: features/boss/transaction_service.py:709
+CREATE TABLE IF NOT EXISTS `world_boss_manual_spawn_operations` (
+  `operation_id` VARCHAR(191) NOT NULL COMMENT '[auto] 操作幂等键，重复提交返回同一回执',
+  `payload` JSON NOT NULL COMMENT '[auto] 请求快照（JSON）',
+  `result_json` JSON NOT NULL COMMENT '[auto] 业务结果快照（JSON）',
+  `created_at` DATETIME(6) NULL DEFAULT CURRENT_TIMESTAMP(6) COMMENT '[auto] 创建时间',
+  PRIMARY KEY (`operation_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='手动刷新 BOSS 回执';
 
 -- 定义: features/boss/presentation/old_boss_info.py:41
-DROP TABLE IF EXISTS `world_boss_state`;
-CREATE TABLE `world_boss_state` (
+CREATE TABLE IF NOT EXISTS `world_boss_state` (
   `state_key` VARCHAR(191) NOT NULL COMMENT '固定值 `global`',
   `bosses` TEXT NOT NULL COMMENT 'BOSS 列表 JSON（`old_boss_info.py` 中 `GLOBAL_BOSS_KEY` 对应数据）',
   `updated_at` TEXT NOT NULL COMMENT '更新时间',
   `revision` BIGINT NOT NULL DEFAULT 0 COMMENT '乐观锁版本号',
   PRIMARY KEY (`state_key`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='世界 BOSS 全局状态快照';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='世界 BOSS 全局状态快照';
+
+-- 定义: compatibility/legacy_demon_event_lifecycle.py:51
+CREATE TABLE IF NOT EXISTS `world_event_state` (
+  `user_id` VARCHAR(191) NOT NULL COMMENT '玩家',
+  `active` TEXT NULL COMMENT '是否有进行中事件',
+  `status` TEXT NULL COMMENT '事件状态',
+  `event_id` TEXT NULL COMMENT '事件 ID',
+  `event_type` TEXT NULL COMMENT '事件类型',
+  `name` TEXT NULL COMMENT '事件名',
+  `period` TEXT NULL COMMENT '事件周期键',
+  `manual` TEXT NULL COMMENT '是否手动触发',
+  `bosses` TEXT NULL COMMENT '事件 BOSS 列表 JSON',
+  `participants` TEXT NULL COMMENT '参与者 JSON',
+  `claimed` TEXT NULL COMMENT '已领取奖励记录 JSON',
+  `started_at` TEXT NULL COMMENT '开始时间',
+  `ends_at` TEXT NULL COMMENT '结束时间',
+  `last_result` TEXT NULL COMMENT '最近一次结算结果 JSON',
+  PRIMARY KEY (`user_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='玩家世界事件状态';
 
 -- 定义: compatibility/legacy_base_xiangyuan.py:84
-DROP TABLE IF EXISTS `xiangyuan_limit`;
-CREATE TABLE `xiangyuan_limit` (
+CREATE TABLE IF NOT EXISTS `xiangyuan_limit` (
   `user_id` VARCHAR(191) NOT NULL COMMENT '[auto] 玩家 QQ 号',
   `send_count` BIGINT NOT NULL DEFAULT 0 COMMENT '[auto] 计数',
   `receive_count` BIGINT NOT NULL DEFAULT 0 COMMENT '[auto] 计数',
-  `last_reset_date` TEXT NOT NULL DEFAULT '' COMMENT '[auto] last_reset_date（NOT NULL）',
+  `last_reset_date` VARCHAR(32) NOT NULL DEFAULT ('') COMMENT '[auto] last_reset_date（NOT NULL）',
   PRIMARY KEY (`user_id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='仙缘每日发送/领取次数';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='仙缘每日发送/领取次数';
 
 -- 定义: compatibility/legacy_task_transactions.py:393
-DROP TABLE IF EXISTS `xiuxian_tasks`;
-CREATE TABLE `xiuxian_tasks` (
+CREATE TABLE IF NOT EXISTS `xiuxian_tasks` (
   `user_id` VARCHAR(191) NOT NULL COMMENT '玩家',
   `daily_period` TEXT NULL COMMENT '每日任务周期键',
   `daily_progress` TEXT NULL COMMENT '每日任务进度 JSON',
@@ -634,4 +1008,4 @@ CREATE TABLE `xiuxian_tasks` (
   `weekly_progress` TEXT NULL COMMENT '每周任务进度 JSON',
   `weekly_claimed` TEXT NULL COMMENT '每周已领取记录 JSON',
   PRIMARY KEY (`user_id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='修仙任务进度';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='修仙任务进度';
