@@ -64,6 +64,9 @@ def read_settings() -> dict[str, Any]:
         "charset": "utf8mb4",
         "autocommit": False,
         "get_timeout": int(os.environ.get("XIUXIAN_MYSQL_CONNECT_TIMEOUT", "10") or 10),
+        # SQLite assumes UTC for a timestamp given without a zone (the
+        # 'localtime' modifier is what displays local time); the session must
+        # use the same zone or every epoch conversion shifts.
         "time_zone": "+00:00",
         "raise_on_warnings": False,
     }

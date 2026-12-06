@@ -29,13 +29,16 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Any, Iterator, Mapping
 
+from ...core.errors import DomainError
 from . import mysql_compat as compat
+from . import mysql_functions, mysql_rewrite
 from .mysql_settings import MySQLNotConfigured, pool_size, read_settings, schema_for
 
 # MySQL error codes. The first two mean "database is busy", like SQLITE_BUSY.
 ER_LOCK_WAIT_TIMEOUT = 1205
 ER_DEADLOCK = 1213
 ER_BAD_DB_ERROR = 1049
+ER_SIGNAL_EXCEPTION = 1644
 
 WRITE_LOCK_PREFIX = "xiuxian:write:"
 
@@ -111,23 +114,56 @@ class _NoopCursor:
         return False
 
 
-def _wrap(cursor):
-    """Proxy over a driver cursor so rows behave like ``sqlite3.Row``."""
+def _sqlite_rowcount(cursor, normalize_count: bool) -> int | None:
+    """The affected-row count the same statement reports on SQLite.
+
+    A statement that returns rows reports -1 (the driver says 1). For an
+    upsert or a replace SQLite counts one row whether it inserted or updated;
+    MySQL reports 2 on update and 0 when nothing changed.
+    """
+    if getattr(cursor, "description", None) is not None:
+        return -1
+    if normalize_count:
+        return 1 if cursor.rowcount > 0 else cursor.rowcount
+    return None
+
+
+def _wrap(cursor, rowcount: int | None = None, rows: list | None = None):
+    """Proxy over a driver cursor so rows behave like ``sqlite3.Row``.
+
+    ``rowcount`` overrides the driver's count when the rewritten statement
+    reports affected rows differently from SQLite. ``rows`` are the already
+    fetched result rows (see ``MySQLUnitOfWork.execute``).
+    """
+
+    keys = tuple(getattr(cursor, "column_names", ()) or ())
+    buffered = None if rows is None else list(rows)
+    position = [0]
 
     class _Cursor:
-        def _keys(self):
-            return tuple(getattr(cursor, "column_names", ()) or ())
-
         def fetchone(self):
-            values = cursor.fetchone()
-            return None if values is None else _Row(values, self._keys())
+            if buffered is not None:
+                if position[0] >= len(buffered):
+                    return None
+                values = buffered[position[0]]
+                position[0] += 1
+            else:
+                values = cursor.fetchone()
+            return None if values is None else _Row(values, keys)
 
         def fetchall(self):
-            keys = self._keys()
+            if buffered is not None:
+                rest = buffered[position[0]:]
+                position[0] = len(buffered)
+                return [_Row(values, keys) for values in rest]
             return [_Row(values, keys) for values in cursor.fetchall()]
 
         def fetchmany(self, size=None):
-            keys = self._keys()
+            if buffered is not None:
+                end = len(buffered) if size is None else position[0] + size
+                part = buffered[position[0]:end]
+                position[0] += len(part)
+                return [_Row(values, keys) for values in part]
             return [_Row(values, keys) for values in cursor.fetchmany(size)]
 
         def __getattr__(self, item):
@@ -143,7 +179,10 @@ def _wrap(cursor):
             cursor.close()
             return False
 
-    return _Cursor()
+    proxy = _Cursor()
+    if rowcount is not None:
+        proxy.rowcount = rowcount
+    return proxy
 
 
 def _noop():
@@ -205,6 +244,31 @@ class _Session:
 
     def close(self) -> None:
         return None
+
+
+def business_refusal(exc: BaseException) -> Exception | None:
+    """The ``DomainError`` a stored-function refusal stands for, or ``None``.
+
+    The SQLite functions raise ``currency_precision_unavailable`` with the
+    reason, field and subject; the MySQL functions ``SIGNAL`` the same
+    information in the message and it is restored here, so that a known
+    rejection keeps its specific reason all the way to the player's reply.
+    """
+    if getattr(exc, "errno", None) != ER_SIGNAL_EXCEPTION:
+        return None
+    message = str(getattr(exc, "msg", None) or exc)
+    start = message.find(mysql_functions.CURRENCY_SIGNAL)
+    if start < 0:
+        return None
+    field, _, subject = message[start + len(mysql_functions.CURRENCY_SIGNAL):].partition("|")
+    field = field.strip()
+    if not field:
+        return None
+    return DomainError(
+        "currency_precision_unavailable",
+        "currency value is not an exact integer",
+        {"reason": f"{field}_invalid_numeric_value", "subject": subject.strip(), "field": field},
+    )
 
 
 def adapt_mysql_params(params: Any) -> Any:
@@ -269,6 +333,9 @@ def get_pool(settings: dict[str, Any]):
             key: value for key, value in settings.items()
             if key != "get_timeout" and value is not None
         }
+        # The application SQL uses ``||`` for concatenation and double quotes
+        # for identifiers, exactly as SQLite does.
+        options["sql_mode"] = mysql_rewrite.SESSION_SQL_MODE
         _pool = MySQLConnectionPool(
             pool_name="xiuxian", pool_size=pool_size(), pool_reset_session=True, **options
         )
@@ -291,6 +358,54 @@ def _require_driver() -> None:
         raise MySQLNotConfigured("缺少 MySQL 驱动，请安装 mysql-connector-python") from exc
 
 
+
+def _current_version_count(plain, schema: str) -> tuple[int, int]:
+    """``(functions at the current version, functions of any version)`` in a schema."""
+    plain.execute(
+        "SELECT SUM(routine_comment = %s), COUNT(*) FROM information_schema.routines "
+        "WHERE routine_schema = %s AND routine_type = 'FUNCTION' "
+        "AND (routine_name LIKE 'xiuxian\\_%' OR routine_name IN ('strftime_2'))",
+        (mysql_functions.VERSION_COMMENT, schema),
+    )
+    current, total = plain.fetchone()
+    return int(current or 0), int(total or 0)
+
+
+def functions_installed(cnx, schema: str) -> bool:
+    plain = cnx.cursor()
+    try:
+        current, total = _current_version_count(plain, schema)
+        return bool(current) and current == total == len(mysql_functions.statements())
+    finally:
+        plain.close()
+
+
+def install_functions(cnx, schema: str) -> None:
+    """Create the SQLite-compatible functions inside ``schema`` when missing.
+
+    A schema whose functions carry another version is rebuilt: dropped and
+    created again. DDL: only ever called before a transaction starts
+    (entering a unit of work, ``apply_ddl``), never inside one.
+    """
+    plain = cnx.cursor()
+    try:
+        wanted = len(mysql_functions.statements())
+        current, total = _current_version_count(plain, schema)
+        if current == total == wanted:
+            return
+        plain.execute(f"USE `{schema}`")
+        if total:
+            for statement in mysql_functions.drop_statements():
+                plain.execute(statement)
+                plain.fetchall()
+        for statement in mysql_functions.statements():
+            plain.execute(statement)
+            plain.fetchall()
+        cnx.commit()
+    finally:
+        plain.close()
+
+
 def apply_ddl(database: str | Path, statements: Any) -> None:
     """Run schema statements outside any transaction: the migration channel.
 
@@ -306,6 +421,10 @@ def apply_ddl(database: str | Path, statements: Any) -> None:
     try:
         plain = cnx.cursor()
         plain.execute(f"CREATE DATABASE IF NOT EXISTS `{schema}` CHARACTER SET utf8mb4")
+        plain.execute(f"USE `{schema}`")
+        plain.close()
+        install_functions(cnx, schema)
+        plain = cnx.cursor()
         plain.execute(f"USE `{schema}`")
         for statement in statements:
             plain.execute(str(statement))
@@ -379,6 +498,8 @@ class MySQLUnitOfWork:
                 self._use_or_fail(cnx, self.schema)
             else:
                 self._ensure_schema(cnx, self.schema)
+            # Before the transaction opens: creating functions is DDL.
+            install_functions(cnx, self.schema)
             self._acquire_locks([self.schema])
             plain = cnx.cursor()
             plain.execute("START TRANSACTION READ ONLY" if self.read_only else "START TRANSACTION")
@@ -623,7 +744,9 @@ class MySQLUnitOfWork:
                 f"unit of work: {text.strip()[:80]}"
             )
         if compat.sqlite_master_target(text):
-            sql = compat.rewrite_sqlite_master(text, self.schema, self._resolve)
+            text = compat.rewrite_sqlite_master(text, self.schema, self._resolve)
+        # SQLite-only functions and insert forms become their MySQL forms.
+        text, upsert = mysql_rewrite.rewrite(text)
         if head.startswith("DETACH DATABASE"):
             return _noop()
         if head == "BEGIN" or head.startswith("BEGIN IMMEDIATE"):
@@ -637,24 +760,39 @@ class MySQLUnitOfWork:
         if head.startswith("ATTACH DATABASE"):
             self._attach(sql, params)
             return _noop()
-        sql = self._rewrite(sql)
+        sql = self._rewrite(text)
+        rows = None
         try:
             cursor = self._conn().cnx.cursor(prepared=True)
             self._cursors.append(cursor)
             cursor.execute(sql, adapt_mysql_params(params))
-        except BaseException:
+            if cursor.description is not None:
+                # MySQL streams a result and evaluates the select list while
+                # the rows are sent, so a refusal raised by a function would
+                # surface only on the first fetch (and an unread result would
+                # break the next statement and the commit). Read it all now:
+                # errors appear where the statement ran, as they do on SQLite.
+                rows = cursor.fetchall()
+        except BaseException as exc:
             self._read_failed = True
+            refusal = business_refusal(exc)
+            if refusal is not None:
+                raise refusal from exc
             raise
-        return _wrap(cursor)
+        return _wrap(cursor, _sqlite_rowcount(cursor, upsert), rows)
 
     def executemany(self, sql: str, params: Any):
-        sql = self._rewrite(str(sql))
+        sql, _ = mysql_rewrite.rewrite(str(sql))
+        sql = self._rewrite(sql)
         try:
             cursor = self._conn().cnx.cursor(prepared=True)
             self._cursors.append(cursor)
             cursor.executemany(sql, [adapt_mysql_params(row) for row in params])
-        except BaseException:
+        except BaseException as exc:
             self._read_failed = True
+            refusal = business_refusal(exc)
+            if refusal is not None:
+                raise refusal from exc
             raise
         return _wrap(cursor)
 
@@ -672,8 +810,15 @@ class MySQLUnitOfWork:
         if self.connection is None:
             self._pending_attachments.append((schema, database))
             return
-        if not self.read_only:
+        if not self.read_only and self.immediate:
             self._acquire_locks([target_schema])
+        # A transaction is already open here, so the functions of the attached
+        # schema must have been installed by the migration (or apply_ddl).
+        if not functions_installed(self.connection.cnx, target_schema):
+            raise DDLNotAllowedError(
+                f"SQLite-compatible functions are not installed in schema {target_schema}; "
+                "run the migration step first"
+            )
 
     def detach_database(self, schema: str) -> None:
         self._alias_schemas.pop(schema, None)
@@ -702,6 +847,7 @@ __all__ = [
     "MySQLUnitOfWork",
     "adapt_mysql_param",
     "adapt_mysql_params",
+    "business_refusal",
     "close_pool",
     "get_pool",
 ]
