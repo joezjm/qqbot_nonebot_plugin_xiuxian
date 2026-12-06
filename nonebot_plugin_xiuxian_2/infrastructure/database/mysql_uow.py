@@ -1,0 +1,538 @@
+"""MySQL implementation of ``DatabaseUnitOfWork``.
+
+Same contract as the SQLite class it replaces: entering opens a transaction,
+leaving without an exception commits, leaving with one rolls back, ``commit()``
+commits early (for post-transaction effects), ``savepoint()`` gives a nested
+rollback point, and ``attach_database`` brings a second schema into the same
+transaction.
+
+Differences the code relies on, and how they are preserved:
+
+* ``immediate=True`` asked SQLite for the database-wide write lock. MySQL has
+  row locks, so the same serialization is taken explicitly with a named lock
+  (``GET_LOCK``) per schema, in sorted order so two multi-schema transactions
+  cannot deadlock on the locks themselves. Named locks survive ``COMMIT``
+  (verified in step 0), so they are released in ``__exit__``.
+* MySQL DDL commits implicitly (verified in step 0). The only DDL this class
+  issues is ``CREATE DATABASE IF NOT EXISTS`` for a writable schema that does
+  not exist yet, always *before* the transaction starts.
+* Parameters bind as ``?`` through a prepared cursor. Values beyond
+  ``DECIMAL(65,0)`` are refused client side first: the driver raises an
+  unspecific ``SystemError`` for them (verified in step 0).
+"""
+
+from __future__ import annotations
+
+import re
+import threading
+from contextlib import contextmanager
+from pathlib import Path
+from typing import Any, Iterator, Mapping
+
+from .mysql_settings import MySQLNotConfigured, pool_size, read_settings, schema_for
+
+# MySQL error codes. The first two mean "database is busy", like SQLITE_BUSY.
+ER_LOCK_WAIT_TIMEOUT = 1205
+ER_DEADLOCK = 1213
+ER_BAD_DB_ERROR = 1049
+
+WRITE_LOCK_PREFIX = "xiuxian:write:"
+
+_decimal_max = 10 ** 65 - 1
+_INT64_MAX = 2 ** 63 - 1
+_INT64_MIN = -(2 ** 63)
+
+
+class MySQLOperationalError(Exception):
+    """A locked or unreachable server; the analogue of ``sqlite3.OperationalError``."""
+
+    def __init__(self, message: str, errno: int) -> None:
+        super().__init__(message)
+        self.errno = errno
+
+
+class _Row(tuple):
+    """A result row that is both indexable and ``dict(row)``-able (like sqlite3.Row)."""
+
+    _keys: tuple[str, ...]
+
+    def __new__(cls, values, keys) -> "_Row":
+        row = tuple.__new__(cls, values)
+        row._keys = tuple(keys)
+        return row
+
+    def keys(self) -> tuple[str, ...]:
+        return self._keys
+
+    def __getitem__(self, item):
+        if isinstance(item, str):
+            return tuple.__getitem__(self, self._keys.index(item))
+        return tuple.__getitem__(self, item)
+
+
+class _NoopCursor:
+    """What a statement that needs no server round trip returns."""
+
+    rowcount = 0
+    lastrowid = 0
+
+    def fetchone(self):
+        return None
+
+    def fetchall(self):
+        return []
+
+    def close(self) -> None:
+        return None
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc) -> bool:
+        return False
+
+
+def _wrap(cursor):
+    """Proxy over a driver cursor so rows behave like ``sqlite3.Row``."""
+
+    class _Cursor:
+        def _keys(self):
+            return tuple(getattr(cursor, "column_names", ()) or ())
+
+        def fetchone(self):
+            values = cursor.fetchone()
+            return None if values is None else _Row(values, self._keys())
+
+        def fetchall(self):
+            keys = self._keys()
+            return [_Row(values, keys) for values in cursor.fetchall()]
+
+        def fetchmany(self, size=None):
+            keys = self._keys()
+            return [_Row(values, keys) for values in cursor.fetchmany(size)]
+
+        def __getattr__(self, item):
+            return getattr(cursor, item)
+
+        def close(self) -> None:
+            cursor.close()
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc) -> bool:
+            cursor.close()
+            return False
+
+    return _Cursor()
+
+
+def _noop():
+    return _wrap(_NoopCursor())
+
+
+class _Session:
+    """The object exposed as ``uow.connection``: commit/rollback on the transaction."""
+
+    def __init__(self, cnx) -> None:
+        self.cnx = cnx
+
+    def commit(self) -> None:
+        self.cnx.commit()
+
+    def rollback(self) -> None:
+        self.cnx.rollback()
+
+    @property
+    def in_transaction(self) -> bool:
+        return bool(self.cnx.in_transaction)
+
+    def close(self) -> None:
+        return None
+
+
+def adapt_mysql_params(params: Any) -> Any:
+    """Normalize one parameter set for MySQL.
+
+    ``DECIMAL(65,0)`` is the widest exact integer the schema can hold. A larger
+    value is refused here with a clear error instead of reaching the server,
+    where the driver fails with ``SystemError`` and leaves the connection in an
+    unknown state.
+    """
+    if params is None:
+        return ()
+    if isinstance(params, Mapping):
+        return {key: adapt_mysql_param(value) for key, value in params.items()}
+    if isinstance(params, (str, bytes, int, float)):
+        return adapt_mysql_param(params)
+    return type(params)(adapt_mysql_param(value) for value in params)
+
+
+def adapt_mysql_param(value: Any) -> Any:
+    """Bind one value for a prepared statement.
+
+    The C extension cannot bind a Python int wider than int64 (it fails with
+    ``int too big to convert`` and a ``SystemError``), so values between int64
+    and ``DECIMAL(65,0)`` are sent as decimal strings, which MySQL converts
+    exactly. Anything wider than the widest column is refused before binding.
+    """
+    if isinstance(value, bool) or not isinstance(value, int):
+        return value
+    if value > _decimal_max or value < -_decimal_max:
+        raise ValueError("numeric value exceeds DECIMAL(65,0) precision")
+    if value > _INT64_MAX or value < _INT64_MIN:
+        return str(value)
+    return value
+
+
+# ---------------------------------------------------------------------------
+# Pool
+# ---------------------------------------------------------------------------
+
+_pool_lock = threading.Lock()
+_pool = None
+_pool_signature: tuple | None = None
+
+
+def _signature(settings: dict[str, Any]) -> tuple:
+    return (
+        settings.get("host"), settings.get("port"), settings.get("unix_socket"),
+        settings.get("user"), settings.get("option_files"), pool_size(),
+    )
+
+
+def get_pool(settings: dict[str, Any]):
+    """One process-wide pool per endpoint; re-created if the endpoint changes."""
+    global _pool, _pool_signature
+    with _pool_lock:
+        if _pool is not None and _pool_signature == _signature(settings):
+            return _pool
+        from mysql.connector.pooling import MySQLConnectionPool
+
+        options = {
+            key: value for key, value in settings.items()
+            if key != "get_timeout" and value is not None
+        }
+        _pool = MySQLConnectionPool(
+            pool_name="xiuxian", pool_size=pool_size(), pool_reset_session=True, **options
+        )
+        _pool_signature = _signature(settings)
+        return _pool
+
+
+def close_pool() -> None:
+    """Forget the pool (tests, backend switch). Connections in use are untouched."""
+    global _pool, _pool_signature
+    with _pool_lock:
+        _pool = None
+        _pool_signature = None
+
+
+def _require_driver() -> None:
+    try:
+        import mysql.connector  # noqa: F401
+    except ImportError as exc:  # pragma: no cover - dependency is declared
+        raise MySQLNotConfigured("缺少 MySQL 驱动，请安装 mysql-connector-python") from exc
+
+
+# ---------------------------------------------------------------------------
+# Unit of work
+# ---------------------------------------------------------------------------
+
+
+class MySQLUnitOfWork:
+    """Transactional unit of work on one MySQL schema (plus attached ones)."""
+
+    def __init__(
+        self,
+        database: str | Path,
+        *,
+        timeout: float = 30,
+        immediate: bool = False,
+        read_only: bool = False,
+        foreign_keys: bool = True,
+        require_exists: bool = False,
+        query_only: bool = False,
+        read_owner=None,
+        write_owner=None,
+    ) -> None:
+        self.database = Path(database)
+        self.timeout = timeout
+        self.immediate = bool(immediate)
+        self.read_only = bool(read_only)
+        self.foreign_keys = bool(foreign_keys)
+        self.require_exists = bool(require_exists)
+        self.query_only = bool(query_only) or read_owner is not None
+        if read_owner is not None and not self.read_only:
+            raise ValueError("a retained reader requires read_only=True")
+        if write_owner is not None and (self.read_only or self.query_only or read_owner is not None):
+            raise ValueError("a retained writer requires a writable unit of work")
+        self._read_failed = False
+        self.connection: _Session | None = None
+        self.schema, self._catalogued = schema_for(database)
+        # ATTACH alias -> real schema, for aliases that are not schema names.
+        self._alias_schemas: dict[str, str] = {}
+        self._locks: list[str] = []
+        self._cursors: list = []
+        # Attachments requested before entering take effect when entering
+        # (taking a write lock needs the connection, which only exists then).
+        self._pending_attachments: list[tuple[str, str]] = []
+
+    # -- lifecycle ---------------------------------------------------------
+
+    def __enter__(self) -> "MySQLUnitOfWork":
+        _require_driver()
+        settings = read_settings()
+        try:
+            cnx = get_pool(settings).get_connection()
+        except MySQLNotConfigured:
+            raise
+        except Exception as exc:  # noqa: BLE001 - driver failure or exhausted pool
+            raise MySQLOperationalError(str(exc), ER_LOCK_WAIT_TIMEOUT) from exc
+        self.connection = _Session(cnx)
+        try:
+            if self.read_only or self.query_only:
+                self._use_or_fail(cnx, self.schema)
+            else:
+                self._ensure_schema(cnx, self.schema)
+            self._acquire_locks([self.schema])
+            plain = cnx.cursor()
+            plain.execute("START TRANSACTION READ ONLY" if self.read_only else "START TRANSACTION")
+            plain.close()
+            for alias, path in self._pending_attachments:
+                self.attach_database(path, alias)
+            self._pending_attachments.clear()
+            return self
+        except BaseException:
+            self._release_all(cnx)
+            self.connection = None
+            raise
+
+    def __exit__(self, exc_type, exc, traceback) -> bool:
+        if self.connection is None:
+            return False
+        cnx = self.connection.cnx
+        try:
+            for cursor in self._cursors:
+                try:
+                    cursor.close()
+                except Exception:  # noqa: BLE001 - closing must not mask the real error
+                    pass
+            self._cursors.clear()
+            if exc_type is None:
+                cnx.commit()
+            else:
+                cnx.rollback()
+        finally:
+            self._release_all(cnx)
+            self.connection = None
+        return False
+
+    def _release_all(self, cnx) -> None:
+        """Release named locks, then give the connection back to the pool."""
+        try:
+            if self._locks:
+                plain = cnx.cursor()
+                for name in self._locks:
+                    try:
+                        plain.execute("SELECT RELEASE_LOCK(%s)", (name,))
+                        plain.fetchall()
+                    except Exception:  # noqa: BLE001 - a dead session holds no locks
+                        pass
+                plain.close()
+        finally:
+            self._locks.clear()
+            try:
+                cnx.close()  # pooled connections go back to the pool
+            except Exception:  # noqa: BLE001 - closing a broken connection
+                pass
+
+    def _ensure_schema(self, cnx, schema: str) -> None:
+        plain = cnx.cursor()
+        plain.execute(f"CREATE DATABASE IF NOT EXISTS `{schema}` CHARACTER SET utf8mb4")
+        plain.execute(f"USE `{schema}`")
+        plain.close()
+
+    def _use_or_fail(self, cnx, schema: str) -> None:
+        plain = cnx.cursor()
+        try:
+            plain.execute(f"USE `{schema}`")
+        except Exception as exc:  # noqa: BLE001 - classify by driver error code
+            if getattr(exc, "errno", None) == ER_BAD_DB_ERROR:
+                raise FileNotFoundError(self.database) from exc
+            raise
+        finally:
+            plain.close()
+
+    def _acquire_locks(self, schemas: list[str]) -> None:
+        """Take the per-schema write locks; wait up to ``timeout`` seconds.
+
+        Only for writable transactions that asked for ``immediate``. Acquired in
+        sorted order so that transactions touching several schemas in different
+        orders cannot deadlock on the locks themselves.
+        """
+        if not self.immediate or self.read_only:
+            return
+        plain = self.connection.cnx.cursor()
+        try:
+            for name in sorted({f"{WRITE_LOCK_PREFIX}{schema}" for schema in schemas}):
+                if name in self._locks:
+                    continue
+                plain.execute("SELECT GET_LOCK(%s, %s)", (name, int(max(0, self.timeout))))
+                (granted,) = plain.fetchone()
+                if granted is None or int(granted) != 1:
+                    raise MySQLOperationalError("database is locked", ER_LOCK_WAIT_TIMEOUT)
+                self._locks.append(name)
+        finally:
+            plain.close()
+
+    # -- API ---------------------------------------------------------------
+
+    @property
+    def database_identity(self) -> tuple[str, int, int]:
+        return (f"mysql://{self.schema}", 0, 0)
+
+    @property
+    def has_bound_database_identity(self) -> bool:
+        return True
+
+    def _conn(self) -> _Session:
+        if self.connection is None:
+            raise RuntimeError("unit of work is not active")
+        return self.connection
+
+    def commit(self) -> None:
+        try:
+            self._conn().commit()
+        except BaseException:
+            self._read_failed = True
+            raise
+
+    def _rewrite(self, sql: str) -> str:
+        """``guishi_trade.x`` -> ``trade_data.x`` for aliases that are not schemas."""
+        changes = {a: s for a, s in self._alias_schemas.items() if a != s}
+        if not changes:
+            return sql
+        from .dialect import sql_segments
+
+        out = []
+        for is_code, text in sql_segments(str(sql)):
+            if is_code:
+                for alias, schema in changes.items():
+                    text = re.sub(rf"(?<![\w`]){re.escape(alias)}\.", f"`{schema}`.", text)
+            out.append(text)
+        return "".join(out)
+
+    def _attach(self, sql: str, params: Any) -> None:
+        # ``ATTACH DATABASE ? AS "alias"``; the parameter is the database path.
+        match = re.search(r"AS\s+\"?([A-Za-z_][\w]*)\"?\s*$", str(sql).strip(), re.IGNORECASE)
+        if match is None:
+            raise ValueError("invalid attachment alias")
+        alias = match.group(1)
+        target = params[0] if isinstance(params, (tuple, list)) and params else params
+        schema, _ = schema_for(target)
+        self._alias_schemas[alias] = schema
+        if not self.read_only:
+            self._acquire_locks([schema])
+            if self.immediate:
+                # The transaction is open already; creating the schema here
+                # would commit it implicitly, so only an existing one is usable.
+                self._require_schema(schema)
+
+    def _require_schema(self, schema: str) -> None:
+        plain = self.connection.cnx.cursor()
+        plain.execute(
+            "SELECT SCHEMA_NAME FROM information_schema.SCHEMATA WHERE SCHEMA_NAME = %s",
+            (schema,),
+        )
+        (found,) = plain.fetchone()
+        plain.close()
+        if not found:
+            raise FileNotFoundError(schema)
+
+    def execute(self, sql: str, params: Any = ()):
+        text = str(sql)
+        head = text.lstrip().upper()
+        # Transaction-control statements the SQLite path issues are already
+        # handled by the unit of work itself.
+        if head.startswith("DETACH DATABASE"):
+            return _noop()
+        if head.startswith("PRAGMA"):
+            raise NotImplementedError("PRAGMA is SQLite-only; use information_schema")
+        if head == "BEGIN" or head.startswith("BEGIN IMMEDIATE"):
+            return _noop()
+        if head in {"COMMIT", "END", "END TRANSACTION"}:
+            self.commit()
+            return _noop()
+        if head == "ROLLBACK" or head == "ROLLBACK TRANSACTION":
+            self._conn().rollback()
+            return _noop()
+        if head.startswith("ATTACH DATABASE"):
+            self._attach(sql, params)
+            return _noop()
+        sql = self._rewrite(sql)
+        try:
+            cursor = self._conn().cnx.cursor(prepared=True)
+            self._cursors.append(cursor)
+            cursor.execute(sql, adapt_mysql_params(params))
+        except BaseException:
+            self._read_failed = True
+            raise
+        return _wrap(cursor)
+
+    def executemany(self, sql: str, params: Any):
+        sql = self._rewrite(str(sql))
+        try:
+            cursor = self._conn().cnx.cursor(prepared=True)
+            self._cursors.append(cursor)
+            cursor.executemany(sql, [adapt_mysql_params(row) for row in params])
+        except BaseException:
+            self._read_failed = True
+            raise
+        return _wrap(cursor)
+
+    def query_one(self, sql: str, params: Any = ()) -> Mapping[str, Any] | None:
+        row = self.execute(sql, params).fetchone()
+        return dict(row) if row is not None else None
+
+    def query_all(self, sql: str, params: Any = ()) -> list[Mapping[str, Any]]:
+        return [dict(row) for row in self.execute(sql, params).fetchall()]
+
+    def attach_database(self, database: str | Path, schema: str, *, read_only: bool = False) -> None:
+        """Bring a catalogued secondary database into this transaction."""
+        target_schema, _ = schema_for(database)
+        self._alias_schemas[schema] = target_schema
+        if self.connection is None:
+            self._pending_attachments.append((schema, database))
+            return
+        if not self.read_only:
+            self._acquire_locks([target_schema])
+
+    def detach_database(self, schema: str) -> None:
+        self._alias_schemas.pop(schema, None)
+
+    @contextmanager
+    def savepoint(self, name: str = "nested") -> Iterator[None]:
+        safe = "".join(char if char.isalnum() or char == "_" else "_" for char in name)
+        plain = self._conn().cnx.cursor()
+        try:
+            plain.execute(f"SAVEPOINT `{safe}`")
+            try:
+                yield
+            except BaseException:
+                plain.execute(f"ROLLBACK TO SAVEPOINT `{safe}`")
+                plain.execute(f"RELEASE SAVEPOINT `{safe}`")
+                raise
+            plain.execute(f"RELEASE SAVEPOINT `{safe}`")
+        finally:
+            plain.close()
+
+
+__all__ = [
+    "MySQLOperationalError",
+    "MySQLUnitOfWork",
+    "adapt_mysql_param",
+    "adapt_mysql_params",
+    "close_pool",
+    "get_pool",
+]

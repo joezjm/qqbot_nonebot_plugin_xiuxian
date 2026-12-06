@@ -62,6 +62,13 @@ _IMPART_UPDATE_RE = re.compile(
 def set_dialect(name: str) -> str:
     """Switch the process-wide SQL dialect; returns the active name."""
     global _DIALECT
+    if _DIALECT.name != str(name or "").strip().lower():
+        try:
+            from .mysql_uow import close_pool
+
+            close_pool()
+        except Exception:  # noqa: BLE001 - the pool is optional
+            pass
     _DIALECT = _dialect_module.get_dialect(name)
     return _DIALECT.name
 
@@ -75,7 +82,18 @@ def _log_info(message: str):
         logger.info(message)
 
 
+def _env_backend() -> str:
+    """Backend chosen by the environment (``XIUXIAN_DB_BACKEND=mysql``)."""
+    import os
+
+    return os.environ.get("XIUXIAN_DB_BACKEND", "").strip().lower()
+
+
 def get_database_backend() -> str:
+    selected = _env_backend()
+    if selected and selected != _DIALECT.name:
+        # Unknown names are rejected here so a typo cannot fall back silently.
+        set_dialect(selected)
     return _DIALECT.name
 
 
@@ -89,7 +107,7 @@ def initialize_backend(force: bool = False) -> str:
     if _backend_initialized and not force:
         return _DIALECT.name
     _backend_initialized = True
-    _log_info(f"[xiuxian-db] use {_DIALECT.name} backend")
+    _log_info(f"[xiuxian-db] use {get_database_backend()} backend")
     return _DIALECT.name
 
 

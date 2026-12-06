@@ -138,7 +138,31 @@ MySQL：game_data | player_data | trade_data | impart_data | message_data
 - `backend.py`、`catalog.py`、`readonly.py`：路径与连接串并存，按后端取用。
 - **验收**：SQLite 下全量相关测试不变（复用未变化的绿基线）；MySQL 实现只跑连接层测试。
 
-### 2 步：元数据与建表（第 5 节 + D14）
+**进度（2026-12-06）已完成**
+
+新增 `infrastructure/database/mysql_settings.py`（连接配置与库名映射）和 `mysql_uow.py`（MySQL 事务实现）；`DatabaseUnitOfWork` 在后端为 MySQL 时自动产出该实现，接口与 SQLite 版一致，SQLite 路径未改动。`tests/test_mysql_uow.py` 23 项在 MySQL 8.0.46 上通过（未配置实例时自动跳过）。
+
+| 行为 | 实现方式 |
+|---|---|
+| 后端选择 | 环境变量 `XIUXIAN_DB_BACKEND=mysql`；拼错直接报错，不静默回落 |
+| 连接 | 进程内一个连接池；端点由 `XIUXIAN_MYSQL_SOCKET` 或 `XIUXIAN_MYSQL_HOST` 加 `XIUXIAN_MYSQL_USER` / `XIUXIAN_MYSQL_PASSWORD` 给出 |
+| 库名映射 | 五个库文件名映射到同名 schema；其他路径（主要是测试临时库）映射到各自的 `t_<名>` schema |
+| 事务语义 | 进入开事务、无异常提交、有异常回滚、`commit()` 提前提交、`savepoint()` 嵌套回滚，均与 SQLite 版一致 |
+| `immediate=True` | 按库加命名锁，按固定顺序获取避免互相等待，退出时释放；实测锁在提前提交后仍保持到退出 |
+| 跨库 | `attach_database` 与 `ATTACH DATABASE ? AS ...` 两种写法都支持，跨库写入同一事务回滚或提交 |
+| 别名与库名不同 | `guishi_trade.x` 这类写法自动改写为真实库名，且只改代码段、不动字符串字面量 |
+| 超大整数 | 超过 int64 的整数改以十进制字符串绑定；超过 65 位在客户端拒绝 |
+| 只读 | 只读事务的写操作被服务器拒绝；只读访问不存在的库报“数据库不存在” |
+| `PRAGMA` | 明确抛“不支持”，不悄悄失效；550 处在第 2 步改为封装函数 |
+
+实测中确认的新事实（补充到第 0 步结论）：
+
+- **超过 int64 的整数不能直接经 prepared cursor 绑定**：驱动报 `int too big to convert` 并抛 `SystemError`，所以改以十进制字符串发送，已验证 65 位整数精确往返。第 0 步的 65 位用例当时用的是普通游标，没有暴露这一点。
+
+尚未做：只读连接（`ReadOnlyQuery`）和 `backend.py` 的直连查询仍未接 MySQL，属于第 2 步；业务 SQL 里的 SQLite 专有写法在 MySQL 上会报错，属于第 3 步。
+
+
+### 第 2 步：元数据与建表（第 5 节 + D14）
 
 - 822 处 `PRAGMA` / `sqlite_master` 改为调用封装函数；保留各处“形状不符合预期则拒绝”的判定逻辑。
 - 986 处请求路径建表：删除，统一由迁移建表；迁移按库执行。

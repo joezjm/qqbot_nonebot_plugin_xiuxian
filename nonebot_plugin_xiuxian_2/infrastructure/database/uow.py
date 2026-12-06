@@ -182,8 +182,38 @@ IMPART_PROJECTION_READ_OWNER = ReadOnlyConnectionOwner()
 STONE_TRAINING_WRITE_OWNER = WriteConnectionOwner()
 
 
+def _mysql_backend_active() -> bool:
+    """True when the process is configured to run on MySQL."""
+    try:
+        from . import backend as _db_backend
+
+        return _db_backend.get_active_database_backend() == "mysql"
+    except Exception:  # noqa: BLE001 - selection must never break construction
+        return False
+
+
 class DatabaseUnitOfWork:
-    """SQLite transaction with explicit commit/rollback semantics."""
+    """SQLite transaction with explicit commit/rollback semantics.
+
+    When the active backend is MySQL, constructing this class yields a
+    ``MySQLUnitOfWork`` instead (same public contract); nothing else changes.
+    """
+
+    def __new__(cls, *args: Any, **kwargs: Any) -> "DatabaseUnitOfWork":
+        # AttachedDatabaseUnitOfWork lives in attached_uow.py; match by name.
+        if cls.__name__ in {"DatabaseUnitOfWork", "AttachedDatabaseUnitOfWork"} and _mysql_backend_active():
+            from .mysql_uow import MySQLUnitOfWork
+
+            # The returned object is not a subclass of ``cls``, so Python will
+            # not run ``__init__`` on it; build it directly instead.
+            options = dict(kwargs)
+            options.pop("attachments", None)  # handled by attach_database below
+            unit = MySQLUnitOfWork(*args, **options)
+            if cls.__name__ == "AttachedDatabaseUnitOfWork" and args[1:]:
+                for alias, path in dict(args[1]).items():
+                    unit.attach_database(path, alias)
+            return unit
+        return super().__new__(cls)
 
     def __init__(
         self,
@@ -546,10 +576,15 @@ class DatabaseUnitOfWork:
 
 
 def is_database_busy(exc: BaseException) -> bool:
+    from .mysql_uow import MySQLOperationalError
+
+    if isinstance(exc, MySQLOperationalError):
+        return True
     return (
         isinstance(exc, sqlite3.OperationalError)
         and (getattr(exc, "sqlite_errorcode", 0) & 0xFF) in {sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED}
     )
+
 
 
 __all__ = ["DatabaseUnitOfWork", "ReadOnlyConnectionOwner", "WriteConnectionOwner", "LIVE_PROJECTION_READ_OWNER", "PLAYER_ACTIVITY_WRITE_OWNER", "is_database_busy"]
