@@ -10,12 +10,13 @@
 | 文件 | 退出码 | 耗时 | 首条错误 |
 | --- | --- | --- | --- |
 | 00-create-schemas.sql | 0 | 0.0s | 无 |
-| 10-game_data.sql | 0 | 1.6s | 无 |
+| 10-game_data.sql | 0 | 1.4s | 无 |
 | 20-player_data.sql | 0 | 0.3s | 无 |
 | 30-trade_data.sql | 0 | 0.0s | 无 |
-| 40-impart_data.sql | 0 | 0.0s | 无 |
+| 40-impart_data.sql | 0 | 0.1s | 无 |
 | 50-message_data.sql | 0 | 0.0s | 无 |
-| 90-indexes.sql | 0 | 0.4s | 无 |
+| 90-indexes.sql | 0 | 0.6s | 无 |
+| 95-triggers.sql | 0 | 0.0s | 无 |
 
 ## 重复导入（幂等性）
 
@@ -27,16 +28,17 @@
 | 30-trade_data.sql | 0 | 无 |
 | 40-impart_data.sql | 0 | 无 |
 | 50-message_data.sql | 0 | 无 |
+| 95-triggers.sql | 0 | 无 |
 
 ## 库内结构与生成文件比对
 
 | 库 | 脚本中的表数 | 实例中的表数 | 字段数 | 无主键表 | 索引行数 | 缺表注释 |
 | --- | --- | --- | --- | --- | --- | --- |
-| game_data | 445 | 445 | 2540 | 1 | 724 | 0 |
-| player_data | 89 | 89 | 556 | 0 | 133 | 0 |
-| trade_data | 11 | 11 | 79 | 0 | 13 | 0 |
-| impart_data | 7 | 7 | 60 | 0 | 10 | 0 |
-| message_data | 4 | 4 | 33 | 0 | 5 | 0 |
+| game_data | 457 | 457 | 2630 | 2 | 748 | 0 |
+| player_data | 103 | 103 | 683 | 0 | 153 | 0 |
+| trade_data | 13 | 13 | 87 | 0 | 18 | 0 |
+| impart_data | 15 | 15 | 119 | 1 | 20 | 0 |
+| message_data | 6 | 6 | 58 | 0 | 38 | 0 |
 
 ## TEXT/JSON 列的表达式默认值数量（由服务器强制，能导入即合法）
 
@@ -53,6 +55,7 @@
 
 | 库 | 表 | 列 |
 | --- | --- | --- |
+| game_data | activity_boss_fight_log | id |
 | game_data | activity_collect_drop_log | id |
 | game_data | activity_pass_event_log | id |
 | game_data | activity_point_event_log | id |
@@ -70,6 +73,7 @@
 | game_data | user_xiuxian | id |
 | game_data | web_audit | audit_id |
 | impart_data | operation_audit | audit_id |
+| message_data | messages | id |
 | message_data | operation_audit | audit_id |
 | player_data | operation_audit | audit_id |
 | trade_data | operation_audit | audit_id |
@@ -79,6 +83,8 @@
 | 库 | 表 |
 | --- | --- |
 | game_data | back |
+| game_data | xiuxian_impart_duplicate_archive |
+| impart_data | xiuxian_impart_duplicate_archive |
 
 ## 实例参数
 
@@ -89,5 +95,5 @@
 | lower_case_table_names | 1 |
 | innodb_page_size | 16384 |
 | character_set_server | utf8mb4 |
-| 最长列名（字节） | 30 |
+| 最长列名（字节） | 36 |
 | 最长字符列长度 | 4294967295 |

@@ -369,6 +369,8 @@ def parse_create_table(statement: dict[str, Any]) -> Table | None:
         upper = item.strip().upper()
         if not upper:
             continue
+        # A table constraint, not a column that merely starts with the same
+        # letters (``checksum``, ``unique_id``, ``constraint_kind``).
         if upper.startswith("PRIMARY KEY"):
             inside = re.search(r"\((.*)\)", item, re.DOTALL)
             if inside:
@@ -379,7 +381,7 @@ def parse_create_table(statement: dict[str, Any]) -> Table | None:
                     if name and name not in table.primary_key:
                         table.primary_key.append(name)
             continue
-        if upper.startswith("UNIQUE"):
+        if re.match(r"UNIQUE\s*(\(|KEY\b|INDEX\b)", upper):
             inside = re.search(r"\((.*)\)", item, re.DOTALL)
             if inside:
                 columns = tuple(
@@ -390,12 +392,12 @@ def parse_create_table(statement: dict[str, Any]) -> Table | None:
                 if columns and columns not in table.uniques:
                     table.uniques.append(columns)
             continue
-        if upper.startswith("CHECK"):
+        if re.match(r"CHECK\s*\(", upper):
             inside = re.search(r"\((.*)\)", item, re.DOTALL)
             if inside:
                 table.checks.append("(" + inside.group(1).strip() + ")")
             continue
-        if upper.startswith("FOREIGN KEY") or upper.startswith("CONSTRAINT"):
+        if upper.startswith("FOREIGN KEY") or re.match(r"CONSTRAINT\s+\S+\s+(PRIMARY|UNIQUE|CHECK|FOREIGN)\b", upper):
             table.foreign_keys.append(item.strip())
             continue
         column = parse_column(item, bare, f"{statement['file']}:{statement['lineno']}")
@@ -610,6 +612,11 @@ def mysql_type(column: Column, indexed: bool) -> str:
             return f"VARCHAR({getattr(column, 'key_len', INDEX_COLUMN_LIMIT)})"
         if is_json_column(column.name, declared):
             return "LONGTEXT"
+        if column.name.lower().endswith("_precision_state"):
+            # A status word ('exact', ...) kept beside a balance. Its name carries
+            # the balance's name (``stone_num_precision_state``), which is not a
+            # reason to store it as a number.
+            return "VARCHAR(32)"
         if is_overflow_column(column.name) and not declared.upper().startswith("VARCHAR"):
             return "DECIMAL(65,0)"
         return "TEXT"
@@ -1112,6 +1119,55 @@ def build() -> dict[str, Any]:
             )
             merged[key] = clone
 
+    # Pass 3.5: complete the result with what the application really builds.
+    #
+    # Static extraction cannot see SQL assembled at run time, and it gives every
+    # table name a single owner although several tables are created in more than
+    # one of the five databases. ``observe.py`` records the real layout from a
+    # SQLite start-up; whatever it shows that is missing here is added, never
+    # removed or overwritten.
+    observed_tables: list[str] = []
+    observed_columns: list[str] = []
+    observed_indexes: list[dict[str, Any]] = []
+    observed_triggers: list[tuple[str, str, str]] = []
+    observed_path = BUILD / "observed.json"
+    if observed_path.exists():
+        observed = load_json(observed_path)["schemas"]
+        for schema in PLATFORM_SCHEMAS:
+            entry = observed.get(schema, {})
+            for item in entry.get("triggers", []):
+                observed_triggers.append((schema, item["name"], item["sql"]))
+            for name, info in sorted(entry.get("tables", {}).items()):
+                if not info.get("sql"):
+                    continue
+                seen = parse_create_table(
+                    {"sql": info["sql"], "table": name, "file": "observed:sqlite-startup", "lineno": 0, "scope": ""}
+                )
+                if seen is None:
+                    continue
+                target = find_table(schema, name)
+                if target is None:
+                    seen.schema = schema
+                    merged[(schema, name)] = seen
+                    owner.setdefault(name, schema)
+                    observed_tables.append(f"{schema}.{name}")
+                    continue
+                if not target.columns and seen.columns:
+                    # a table the static pass found only by name
+                    target.primary_key = list(seen.primary_key)
+                    target.uniques = list(seen.uniques)
+                    target.checks = list(seen.checks)
+                    target.foreign_keys = list(seen.foreign_keys)
+                for column in seen.columns.values():
+                    if column.name not in target.columns:
+                        target.add_column(column)
+                        observed_columns.append(f"{schema}.{target.name}.{column.name}")
+            for item in entry.get("indexes", []):
+                index = parse_index({"sql": item["sql"], "file": "observed:sqlite-startup", "lineno": 0})
+                if index is not None:
+                    index["schema"] = schema
+                    observed_indexes.append(index)
+
     # Pass 4: documentation comments.
     for (schema, name), table in merged.items():
         info = doc_tables.get(name, {})
@@ -1147,6 +1203,16 @@ def build() -> dict[str, Any]:
             index["schema"] = resolve_schema(Table(name=index["table"]), version, allow, excluded)
         indexes.append(index)
 
+    # Indexes the application builds that the static pass did not place in that
+    # database (the same table can live in several of them).
+    present = {(i["schema"], i["table"].lower(), i["name"].lower()) for i in indexes}
+    for index in observed_indexes:
+        index["table"] = by_name_lower.get(index["table"].lower(), index["table"])
+        marker = (index["schema"], index["table"].lower(), index["name"].lower())
+        if marker not in present:
+            present.add(marker)
+            indexes.append(index)
+
     index_columns: dict[tuple[str, str], set[str]] = {}
     for index in indexes:
         key = (index["schema"], index["table"])
@@ -1172,6 +1238,9 @@ def build() -> dict[str, Any]:
         "indexes": indexes,
         "index_columns": index_columns,
         "pk_fixes": pk_fixes,
+        "observed_tables": observed_tables,
+        "observed_columns": observed_columns,
+        "observed_triggers": observed_triggers,
         "doc_columns": doc_columns,
         "triggers": trigger_statements,
         "stats": ddl["stats"],
@@ -1189,6 +1258,27 @@ SCHEMA_FILES = {
 }
 
 NAME_RE = re.compile(r"^[A-Za-z0-9_]+$")
+
+# MySQL versions of the triggers the application really creates when it starts
+# (recorded in ``_build/observed.json``), keyed by trigger name. They are ported
+# by hand: ``RAISE(ABORT, msg)`` is ``SIGNAL``, ``a IS b`` between values is
+# ``a <=> b``. A trigger the application creates that is not listed here is
+# reported as untranslated rather than silently dropped.
+MYSQL_TRIGGERS: dict[str, tuple[str, str]] = {
+    # SQLite: BEFORE UPDATE OF stone_num ... WHEN NEW.stone_num IS NOT OLD.stone_num
+    #         AND NEW.stone_num_exact IS OLD.stone_num_exact -> RAISE(ABORT, ...)
+    "impart_crystal_exact_write_guard": (
+        "impart_data",
+        "CREATE TRIGGER IF NOT EXISTS `impart_crystal_exact_write_guard`\n"
+        "BEFORE UPDATE ON `xiuxian_impart` FOR EACH ROW\n"
+        "BEGIN\n"
+        "  IF NOT (NEW.`stone_num` <=> OLD.`stone_num`)\n"
+        "     AND (NEW.`stone_num_exact` <=> OLD.`stone_num_exact`) THEN\n"
+        "    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'crystal balance write requires exact shadow';\n"
+        "  END IF;\n"
+        "END",
+    ),
+}
 
 
 def emit(result: dict[str, Any]) -> dict[str, Any]:
@@ -1309,17 +1399,32 @@ def emit(result: dict[str, Any]) -> dict[str, Any]:
     # --- triggers --------------------------------------------------------
     trigger_lines = [
         "-- " + "=" * 74 + "\n",
-        "-- 触发器：SQLite 原文，需按 MySQL 语法逐条人工改写后启用\n",
-        "-- 原先依赖 rowid / RAISE(IGNORE) 的逻辑在 MySQL 下需重新设计\n",
+        "-- 触发器：应用启动时实际创建的触发器，已按 MySQL 语法移植；可重复导入\n",
+        "-- 源码中出现但启动不创建的触发器仅以 SQLite 原文列在末尾，供参考\n",
         "-- " + "=" * 74 + "\n",
         "SET NAMES utf8mb4;\n",
     ]
+    untranslated: list[str] = []
+    ported: list[str] = []
+    for schema, name, original in result["observed_triggers"]:
+        port = MYSQL_TRIGGERS.get(name)
+        if port is None:
+            untranslated.append(f"{schema}.{name}")
+            trigger_lines.append(f"\n-- 未移植（启动时创建）: {schema}.{name}\n-- SQLite 原文: {' '.join(original.split())}\n")
+            continue
+        target, body = port
+        ported.append(f"{target}.{name}")
+        trigger_lines.append(
+            f"\nUSE `{target}`;\nDELIMITER $$\n{body}$$\nDELIMITER ;\n"
+        )
     for statement in result["triggers"]:
         trigger_lines.append(
             f"\n-- 来源: {statement['file']}:{statement['lineno']}\n"
-            f"-- SQLite 原文:\n-- {statement['sql'].strip()}\n"
+            f"-- SQLite 原文（启动不创建，参考）:\n-- {statement['sql'].strip()}\n"
         )
     (OUT / "95-triggers.sql").write_text("\n".join(trigger_lines) + "\n", encoding="utf-8")
+    result["triggers_ported"] = ported
+    result["triggers_untranslated"] = untranslated
 
     # --- verify ----------------------------------------------------------
     verify = [
@@ -1392,7 +1497,9 @@ def emit(result: dict[str, Any]) -> dict[str, Any]:
         f"- 注释由规则生成 `[auto]`：**{auto_columns}**\n"
         f"- 注释缺失 `[TODO]`：**{len(todo_columns)}**\n"
         f"- 索引：**{len(indexes)}**\n"
-        f"- 触发器（需手工改写）：**{len(result['triggers'])}**\n"
+        f"- 触发器：启动时实际创建 **{len(result['triggers_ported']) + len(result['triggers_untranslated'])}** 个，"
+        f"已移植 **{len(result['triggers_ported'])}** 个，未移植 **{len(result['triggers_untranslated'])}** 个"
+        f"（源码中另有 {len(result['triggers'])} 处 CREATE TRIGGER，启动不创建）\n"
     )
 
     review.append("\n## 2. 无主键表\n\n")
@@ -1412,6 +1519,18 @@ def emit(result: dict[str, Any]) -> dict[str, Any]:
     review.append("\n### 主键修正\n\n")
     for note in result["pk_fixes"]:
         review.append(f"- {note}\n")
+
+    review.append("\n### 按启动产物补全（`_build/observed.json`）\n\n")
+    review.append(
+        "静态提取看不到运行时拼接的 SQL，且把每个表名只归到一个库；"
+        "应用启动后实际在各库建出的表，以下为静态结果之外补上的部分：\n\n"
+    )
+    review.append(f"- 补充的表：**{len(result['observed_tables'])}**\n")
+    for name in result["observed_tables"]:
+        review.append(f"  - `{name}`\n")
+    review.append(f"- 补充的列：**{len(result['observed_columns'])}**\n")
+    for name in result["observed_columns"]:
+        review.append(f"  - `{name}`\n")
 
     review.append("\n## 3. 被重复定义的表（已合并）\n\n")
     review.append("同表多处以「后定义优先 + 字段并集」合并。定义次数 ≥2 的清单：\n\n")
@@ -1462,9 +1581,13 @@ def emit(result: dict[str, Any]) -> dict[str, Any]:
         "no_pk": len(no_pk),
         "indexes": len(indexes),
         "triggers": len(result["triggers"]),
+        "triggers_ported": len(result["triggers_ported"]),
+        "triggers_untranslated": len(result["triggers_untranslated"]),
         "skipped": len(skipped),
         "unresolved": len(unresolved),
         "duplicates": len(duplicate_tables),
+        "observed_tables": len(result["observed_tables"]),
+        "observed_columns": len(result["observed_columns"]),
     }
 
 

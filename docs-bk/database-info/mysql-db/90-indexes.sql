@@ -9,6 +9,8 @@ SET NAMES utf8mb4;
 
 USE `game_data`;
 
+CREATE INDEX `idx_activity_boss_damage_rank` ON `activity_boss_damage` (`activity_key`, `total_damage`, `user_id`);
+CREATE INDEX `idx_activity_boss_fight_daily` ON `activity_boss_fight_log` (`activity_key`, `user_id`, `fight_date`, `source`);
 CREATE INDEX `idx_activity_boss_milestone_reservations_operation` ON `activity_boss_milestone_claim_reservations` (`operation_id`);
 CREATE INDEX `idx_activity_boss_rank_reservations_operation` ON `activity_boss_rank_claim_reservations` (`operation_id`);
 CREATE INDEX `idx_activity_collect_drop_daily` ON `activity_collect_drop_log` (`activity_key`, `user_id`, `drop_date`);
@@ -67,6 +69,8 @@ CREATE INDEX `idx_messages_scene` ON `messages` (`scene`);
 CREATE INDEX `idx_messages_source_message_id` ON `messages` (`source_message_id`);
 CREATE INDEX `idx_messages_user_id` ON `messages` (`user_id`);
 CREATE INDEX `idx_season_rank_query` ON `season_rank` (`mode`, `period_key`, `rank_type`, `score`);
+CREATE INDEX `season_score_exact_order_v1` ON `season_rank` (`rank_key`);
+CREATE INDEX `season_score_exact_rank_v1` ON `season_rank` (`rank_key`);
 CREATE INDEX `idx_sect_task_state_sect_period` ON `sect_task_state` (`sect_id`, `period`, `status`);
 CREATE INDEX `idx_sect_weekly_goal_week` ON `sect_weekly_goal` (`week_key`, `goal_key`, `progress`);
 CREATE INDEX `sign_in_daily_date` ON `sign_in_daily` (`business_date`);
@@ -81,9 +85,11 @@ CREATE INDEX `void_realm_incoming_invites` ON `void_realm_invites` (`target`, `e
 CREATE INDEX `void_realm_preview_expiry` ON `void_realm_previews` (`expires_at`);
 CREATE UNIQUE INDEX `void_realm_one_active_run` ON `void_realm_runs` (`owner`);
 CREATE INDEX `void_realm_owner_records` ON `void_realm_runs` (`owner`, `updated_at`);
+CREATE UNIQUE INDEX `xiuxian_impart_user_id_unique` ON `xiuxian_impart` (`user_id`);
 
 USE `player_data`;
 
+CREATE INDEX `direct_breakthrough_pending_outbox` ON `domain_outbox` (`attempts`, `created_at`, `event_id`);
 CREATE INDEX `dungeon_reset_business_date_idx` ON `dungeon_reset_operations` (`business_date`, `generation`);
 CREATE INDEX `dungeon_reset_business_date_idx_dungeon_reset_operations` ON `dungeon_reset_operations` (`business_date`, `generation`);
 CREATE UNIQUE INDEX `dungeon_reset_operation_id_uq` ON `dungeon_reset_operations` (`operation_id`);
@@ -99,8 +105,31 @@ CREATE INDEX `mentor_application_pending_mentor` ON `mentor_applications` (`ment
 CREATE UNIQUE INDEX `partner_invite_pending_inviter` ON `partner_cultivation_invites` (`inviter_id`);
 CREATE UNIQUE INDEX `partner_invite_pending_target` ON `partner_cultivation_invites` (`target_id`);
 CREATE INDEX `idx_task_reward_claim_reservations_operation` ON `task_reward_claim_reservations` (`operation_id`);
-CREATE INDEX `dungeon_teams_leader_idx` ON `teams` (`user_id`);
+CREATE INDEX `dungeon_teams_leader_idx` ON `teams` (`leader`, `user_id`);
+
+USE `trade_data`;
+
+CREATE INDEX `direct_breakthrough_pending_outbox` ON `domain_outbox` (`attempts`, `created_at`, `event_id`);
 
 USE `impart_data`;
 
+CREATE INDEX `direct_breakthrough_pending_outbox` ON `domain_outbox` (`attempts`, `created_at`, `event_id`);
 CREATE UNIQUE INDEX `xiuxian_impart_user_id_unique` ON `xiuxian_impart` (`user_id`);
+
+USE `message_data`;
+
+CREATE INDEX `direct_breakthrough_pending_outbox` ON `domain_outbox` (`attempts`, `created_at`, `event_id`);
+CREATE INDEX `idx_messages_created_at` ON `messages` (`created_at`);
+CREATE INDEX `idx_messages_direction` ON `messages` (`direction`);
+CREATE INDEX `idx_messages_group_id` ON `messages` (`group_id`);
+CREATE INDEX `idx_messages_group_latest` ON `messages` (`scene`, `adapter`, `group_id`, `id`);
+CREATE INDEX `idx_messages_group_time` ON `messages` (`scene`, `adapter`, `group_id`, `created_at`, `id`);
+CREATE INDEX `idx_messages_message_id` ON `messages` (`message_id`);
+CREATE INDEX `idx_messages_private_latest` ON `messages` (`scene`, `adapter`, `user_id`, `id`);
+CREATE INDEX `idx_messages_private_time` ON `messages` (`scene`, `adapter`, `user_id`, `created_at`, `id`);
+CREATE INDEX `idx_messages_reference_id` ON `messages` (`reference_id`);
+CREATE INDEX `idx_messages_scene` ON `messages` (`scene`);
+CREATE INDEX `idx_messages_source_message_id` ON `messages` (`source_message_id`);
+CREATE INDEX `idx_messages_user_id` ON `messages` (`user_id`);
+CREATE INDEX `idx_user_nicknames_source_group_id` ON `user_nicknames` (`source_group_id`);
+CREATE INDEX `idx_user_nicknames_username` ON `user_nicknames` (`username`);

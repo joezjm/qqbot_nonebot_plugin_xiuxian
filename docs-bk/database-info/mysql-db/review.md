@@ -6,26 +6,28 @@
 
 | schema | 表数 |
 | --- | ---: |
-| game_data | 445 |
-| player_data | 89 |
-| trade_data | 11 |
-| impart_data | 7 |
-| message_data | 4 |
+| game_data | 457 |
+| player_data | 103 |
+| trade_data | 13 |
+| impart_data | 15 |
+| message_data | 6 |
 | legacy_activity | 4 |
 
-- 表总数：**560**
-- 字段总数：**3287**
-- 注释来自人工文档：**2035**
-- 注释由规则生成 `[auto]`：**1252**
+- 表总数：**598**
+- 字段总数：**3596**
+- 注释来自人工文档：**2195**
+- 注释由规则生成 `[auto]`：**1401**
 - 注释缺失 `[TODO]`：**0**
-- 索引：**97**
-- 触发器（需手工改写）：**2**
+- 索引：**126**
+- 触发器：启动时实际创建 **1** 个，已移植 **1** 个，未移植 **0** 个（源码中另有 2 处 CREATE TRIGGER，启动不创建）
 
 ## 2. 无主键表
 
 MySQL InnoDB 无主键会生成隐藏聚簇索引，且原 `rowid` 语义丢失。建议补 `id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY`：
 
 - `game_data.back`
+- `game_data.xiuxian_impart_duplicate_archive`
+- `impart_data.xiuxian_impart_duplicate_archive`
 
 ### 表归属冲突
 
@@ -37,6 +39,154 @@ MySQL InnoDB 无主键会生成隐藏聚簇索引，且原 `rowid` 语义丢失�
 - game_data.buffinfo.id 补 AUTO_INCREMENT
 - game_data.sects.sect_id 补 AUTO_INCREMENT
 - impart_data.xiuxian_impart 主键改为 user_id
+
+### 按启动产物补全（`_build/observed.json`）
+
+静态提取看不到运行时拼接的 SQL，且把每个表名只归到一个库；应用启动后实际在各库建出的表，以下为静态结果之外补上的部分：
+
+- 补充的表：**37**
+  - `game_data.accessory_package_operations`
+  - `game_data.activity_boss_damage`
+  - `game_data.activity_boss_fight_log`
+  - `game_data.activity_boss_milestone`
+  - `game_data.activity_boss_state`
+  - `game_data.impart_cards`
+  - `game_data.impart_pk_feature_migrations`
+  - `game_data.natal_treasure_feature_migrations`
+  - `game_data.title_feature_migrations`
+  - `game_data.world_boss_state`
+  - `game_data.xiuxian_impart`
+  - `game_data.xiuxian_impart_duplicate_archive`
+  - `player_data.admin_id_swap_step_receipts`
+  - `player_data.admin_id_update_step_receipts`
+  - `player_data.dufang_player_operation_receipts`
+  - `player_data.dufang_share_player_receipts`
+  - `player_data.dufang_sharing_preferences`
+  - `player_data.impart_project_join_operations`
+  - `player_data.impart_project_members`
+  - `player_data.impart_project_meta`
+  - `player_data.mentor`
+  - `player_data.natal_awaken_operations`
+  - `player_data.pet_active_switch_operations`
+  - `player_data.pet_fusion_breakthrough_operations`
+  - `player_data.pet_travel_start_operations`
+  - `player_data.world_boss_full_refresh_operations`
+  - `trade_data.admin_id_swap_step_receipts`
+  - `trade_data.admin_id_update_step_receipts`
+  - `impart_data.admin_id_swap_step_receipts`
+  - `impart_data.admin_id_update_step_receipts`
+  - `impart_data.impart_battle_batch_operations`
+  - `impart_data.impart_card_compose_operations`
+  - `impart_data.impart_card_disassemble_operations`
+  - `impart_data.impart_crystal_draw_operations`
+  - `impart_data.impart_pk_feature_migrations`
+  - `message_data.messages`
+  - `message_data.user_nicknames`
+- 补充的列：**104**
+  - `game_data.closing_settlement_operations.exp_time`
+  - `game_data.closing_settlement_operations.effects_event_id`
+  - `game_data.closing_settlement_operations.occurred_at`
+  - `game_data.task_reward_claim_operations.request_json`
+  - `game_data.task_reward_claim_operations.prepared_json`
+  - `game_data.task_reward_claim_operations.result_status`
+  - `game_data.task_reward_claim_operations.status`
+  - `game_data.task_reward_claim_operations.updated_at`
+  - `player_data.dongfu_status.array_level`
+  - `player_data.dongfu_status.planting`
+  - `player_data.dongfu_status.plant_seed_id`
+  - `player_data.dongfu_status.plant_start`
+  - `player_data.dongfu_status.harvest_settlement`
+  - `player_data.dongfu_status.plant_finish`
+  - `player_data.dongfu_status.plant_slots`
+  - `player_data.dongfu_status.plot_count`
+  - `player_data.dongfu_status.intrude_date`
+  - `player_data.dongfu_status.intrude_count`
+  - `player_data.dongfu_status.infiltrate_date`
+  - `player_data.dongfu_status.infiltrate_active_count`
+  - `player_data.dongfu_status.infiltrate_random_count`
+  - `player_data.dongfu_status.patrol_date`
+  - `player_data.dongfu_status.patrol_count`
+  - `player_data.dongfu_status.patrol_guard`
+  - `player_data.dungeon_global_state.total_layers`
+  - `player_data.dungeon_global_state.dungeon_type`
+  - `player_data.dungeon_global_state.description`
+  - `player_data.dungeon_global_state.reset_generation`
+  - `player_data.dungeon_global_state.reset_operation_id`
+  - `player_data.dungeon_team_invites.bot_id`
+  - `player_data.dungeon_team_invites.source_message_id`
+  - `player_data.dungeon_team_invites.notification_scene`
+  - `player_data.partner.partner_id`
+  - `player_data.partner.affection`
+  - `player_data.partner.bind_time`
+  - `player_data.past_life.state`
+  - `player_data.past_life.stage`
+  - `player_data.past_life.revision`
+  - `player_data.past_life.alloc`
+  - `player_data.past_life.accumulated`
+  - `player_data.past_life.talent`
+  - `player_data.past_life.birth_scenario`
+  - `player_data.past_life.total_score`
+  - `player_data.past_life.score_breakdown`
+  - `player_data.past_life.event_indices`
+  - `player_data.past_life.event_snapshots`
+  - `player_data.past_life.early_death_rolls`
+  - `player_data.past_life.history`
+  - `player_data.past_life.last_run_time`
+  - `player_data.past_life.total_runs`
+  - `player_data.past_life.best_ending`
+  - `player_data.past_life.best_score`
+  - `player_data.past_life.endings_log`
+  - `player_data.past_life.achievement_points`
+  - `player_data.player_dungeon_status.reset_generation`
+  - `player_data.player_dungeon_status.reset_operation_id`
+  - `player_data.statistics.突破次数`
+  - `player_data.statistics.突破成功`
+  - `player_data.statistics.突破失败`
+  - `player_data.statistics.突破损失修为`
+  - `player_data.statistics.师父突破返修`
+  - `player_data.statistics.徒弟突破回馈`
+  - `player_data.statistics.虚神界闭关时长`
+  - `player_data.statistics.虚神界闭关修为`
+  - `player_data.statistics.虚神界闭关祝福时长`
+  - `player_data.statistics.虚神界闭关次数`
+  - `player_data.statistics.前尘往事次数`
+  - `player_data.teams.team_id`
+  - `player_data.teams.team_name`
+  - `player_data.teams.group_id`
+  - `player_data.teams.leader`
+  - `player_data.teams.members`
+  - `player_data.teams.create_time`
+  - `player_data.teams.max_members`
+  - `player_data.teams.description`
+  - `player_data.teams.version`
+  - `impart_data.xiuxian_impart.stone_num_exact`
+  - `impart_data.xiuxian_impart.stone_num_precision_state`
+  - `impart_data.xiuxian_impart_duplicate_archive.__xiuxian_archive_source_rowid`
+  - `impart_data.xiuxian_impart_duplicate_archive.id`
+  - `impart_data.xiuxian_impart_duplicate_archive.user_id`
+  - `impart_data.xiuxian_impart_duplicate_archive.impart_hp_per`
+  - `impart_data.xiuxian_impart_duplicate_archive.impart_atk_per`
+  - `impart_data.xiuxian_impart_duplicate_archive.impart_mp_per`
+  - `impart_data.xiuxian_impart_duplicate_archive.impart_exp_up`
+  - `impart_data.xiuxian_impart_duplicate_archive.boss_atk`
+  - `impart_data.xiuxian_impart_duplicate_archive.impart_know_per`
+  - `impart_data.xiuxian_impart_duplicate_archive.impart_burst_per`
+  - `impart_data.xiuxian_impart_duplicate_archive.impart_mix_per`
+  - `impart_data.xiuxian_impart_duplicate_archive.impart_reap_per`
+  - `impart_data.xiuxian_impart_duplicate_archive.impart_two_exp`
+  - `impart_data.xiuxian_impart_duplicate_archive.stone_num`
+  - `impart_data.xiuxian_impart_duplicate_archive.impart_lv`
+  - `impart_data.xiuxian_impart_duplicate_archive.impart_num`
+  - `impart_data.xiuxian_impart_duplicate_archive.exp_day`
+  - `impart_data.xiuxian_impart_duplicate_archive.wish`
+  - `impart_data.xiuxian_impart_duplicate_archive.stone_num_exact`
+  - `impart_data.xiuxian_impart_duplicate_archive.stone_num_precision_state`
+  - `impart_data.xiuxian_impart_duplicate_archive.__xiuxian_archive_effective_rowid`
+  - `impart_data.xiuxian_impart_duplicate_archive.__xiuxian_archive_classification`
+  - `impart_data.xiuxian_impart_duplicate_archive.__xiuxian_archive_conflicting_fields`
+  - `impart_data.xiuxian_impart_duplicate_archive.__xiuxian_archive_migration`
+  - `impart_data.xiuxian_impart_duplicate_archive.__xiuxian_archive_created_at`
+  - `impart_data.xiuxian_impart_duplicate_archive.__xiuxian_archive_restored_at`
 
 ## 3. 被重复定义的表（已合并）
 
@@ -126,10 +276,12 @@ MySQL InnoDB 无主键会生成隐藏聚簇索引，且原 `rowid` 语义丢失�
 
 ## 4. 表注释缺失 `[TODO]`
 
+- `game_data.xiuxian_impart_duplicate_archive`
 - `player_data.attached_schema_migrations`
 - `player_data.impart_pk_daily`
 - `player_data.mix_elixir_info`
 - `player_data.natal_treasure`
+- `impart_data.xiuxian_impart_duplicate_archive`
 
 ## 5. 未解析的语句（需人工确认）
 
@@ -619,10 +771,11 @@ MySQL InnoDB 无主键会生成隐藏聚簇索引，且原 `rowid` 语义丢失�
 ## 6. 跳过的表
 
 - `player_data.{table}（表名含非 ASCII 或非法字符）`
-- `impart_data.xiuxian_impart_duplicate_archive（列为运行时配置动态生成，静态无法提取）`
 
 ## 7. 索引清单
 
+- game_data.activity_boss_damage.idx_activity_boss_damage_rank ← observed:sqlite-startup:0
+- game_data.activity_boss_fight_log.idx_activity_boss_fight_daily ← observed:sqlite-startup:0
 - game_data.activity_boss_milestone_claim_reservations.idx_activity_boss_milestone_reservations_operation ← features/activity_reward/migrations.py:405
 - game_data.activity_boss_rank_claim_reservations.idx_activity_boss_rank_reservations_operation ← features/activity_reward/migrations.py:588
 - game_data.activity_collect_drop_log.idx_activity_collect_drop_daily ← features/activity/migrations.py:42
@@ -681,6 +834,10 @@ MySQL InnoDB 无主键会生成隐藏聚簇索引，且原 `rowid` 语义丢失�
 - game_data.messages.idx_messages_source_message_id ← infrastructure/database/message_store.py:109
 - game_data.messages.idx_messages_user_id ← infrastructure/database/message_store.py:111
 - game_data.season_rank.idx_season_rank_query ← infrastructure/database/message_store.py:125
+- game_data.season_rank.season_score_exact_order_v1 — 跳过表达式列 ['xiuxian_int_sort_key_compact("score"']（MySQL 函数索引需改写为 ((expr)) 语法）
+- game_data.season_rank.season_score_exact_order_v1 ← observed:sqlite-startup:0
+- game_data.season_rank.season_score_exact_rank_v1 — 跳过表达式列 ['CASE WHEN xiuxian_int_cmp("score",0']（MySQL 函数索引需改写为 ((expr)) 语法）
+- game_data.season_rank.season_score_exact_rank_v1 ← observed:sqlite-startup:0
 - game_data.sect_task_state.idx_sect_task_state_sect_period ← features/sect/migrations.py:118
 - game_data.sect_weekly_goal.idx_sect_weekly_goal_week ← features/sect/migrations.py:64
 - game_data.sign_in_daily.sign_in_daily_date ← features/sign_in/migrations.py:35
@@ -698,6 +855,12 @@ MySQL InnoDB 无主键会生成隐藏聚簇索引，且原 `rowid` 语义丢失�
 - game_data.void_realm_previews.void_realm_preview_expiry ← features/void_realm/interaction_migration.py:8
 - game_data.void_realm_runs.void_realm_one_active_run ← features/void_realm/migrations.py:9
 - game_data.void_realm_runs.void_realm_owner_records ← features/void_realm/migrations.py:10
+- game_data.xiuxian_impart.xiuxian_impart_user_id_unique ← observed:sqlite-startup:0
+- player_data.arena.arena_score_exact_order_v1 — 跳过表达式列 ['xiuxian_int_sort_key_compact(COALESCE("score",0']（MySQL 函数索引需改写为 ((expr)) 语法）
+- player_data.arena.arena_score_exact_rank_v1 — 跳过表达式列 ['CASE WHEN xiuxian_int_cmp(COALESCE("score",0']（MySQL 函数索引需改写为 ((expr)) 语法）
+- player_data.boss_limit.boss_integral_exact_order_v1 — 跳过表达式列 ['xiuxian_int_sort_key_compact(COALESCE("integral",0']（MySQL 函数索引需改写为 ((expr)) 语法）
+- player_data.boss_limit.boss_integral_exact_rank_v1 — 跳过表达式列 ['CASE WHEN xiuxian_int_cmp(COALESCE("integral",0']（MySQL 函数索引需改写为 ((expr)) 语法）
+- player_data.domain_outbox.direct_breakthrough_pending_outbox ← observed:sqlite-startup:0
 - player_data.dungeon_reset_operations.dungeon_reset_business_date_idx ← compatibility/legacy_dungeon_reset.py:188
 - player_data.dungeon_reset_operations.dungeon_reset_business_date_idx ← features/dungeon/migrations.py:261
 - player_data.dungeon_reset_operations.dungeon_reset_operation_id_uq ← compatibility/legacy_dungeon_reset.py:184
@@ -715,8 +878,26 @@ MySQL InnoDB 无主键会生成隐藏聚簇索引，且原 `rowid` 语义丢失�
 - player_data.partner_cultivation_invites.partner_invite_pending_inviter ← features/buff/migrations.py:73
 - player_data.partner_cultivation_invites.partner_invite_pending_target ← features/buff/migrations.py:77
 - player_data.task_reward_claim_reservations.idx_task_reward_claim_reservations_operation ← features/tasks/migrations.py:102
-- player_data.teams.dungeon_teams_leader_idx — 跳过表达式列 ['leader']（MySQL 函数索引需改写为 ((expr)) 语法）
 - player_data.teams.dungeon_teams_leader_idx ← features/dungeon/migrations.py:160
+- player_data.training.training_completed_exact_rank_v1 — 跳过表达式列 ['CASE WHEN xiuxian_int_cmp(COALESCE("completed",0']（MySQL 函数索引需改写为 ((expr)) 语法）
 - player_data.training.training_completed_rank_idx — 跳过表达式列 ['CAST(COALESCE(completed,0']（MySQL 函数索引需改写为 ((expr)) 语法）
+- player_data.training.training_points_exact_rank_v1 — 跳过表达式列 ['CASE WHEN xiuxian_int_cmp(COALESCE("points",0']（MySQL 函数索引需改写为 ((expr)) 语法）
 - player_data.training.training_points_rank_idx — 跳过表达式列 ['CAST(COALESCE(points,0']（MySQL 函数索引需改写为 ((expr)) 语法）
+- trade_data.domain_outbox.direct_breakthrough_pending_outbox ← observed:sqlite-startup:0
+- impart_data.domain_outbox.direct_breakthrough_pending_outbox ← observed:sqlite-startup:0
 - impart_data.xiuxian_impart.xiuxian_impart_user_id_unique ← features/impart/migrations.py:339
+- message_data.domain_outbox.direct_breakthrough_pending_outbox ← observed:sqlite-startup:0
+- message_data.messages.idx_messages_created_at ← observed:sqlite-startup:0
+- message_data.messages.idx_messages_direction ← observed:sqlite-startup:0
+- message_data.messages.idx_messages_group_id ← observed:sqlite-startup:0
+- message_data.messages.idx_messages_group_latest ← observed:sqlite-startup:0
+- message_data.messages.idx_messages_group_time ← observed:sqlite-startup:0
+- message_data.messages.idx_messages_message_id ← observed:sqlite-startup:0
+- message_data.messages.idx_messages_private_latest ← observed:sqlite-startup:0
+- message_data.messages.idx_messages_private_time ← observed:sqlite-startup:0
+- message_data.messages.idx_messages_reference_id ← observed:sqlite-startup:0
+- message_data.messages.idx_messages_scene ← observed:sqlite-startup:0
+- message_data.messages.idx_messages_source_message_id ← observed:sqlite-startup:0
+- message_data.messages.idx_messages_user_id ← observed:sqlite-startup:0
+- message_data.user_nicknames.idx_user_nicknames_source_group_id ← observed:sqlite-startup:0
+- message_data.user_nicknames.idx_user_nicknames_username ← observed:sqlite-startup:0

@@ -8,6 +8,24 @@ CREATE DATABASE IF NOT EXISTS `trade_data` DEFAULT CHARACTER SET utf8mb4 COLLATE
 USE `trade_data`;
 
 
+-- 定义: observed:sqlite-startup:0
+CREATE TABLE IF NOT EXISTS `admin_id_swap_step_receipts` (
+  `operation_id` VARCHAR(191) NOT NULL COMMENT '操作 ID',
+  `payload_hash` TEXT NOT NULL COMMENT '请求参数哈希',
+  `updated_cells` BIGINT NOT NULL COMMENT '本步更新的单元格数',
+  `created_at` TEXT NOT NULL COMMENT '创建时间',
+  PRIMARY KEY (`operation_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='QQ 交换分步回执（各库通用）';
+
+-- 定义: observed:sqlite-startup:0
+CREATE TABLE IF NOT EXISTS `admin_id_update_step_receipts` (
+  `operation_id` VARCHAR(191) NOT NULL COMMENT '操作 ID',
+  `payload_hash` TEXT NOT NULL COMMENT '请求参数哈希',
+  `updated_cells` BIGINT NOT NULL COMMENT '本步更新的单元格数',
+  `created_at` TEXT NOT NULL COMMENT '创建时间',
+  PRIMARY KEY (`operation_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='QQ 变更分步回执（各库通用）';
+
 -- 定义: infrastructure/database/game_storage.py:3199
 CREATE TABLE IF NOT EXISTS `auction_player_upload` (
   `user_id` VARCHAR(191) NOT NULL COMMENT '玩家 QQ',
@@ -28,7 +46,7 @@ CREATE TABLE IF NOT EXISTS `domain_outbox` (
   `status` VARCHAR(32) NOT NULL DEFAULT 'pending' COMMENT '[auto] 状态机当前状态',
   `attempts` BIGINT NOT NULL DEFAULT 0 COMMENT '[auto] attempts（NOT NULL）',
   `next_attempt_at` TEXT NULL COMMENT '[auto] next_attempt_at',
-  `created_at` TEXT NOT NULL COMMENT '[auto] 创建时间',
+  `created_at` VARCHAR(191) NOT NULL COMMENT '[auto] 创建时间',
   `updated_at` TEXT NOT NULL COMMENT '[auto] 最后更新时间',
   PRIMARY KEY (`event_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='领域事件发件箱';
@@ -136,8 +154,8 @@ CREATE TABLE IF NOT EXISTS `operation_ledger` (
 CREATE TABLE IF NOT EXISTS `schema_migrations` (
   `version` VARCHAR(191) NOT NULL COMMENT '如 `base.001`、`arena.011`、`legacy.dufang.003`',
   `name` TEXT NOT NULL COMMENT '[auto] name（NOT NULL）',
+  `checksum` TEXT NOT NULL COMMENT '[auto] checksum（NOT NULL）',
   `applied_at` TEXT NOT NULL COMMENT '[auto] applied_at（NOT NULL）',
   `duration_ms` BIGINT NOT NULL COMMENT '[auto] duration_ms（NOT NULL）',
-  `checksum` TEXT NULL COMMENT '已应用迁移版本的校验和',
   PRIMARY KEY (`version`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='迁移版本记录';

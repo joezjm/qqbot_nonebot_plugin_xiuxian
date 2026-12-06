@@ -219,6 +219,41 @@ MySQL：game_data | player_data | trade_data | impart_data | message_data
 
 同时修正：生成脚本里的索引名改回源码原名（代码用原名引用索引），只有库内重名时才加表名；已在 8.0.46 上复验整库导入通过。
 
+**进度（2026-12-07）建表缺口补齐，以应用真实启动产物为准**
+
+发现：用 SQLite 真实启动一次应用（`cli health`），实际建出约 520 张表；对照原生成的 MySQL 建表 SQL，缺 38 张表、79 个列。原因是静态提取看不到运行时拼出来的 SQL，并且把每个表名只归到一个库，而 `admin_id_swap_step_receipts`、`messages`、`mentor` 等 32 张表在应用里会建在多个库。MySQL 上缺表是硬失败（事务里遇到表不存在就拒绝），所以 `migrate` 第一步就停。
+
+处理：
+
+| 项 | 做法 |
+|---|---|
+| 采集 | 新增 `tools/observe.py`：在临时数据目录里用 SQLite 启动一次应用，读回 5 个库的表、列、索引、触发器，写入 `_build/observed.json`；已加入 `run.py` 流水线 |
+| 补全 | `convert.py` 以启动产物补静态结果缺的表、列、索引，只增不删；同名表按库分别建；补充清单写进 `review.md` |
+| 解析缺陷 | 以 `checksum`、`unique_id` 这类以 `UNIQUE`/`CHECK` 开头的列名被误判为表约束，已改为按语法判断 |
+| 列类型 | `*_precision_state` 是状态词，不再因名字带 `stone_num` 被推成 `DECIMAL`（否则写入 `'exact'` 会失败） |
+| 触发器 | 启动实际创建 1 个（`impart_crystal_exact_write_guard`），已手工移植为 MySQL 触发器并写进 `95-triggers.sql`，导入脚本已纳入；未移植的启动触发器会列出而不是静默丢弃 |
+| 表达式索引 | 8 个（`CASE`/`CAST` 排序索引）不生成：`DECIMAL(65,0)` 原生可排序；事务层对"表已存在的非唯一表达式索引"跳过，唯一索引不跳过 |
+
+事务层随之补了三处：`PRAGMA main.` / `temp.` 指向当前库（30 处迁移与仓库使用）；`PRAGMA table_info` 的 `pk` 对复合主键返回键内位置（1、2…）而不是全 1；`CREATE/DROP TRIGGER` 的识别与处理。
+
+验证（MySQL 8.0.46，一次性实例）：
+
+- 整库导入 594 张表（`game_data` 457、`player_data` 103、`trade_data` 13、`impart_data` 15、`message_data` 6；比启动产物的 520 张多出的是静态提取到、但启动时不创建的表），重复导入幂等。
+- `scripts/sqlite_to_mysql/compare_layout.py` 对照启动产物：5 个库的缺表、缺列、缺索引均为 0；8 个表达式索引单列并说明。
+- `tests/test_mysql_*` 四组共 81 项通过（含签到、补签、并发扣费端到端 12 项）；SQLite 侧抽查 46 项通过。
+
+新增 `scripts/sqlite_to_mysql/probe_migrations.py`：逐条应用全部迁移，遇到失败继续，最后一次列出全部失败项和出错 SQL（`migrate` 遇到第一个失败就停）。353 条迁移中 **349 条在 MySQL 上通过，4 条失败**（起始 12 条）：
+
+| 迁移 | 原因 |
+|---|---|
+| `impart.012`（game、impart 各一次） | 语句用 `rowid`；`WHERE user_id IS ?` 也不是 MySQL 语法 |
+| `legacy.admin.002` | `json_valid` / `json_type` / `json_extract` / `json_each` |
+| `dungeon.009` | `json_each` 作为表值函数 |
+
+这 4 条属于第 3 步（`rowid`、`json_*` 的改写），**没有处理**。迁移函数的源码参与校验和计算，修改它会让已在 SQLite 上跑过的库报"checksum changed"，所以只能在事务层统一改写，不能改迁移函数本身。因此 `migrate` 在 MySQL 上**仍不能完整通过**。
+
+未做：`health` 在 MySQL 上尚未执行；探测只覆盖字面量 SQL，运行时拼出来的 SQL（1512 处调用）看不到；`ReadOnlyQuery` 与 `backend.py` 直连查询仍未接 MySQL。
+
 
 ### 第 3 步：SQL 改写（工作量最大，按功能模块分批）
 

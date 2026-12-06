@@ -4,8 +4,10 @@ Usage
 -----
     python docs-bk/database-info/mysql-db/tools/run.py
 
-Runs extract -> docs -> convert -> verify in order and stops on the first
-failure, so a stale ``_build/*.json`` can never mask an extraction problem.
+Runs extract -> docs -> config_columns -> observe -> convert -> verify in order
+and stops on the first failure, so a stale ``_build/*.json`` can never mask an
+extraction problem. ``observe`` starts the application once on SQLite to record
+the tables it really creates (about a minute).
 """
 
 from __future__ import annotations
@@ -15,7 +17,7 @@ import sys
 from pathlib import Path
 
 TOOLS = Path(__file__).resolve().parent
-STEPS = ["extract.py", "docs.py", "config_columns.py", "convert.py", "verify.py"]
+STEPS = ["extract.py", "docs.py", "config_columns.py", "observe.py", "convert.py", "verify.py"]
 
 
 def main() -> int:
