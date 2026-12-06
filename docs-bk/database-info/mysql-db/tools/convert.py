@@ -70,6 +70,25 @@ ALLOW_KEY_TO_SCHEMA = {
 }
 
 INT_TYPES = {"INT", "INTEGER", "BIGINT", "SMALLINT", "TINYINT", "MEDIUMINT"}
+
+
+def _load_overflow_fields() -> frozenset[str]:
+    """Names of the numeric fields that can exceed int64 (``core/numeric.py``).
+
+    SQLite stores such a value as TEXT in an INTEGER column; on MySQL the
+    column itself must be wide enough, so these names get ``DECIMAL(65,0)``.
+    Read from the source of truth rather than copied.
+    """
+    import importlib.util
+
+    path = BASE.parents[2] / "nonebot_plugin_xiuxian_2" / "core" / "numeric.py"
+    spec = importlib.util.spec_from_file_location("_xiuxian_numeric_for_ddl", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return frozenset(name.lower() for name in module.OVERFLOW_NUM_FIELDS)
+
+
+OVERFLOW_INT_FIELDS = _load_overflow_fields()
 FLOAT_TYPES = {"REAL", "FLOAT", "DOUBLE", "DOUBLE PRECISION"}
 TEXT_TYPES = {"TEXT", "CLOB", "VARCHAR", "CHAR", "NVARCHAR", "NCHAR"}
 BLOB_TYPES = {"BLOB", "BYTEA", "BINARY", "VARBINARY"}
@@ -540,7 +559,9 @@ def default_target_type(column: Column) -> str | None:
     if is_overflow_column(column.name) and re.fullmatch(r"-?\d+(\.\d+)?", text):
         return None
     if looks_like_json(text):
-        return "JSON"
+        # Verbatim text, not MySQL JSON: JSON turns an integer beyond uint64
+        # into a double, and the snapshots carry such amounts.
+        return "LONGTEXT"
     length = max(32, min(255, len(text) * 2))
     return f"VARCHAR({length})" if len(text) <= length else None
 
@@ -557,6 +578,10 @@ def mysql_type(column: Column, indexed: bool) -> str:
     base = upper.split("(")[0].strip()
 
     if base in INT_TYPES:
+        # A field that can exceed int64 must not be a BIGINT: SQLite keeps such
+        # a value as text in the INTEGER column, MySQL would reject or clip it.
+        if column.name.lower() in OVERFLOW_INT_FIELDS and not column.primary_key and not column.autoincrement:
+            return "DECIMAL(65,0)"
         return "BIGINT"
     if base in FLOAT_TYPES:
         return "DOUBLE"
@@ -584,7 +609,7 @@ def mysql_type(column: Column, indexed: bool) -> str:
         if column.primary_key or indexed:
             return f"VARCHAR({getattr(column, 'key_len', INDEX_COLUMN_LIMIT)})"
         if is_json_column(column.name, declared):
-            return "JSON"
+            return "LONGTEXT"
         if is_overflow_column(column.name) and not declared.upper().startswith("VARCHAR"):
             return "DECIMAL(65,0)"
         return "TEXT"
@@ -601,9 +626,7 @@ def mysql_default(column: Column, mysql_type_sql: str) -> str | None:
         return "CURRENT_TIMESTAMP(6)"
     text = literal_default(column)
     if text is not None:
-        # Expression form, as required for TEXT/JSON/BLOB defaults.
-        if mysql_type_sql == "JSON":
-            return "(JSON_OBJECT())" if text.strip() == "{}" else f"({value})"
+        # Expression form, as required for TEXT/BLOB defaults.
         if text == "":
             return "('')"
         if "TEXT" in mysql_type_sql:

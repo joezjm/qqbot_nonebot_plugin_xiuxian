@@ -142,7 +142,7 @@ CREATE TABLE IF NOT EXISTS `avatar_operation_receipts` (
   `operation_id` VARCHAR(191) NOT NULL COMMENT '均 TEXT NOT NULL',
   `action` VARCHAR(191) NOT NULL COMMENT '[auto] action（NOT NULL）',
   `request_hash` TEXT NOT NULL COMMENT '请求哈希，重放比对',
-  `result_json` JSON NOT NULL COMMENT '[auto] 业务结果快照（JSON）',
+  `result_json` LONGTEXT NOT NULL COMMENT '[auto] 业务结果快照（JSON）',
   `created_at` TEXT NOT NULL COMMENT '[auto] 创建时间',
   PRIMARY KEY (`operation_id`, `action`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='头像操作回执';
@@ -150,7 +150,7 @@ CREATE TABLE IF NOT EXISTS `avatar_operation_receipts` (
 -- 定义: compatibility/legacy_bank_upgrade_interest.py:105
 CREATE TABLE IF NOT EXISTS `bankinfo` (
   `user_id` VARCHAR(191) NOT NULL COMMENT '[auto] 玩家 QQ 号',
-  `savestone` BIGINT NULL COMMENT '[auto] savestone',
+  `savestone` DECIMAL(65,0) NULL COMMENT '[auto] savestone',
   `savetime` TEXT NULL COMMENT '[auto] savetime',
   `banklevel` TEXT NULL COMMENT '[auto] banklevel',
   PRIMARY KEY (`user_id`)
@@ -159,8 +159,8 @@ CREATE TABLE IF NOT EXISTS `bankinfo` (
 -- 定义: features/boss/transaction_service.py:547
 CREATE TABLE IF NOT EXISTS `boss` (
   `user_id` VARCHAR(191) NOT NULL COMMENT '玩家',
-  `boss_integral` BIGINT NULL DEFAULT 0 COMMENT '累计 BOSS 积分',
-  `boss_stone` BIGINT NULL DEFAULT 0 COMMENT '累计获得灵石',
+  `boss_integral` DECIMAL(65,0) NULL DEFAULT 0 COMMENT '累计 BOSS 积分',
+  `boss_stone` DECIMAL(65,0) NULL DEFAULT 0 COMMENT '累计获得灵石',
   `boss_battle_count` BIGINT NULL DEFAULT 0 COMMENT '累计讨伐次数',
   PRIMARY KEY (`user_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='玩家世界 BOSS 累计积分/灵石/次数';
@@ -168,14 +168,14 @@ CREATE TABLE IF NOT EXISTS `boss` (
 -- 定义: compatibility/legacy_sect_weekly_reward_claim.py:48
 CREATE TABLE IF NOT EXISTS `boss_limit` (
   `user_id` VARCHAR(191) NOT NULL COMMENT '玩家',
-  `integral` BIGINT NOT NULL DEFAULT 0 COMMENT '当日累计积分',
+  `integral` DECIMAL(65,0) NOT NULL DEFAULT 0 COMMENT '当日累计积分',
   PRIMARY KEY (`user_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='周目标个人领取上限';
 
 -- 定义: features/boss/migrations.py:35
 CREATE TABLE IF NOT EXISTS `boss_weekly_purchases` (
   `user_id` VARCHAR(191) NOT NULL COMMENT '玩家',
-  `weekly_purchases` JSON NOT NULL DEFAULT (JSON_OBJECT()) COMMENT '本周各商品购买次数 JSON',
+  `weekly_purchases` LONGTEXT NOT NULL DEFAULT ('{}') COMMENT '本周各商品购买次数 JSON',
   PRIMARY KEY (`user_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='玩家 BOSS 周购买记录';
 
@@ -201,8 +201,8 @@ CREATE TABLE IF NOT EXISTS `dao_record` (
 -- 定义: compatibility/legacy_demon_attack_settlement.py:52
 CREATE TABLE IF NOT EXISTS `demon_attack_settlement_operations` (
   `operation_id` VARCHAR(191) NOT NULL COMMENT '[auto] 操作幂等键，重复提交返回同一回执',
-  `payload` JSON NOT NULL COMMENT '[auto] 请求快照（JSON）',
-  `result_json` JSON NOT NULL COMMENT '[auto] 业务结果快照（JSON）',
+  `payload` LONGTEXT NOT NULL COMMENT '[auto] 请求快照（JSON）',
+  `result_json` LONGTEXT NOT NULL COMMENT '[auto] 业务结果快照（JSON）',
   `created_at` TEXT NOT NULL COMMENT '[auto] 创建时间',
   PRIMARY KEY (`operation_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='魔修入侵攻击结算回执';
@@ -210,8 +210,8 @@ CREATE TABLE IF NOT EXISTS `demon_attack_settlement_operations` (
 -- 定义: compatibility/legacy_demon_event_lifecycle.py:58
 CREATE TABLE IF NOT EXISTS `demon_event_lifecycle_operations` (
   `operation_id` VARCHAR(191) NOT NULL COMMENT '[auto] 操作幂等键，重复提交返回同一回执',
-  `payload` JSON NOT NULL COMMENT '[auto] 请求快照（JSON）',
-  `result_json` JSON NOT NULL COMMENT '[auto] 业务结果快照（JSON）',
+  `payload` LONGTEXT NOT NULL COMMENT '[auto] 请求快照（JSON）',
+  `result_json` LONGTEXT NOT NULL COMMENT '[auto] 业务结果快照（JSON）',
   `created_at` TEXT NOT NULL COMMENT '[auto] 创建时间',
   PRIMARY KEY (`operation_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='魔修入侵事件生命周期回执';
@@ -219,8 +219,8 @@ CREATE TABLE IF NOT EXISTS `demon_event_lifecycle_operations` (
 -- 定义: compatibility/legacy_demon_wave_refresh.py:61
 CREATE TABLE IF NOT EXISTS `demon_wave_refresh_operations` (
   `operation_id` VARCHAR(191) NOT NULL COMMENT '[auto] 操作幂等键，重复提交返回同一回执',
-  `payload` JSON NOT NULL COMMENT '[auto] 请求快照（JSON）',
-  `result_json` JSON NOT NULL COMMENT '[auto] 业务结果快照（JSON）',
+  `payload` LONGTEXT NOT NULL COMMENT '[auto] 请求快照（JSON）',
+  `result_json` LONGTEXT NOT NULL COMMENT '[auto] 业务结果快照（JSON）',
   `created_at` TEXT NOT NULL COMMENT '[auto] 创建时间',
   PRIMARY KEY (`operation_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='魔修入侵波次刷新回执';
@@ -229,7 +229,7 @@ CREATE TABLE IF NOT EXISTS `demon_wave_refresh_operations` (
 CREATE TABLE IF NOT EXISTS `direct_breakthrough_relation_receipts` (
   `event_id` VARCHAR(191) NOT NULL COMMENT '对应 game 侧奖励事件',
   `intent` TEXT NOT NULL COMMENT '奖励意图（给道侣/师傅/徒弟，推断）',
-  `payload` JSON NOT NULL COMMENT '奖励内容',
+  `payload` LONGTEXT NOT NULL COMMENT '奖励内容',
   `status` TEXT NOT NULL CHECK (`status` IN ('prepared','applied','skipped')) COMMENT '落地状态',
   PRIMARY KEY (`event_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='突破关系奖励 player 侧回执';
@@ -277,7 +277,7 @@ CREATE TABLE IF NOT EXISTS `dungeon_reset_operations` (
   `generation` BIGINT NOT NULL COMMENT '重置代际号',
   `source` TEXT NOT NULL COMMENT '触发来源（默认 `legacy`）',
   `dungeon_snapshot` TEXT NOT NULL COMMENT '新秘境快照 JSON',
-  `result_json` JSON NOT NULL COMMENT '结果 JSON',
+  `result_json` LONGTEXT NOT NULL COMMENT '结果 JSON',
   `status` TEXT NOT NULL COMMENT '状态',
   `created_at` TEXT NOT NULL COMMENT '创建时间',
   `updated_at` TEXT NOT NULL COMMENT '更新时间',
@@ -287,7 +287,7 @@ CREATE TABLE IF NOT EXISTS `dungeon_reset_operations` (
 -- 定义: compatibility/legacy_dungeon_session.py:35
 CREATE TABLE IF NOT EXISTS `dungeon_session_operations` (
   `operation_id` VARCHAR(191) NOT NULL COMMENT '幂等键',
-  `payload` JSON NOT NULL COMMENT '请求快照',
+  `payload` LONGTEXT NOT NULL COMMENT '请求快照',
   `result_status` TEXT NOT NULL COMMENT '回执状态',
   `dungeon_status` TEXT NOT NULL COMMENT '会话后秘境状态',
   `created_at` DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) COMMENT '创建时间',
@@ -298,7 +298,7 @@ CREATE TABLE IF NOT EXISTS `dungeon_session_operations` (
 CREATE TABLE IF NOT EXISTS `dungeon_team_exit_operations` (
   `operation_id` VARCHAR(191) NOT NULL COMMENT '[auto] 操作幂等键，重复提交返回同一回执',
   `payload` VARCHAR(32) NOT NULL DEFAULT ('') COMMENT '[auto] 请求快照（JSON）',
-  `result_json` JSON NOT NULL DEFAULT (JSON_OBJECT()) COMMENT '[auto] 业务结果快照（JSON）',
+  `result_json` LONGTEXT NOT NULL DEFAULT ('{}') COMMENT '[auto] 业务结果快照（JSON）',
   `created_at` DATETIME(6) NULL DEFAULT CURRENT_TIMESTAMP(6) COMMENT '[auto] 创建时间',
   PRIMARY KEY (`operation_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='秘境退队回执';
@@ -332,7 +332,7 @@ CREATE TABLE IF NOT EXISTS `dungeon_team_operations` (
   `payload` VARCHAR(32) NOT NULL DEFAULT ('') COMMENT '请求快照',
   `result_status` VARCHAR(32) NOT NULL DEFAULT ('') COMMENT '回执状态',
   `team_id` VARCHAR(32) NOT NULL DEFAULT ('') COMMENT '目标队伍',
-  `result_json` JSON NOT NULL DEFAULT (JSON_OBJECT()) COMMENT '结果 JSON',
+  `result_json` LONGTEXT NOT NULL DEFAULT ('{}') COMMENT '结果 JSON',
   `action` VARCHAR(32) NOT NULL DEFAULT ('') COMMENT '操作类型',
   `created_at` DATETIME(6) NULL DEFAULT CURRENT_TIMESTAMP(6) COMMENT '创建时间',
   PRIMARY KEY (`operation_id`)
@@ -379,7 +379,7 @@ CREATE TABLE IF NOT EXISTS `map_combat_plan_operations` (
   `operation_id` VARCHAR(191) NOT NULL COMMENT '操作 ID',
   `user_id` TEXT NOT NULL COMMENT '玩家 QQ 号',
   `task_id` TEXT NOT NULL COMMENT '战斗任务 ID',
-  `payload` JSON NOT NULL COMMENT '请求摘要 JSON（代码中传入的是 snapshot，推断两者同值）',
+  `payload` LONGTEXT NOT NULL COMMENT '请求摘要 JSON（代码中传入的是 snapshot，推断两者同值）',
   `snapshot` TEXT NOT NULL COMMENT '战斗快照 JSON',
   `created_at` DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) COMMENT '创建时间',
   PRIMARY KEY (`operation_id`)
@@ -415,7 +415,7 @@ CREATE TABLE IF NOT EXISTS `map_daily_limit` (
 -- 定义: compatibility/legacy_map_transactions.py:1700
 CREATE TABLE IF NOT EXISTS `map_dao_battle_operations` (
   `operation_id` VARCHAR(191) NOT NULL COMMENT '[auto] 操作幂等键，重复提交返回同一回执',
-  `payload` JSON NOT NULL COMMENT '[auto] 请求快照（JSON）',
+  `payload` LONGTEXT NOT NULL COMMENT '[auto] 请求快照（JSON）',
   `created_at` DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) COMMENT '[auto] 创建时间',
   PRIMARY KEY (`operation_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='地图道童切磋回执（推断）';
@@ -437,7 +437,7 @@ CREATE TABLE IF NOT EXISTS `map_explore_status` (
 -- 定义: compatibility/legacy_map_transactions.py:225
 CREATE TABLE IF NOT EXISTS `map_home_return_operations` (
   `operation_id` VARCHAR(191) NOT NULL COMMENT '[auto] 操作幂等键，重复提交返回同一回执',
-  `payload` JSON NOT NULL COMMENT '[auto] 请求快照（JSON）',
+  `payload` LONGTEXT NOT NULL COMMENT '[auto] 请求快照（JSON）',
   `result_status` TEXT NOT NULL COMMENT '[auto] 状态机当前状态',
   `realm` VARCHAR(32) NOT NULL DEFAULT ('') COMMENT '[auto] realm（NOT NULL）',
   `heaven` VARCHAR(32) NOT NULL DEFAULT ('') COMMENT '[auto] heaven（NOT NULL）',
@@ -465,9 +465,9 @@ CREATE TABLE IF NOT EXISTS `map_interactive_actions` (
 -- 定义: compatibility/legacy_map_transactions.py:586
 CREATE TABLE IF NOT EXISTS `map_interactive_terminal_operations` (
   `operation_id` VARCHAR(191) NOT NULL COMMENT '[auto] 操作幂等键，重复提交返回同一回执',
-  `payload` JSON NOT NULL COMMENT '[auto] 请求快照（JSON）',
+  `payload` LONGTEXT NOT NULL COMMENT '[auto] 请求快照（JSON）',
   `result_status` TEXT NOT NULL COMMENT '[auto] 状态机当前状态',
-  `action_json` JSON NOT NULL DEFAULT (JSON_OBJECT()) COMMENT '[auto] action_json（NOT NULL）',
+  `action_json` LONGTEXT NOT NULL DEFAULT ('{}') COMMENT '[auto] action_json（NOT NULL）',
   `created_at` DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) COMMENT '[auto] 创建时间',
   PRIMARY KEY (`operation_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='地图互动动作结算回执';
@@ -489,7 +489,7 @@ CREATE TABLE IF NOT EXISTS `map_status` (
   `realm` VARCHAR(191) NULL DEFAULT ('') COMMENT '当前境界',
   `heaven` VARCHAR(191) NULL DEFAULT ('') COMMENT '当前天',
   `node_id` VARCHAR(191) NULL DEFAULT ('') COMMENT '当前节点 ID',
-  `visited_nodes` JSON NULL DEFAULT ('[]') COMMENT '已访问节点 JSON 数组',
+  `visited_nodes` LONGTEXT NULL DEFAULT ('[]') COMMENT '已访问节点 JSON 数组',
   PRIMARY KEY (`user_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='用户当前地图位置与已访问节点';
 
@@ -529,10 +529,10 @@ CREATE TABLE IF NOT EXISTS `operation_audit` (
   `operation_id` TEXT NOT NULL COMMENT '[auto] 操作幂等键，重复提交返回同一回执',
   `action` TEXT NOT NULL COMMENT '[auto] action（NOT NULL）',
   `status` TEXT NOT NULL COMMENT '[auto] 状态机当前状态',
-  `before_json` JSON NOT NULL DEFAULT (JSON_OBJECT()) COMMENT '[auto] before_json（NOT NULL）',
-  `after_json` JSON NOT NULL DEFAULT (JSON_OBJECT()) COMMENT '[auto] after_json（NOT NULL）',
-  `consumed_json` JSON NOT NULL DEFAULT (JSON_OBJECT()) COMMENT '[auto] consumed_json（NOT NULL）',
-  `granted_json` JSON NOT NULL DEFAULT (JSON_OBJECT()) COMMENT '[auto] granted_json（NOT NULL）',
+  `before_json` LONGTEXT NOT NULL DEFAULT ('{}') COMMENT '[auto] before_json（NOT NULL）',
+  `after_json` LONGTEXT NOT NULL DEFAULT ('{}') COMMENT '[auto] after_json（NOT NULL）',
+  `consumed_json` LONGTEXT NOT NULL DEFAULT ('{}') COMMENT '[auto] consumed_json（NOT NULL）',
+  `granted_json` LONGTEXT NOT NULL DEFAULT ('{}') COMMENT '[auto] granted_json（NOT NULL）',
   `category` VARCHAR(32) NOT NULL DEFAULT ('') COMMENT '[auto] category（NOT NULL）',
   `occurred_at` TEXT NOT NULL COMMENT '[auto] occurred_at（NOT NULL）',
   `created_at` TEXT NOT NULL COMMENT '[auto] 创建时间',
@@ -545,7 +545,7 @@ CREATE TABLE IF NOT EXISTS `operation_ledger` (
   `action` VARCHAR(191) NOT NULL COMMENT '动作名；同一操作的不同动作各一行',
   `request_hash` TEXT NOT NULL COMMENT '请求哈希，重放时比对',
   `status` TEXT NOT NULL COMMENT 'started / applied / rejected / failed / needs_reconcile',
-  `result_json` JSON NULL COMMENT '已完成时的结果快照',
+  `result_json` LONGTEXT NULL COMMENT '已完成时的结果快照',
   `created_at` TEXT NOT NULL COMMENT '时间',
   `updated_at` TEXT NOT NULL COMMENT '时间',
   PRIMARY KEY (`operation_id`, `action`)
@@ -587,7 +587,7 @@ CREATE TABLE IF NOT EXISTS `past_life` (
 -- 定义: compatibility/legacy_pet_transactions.py:193
 CREATE TABLE IF NOT EXISTS `pet_skill_replace_operations` (
   `operation_id` VARCHAR(191) NOT NULL COMMENT '[auto] 操作幂等键，重复提交返回同一回执',
-  `payload` JSON NOT NULL COMMENT '[auto] 请求快照（JSON）',
+  `payload` LONGTEXT NOT NULL COMMENT '[auto] 请求快照（JSON）',
   `skill_id` TEXT NOT NULL COMMENT '[auto] skill 标识',
   `created_at` DATETIME(6) NULL DEFAULT CURRENT_TIMESTAMP(6) COMMENT '[auto] 创建时间',
   PRIMARY KEY (`operation_id`)
@@ -658,8 +658,8 @@ CREATE TABLE IF NOT EXISTS `sect_fairyland_claim_operations` (
 -- 定义: compatibility/legacy_spirit_vein_lifecycle.py:58
 CREATE TABLE IF NOT EXISTS `spirit_vein_lifecycle_operations` (
   `operation_id` VARCHAR(191) NOT NULL COMMENT '[auto] 操作幂等键，重复提交返回同一回执',
-  `payload` JSON NOT NULL COMMENT '[auto] 请求快照（JSON）',
-  `result_json` JSON NOT NULL COMMENT '[auto] 业务结果快照（JSON）',
+  `payload` LONGTEXT NOT NULL COMMENT '[auto] 请求快照（JSON）',
+  `result_json` LONGTEXT NOT NULL COMMENT '[auto] 业务结果快照（JSON）',
   `created_at` TEXT NOT NULL COMMENT '[auto] 创建时间',
   PRIMARY KEY (`operation_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='灵脉事件生命周期回执';
@@ -741,8 +741,8 @@ CREATE TABLE IF NOT EXISTS `status` (
 -- 定义: compatibility/legacy_task_transactions.py:405
 CREATE TABLE IF NOT EXISTS `task_progress_event_operations` (
   `operation_id` VARCHAR(191) NOT NULL COMMENT '[auto] 操作幂等键，重复提交返回同一回执',
-  `payload` JSON NOT NULL COMMENT '[auto] 请求快照（JSON）',
-  `result_json` JSON NOT NULL COMMENT '[auto] 业务结果快照（JSON）',
+  `payload` LONGTEXT NOT NULL COMMENT '[auto] 请求快照（JSON）',
+  `result_json` LONGTEXT NOT NULL COMMENT '[auto] 业务结果快照（JSON）',
   `created_at` DATETIME(6) NULL DEFAULT CURRENT_TIMESTAMP(6) COMMENT '[auto] 创建时间',
   PRIMARY KEY (`operation_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='任务进度事件回执';
@@ -751,11 +751,11 @@ CREATE TABLE IF NOT EXISTS `task_progress_event_operations` (
 CREATE TABLE IF NOT EXISTS `task_reward_claim_player_operations` (
   `operation_id` VARCHAR(191) NOT NULL COMMENT '[auto] 操作幂等键，重复提交返回同一回执',
   `user_id` TEXT NOT NULL COMMENT '[auto] 玩家 QQ 号',
-  `payload` JSON NOT NULL COMMENT '[auto] 请求快照（JSON）',
+  `payload` LONGTEXT NOT NULL COMMENT '[auto] 请求快照（JSON）',
   `prepared_json` TEXT NOT NULL COMMENT '[auto] prepared_json（NOT NULL）',
   `status` TEXT NOT NULL COMMENT '[auto] 状态机当前状态',
   `result_status` TEXT NOT NULL COMMENT '[auto] 状态机当前状态',
-  `result_json` JSON NOT NULL COMMENT '[auto] 业务结果快照（JSON）',
+  `result_json` LONGTEXT NOT NULL COMMENT '[auto] 业务结果快照（JSON）',
   `created_at` DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) COMMENT '[auto] 创建时间',
   `updated_at` DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) COMMENT '[auto] 最后更新时间',
   PRIMARY KEY (`operation_id`)
@@ -860,7 +860,7 @@ CREATE TABLE IF NOT EXISTS `title_feature_migrations` (
 -- 定义: features/title/repository.py:176
 CREATE TABLE IF NOT EXISTS `title_transaction_operations` (
   `operation_id` VARCHAR(191) NOT NULL COMMENT '[auto] 操作幂等键，重复提交返回同一回执',
-  `payload` JSON NOT NULL COMMENT '[auto] 请求快照（JSON）',
+  `payload` LONGTEXT NOT NULL COMMENT '[auto] 请求快照（JSON）',
   `result_status` TEXT NOT NULL COMMENT '[auto] 状态机当前状态',
   `title_id` TEXT NOT NULL COMMENT '[auto] title 标识',
   `created_at` DATETIME(6) NULL DEFAULT CURRENT_TIMESTAMP(6) COMMENT '[auto] 创建时间',
@@ -945,8 +945,8 @@ CREATE TABLE IF NOT EXISTS `world_boss_daily_limit_reset_targets` (
   `business_date` VARCHAR(191) NOT NULL COMMENT '业务日期',
   `user_id` VARCHAR(191) NOT NULL COMMENT '玩家',
   `status` VARCHAR(32) NOT NULL DEFAULT 'pending' COMMENT '处理状态',
-  `previous_integral` BIGINT NULL COMMENT '重置前 `boss_limit.integral`',
-  `previous_stone` BIGINT NULL COMMENT '重置前 `boss.boss_stone`',
+  `previous_integral` DECIMAL(65,0) NULL COMMENT '重置前 `boss_limit.integral`',
+  `previous_stone` DECIMAL(65,0) NULL COMMENT '重置前 `boss.boss_stone`',
   `previous_battle_count` BIGINT NULL COMMENT '重置前 `boss.boss_battle_count`',
   `updated_at` TEXT NOT NULL COMMENT '更新时间',
   PRIMARY KEY (`business_date`, `user_id`)
@@ -955,8 +955,8 @@ CREATE TABLE IF NOT EXISTS `world_boss_daily_limit_reset_targets` (
 -- 定义: features/boss/transaction_service.py:709
 CREATE TABLE IF NOT EXISTS `world_boss_manual_spawn_operations` (
   `operation_id` VARCHAR(191) NOT NULL COMMENT '[auto] 操作幂等键，重复提交返回同一回执',
-  `payload` JSON NOT NULL COMMENT '[auto] 请求快照（JSON）',
-  `result_json` JSON NOT NULL COMMENT '[auto] 业务结果快照（JSON）',
+  `payload` LONGTEXT NOT NULL COMMENT '[auto] 请求快照（JSON）',
+  `result_json` LONGTEXT NOT NULL COMMENT '[auto] 业务结果快照（JSON）',
   `created_at` DATETIME(6) NULL DEFAULT CURRENT_TIMESTAMP(6) COMMENT '[auto] 创建时间',
   PRIMARY KEY (`operation_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='手动刷新 BOSS 回执';

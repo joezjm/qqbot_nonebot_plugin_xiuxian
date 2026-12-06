@@ -40,8 +40,8 @@ CREATE TABLE IF NOT EXISTS `activity_boss_milestone` (
 -- 定义: features/activity/migrations.py:28
 CREATE TABLE IF NOT EXISTS `activity_boss_state` (
   `activity_key` VARCHAR(191) NOT NULL COMMENT '活动标识',
-  `hp_left` BIGINT NOT NULL COMMENT '剩余血量',
-  `max_hp` BIGINT NOT NULL COMMENT '最大血量',
+  `hp_left` DECIMAL(65,0) NOT NULL COMMENT '剩余血量',
+  `max_hp` DECIMAL(65,0) NOT NULL COMMENT '最大血量',
   `update_time` VARCHAR(32) NULL DEFAULT ('') COMMENT '更新时间',
   PRIMARY KEY (`activity_key`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='活动 BOSS 血量';

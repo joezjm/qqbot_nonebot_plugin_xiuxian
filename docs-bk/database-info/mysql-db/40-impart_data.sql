@@ -34,8 +34,8 @@ CREATE TABLE IF NOT EXISTS `impart_cards` (
 -- 定义: features/impart/migrations.py:173
 CREATE TABLE IF NOT EXISTS `impart_legacy_crystal_operations` (
   `operation_id` VARCHAR(191) NOT NULL COMMENT '操作 ID',
-  `payload` JSON NOT NULL COMMENT '请求摘要 JSON',
-  `result_json` JSON NOT NULL COMMENT '迁移结果 JSON',
+  `payload` LONGTEXT NOT NULL COMMENT '请求摘要 JSON',
+  `result_json` LONGTEXT NOT NULL COMMENT '迁移结果 JSON',
   PRIMARY KEY (`operation_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='旧版结晶余额迁移回执';
 
@@ -45,10 +45,10 @@ CREATE TABLE IF NOT EXISTS `operation_audit` (
   `operation_id` TEXT NOT NULL COMMENT '[auto] 操作幂等键，重复提交返回同一回执',
   `action` TEXT NOT NULL COMMENT '[auto] action（NOT NULL）',
   `status` TEXT NOT NULL COMMENT '[auto] 状态机当前状态',
-  `before_json` JSON NOT NULL DEFAULT (JSON_OBJECT()) COMMENT '[auto] before_json（NOT NULL）',
-  `after_json` JSON NOT NULL DEFAULT (JSON_OBJECT()) COMMENT '[auto] after_json（NOT NULL）',
-  `consumed_json` JSON NOT NULL DEFAULT (JSON_OBJECT()) COMMENT '[auto] consumed_json（NOT NULL）',
-  `granted_json` JSON NOT NULL DEFAULT (JSON_OBJECT()) COMMENT '[auto] granted_json（NOT NULL）',
+  `before_json` LONGTEXT NOT NULL DEFAULT ('{}') COMMENT '[auto] before_json（NOT NULL）',
+  `after_json` LONGTEXT NOT NULL DEFAULT ('{}') COMMENT '[auto] after_json（NOT NULL）',
+  `consumed_json` LONGTEXT NOT NULL DEFAULT ('{}') COMMENT '[auto] consumed_json（NOT NULL）',
+  `granted_json` LONGTEXT NOT NULL DEFAULT ('{}') COMMENT '[auto] granted_json（NOT NULL）',
   `category` VARCHAR(32) NOT NULL DEFAULT ('') COMMENT '[auto] category（NOT NULL）',
   `occurred_at` TEXT NOT NULL COMMENT '[auto] occurred_at（NOT NULL）',
   `created_at` TEXT NOT NULL COMMENT '[auto] 创建时间',
@@ -61,7 +61,7 @@ CREATE TABLE IF NOT EXISTS `operation_ledger` (
   `action` VARCHAR(191) NOT NULL COMMENT '动作名；同一操作的不同动作各一行',
   `request_hash` TEXT NOT NULL COMMENT '请求哈希，重放时比对',
   `status` TEXT NOT NULL COMMENT 'started / applied / rejected / failed / needs_reconcile',
-  `result_json` JSON NULL COMMENT '已完成时的结果快照',
+  `result_json` LONGTEXT NULL COMMENT '已完成时的结果快照',
   `created_at` TEXT NOT NULL COMMENT '时间',
   `updated_at` TEXT NOT NULL COMMENT '时间',
   PRIMARY KEY (`operation_id`, `action`)
@@ -80,7 +80,7 @@ CREATE TABLE IF NOT EXISTS `schema_migrations` (
 -- 定义: features/admin/transaction_service.py:2040
 CREATE TABLE IF NOT EXISTS `xiuxian_impart` (
   `user_id` VARCHAR(191) NOT NULL COMMENT '玩家',
-  `stone_num` BIGINT NULL DEFAULT 0 COMMENT '水晶数量（数值列）',
+  `stone_num` DECIMAL(65,0) NULL DEFAULT 0 COMMENT '水晶数量（数值列）',
   `NO` BIGINT NULL COMMENT '[auto] NO',
   `USERID` TEXT NULL COMMENT '[auto] USERID',
   `level` BIGINT NULL COMMENT '[auto] 等级',
@@ -98,7 +98,7 @@ CREATE TABLE IF NOT EXISTS `xiuxian_impart` (
   `impart_two_exp` BIGINT NULL DEFAULT 0 COMMENT '双修经验加成',
   `impart_lv` BIGINT NULL DEFAULT 0 COMMENT '传音等级/次数（推断）',
   `impart_num` BIGINT NULL DEFAULT 0 COMMENT '传音等级/次数（推断）',
-  `exp_day` BIGINT NULL DEFAULT 0 COMMENT '每日经验（推断）',
+  `exp_day` DECIMAL(65,0) NULL DEFAULT 0 COMMENT '每日经验（推断）',
   `wish` BIGINT NULL DEFAULT 0 COMMENT '许愿次数（推断）',
   PRIMARY KEY (`user_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='传音/水晶数据';

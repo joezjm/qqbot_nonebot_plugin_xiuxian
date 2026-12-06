@@ -10,12 +10,12 @@
 | 文件 | 退出码 | 耗时 | 首条错误 |
 | --- | --- | --- | --- |
 | 00-create-schemas.sql | 0 | 0.0s | 无 |
-| 10-game_data.sql | 0 | 1.4s | 无 |
+| 10-game_data.sql | 0 | 1.6s | 无 |
 | 20-player_data.sql | 0 | 0.3s | 无 |
 | 30-trade_data.sql | 0 | 0.0s | 无 |
 | 40-impart_data.sql | 0 | 0.0s | 无 |
 | 50-message_data.sql | 0 | 0.0s | 无 |
-| 90-indexes.sql | 0 | 0.5s | 无 |
+| 90-indexes.sql | 0 | 0.4s | 无 |
 
 ## 重复导入（幂等性）
 
@@ -42,7 +42,7 @@
 
 | 数量 |
 | --- |
-| 57 |
+| 0 |
 
 ## 大小写重复表名
 
@@ -90,4 +90,4 @@
 | innodb_page_size | 16384 |
 | character_set_server | utf8mb4 |
 | 最长列名（字节） | 30 |
-| 最长字符列长度 | 65535 |
+| 最长字符列长度 | 4294967295 |

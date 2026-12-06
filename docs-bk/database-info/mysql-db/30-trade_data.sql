@@ -36,7 +36,7 @@ CREATE TABLE IF NOT EXISTS `domain_outbox` (
 -- 定义: features/trade/migrations.py:64
 CREATE TABLE IF NOT EXISTS `guishi_expired_order_operations` (
   `operation_id` VARCHAR(191) NOT NULL COMMENT '幂等键',
-  `payload` JSON NOT NULL COMMENT '请求参数 JSON',
+  `payload` LONGTEXT NOT NULL COMMENT '请求参数 JSON',
   `order_id` TEXT NOT NULL COMMENT '过期订单号',
   `user_id` TEXT NOT NULL COMMENT '订单所有者 QQ',
   `goods_id` BIGINT NOT NULL COMMENT '物品 ID',
@@ -63,15 +63,15 @@ CREATE TABLE IF NOT EXISTS `guishi_immediate_match_requests` (
 -- 定义: compatibility/legacy_guishi_stone.py:66
 CREATE TABLE IF NOT EXISTS `guishi_info` (
   `user_id` VARCHAR(191) NOT NULL COMMENT '玩家 QQ',
-  `stored_stone` BIGINT NULL DEFAULT 0 COMMENT '暂存灵石（经 `xiuxian_int_store` 编码，大数可能为 TEXT）',
-  `items` JSON NULL DEFAULT (JSON_OBJECT()) COMMENT '暂存物品 JSON，键为物品 ID（推断）',
+  `stored_stone` DECIMAL(65,0) NULL DEFAULT 0 COMMENT '暂存灵石（经 `xiuxian_int_store` 编码，大数可能为 TEXT）',
+  `items` LONGTEXT NULL DEFAULT ('{}') COMMENT '暂存物品 JSON，键为物品 ID（推断）',
   PRIMARY KEY (`user_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='柜市信息';
 
 -- 定义: features/trade/trade_repository.py:1642
 CREATE TABLE IF NOT EXISTS `guishi_match_operations` (
   `operation_id` VARCHAR(191) NOT NULL COMMENT '幂等键',
-  `payload` JSON NOT NULL COMMENT '请求参数 JSON',
+  `payload` LONGTEXT NOT NULL COMMENT '请求参数 JSON',
   `result` TEXT NOT NULL COMMENT '撮合结果 JSON（`result.__dict__` 序列化）',
   `created_at` DATETIME(6) NULL DEFAULT CURRENT_TIMESTAMP(6) COMMENT '创建时间',
   PRIMARY KEY (`operation_id`)
@@ -80,7 +80,7 @@ CREATE TABLE IF NOT EXISTS `guishi_match_operations` (
 -- 定义: features/trade/migrations.py:45
 CREATE TABLE IF NOT EXISTS `guishi_order_cancel_operations` (
   `operation_id` VARCHAR(191) NOT NULL COMMENT '幂等键',
-  `payload` JSON NOT NULL COMMENT '请求参数 JSON',
+  `payload` LONGTEXT NOT NULL COMMENT '请求参数 JSON',
   `order_id` TEXT NOT NULL COMMENT '被撤销的订单号',
   `order_type` TEXT NOT NULL COMMENT '订单类型（qiugou/baitan）',
   `user_id` TEXT NOT NULL COMMENT '订单所有者 QQ',
@@ -96,7 +96,7 @@ CREATE TABLE IF NOT EXISTS `guishi_order_cancel_operations` (
 -- 定义: features/trade/trade_repository.py:1411
 CREATE TABLE IF NOT EXISTS `guishi_order_create_operations` (
   `operation_id` VARCHAR(191) NOT NULL COMMENT '[auto] 操作幂等键，重复提交返回同一回执',
-  `payload` JSON NOT NULL COMMENT '[auto] 请求快照（JSON）',
+  `payload` LONGTEXT NOT NULL COMMENT '[auto] 请求快照（JSON）',
   `order_id` TEXT NOT NULL COMMENT '[auto] order 标识',
   `order_type` TEXT NOT NULL COMMENT '[auto] order_type（NOT NULL）',
   `amount` BIGINT NOT NULL COMMENT '[auto] 数量/金额',
@@ -110,10 +110,10 @@ CREATE TABLE IF NOT EXISTS `operation_audit` (
   `operation_id` TEXT NOT NULL COMMENT '[auto] 操作幂等键，重复提交返回同一回执',
   `action` TEXT NOT NULL COMMENT '[auto] action（NOT NULL）',
   `status` TEXT NOT NULL COMMENT '[auto] 状态机当前状态',
-  `before_json` JSON NOT NULL DEFAULT (JSON_OBJECT()) COMMENT '[auto] before_json（NOT NULL）',
-  `after_json` JSON NOT NULL DEFAULT (JSON_OBJECT()) COMMENT '[auto] after_json（NOT NULL）',
-  `consumed_json` JSON NOT NULL DEFAULT (JSON_OBJECT()) COMMENT '[auto] consumed_json（NOT NULL）',
-  `granted_json` JSON NOT NULL DEFAULT (JSON_OBJECT()) COMMENT '[auto] granted_json（NOT NULL）',
+  `before_json` LONGTEXT NOT NULL DEFAULT ('{}') COMMENT '[auto] before_json（NOT NULL）',
+  `after_json` LONGTEXT NOT NULL DEFAULT ('{}') COMMENT '[auto] after_json（NOT NULL）',
+  `consumed_json` LONGTEXT NOT NULL DEFAULT ('{}') COMMENT '[auto] consumed_json（NOT NULL）',
+  `granted_json` LONGTEXT NOT NULL DEFAULT ('{}') COMMENT '[auto] granted_json（NOT NULL）',
   `category` VARCHAR(32) NOT NULL DEFAULT ('') COMMENT '[auto] category（NOT NULL）',
   `occurred_at` TEXT NOT NULL COMMENT '[auto] occurred_at（NOT NULL）',
   `created_at` TEXT NOT NULL COMMENT '[auto] 创建时间',
@@ -126,7 +126,7 @@ CREATE TABLE IF NOT EXISTS `operation_ledger` (
   `action` VARCHAR(191) NOT NULL COMMENT '动作名；同一操作的不同动作各一行',
   `request_hash` TEXT NOT NULL COMMENT '请求哈希，重放时比对',
   `status` TEXT NOT NULL COMMENT 'started / applied / rejected / failed / needs_reconcile',
-  `result_json` JSON NULL COMMENT '已完成时的结果快照',
+  `result_json` LONGTEXT NULL COMMENT '已完成时的结果快照',
   `created_at` TEXT NOT NULL COMMENT '时间',
   `updated_at` TEXT NOT NULL COMMENT '时间',
   PRIMARY KEY (`operation_id`, `action`)
