@@ -10,6 +10,11 @@ from threading import RLock, current_thread, get_ident, main_thread
 from typing import Any, Mapping
 
 from ...core.numeric import adapt_sqlite_params, register_numeric_functions
+from .dialect import get_dialect as _get_dialect
+
+# Transaction-opening text differs per engine (``BEGIN IMMEDIATE`` vs
+# ``START TRANSACTION``); ``immediate`` stays the caller-facing intent.
+_DIALECT = _get_dialect()
 
 
 class _ConnectionScope:
@@ -324,7 +329,7 @@ class DatabaseUnitOfWork:
         if borrowed is not None:
             self.connection, self._numeric_functions = borrowed
             try:
-                self.connection.execute("BEGIN IMMEDIATE" if self.immediate and not self.read_only else "BEGIN")
+                self.connection.execute(self._begin_sql())
                 self._check_scoped_database_identity()
                 self._check_read_identity()
             except Exception:
@@ -361,9 +366,7 @@ class DatabaseUnitOfWork:
             self.connection.execute(f"PRAGMA foreign_keys={'ON' if self.foreign_keys else 'OFF'}")
             if self.query_only:
                 self.connection.execute("PRAGMA query_only=ON")
-            self.connection.execute(
-                "BEGIN IMMEDIATE" if self.immediate and not self.read_only else "BEGIN"
-            )
+            self.connection.execute(self._begin_sql())
             self._check_scoped_database_identity()
             self._check_read_identity()
         except Exception:
@@ -373,6 +376,16 @@ class DatabaseUnitOfWork:
             self.connection = None
             raise
         return self
+
+    def _begin_sql(self) -> str:
+        """Transaction-opening statement for the active dialect.
+
+        Read-only work never asks for a write lock, so ``immediate`` is
+        downgraded exactly as before the dialect split.
+        """
+        return _DIALECT.begin_statement(
+            immediate=self.immediate and not self.read_only
+        )
 
     def _ensure_wal(self) -> None:
         """Put the database in WAL mode once; the mode is persistent.

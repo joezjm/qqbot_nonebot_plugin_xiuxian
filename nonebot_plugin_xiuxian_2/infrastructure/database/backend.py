@@ -21,6 +21,20 @@ except ImportError:  # Source-file loading has no package context.
     register_numeric_functions = _numeric_module.register_numeric_functions
 
 try:
+    from . import dialect as _dialect_module
+except ImportError:  # Source-file loading has no package context.
+    import importlib.util as _dialect_util
+
+    _dialect_path = Path(__file__).resolve().parent / "dialect.py"
+    _dialect_spec = _dialect_util.spec_from_file_location(
+        "_xiuxian_db_dialect_backend", _dialect_path
+    )
+    if _dialect_spec is None or _dialect_spec.loader is None:
+        raise ImportError(f"Unable to load SQL dialect: {_dialect_path}")
+    _dialect_module = _dialect_util.module_from_spec(_dialect_spec)
+    _dialect_spec.loader.exec_module(_dialect_module)
+
+try:
     from nonebot.log import logger
 except Exception:  # pragma: no cover
     logger = None
@@ -33,19 +47,27 @@ Row = sqlite3.Row
 Connection = sqlite3.Connection
 
 _backend_initialized = False
-_BTRIM_RE = re.compile(r"\bbtrim\s*\(", flags=re.IGNORECASE)
-_ILIKE_RE = re.compile(r"\bILIKE\b", flags=re.IGNORECASE)
-_NULLS_LAST_RE = re.compile(r"\s+NULLS\s+LAST\b", flags=re.IGNORECASE)
-_SKIP_LOCKED_RE = re.compile(
-    r"\s+FOR\s+UPDATE\s+SKIP\s+LOCKED\b",
-    flags=re.IGNORECASE,
-)
-_SET_LOCAL_RE = re.compile(r"^\s*SET\s+LOCAL\b.*$", flags=re.IGNORECASE | re.DOTALL)
+
+# Active SQL dialect.  Everything engine-specific that is a pure SQL/text
+# transformation lives in ``dialect.py``; this module only keeps the pieces
+# that still assume SQLite connection semantics.
+_DIALECT = _dialect_module.get_dialect()
 _IMPART_UPDATE_RE = re.compile(
     r"^\s*UPDATE\s+(?P<table>(?:[A-Za-z_][\w]*\.)?xiuxian_impart)\s+SET\s+(?:(?!\bWHERE\b).)+?\s+"
     r"(?P<predicate>WHERE\s+user_id\s*=\s*(?P<placeholder>%s|\?))(?=\s|;|$)",
     flags=re.IGNORECASE | re.DOTALL,
 )
+
+
+def set_dialect(name: str) -> str:
+    """Switch the process-wide SQL dialect; returns the active name."""
+    global _DIALECT
+    _DIALECT = _dialect_module.get_dialect(name)
+    return _DIALECT.name
+
+
+def get_dialect_name() -> str:
+    return _DIALECT.name
 
 
 def _log_info(message: str):
@@ -54,21 +76,21 @@ def _log_info(message: str):
 
 
 def get_database_backend() -> str:
-    return "sqlite"
+    return _DIALECT.name
 
 
 def get_active_database_backend() -> str:
     _ensure_backend_initialized()
-    return "sqlite"
+    return _DIALECT.name
 
 
 def initialize_backend(force: bool = False) -> str:
     global _backend_initialized
     if _backend_initialized and not force:
-        return "sqlite"
+        return _DIALECT.name
     _backend_initialized = True
-    _log_info("[xiuxian-db] use SQLite backend")
-    return "sqlite"
+    _log_info(f"[xiuxian-db] use {_DIALECT.name} backend")
+    return _DIALECT.name
 
 
 def is_backend_initialized() -> bool:
@@ -85,68 +107,25 @@ def database_exists(database: str | Path) -> bool:
 
 
 def quote_ident(name: str) -> str:
-    return '"' + str(name).replace('"', '""') + '"'
+    return _DIALECT.quote_ident(name)
 
 
 def qualify_ident(schema: str, name: str) -> str:
-    return quote_ident(name)
+    return _DIALECT.qualify_ident(schema, name)
 
 
 def date_expression(value_sql: str) -> str:
-    return f"substr(CAST({value_sql} AS TEXT), 1, 10)"
+    return _DIALECT.date_expression(value_sql)
 
 
 def _sql_segments(sql: str) -> Iterator[tuple[bool, str]]:
     """Yield ``(is_code, text)`` segments without parsing protected SQL text."""
-    start = 0
-    index = 0
-    length = len(sql)
-
-    while index < length:
-        char = sql[index]
-        next_char = sql[index + 1] if index + 1 < length else ""
-        if char not in {"'", '"'} and not (char == "-" and next_char == "-") and not (
-            char == "/" and next_char == "*"
-        ):
-            index += 1
-            continue
-
-        if start < index:
-            yield True, sql[start:index]
-
-        protected_start = index
-        if char in {"'", '"'}:
-            quote = char
-            index += 1
-            while index < length:
-                if sql[index] != quote:
-                    index += 1
-                    continue
-                if index + 1 < length and sql[index + 1] == quote:
-                    index += 2
-                    continue
-                index += 1
-                break
-        elif char == "-":
-            newline = sql.find("\n", index + 2)
-            index = length if newline < 0 else newline
-        else:
-            comment_end = sql.find("*/", index + 2)
-            index = length if comment_end < 0 else comment_end + 2
-
-        yield False, sql[protected_start:index]
-        start = index
-
-    if start < length:
-        yield True, sql[start:]
+    return _dialect_module.sql_segments(sql)
 
 
 def _convert_sql_code(sql: str) -> str:
-    sql = _BTRIM_RE.sub("trim(", sql)
-    sql = _ILIKE_RE.sub("LIKE", sql)
-    sql = _NULLS_LAST_RE.sub("", sql)
-    sql = _SKIP_LOCKED_RE.sub("", sql)
-    return sql.replace("%s", "?")
+    """Compatibility shim: dialect code-segment rewrite."""
+    return _DIALECT._convert_code(sql)
 
 
 # SQL text is a pure input to both rewrites below (parameters are bound
@@ -158,12 +137,7 @@ _SQL_REWRITE_MAX_CACHED_LENGTH = 32768
 
 
 def _convert_sql_uncached(sql: str) -> str:
-    if _SET_LOCAL_RE.fullmatch(sql):
-        return "SELECT 1"
-    return "".join(
-        _convert_sql_code(text) if is_code else text
-        for is_code, text in _sql_segments(sql)
-    )
+    return _DIALECT.convert_sql(sql)
 
 
 _convert_sql_cached = lru_cache(maxsize=_SQL_REWRITE_CACHE_SIZE)(_convert_sql_uncached)

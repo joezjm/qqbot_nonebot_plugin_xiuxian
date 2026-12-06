@@ -13,6 +13,10 @@
 | [03-combat.md](03-combat.md) | 战斗与活动：arena、boss、tower、tianti*、impart_pk、puppet、natal_treasure、rift、dungeon、world_events、game_events、activity*、entertainment | 144 |
 | [04-items-world.md](04-items-world.md) | 物品与世界：back、pet、map、fusion、mixelixir、void_realm、illusion、interactive、daily_fortune、simulator、dongfu、impart | 108 |
 | [05-legacy-compat.md](05-legacy-compat.md) | compatibility/legacy_* 层：156 张表的权威定义映射与列差异 | 156 |
+| [06-mysql-migration-plan.md](06-mysql-migration-plan.md) | SQLite → MySQL 迁移方案（目标形态、分层改造清单、四个硬骨头、分阶段路线） | — |
+| [09-code-refactor-plan.md](09-code-refactor-plan.md) | SQLite → MySQL 项目代码整改技术方案（待确认）：决策、步骤、迁移工具、验收、风险 |
+| [08-table-relations.md](08-table-relations.md) | 主表关系图、单次写操作/跨库/批处理/奖励领取的数据流转图 | — |
+| [07-schema-consolidation.md](07-schema-consolidation.md) | MySQL 专业表设计重新评估：操作基础设施收敛、实体边界、唯一性、分阶段优化与 DDL 风险 | — |
 
 阅读顺序建议：先看 `00-framework.md` 了解分库规则、迁移框架与公共表，再按领域查对应分册；排查线上表结构问题时对照 `05-legacy-compat.md` 的列差异。
 
