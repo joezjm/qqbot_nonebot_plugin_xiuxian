@@ -5220,7 +5220,7 @@ CREATE TABLE IF NOT EXISTS `user_xiuxian` (
   `exp` DECIMAL(65,0) NULL DEFAULT 0 COMMENT '修为',
   `work_num` BIGINT NULL DEFAULT 5 COMMENT '剩余打工次数',
   `user_name` VARCHAR(153) NULL DEFAULT NULL COMMENT '名字（道号改名后更新）',
-  `level_up_cd` BIGINT NULL DEFAULT NULL COMMENT '突破冷却、突破成功率（推断）',
+  `level_up_cd` TEXT NULL COMMENT '上次突破时间，文本 YYYY-MM-DD HH:MM:SS（源码声明为 integer 但写入 datetime；91-core-runtime.sql 修正旧部署）',
   `level_up_rate` BIGINT NULL DEFAULT 0 COMMENT '突破冷却、突破成功率（推断）',
   `mixelixir_num` BIGINT NULL DEFAULT 0 COMMENT '合成丹数量、傀儡状态',
   `puppet_status` BIGINT NULL DEFAULT 0 COMMENT '合成丹数量、傀儡状态',

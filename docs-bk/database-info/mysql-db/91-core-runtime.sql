@@ -76,6 +76,15 @@ SET @ddl = IF(
 PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
 USE `game_data`;
 
+-- 类型修正：user_xiuxian.level_up_cd 是最近一次突破的时间，代码写入 datetime、date_diff 按时间
+-- 解析，源码的 SQLite 建表却声明为 integer；严格模式下 BIGINT 列报 1265 Data truncated。
+SET @ddl = IF(
+  (SELECT DATA_TYPE FROM information_schema.columns
+    WHERE table_schema = DATABASE() AND table_name = 'user_xiuxian' AND column_name = 'level_up_cd') = 'bigint',
+  'ALTER TABLE `user_xiuxian` MODIFY COLUMN `level_up_cd` TEXT NULL COMMENT ''上次突破时间，文本 YYYY-MM-DD HH:MM:SS''',
+  'DO 0');
+PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
 -- 来源: game_migrations.py:_ensure_core_indexes（热点索引，仅影响性能）
 -- 表存在且索引不存在时才建；user_cd.create_time 为 TEXT，需前缀长度。
 SET @ddl = IF(
