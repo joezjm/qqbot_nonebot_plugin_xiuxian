@@ -48,7 +48,7 @@
                         {{ db_name }}
                     </a>
                 </h4>
-                <p class="database-path"><i class="fas fa-folder"></i> {{ db_info.path }}</p>
+                <p class="database-path"><i class="fas fa-folder"></i> {{ db_info.label if db_info.label else db_info.path }}</p>
             </div>
             <span class="table-count">{{ table_total }} 张表</span>
         </div>

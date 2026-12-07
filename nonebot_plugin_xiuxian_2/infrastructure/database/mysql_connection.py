@@ -184,6 +184,14 @@ class MySQLConnection:
             (self._active().schema, table_name),
         ).fetchone())
 
+    def index_exists(self, table_name: str, index_name: str) -> bool:
+        """Whether the migration step created this index (units of work never do)."""
+        return bool(self.execute(
+            "SELECT 1 FROM information_schema.statistics WHERE table_schema = ? "
+            "AND LOWER(table_name) = LOWER(?) AND LOWER(index_name) = LOWER(?) LIMIT 1",
+            (self._active().schema, table_name, index_name),
+        ).fetchone())
+
     def list_tables(self) -> list[str]:
         return [str(row[0]) for row in self.execute(
             "SELECT table_name FROM information_schema.tables WHERE table_schema = ? "

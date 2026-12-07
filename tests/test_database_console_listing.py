@@ -42,11 +42,18 @@ class DatabaseConsoleListingTests(unittest.TestCase):
         self.assertEqual(PLAYER, tables["游戏数据库"]["tables"])
         self.assertEqual(TRADE, tables["交易数据库"]["tables"])
         # The legacy activity split files were folded into the main schema.
-        self.assertEqual("mysql:game_data", tables["主数据库"]["path"])
-        self.assertEqual("mysql:game_data", tables["活动配置事件数据库"]["path"])
-        self.assertEqual("mysql:impart_data", tables["虚神界数据库"]["path"])
-        self.assertEqual("mysql:player_data", tables["游戏数据库"]["path"])
-        self.assertEqual("mysql:trade_data", tables["交易数据库"]["path"])
+        self.assertEqual("mysql:game_data", tables["主数据库"]["label"])
+        self.assertEqual("mysql:game_data", tables["活动配置事件数据库"]["label"])
+        self.assertEqual("mysql:impart_data", tables["虚神界数据库"]["label"])
+        self.assertEqual("mysql:player_data", tables["游戏数据库"]["label"])
+        self.assertEqual("mysql:trade_data", tables["交易数据库"]["label"])
+        # ``path`` must stay the logical database: the table view resolves through it.
+        self.assertIs(web_core.DATABASE, tables["主数据库"]["path"])
+        self.assertIs(web_core.DATABASE, tables["活动配置事件数据库"]["path"])
+        self.assertIs(web_core.IMPART_DB, tables["虚神界数据库"]["path"])
+        self.assertIs(web_core.PLAYER_DB, tables["游戏数据库"]["path"])
+        self.assertIs(web_core.TRADE_DB, tables["交易数据库"]["path"])
+        self.assertIs(web_core.ACTIVITY_DB, tables["活动数据库"]["path"])
 
     def test_sqlite_keeps_the_preset_console_groups(self) -> None:
         with (
@@ -83,7 +90,7 @@ class BackendStorageErrorTests(unittest.TestCase):
 
         self.assertTrue(db_backend.is_missing_schema_error(sqlite3.OperationalError("no such table: user_xiuxian")))
         self.assertTrue(db_backend.is_missing_schema_error(sqlite3.OperationalError("no such column: stone")))
-        self.assertTrue(db_backend.is_missing_schema_error(MySQLOperationalError("table player_data.user_xiuxian does not exist")))
+        self.assertTrue(db_backend.is_missing_schema_error(MySQLOperationalError("table player_data.user_xiuxian does not exist", 1146)))
         self.assertTrue(db_backend.is_missing_schema_error(RuntimeError("Unknown column 'stone' in 'field list'")))
         self.assertFalse(db_backend.is_missing_schema_error(MySQLOperationalError("database is locked", 1205)))
         self.assertFalse(db_backend.is_missing_schema_error(sqlite3.OperationalError("database is locked")))
@@ -98,8 +105,8 @@ class BackendStorageErrorTests(unittest.TestCase):
         with patch.object(db_backend, "get_active_database_backend", return_value="mysql"):
             for result in (
                 application.create_backup(),
-                application.restore_local_backup("db-backup-2026.zip", ["player"]),
-                application.restore_cloud_backup("db-backup-2026.zip", ["player"]),
+                application.restore_local_backup("db_backup_20261006_010203.zip", ["player"]),
+                application.restore_cloud_backup("db_backup_20261006_010203.zip", ["player"]),
             ):
                 self.assertFalse(result[0])
                 self.assertIn("MySQL", result[1])

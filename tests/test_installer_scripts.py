@@ -1,11 +1,13 @@
 from __future__ import annotations
 
 import os
+import re
 import shlex
 import socket
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -64,12 +66,24 @@ class InstallerScriptTests(unittest.TestCase):
         # Fixed upgrade path for an existing bin/ deployment.
         self.assertIn("if [[ ${1:-} == update ]]; then", source)
         self.assertIn("run_update \"$@\"", source)
+        # After updating, the script must not fall through into the install option parser.
+        self.assertIn("run_update \"$@\"\n  # Do not fall through into the install option parser with the update's own flags.\n  exit $?", source)
         self.assertIn("with_validation_lock \"$0\" update --locked \"$@\"", source)
         self.assertIn("backup-update-$stamp", source)
-        self.assertIn("git -C \"$repo\" ls-files -- nonebot_plugin_xiuxian_2 > \"$dest/tracked.txt\"", source)
+        # quotepath=off keeps non-ASCII resource paths real instead of octal-escaped.
+        self.assertIn("git -C \"$repo\" -c core.quotepath=off ls-files -- nonebot_plugin_xiuxian_2 > \"$dest/tracked.txt\"", source)
         self.assertIn("m nonebot_plugin_xiuxian_2 migrate --data-dir \"$XIUXIAN_DATA_DIR\" --dry-run", source)
-        self.assertNotIn("update()", source)
+        # After success only the three newest update backups are kept; nothing else matches.
+        self.assertIn("if ((${#backups[@]} > 3)); then", source)
+        self.assertIn("for entry in \"${backups[@]:3}\"; do", source)
+        self.assertIn("^backup-update-[0-9]{8}-[0-9]{6}$", source)
+        self.assertIn("find \"$local_dir\" -maxdepth 1 -type d -name 'backup-update-*' | sort -r", source)
         self.assertIn('if [[ -n $existing ]]; then', source)
+        # Core runtime objects the schema step owns on MySQL: imported on install
+        # (table count includes xiuxian_schema_migrations) and re-imported on update.
+        self.assertIn("90-indexes 91-core-runtime 95-triggers; do", source)
+        self.assertIn("[[ $table_count == 602 ]]", source)
+        self.assertIn('"${cli[@]}" < "$repo/docs-bk/database-info/mysql-db/91-core-runtime.sql"', source)
         self.assertIn('/tmp/nonebot-project-validation.lock', source)
         self.assertIn('git -C "$repo" ls-files --cached -z', source)
         self.assertNotIn('DROP DATABASE', source)
@@ -106,6 +120,115 @@ class InstallerScriptTests(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("目标库已有表", result.stderr)
         self.assertFalse(target.exists() or target.is_symlink())
+
+    @unittest.skipUnless(sys.platform == "darwin", "requires lsof on macOS")
+    def test_macos_start_script_restarts_only_this_deployment_safely(self) -> None:
+        source = (SCRIPTS / "install_macos.sh").read_text(encoding="utf-8")
+        start = re.search(r"cat > \"\$local_dir/start\.sh\" <<'EOF'\n(.*?)\nEOF\n", source, re.S)
+        self.assertIsNotNone(start, "installer must still generate start.sh")
+        script = start.group(1)
+        self.assertIn("pgrep -f 'venv/bin/python ([.]/)?bot[.]py'", script)
+        # KILL is only reachable behind --force after the graceful wait times out.
+        self.assertLess(script.index("kill -TERM $pids"), script.index("(( force )) || fail"))
+        self.assertLess(script.index("(( force )) || fail"), script.index("kill -KILL $pids"))
+
+        def deploy(parent: Path, name: str, trap: str) -> Path:
+            home = parent / name  # a path with a space must not break PID discovery
+            (home / "venv" / "bin").mkdir(parents=True)
+            python = home / "venv" / "bin" / "python"
+            python.write_text(
+                "#!/bin/bash\n"
+                # The launcher's port probe runs ``python -`` with a script on stdin and
+                # must reach a real interpreter; only ``python ./bot.py`` is the fake Bot.
+                'if [[ ${1:-} == - ]]; then exec "$XIUXIAN_TEST_REAL_PYTHON" "$@"; fi\n'
+                f"{trap}\n"
+                "trap 'kill $!' EXIT\n"
+                "sleep 300 &\n"
+                "echo $! > ./bot.pid\n"
+                "wait\n",
+                encoding="utf-8",
+            )
+            python.chmod(0o700)
+            (home / "bot.py").write_text("", encoding="utf-8")
+            (home / ".env.dev").write_text("PORT = 65432\n", encoding="utf-8")
+            (home / "runtime.env").write_text("XIUXIAN_WEB_PORT=65433\n", encoding="utf-8")
+            (home / "start.sh").write_text(script, encoding="utf-8")
+            return home
+
+        launcher_env = {**os.environ, "XIUXIAN_STOP_TIMEOUT": "3", "XIUXIAN_TEST_REAL_PYTHON": sys.executable}
+
+        def run(home: Path, *args: str) -> subprocess.CompletedProcess:
+            return subprocess.run(
+                ["bash", str(home / "start.sh"), *args], cwd="/", capture_output=True, text=True,
+                env=launcher_env,
+            )
+
+        def launch(home: Path) -> subprocess.Popen:
+            process = subprocess.Popen(
+                ["bash", str(home / "start.sh")], cwd="/", start_new_session=True,
+                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=launcher_env,
+            )
+
+            def kill_group() -> None:
+                # The launcher forks subshells; take the whole group so no fake Bot survives.
+                try:
+                    os.killpg(process.pid, 9)
+                except (ProcessLookupError, PermissionError):
+                    pass  # the group already went away
+                process.wait(timeout=30)
+
+            self.addCleanup(kill_group)
+            for _ in range(100):
+                if (home / "bot.pid").exists():
+                    return process
+                time.sleep(0.1)
+            self.fail("launcher did not start the Bot")
+
+        graceful = "trap 'kill $!; echo stopped > ./stopped; exit 0' TERM"
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            home = deploy(root, "main deploy", graceful)
+            self.assertIn("未在运行", run(home, "status").stdout)
+            self.assertIn("未在运行", run(home, "stop").stdout)
+            self.assertNotEqual(0, run(home, "--bogus").returncode)
+
+            process = launch(home)
+            duplicate = run(home)
+            self.assertNotEqual(0, duplicate.returncode)
+            self.assertIn("已在运行", duplicate.stderr)
+            self.assertIn("正在运行", run(home, "status").stdout)
+            self.assertIsNone(process.poll(), "a refused duplicate start must leave the Bot alone")
+            self.assertFalse((home / "stopped").exists())
+
+            restarted = run(home, "restart")
+            self.assertEqual(0, restarted.returncode, restarted.stdout + restarted.stderr)
+            process.wait(timeout=30)
+            self.assertEqual(0, process.returncode)
+            self.assertTrue((home / "stopped").exists(), "restart must let the old Bot shut down on TERM")
+            self.assertIn("已停止", restarted.stdout)
+            self.assertIn("未在运行", run(home, "status").stdout)
+            launch(home)
+            self.assertEqual(0, run(home, "stop").returncode)
+
+            # Another deployment's Bot must not be stopped by this one.
+            other = deploy(root, "other", graceful)
+            other_process = launch(other)
+            self.assertEqual(0, run(home, "stop").returncode)
+            self.assertIsNone(other_process.poll(), "another deployment's Bot must keep running")
+            self.assertEqual(0, run(other, "stop").returncode)
+            other_process.wait(timeout=30)
+
+            # A Bot that ignores TERM is left alone unless --force is given.
+            stubborn = deploy(root, "stubborn", "trap '' TERM")
+            stubborn_process = launch(stubborn)
+            refused = run(stubborn, "restart")
+            self.assertNotEqual(0, refused.returncode)
+            self.assertIn("未强制终止", refused.stderr)
+            self.assertIsNone(stubborn_process.poll(), "a refused stop must not kill the Bot")
+            forced = run(stubborn, "stop", "--force")
+            self.assertEqual(0, forced.returncode, forced.stdout + forced.stderr)
+            stubborn_process.wait(timeout=30)
+            self.assertIn("未在运行", run(stubborn, "status").stdout)
 
     def test_release_contract_and_proxy_fallback_are_explicit(self) -> None:
         install = (SCRIPTS / "install.sh").read_text(encoding="utf-8")

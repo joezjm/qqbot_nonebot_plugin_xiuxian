@@ -160,6 +160,55 @@ class MySQLWithoutSQLiteFilesTests(_MySQLEnv):
 
 
 @unittest.skipUnless(SUPPORTED, "needs XIUXIAN_TEST_MYSQL_SOCKET or XIUXIAN_TEST_MYSQL_HOST")
+class MySQLMainQualifierTests(_MySQLEnv):
+    """SQLite's ``main``/``temp`` qualifiers are the current schema on MySQL too.
+
+    Left untranslated, ``SELECT ... FROM main.t`` reaches MySQL as an unknown
+    database; through a prepared statement the driver reports that as ``2006
+    MySQL server has gone away``, which reads like a dead connection.
+    """
+
+    def _row(self, sql: str, params: Any = ()) -> dict:
+        with DatabaseUnitOfWork(self.db_a, read_only=True) as uow:
+            row = uow.query_one(sql, params)
+            self.assertIsNotNone(row, sql)
+            return dict(row)
+
+    def test_main_and_temp_qualifiers_resolve_to_the_current_schema(self) -> None:
+        self._create()
+        apply_ddl(self.db_b, [TEST_TABLE])
+        with DatabaseUnitOfWork(self.db_a) as uow:
+            uow.execute("INSERT INTO main.t(k, n) VALUES(?, ?)", ("in-a", 7))
+            uow.execute("INSERT INTO temp.t(k, n) VALUES(?, ?)", ("also-a", 9))
+            uow.execute('ATTACH DATABASE ? AS "other"', (str(self.db_b),))
+            uow.execute("INSERT INTO other.t(k, n) VALUES(?, ?)", ("in-b", 1))
+        self.assertEqual(2, self._row("SELECT COUNT(*) AS n FROM main.t")["n"])
+        self.assertEqual(9, self._row("SELECT n FROM temp.t WHERE k=?", ("also-a",))["n"])
+        self.assertEqual(7, self._row("SELECT n FROM main.t WHERE k=?", ("in-a",))["n"])
+        # Nothing leaked into the other schema: ``temp`` is not a shared scratch area.
+        self.assertEqual(0, self._row("SELECT COUNT(*) AS n FROM `t_muow_b`.t WHERE k=?", ("in-a",))["n"])
+
+    def test_attached_alias_still_wins_over_the_fixed_qualifiers(self) -> None:
+        self._create()
+        apply_ddl(self.db_b, [TEST_TABLE])
+        with DatabaseUnitOfWork(self.db_a) as uow:
+            uow.execute('ATTACH DATABASE ? AS "temp"', (str(self.db_b),))
+            uow.execute("INSERT INTO temp.t(k, n) VALUES(?, ?)", ("in-b", 3))
+            uow.execute("INSERT INTO main.t(k, n) VALUES(?, ?)", ("in-a", 4))
+        self.assertEqual(0, self._row("SELECT COUNT(*) AS n FROM `t_muow_a`.t WHERE k=?", ("in-b",))["n"])
+        self.assertEqual(3, self._row("SELECT n FROM `t_muow_b`.t WHERE k=?", ("in-b",))["n"])
+        self.assertEqual(4, self._row("SELECT n FROM `t_muow_a`.t WHERE k=?", ("in-a",))["n"])
+
+    def test_unqualified_and_ordinary_columns_are_untouched(self) -> None:
+        self._create()
+        with DatabaseUnitOfWork(self.db_a) as uow:
+            uow.execute("INSERT INTO t(k, n) VALUES(?, ?)", ("k", 1))
+            self.assertEqual(1, dict(uow.query_one("SELECT COUNT(*) AS n FROM t"))["n"])
+        # A word that merely starts with ``main`` is not a qualifier.
+        self.assertEqual(1, self._row("SELECT main_table.c AS n FROM (SELECT 1 AS c) main_table")["n"])
+
+
+@unittest.skipUnless(SUPPORTED, "needs XIUXIAN_TEST_MYSQL_SOCKET or XIUXIAN_TEST_MYSQL_HOST")
 class MySQLIndexPragmaTests(_MySQLEnv):
     """Index shape checks read ``PRAGMA index_list`` / ``index_info`` on any backend."""
 
@@ -204,6 +253,79 @@ class MySQLIndexPragmaTests(_MySQLEnv):
         batch = DungeonTeamRepository(self.db_a).due_invites(0)
         self.assertEqual("ok", batch.status)
         self.assertEqual([], list(batch.invites))
+
+
+@unittest.skipUnless(SUPPORTED, "needs XIUXIAN_TEST_MYSQL_SOCKET or XIUXIAN_TEST_MYSQL_HOST")
+class MySQLCoreMigrationTests(_MySQLEnv):
+    """The legacy core runner must verify, not create, schema on MySQL.
+
+    A unit of work refuses DDL there, so the runner used to abort every command
+    on a freshly imported deployment (``xiuxian_schema_migrations does not
+    exist``) and would have aborted again on the first hot index.
+    """
+
+    CORE_TABLES = [
+        "CREATE TABLE user_xiuxian(id BIGINT AUTO_INCREMENT PRIMARY KEY, user_id VARCHAR(153),"
+        " user_name VARCHAR(191), exp BIGINT, stone BIGINT, level VARCHAR(32), root_level INT,"
+        " power BIGINT, sect_id BIGINT)",
+        "CREATE UNIQUE INDEX idx_user_xiuxian_user_id_unique ON user_xiuxian(user_id)",
+        "CREATE TABLE xiuxian_schema_migrations(version VARCHAR(191) PRIMARY KEY, applied_at VARCHAR(32) NOT NULL)",
+        "CREATE TABLE xiuxian_numeric_rank_generation(singleton BIGINT PRIMARY KEY, generation BIGINT NOT NULL DEFAULT 0,"
+        " exp_generation BIGINT NOT NULL DEFAULT 0, stone_generation BIGINT NOT NULL DEFAULT 0)",
+    ]
+
+    def _count(self, sql: str) -> int:
+        with DatabaseUnitOfWork(self.db_a, read_only=True) as uow:
+            return int(next(iter(dict(uow.query_one(sql)).values())))
+
+    def test_runner_records_versions_without_creating_schema_or_seeding_generation(self) -> None:
+        from nonebot_plugin_xiuxian_2.infrastructure.database.game_migrations import (
+            CORE_MIGRATIONS,
+            run_core_migrations,
+        )
+
+        # No hot index, no user_cd/sects/back/buffinfo table: only what the
+        # migration step is required to provide.
+        apply_ddl(self.db_a, self.CORE_TABLES)
+
+        applied = run_core_migrations(self.db_a)
+        self.assertEqual([version for version, _ in CORE_MIGRATIONS], applied)
+        self.assertEqual([], run_core_migrations(self.db_a))
+        self.assertEqual(len(CORE_MIGRATIONS), self._count("SELECT COUNT(*) FROM xiuxian_schema_migrations"))
+
+        # Without the SQLite-only counting triggers a seeded row would never
+        # advance and cached exact ranks would go stale; it must stay empty.
+        self.assertEqual(0, self._count("SELECT COUNT(*) FROM xiuxian_numeric_rank_generation"))
+
+        # Nothing was created behind the migration step's back.
+        with DatabaseUnitOfWork(self.db_a, read_only=True) as uow:
+            names = {
+                str(row["name"])
+                for row in uow.query_all(
+                    "SELECT index_name AS name FROM information_schema.statistics "
+                    "WHERE table_schema = ? AND table_name = 'user_xiuxian'",
+                    (self.schema_a,),
+                )
+            }
+            triggers = [
+                str(row["name"])
+                for row in uow.query_all(
+                    "SELECT trigger_name AS name FROM information_schema.triggers WHERE trigger_schema = ?",
+                    (self.schema_a,),
+                )
+            ]
+        self.assertEqual({"PRIMARY", "idx_user_xiuxian_user_id_unique"}, names)
+        self.assertEqual([], triggers)
+
+    def test_missing_migration_table_names_the_repair_step(self) -> None:
+        from nonebot_plugin_xiuxian_2.infrastructure.database.game_migrations import run_core_migrations
+
+        apply_ddl(self.db_a, [statement for statement in self.CORE_TABLES if "xiuxian_schema_migrations" not in statement])
+        with self.assertRaisesRegex(RuntimeError, "install_macos.sh update"):
+            run_core_migrations(self.db_a)
+        # A refused run leaves no partial record behind.
+        with self.assertRaises(Exception):
+            self._count("SELECT COUNT(*) FROM xiuxian_schema_migrations")
 
 
 @unittest.skipUnless(SUPPORTED, "needs XIUXIAN_TEST_MYSQL_SOCKET or XIUXIAN_TEST_MYSQL_HOST")

@@ -13,21 +13,70 @@ from . import backend as db_backend
 CORE_DB = get_paths().game_db
 MIGRATION_TABLE = "xiuxian_schema_migrations"
 Migration = Callable[[db_backend.SQLiteConnection], None]
+_REPORTED_MISSING: set[str] = set()
 
 
 def _now_str() -> str:
     return datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
 
+def _is_mysql() -> bool:
+    return db_backend.get_active_database_backend() == "mysql"
+
+
+def _schema_owned_by_migration_step(exc: Exception) -> bool:
+    """Whether a unit of work refused DDL because the object is absent on MySQL.
+
+    On MySQL the schema is created by the migration step only; the statements
+    here then act as a check of what that step should have provided.
+    """
+    return type(exc).__name__ == "DDLNotAllowedError"
+
+
+def _skip_index_ddl(conn, table_name: str, index_name: str, *, repairable: bool) -> bool:
+    """Whether the caller must not issue its ``CREATE INDEX``.
+
+    On MySQL indexes come from the migration step only.  A unit of work refuses
+    DDL, and any refused statement poisons the connection for the rest of the
+    transaction, so absence is inspected first instead of being caught.
+    ``repairable`` indexes are plain ones that ``91-core-runtime.sql`` provides;
+    the others are SQLite expression indexes without a MySQL equivalent.
+    """
+    if not _is_mysql():
+        return False
+    if not conn.index_exists(table_name, index_name):
+        if index_name in _REPORTED_MISSING:
+            return True
+        _REPORTED_MISSING.add(index_name)  # once per process, not on every manager
+        if repairable:
+            logger.warning(
+                f"[xiuxian-db] 缺少热点索引 {index_name}（table={table_name}）："
+                "MySQL 结构由迁移步骤创建，请执行 bash scripts/install_macos.sh update 补全"
+            )
+        else:
+            logger.info(
+                f"[xiuxian-db] MySQL 不提供表达式索引 {index_name}（table={table_name}），排行改为实时计算"
+            )
+    return True
+
+
 def _ensure_migration_table(conn):
-    conn.execute(
-        f"""
+    try:
+        conn.execute(
+            f"""
         CREATE TABLE IF NOT EXISTS {db_backend.quote_ident(MIGRATION_TABLE)} (
             version TEXT PRIMARY KEY,
             applied_at TEXT NOT NULL
         )
         """
-    )
+        )
+    except Exception as exc:
+        if not _schema_owned_by_migration_step(exc):
+            raise
+        raise RuntimeError(
+            f"[xiuxian-db] {MIGRATION_TABLE} 表不存在：MySQL 结构由迁移步骤创建，"
+            "请执行 bash scripts/install_macos.sh update 补全后再启动"
+        ) from exc
 
 
 def _migration_applied(conn, version: str) -> bool:
@@ -58,6 +107,8 @@ def _create_index(conn, index_name: str, table_name: str, columns: list[str]):
         return
 
     column_sql = ", ".join(db_backend.quote_ident(column) for column in columns)
+    if _skip_index_ddl(conn, table_name, index_name, repairable=True):
+        return
     conn.execute(
         f"""
         CREATE INDEX IF NOT EXISTS {db_backend.quote_ident(index_name)}
@@ -74,6 +125,8 @@ def _create_numeric_rank_index(
 ):
     """Create a numeric ordering index without making startup depend on old data."""
     if not conn.table_exists(table_name):
+        return
+    if _skip_index_ddl(conn, table_name, index_name, repairable=False):
         return
 
     available = {name.lower() for name in conn.column_names(table_name)}
@@ -108,6 +161,8 @@ def _create_numeric_rank_key_index(
 ):
     """Index arbitrary-integer keys for fast range counts in personal ranks."""
     if not conn.table_exists(table_name):
+        return
+    if _skip_index_ddl(conn, table_name, index_name, repairable=False):
         return
 
     available = {name.lower() for name in conn.column_names(table_name)}
@@ -144,6 +199,8 @@ def realm_level_order_expression() -> str:
 def _create_realm_rank_index(conn) -> None:
     if not conn.table_exists("user_xiuxian"):
         return
+    if _skip_index_ddl(conn, "user_xiuxian", "idx_user_xiuxian_realm_rank_v1", repairable=False):
+        return
     available = {name.lower() for name in conn.column_names("user_xiuxian")}
     if not {"exp", "level", "user_name"}.issubset(available):
         return
@@ -163,6 +220,8 @@ def _create_realm_rank_index(conn) -> None:
 
 def _create_root_rank_index(conn) -> None:
     if not conn.table_exists("user_xiuxian"):
+        return
+    if _skip_index_ddl(conn, "user_xiuxian", "idx_user_xiuxian_root_rank_v1", repairable=False):
         return
     available = {name.lower() for name in conn.column_names("user_xiuxian")}
     if not {"root_level", "user_name"}.issubset(available):
@@ -198,6 +257,8 @@ def _create_sect_owner_numeric_index(conn) -> None:
         return
 
     # Owner IDs have INTEGER affinity; retain the original equality after this seek.
+    if _skip_index_ddl(conn, "user_xiuxian", "idx_user_xiuxian_user_id_numeric_v1", repairable=False):
+        return
     conn.execute(
         "CREATE INDEX IF NOT EXISTS idx_user_xiuxian_user_id_numeric_v1 "
         "ON user_xiuxian(CAST(user_id AS NUMERIC))"
@@ -206,6 +267,11 @@ def _create_sect_owner_numeric_index(conn) -> None:
 
 def _create_numeric_rank_generation(conn) -> None:
     """Track score-set changes so cached exact personal ranks stay current."""
+    if _is_mysql():
+        # The counting triggers are SQLite-only on MySQL.  Without them the
+        # generation never advances, so the row must not exist either: readers
+        # then fall back to uncached exact ranks instead of stale ones.
+        return
     if not conn.table_exists("user_xiuxian"):
         return
     available = {name.lower() for name in conn.column_names("user_xiuxian")}
@@ -240,6 +306,8 @@ def _create_numeric_rank_generation(conn) -> None:
 
 def _migration_20261126_0002_independent_numeric_rank_generation(conn) -> None:
     """Retain legacy invalidation while tracking each score column separately."""
+    if _is_mysql():
+        return  # see _create_numeric_rank_generation: no triggers, no row
     _create_numeric_rank_generation(conn)
     if not conn.table_exists("xiuxian_numeric_rank_generation"):
         return
@@ -329,6 +397,11 @@ def _ensure_core_indexes(conn):
 def _ensure_user_xiuxian_unique_index(conn):
     """Install the identity constraint only after the duplicate migration runs."""
     if conn.table_exists("user_xiuxian"):
+        if _is_mysql() and not conn.index_exists("user_xiuxian", "idx_user_xiuxian_user_id_unique"):
+            raise RuntimeError(
+                "[xiuxian-db] 缺少唯一索引 idx_user_xiuxian_user_id_unique："
+                "MySQL 结构由迁移步骤创建，请执行 bash scripts/install_macos.sh update 补全"
+            )
         conn.execute(
             """
             CREATE UNIQUE INDEX IF NOT EXISTS idx_user_xiuxian_user_id_unique
@@ -395,6 +468,8 @@ def _migration_20260717_0001_dedupe_user_xiuxian(conn):
 
 def _migration_20261125_0001_compact_numeric_rank_keys(conn):
     """Rebuild rank indexes after switching their arbitrary-integer key encoding."""
+    if _is_mysql():
+        return  # no legacy key index exists there and DROP INDEX is refused anyway
     if not conn.table_exists("user_xiuxian"):
         return
 

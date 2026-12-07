@@ -650,8 +650,15 @@ class MySQLUnitOfWork:
             raise
 
     def _rewrite(self, sql: str) -> str:
-        """``guishi_trade.x`` -> ``trade_data.x`` for aliases that are not schemas."""
+        """``guishi_trade.x`` -> ``trade_data.x`` for aliases that are not schemas.
+
+        SQLite's fixed ``main``/``temp`` qualifiers stand for the current schema
+        as well (see ``_resolve``).  They must be rewritten here too: MySQL has
+        no ``main`` database, and through a prepared statement that reports as a
+        misleading ``2006 MySQL server has gone away`` instead of ``1049``.
+        """
         changes = {a: s for a, s in self._alias_schemas.items() if a != s}
+        changes.update({a: target for a in ("main", "temp") if (target := self._resolve(a)) != a})
         if not changes:
             return sql
         from .dialect import sql_segments

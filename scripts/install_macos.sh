@@ -12,7 +12,8 @@ usage() {
   --apply-migrations      同步后执行待处理迁移并运行健康检查
 更新流程是固定的：确认 Bot 已停止 -> 持互斥锁 -> 冷备代码/配置/数据并校验
 -> 按受 Git 跟踪的文件同步插件源码（含未提交改动）-> 同步依赖 -> 编译与逐文件比对
--> 预览待执行迁移。不启动 Bot；已删除的源码文件被移入备份而非删除。
+-> 补全核心结构（仅加法，幂等）-> 预览待执行迁移 -> 清理较早的升级备份，只保留最近 3 个。
+不启动 Bot；已删除的源码文件被移入备份而非删除。
 
 无参数时通过 mysql_config 检测本机默认 Unix socket，以 root 账号连接，
 从服务器读取数据目录；不会自动启动 MySQL。目标五库不存在时创建；
@@ -80,7 +81,7 @@ run_update() {
   local pid
   for pid in $(pgrep -f "venv/bin/python ([.]/)?bot[.]py" || true); do
     if [[ $(lsof -a -p "$pid" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p') == "$local_dir" ]]; then
-      fail 'Bot 正在运行 (PID '"$pid"')：请先在它的终端按 Ctrl+C 停止，再更新'
+      fail 'Bot 正在运行 (PID '"$pid"')：请先执行 bash bin/start.sh stop 停止，再更新'
     fi
   done
   local dirty
@@ -116,7 +117,9 @@ run_update() {
   # 2. Sync exactly the tracked plugin files (working tree, including uncommitted edits).
   local source_root="$repo/nonebot_plugin_xiuxian_2" target_root="$local_dir/src/plugins/nonebot_plugin_xiuxian_2"
   local rel sub synced=0 stale=0
-  git -C "$repo" ls-files -- nonebot_plugin_xiuxian_2 > "$dest/tracked.txt"
+  # quotepath=off: Git would otherwise print non-ASCII paths octal-escaped and
+  # quoted, which are not real paths (Chinese resource folders would never sync).
+  git -C "$repo" -c core.quotepath=off ls-files -- nonebot_plugin_xiuxian_2 > "$dest/tracked.txt"
   while IFS= read -r rel; do
     sub=${rel#nonebot_plugin_xiuxian_2/}
     if [[ ! -f $source_root/$sub ]]; then continue; fi
@@ -149,6 +152,26 @@ run_update() {
   (( mismatch == 0 )) || fail "有 $mismatch 个文件同步后与源码不一致"
   cmp -s "$repo/docker/bot.py" "$local_dir/bot.py" || fail '启动入口 bot.py 同步后不一致'
 
+  # 4b. Core objects the plugin expects at startup (docs-bk/.../91-core-runtime.sql).
+  # On MySQL a unit of work never runs DDL, so an existing deployment only gets
+  # them from here. The file is additive and idempotent: existing tables, columns
+  # and indexes are never changed.
+  (
+    set -a; source "$local_dir/runtime.env"; set +a
+    unset XIUXIAN_MYSQL_HOST XIUXIAN_MYSQL_PORT XIUXIAN_MYSQL_PASSWORD MYSQL_PWD
+    [[ ${XIUXIAN_DB_BACKEND:-} == mysql ]] || exit 0
+    command -v mysql >/dev/null || { printf '缺少 mysql 客户端，无法补全核心结构\n' >&2; exit 1; }
+    if [[ -n ${XIUXIAN_MYSQL_CONFIG:-} ]]; then
+      cli=(mysql "--defaults-extra-file=$XIUXIAN_MYSQL_CONFIG")
+    else
+      cli=(mysql --no-defaults)
+    fi
+    cli+=(--protocol=socket "--socket=$XIUXIAN_MYSQL_SOCKET" "--user=${XIUXIAN_MYSQL_USER:-root}"
+          --default-character-set=utf8mb4)
+    "${cli[@]}" < "$repo/docs-bk/database-info/mysql-db/91-core-runtime.sql"
+  ) || fail '核心结构补全失败（只做加法，未修改已有表）；备份在 '"$dest"'，请先排查再启动'
+  printf '核心结构已核对/补全（91-core-runtime.sql，幂等）。\n'
+
   # 5. Show pending migrations; apply them only when asked.
   (
     cd "$local_dir/src/plugins"
@@ -163,6 +186,22 @@ run_update() {
   ) || fail "代码已更新但迁移检查失败；备份在 ${dest}，请先排查再启动"
 
   printf '更新完成: 同步 %s 个文件, 移走 %s 个已删除的源码文件, 备份 %s\n' "$synced" "$stale" "$dest"
+
+  # 6. Keep only the three newest update backups, this one included. Runs after
+  # success only, so a failed update never removes anything. Only directories
+  # named exactly like an update backup under bin/ qualify.
+  local -a backups=()
+  local entry removed=0
+  while IFS= read -r entry; do
+    [[ ${entry##*/} =~ ^backup-update-[0-9]{8}-[0-9]{6}$ ]] && backups+=("$entry")
+  done < <(find "$local_dir" -maxdepth 1 -type d -name 'backup-update-*' | sort -r)
+  if ((${#backups[@]} > 3)); then
+    for entry in "${backups[@]:3}"; do
+      rm -rf -- "$entry"
+      removed=$((removed + 1))
+    done
+  fi
+  (( removed == 0 )) || printf '已清理 %s 个较早的升级备份，保留最近 3 个\n' "$removed"
   (( apply_migrations == 1 )) || printf '提示: 未执行待处理迁移；Bot 启动时会自动迁移，或运行 update --apply-migrations。\n'
   printf '启动: bash %s/start.sh\n' "$local_dir"
 }
@@ -180,6 +219,8 @@ if [[ ${1:-} == update ]]; then
   fi
   export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
   run_update "$@"
+  # Do not fall through into the install option parser with the update's own flags.
+  exit $?
 fi
 
 socket='' user=root expected_datadir='' option_file='' port=18080 web_port=15888 superuser=''
@@ -341,12 +382,117 @@ fi
 } > "$local_dir/runtime.env"
 cat > "$local_dir/start.sh" <<'EOF'
 #!/usr/bin/env bash
+# Local launcher: start (default) | stop [--force] | restart [--force] | status
 set -euo pipefail
 cd "$(dirname "$0")"
-unset XIUXIAN_MYSQL_HOST XIUXIAN_MYSQL_PORT XIUXIAN_MYSQL_PASSWORD XIUXIAN_MYSQL_CONFIG
-set -a
-source ./runtime.env
-set +a
+local_dir=$(pwd -P)
+stop_timeout=${XIUXIAN_STOP_TIMEOUT:-30}
+
+fail() { printf '启动失败: %s\n' "$*" >&2; exit 1; }
+usage() {
+  cat <<'USAGE'
+用法: bash start.sh [start]            启动（已在运行时拒绝重复启动）
+      bash start.sh stop [--force]     停止本部署的 Bot（先 TERM，超时后需 --force 才 KILL）
+      bash start.sh restart [--force]  安全重启：先停止，退出后再启动
+      bash start.sh status             查看本部署的 Bot 是否在运行
+USAGE
+}
+
+# Only Bots whose working directory is this deployment; other projects' Bots are never touched.
+bot_pids() {
+  local pid cwd
+  for pid in $(pgrep -f 'venv/bin/python ([.]/)?bot[.]py' || true); do
+    cwd=$(lsof -a -p "$pid" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p')
+    if [[ $cwd == "$local_dir" ]]; then printf '%s\n' "$pid"; fi
+  done
+}
+
+describe() { printf '%s\n' "$1" | sed '$!s/$/ /' | tr -d '\n'; }
+
+stop_bots() {
+  local force=$1 pids i
+  pids=$(bot_pids)
+  if [[ -z $pids ]]; then
+    printf '本部署的 Bot 未在运行。\n'
+    return 0
+  fi
+  printf '正在停止本部署的 Bot (PID %s)，等待其正常退出...\n' "$(describe "$pids")"
+  kill -TERM $pids
+  for ((i = 0; i < stop_timeout; i++)); do
+    pids=$(bot_pids)
+    [[ -n $pids ]] || break
+    sleep 1
+  done
+  pids=$(bot_pids)
+  if [[ -n $pids ]]; then
+    (( force )) || fail "Bot 在 ${stop_timeout} 秒内未退出 (PID $(describe "$pids"))，未强制终止。确认没有正在结算的任务后可执行: bash start.sh stop --force"
+    printf '强制终止 (KILL) PID %s\n' "$(describe "$pids")"
+    kill -KILL $pids
+    for ((i = 0; i < 10; i++)); do
+      pids=$(bot_pids)
+      [[ -n $pids ]] || break
+      sleep 1
+    done
+    pids=$(bot_pids)
+    [[ -z $pids ]] || fail "无法终止 PID $(describe "$pids")"
+  fi
+  printf '本部署的 Bot 已停止。\n'
+}
+
+# Fail with the owner instead of a bind traceback when a configured port is taken.
+# Probing by bind is instant; lsof (slow on macOS) runs only for a taken port.
+check_ports() {
+  local bot_port port taken pids
+  bot_port=$(sed -n 's/^PORT *= *\([0-9]\{1,\}\).*$/\1/p' .env.dev | head -n 1)
+  for port in "$bot_port" $web_port; do
+    [[ -n $port ]] || continue
+    taken=$(./venv/bin/python - "$port" <<'PY'
+import socket, sys
+with socket.socket() as sock:
+    sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    try:
+        sock.bind(("0.0.0.0", int(sys.argv[1])))
+    except OSError:
+        print("1")
+PY
+)
+    [[ $taken == 1 ]] || continue
+    pids=$( { lsof -nP -iTCP:"$port" -sTCP:LISTEN -t 2>/dev/null || true; } | sort -u | tr '\n' ' ')
+    fail "端口 $port 已被其他程序占用${pids:+ (PID ${pids% })}；请先停止它，或修改 .env.dev / runtime.env 中的端口"
+  done
+}
+
+load_runtime() {
+  unset XIUXIAN_MYSQL_HOST XIUXIAN_MYSQL_PORT XIUXIAN_MYSQL_PASSWORD XIUXIAN_MYSQL_CONFIG
+  set -a
+  source ./runtime.env
+  set +a
+  if [[ ${XIUXIAN_WEB_STATUS:-} == true && -n ${XIUXIAN_WEB_PORT:-} ]]; then web_port=$XIUXIAN_WEB_PORT; fi
+}
+
+action=start force=0
+for arg in "$@"; do
+  case "$arg" in
+    start|stop|restart|status) action=$arg ;;
+    --force|-f) force=1 ;;
+    -h|--help) usage; exit 0 ;;
+    *) usage; fail "未知参数: $arg" ;;
+  esac
+done
+if [[ $action == status ]]; then
+  pids=$(bot_pids)
+  if [[ -n $pids ]]; then printf '本部署的 Bot 正在运行 (PID %s)。\n' "$(describe "$pids")"; else printf '本部署的 Bot 未在运行。\n'; fi
+  exit 0
+fi
+if [[ $action != start ]]; then stop_bots "$force"; fi
+if [[ $action == stop ]]; then exit 0; fi
+pids=$(bot_pids)
+if [[ -n $pids ]]; then
+  fail "本部署的 Bot 已在运行 (PID $(describe "$pids"))，不重复启动。重启请用: bash start.sh restart"
+fi
+web_port=''
+load_runtime
+check_ports
 exec ./venv/bin/python ./bot.py
 EOF
 chmod 600 "$local_dir/.env" "$local_dir/.env.dev" "$local_dir/runtime.env"
@@ -357,12 +503,12 @@ latest=$("${mysql_cli[@]}" -e "SELECT schema_name FROM information_schema.schema
 [[ $latest == "$existing" ]] || fail '依赖安装期间目标库状态发生变化，不执行 DDL'
 latest_tables=$("${mysql_cli[@]}" -e "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema IN ('game_data','player_data','trade_data','impart_data','message_data')") || fail '无法重新核对目标表'
 [[ $latest_tables == 0 ]] || fail '依赖安装期间目标库出现表，不执行 DDL'
-for name in 00-create-schemas 10-game_data 20-player_data 30-trade_data 40-impart_data 50-message_data 90-indexes 95-triggers; do
+for name in 00-create-schemas 10-game_data 20-player_data 30-trade_data 40-impart_data 50-message_data 90-indexes 91-core-runtime 95-triggers; do
   printf '导入 DDL: %s\n' "$name"
   "${mysql_cli[@]}" < "$repo/docs-bk/database-info/mysql-db/$name.sql"
 done
 table_count=$("${mysql_cli[@]}" -e "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema IN ('game_data','player_data','trade_data','impart_data','message_data') AND table_type = 'BASE TABLE'") || fail '无法核对新建表数'
-[[ $table_count == 601 ]] || fail "DDL 表数不符(期望 601, 实际 ${table_count})，停止迁移"
+[[ $table_count == 602 ]] || fail "DDL 表数不符(期望 602, 实际 ${table_count})，停止迁移"
 printf '运行迁移及健康检查...\n'
 (
   cd "$local_dir/src/plugins"
@@ -376,4 +522,4 @@ printf '运行迁移及健康检查...\n'
 )
 unexpected_db=$(find "$local_dir/data/xiuxian" -type f \( -name '*.db' -o -name '*.db-wal' -o -name '*.db-shm' \) -print -quit)
 [[ -z $unexpected_db ]] || fail "MySQL 安装目录意外出现 SQLite 文件: $unexpected_db"
-printf '安装完成（Bot 尚未启动）。启动: bash %s/start.sh\n管理端启动后: http://127.0.0.1:%s/\n' "$local_dir" "$web_port"
+printf '安装完成（Bot 尚未启动）。启动: bash %s/start.sh   安全重启: bash %s/start.sh restart\n管理端启动后: http://127.0.0.1:%s/\n' "$local_dir" "$local_dir" "$web_port"

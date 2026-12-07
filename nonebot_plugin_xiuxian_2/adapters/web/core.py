@@ -671,30 +671,38 @@ def _get_config_tables_mysql():
     activity_config_tables = {
         name: info for name, info in main_tables.items() if name.startswith("activity_config_")
     }
+    # ``path`` is the logical database that resolves a table; ``label`` is what the page shows.
     return {
         "主数据库": {
-            "path": _console_database_label(DATABASE),
+            "path": DATABASE,
+            "label": _console_database_label(DATABASE),
             "tables": {name: info for name, info in main_tables.items()
                        if not name.startswith(activity_prefixes)},
         },
         "虚神界数据库": {
-            "path": _console_database_label(IMPART_DB),
+            "path": IMPART_DB,
+            "label": _console_database_label(IMPART_DB),
             "tables": get_database_tables(IMPART_DB),
         },
         "游戏数据库": {
-            "path": _console_database_label(PLAYER_DB),
+            "path": PLAYER_DB,
+            "label": _console_database_label(PLAYER_DB),
             "tables": get_dynamic_player_tables(),
         },
         "交易数据库": {
-            "path": _console_database_label(TRADE_DB),
+            "path": TRADE_DB,
+            "label": _console_database_label(TRADE_DB),
             "tables": get_dynamic_trade_tables(),
         },
         "活动数据库": {
-            "path": _console_database_label(ACTIVITY_DB),
+            "path": ACTIVITY_DB,
+            "label": _console_database_label(ACTIVITY_DB),
             "tables": activity_tables,
         },
         "活动配置事件数据库": {
-            "path": _console_database_label(DATABASE),
+            # These tables live in the main schema on MySQL, so resolve them there.
+            "path": DATABASE,
+            "label": _console_database_label(DATABASE),
             "tables": activity_config_tables,
         },
     }
