@@ -270,6 +270,12 @@ MySQL：game_data | player_data | trade_data | impart_data | message_data
 - 隔离 MySQL 事务/方言/业务测试 **111 项及 27 个子测试通过**；本批相关 SQLite 回归 **190 项通过**（用独立 pytest 临时目录，避免并发运行时测试根目录互相清理）。静态探测 3854 条可准备 SQL 中 **3839 条通过、15 条拒绝**；另有 **1523 个动态 SQL 调用点**不能以 PREPARE 证明行为正确。失败项包含只有旧表列存在才执行的条件分支、SQLite `VACUUM` 维护，以及缺表、实际 SQL 风险，不能把它们统称已解决。
 - **上线仍被阻断**：约 140 个 feature Python 文件仍包含 `.is_file()` 路径检查，需逐模块验证在无 SQLite 文件的 MySQL 模式下不会误拒绝；历史 SQLite 数据到 MySQL 的只读导出/隔离加载/逐行对账工具尚未实现，也未实测真实 QQ 或部署。此轮仅证明空数据隔离实例和所列具体流程，不代表整套玩法、历史数据或生产环境可切换。
 
+**新增轮回与数据迁移预检（2026-12-07）**
+
+- `player_data` 增加首访才创建的 `reincarnation_memory` 及轮回、自废修为、五种回忆的 10 个 `statistics` 计数列；结算时原先 `retrieved_effect1/2` 被错误合并成 `retrieved_effect`，现按各自字段重置。轮回记忆读取在 MySQL 用 schema 而不是 `.db` 文件判断存在。MySQL 隔离实例：三库轮回结算、回忆（拒绝/成功/重放）、自废修为合计 3 个新端到端用例通过，SQLite 轮回回归 16 项及 5 子测试通过。
+- DDL 整库重建并重复导入：5 库 **601 张表**，0 导入错误；`health` 六项 `ready`、临时目录 0 个 `.db`；`compare_layout.py` 缺表/缺列/普通索引 0。MySQL 测试集 **120 项及 27 子测试通过**；相关 SQLite 回归 **123 项及 5 子测试通过**。静态 SQL 探测 3854 条可准备语句中 **3840 条通过、14 条失败**；1523 个动态 SQL 调用点未覆盖。剩余多为仅在历史列存在时执行的迁移分支、旧活动库、SQLite 的 `dbstat` / `VACUUM` 等，不能仅凭 PREPARE 判断功能已完成。
+- 新增 `scripts/sqlite_to_mysql/preflight_data.py`：只能对显式确认的离线 SQLite 副本和 MySQL 只读事务逐表逐行扫描缺表/缺列、超长文本、不精确金额、超出 BIGINT/DECIMAL、无效时间及非空无默认列；报告只有表名、列名和聚合数量，不输出任何用户/操作值。合成副本与隔离 MySQL 的 5 项测试通过；未触碰仓库 `data/` 下的现有 `.db`。**预检不导出、不加载、也不对账数据**；未实现正式加载、逐行摘要/回执唯一性验证、真实历史数据隔离副本试迁移，生产切换仍禁止。
+
 ### 第 3 步：SQL 改写（工作量最大，按功能模块分批）
 
 按依赖顺序分批：资产与基础（`economy_ledger`、`sign_in`、`bank`、`back`、`buff`）→ 宗门、任务、活动 → 战斗、副本、地图 → 交易、拍卖、传承 → 其余。
@@ -303,6 +309,12 @@ MySQL：game_data | player_data | trade_data | impart_data | message_data
 - 评估是否解除命名锁（D6）：有并发压测前后对比后再定。
 
 ## 7. 数据迁移工具
+
+**已实现的只读前置门禁（其余工具仍是规划，不能误认为已迁移数据）：**
+
+`preflight_data.py` 只接受显式确认的离线副本（5 个 SQLite 文件，无 WAL/journal/symlink，拒绝项目 `data/` 路径），对 MySQL 元数据开启只读事务；逐行报告缺表列、目标新增无默认值必填列、超宽字符串、大整数、日期与无效字节等数量，不记录具体值。运行示例：`.venv/bin/python scripts/sqlite_to_mysql/preflight_data.py --snapshot-dir /tmp/<隔离冷备目录> --socket /tmp/xiuxian-mysql80/mysql.sock --i-confirm-isolated-copy`。即使返回 `passed`，也仅表示**此预检的已知阻断项为零**；未导入/对账、不覆盖重复用户及唯一索引、历史变体或真实业务全路径。仅使用合成快照测试，未对任何现有业务数据库执行此脚本。
+
+**以下仍是尚未实现的正式迁移/对账组件：**
 
 ```
 scripts/sqlite_to_mysql/

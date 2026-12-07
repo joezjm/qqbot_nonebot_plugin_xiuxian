@@ -1265,10 +1265,34 @@ def build() -> dict[str, Any]:
         observed_indexes.append({"name": name, "schema": "player_data", "table": "player_pet_item",
                                  "columns": list(columns), "unique": unique, "file": "features/pet/storage.py", "lineno": 376})
 
+    # Reincarnation memory is another legacy on-demand table, created only by
+    # the first settlement via _set_player_fields. The MySQL transaction cannot
+    # run CREATE TABLE/ALTER TABLE, so provision all fields before gameplay.
+    memory_table = parse_create_table({
+        "sql": (
+            "CREATE TABLE reincarnation_memory (user_id TEXT PRIMARY KEY, "
+            "main_buff INTEGER, sub_buff INTEGER, sec_buff INTEGER, "
+            "effect1_buff INTEGER, effect2_buff INTEGER, memory_level TEXT, "
+            "retrieved_main INTEGER, retrieved_sub INTEGER, retrieved_sec INTEGER, "
+            "retrieved_effect1 INTEGER, retrieved_effect2 INTEGER)"
+        ),
+        "table": "reincarnation_memory", "file": "features/lunhui/transaction_service.py",
+        "lineno": 487, "scope": "_set_player_fields",
+    })
+    if ("player_data", memory_table.name) not in merged:
+        memory_table.schema = "player_data"
+        merged[("player_data", memory_table.name)] = memory_table
+        observed_tables.append("player_data.reincarnation_memory")
+
     # These fields are created on first access via ALTER TABLE, not by a
     # versioned start-up migration. MySQL cannot run DDL inside the request's
     # transaction; preinstall the exact shapes expected by those callers.
     runtime_fields = {
+        "statistics": {name: "INTEGER" for name in (
+            "自废修为次数", "轮回次数", "普通轮回次数", "无限轮回次数",
+            "回忆前世次数", "回忆前世主功法", "回忆前世辅修",
+            "回忆前世神通", "回忆前世身法", "回忆前世瞳术",
+        )},  # LunhuiRecallService / LunhuiSettlementService / CultivationResetService
         "mix_elixir_info": {name: "TEXT" for name in (
             "收取时间", "收取等级", "灵田数量", "药材速度", "灵田傀儡", "丹药控火",
             "丹药耐药性", "炼丹记录", "炼丹经验",

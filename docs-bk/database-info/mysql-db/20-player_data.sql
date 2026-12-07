@@ -989,6 +989,25 @@ CREATE TABLE IF NOT EXISTS `player_pet_item` (
   UNIQUE KEY `uk_rowid` (`rowid`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='[auto] [TODO] player_pet_item 用途待补充';
 
+-- 定义: features/lunhui/transaction_service.py:487
+CREATE TABLE IF NOT EXISTS `reincarnation_memory` (
+  `user_id` VARCHAR(191) NOT NULL COMMENT '[auto] 玩家 QQ 号',
+  `main_buff` BIGINT NULL COMMENT '[auto] main_buff',
+  `sub_buff` BIGINT NULL COMMENT '[auto] sub_buff',
+  `sec_buff` BIGINT NULL COMMENT '[auto] sec_buff',
+  `effect1_buff` BIGINT NULL COMMENT '[auto] effect1_buff',
+  `effect2_buff` BIGINT NULL COMMENT '[auto] effect2_buff',
+  `memory_level` TEXT NULL COMMENT '[auto] 等级',
+  `retrieved_main` BIGINT NULL COMMENT '[auto] retrieved_main',
+  `retrieved_sub` BIGINT NULL COMMENT '[auto] retrieved_sub',
+  `retrieved_sec` BIGINT NULL COMMENT '[auto] retrieved_sec',
+  `retrieved_effect1` BIGINT NULL COMMENT '[auto] retrieved_effect1',
+  `retrieved_effect2` BIGINT NULL COMMENT '[auto] retrieved_effect2',
+  `rowid` BIGINT NOT NULL AUTO_INCREMENT INVISIBLE COMMENT '行序号（对应 SQLite 隐式 rowid：按插入先后递增，SELECT * 不返回）',
+  PRIMARY KEY (`user_id`),
+  UNIQUE KEY `uk_rowid` (`rowid`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='[auto] [TODO] reincarnation_memory 用途待补充';
+
 -- 定义: features/rift/migrations.py:18
 CREATE TABLE IF NOT EXISTS `rift` (
   `user_id` VARCHAR(191) NOT NULL COMMENT '玩家',
@@ -1122,6 +1141,16 @@ CREATE TABLE IF NOT EXISTS `statistics` (
   `虚神界闭关祝福时长` BIGINT NULL DEFAULT 0 COMMENT '[auto] 虚神界闭关祝福时长',
   `虚神界闭关次数` BIGINT NULL DEFAULT 0 COMMENT '[auto] 虚神界闭关次数',
   `前尘往事次数` BIGINT NULL DEFAULT 0 COMMENT '[auto] 前尘往事次数',
+  `自废修为次数` BIGINT NULL COMMENT '[auto] 自废修为次数',
+  `轮回次数` BIGINT NULL COMMENT '[auto] 轮回次数',
+  `普通轮回次数` BIGINT NULL COMMENT '[auto] 普通轮回次数',
+  `无限轮回次数` BIGINT NULL COMMENT '[auto] 无限轮回次数',
+  `回忆前世次数` BIGINT NULL COMMENT '[auto] 回忆前世次数',
+  `回忆前世主功法` BIGINT NULL COMMENT '[auto] 回忆前世主功法',
+  `回忆前世辅修` BIGINT NULL COMMENT '[auto] 回忆前世辅修',
+  `回忆前世神通` BIGINT NULL COMMENT '[auto] 回忆前世神通',
+  `回忆前世身法` BIGINT NULL COMMENT '[auto] 回忆前世身法',
+  `回忆前世瞳术` BIGINT NULL COMMENT '[auto] 回忆前世瞳术',
   `rowid` BIGINT NOT NULL AUTO_INCREMENT INVISIBLE COMMENT '行序号（对应 SQLite 隐式 rowid：按插入先后递增，SELECT * 不返回）',
   PRIMARY KEY (`user_id`),
   UNIQUE KEY `uk_rowid` (`rowid`)

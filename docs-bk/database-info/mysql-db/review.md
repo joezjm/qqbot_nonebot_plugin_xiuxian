@@ -7,16 +7,16 @@
 | schema | 表数 |
 | --- | ---: |
 | game_data | 457 |
-| player_data | 105 |
+| player_data | 106 |
 | trade_data | 17 |
 | impart_data | 15 |
 | message_data | 6 |
 | legacy_activity | 4 |
 
-- 表总数：**604**
-- 字段总数：**3688**
+- 表总数：**605**
+- 字段总数：**3710**
 - 注释来自人工文档：**2228**
-- 注释由规则生成 `[auto]`：**1460**
+- 注释由规则生成 `[auto]`：**1482**
 - 注释缺失 `[TODO]`：**0**
 - 索引：**128**
 - 触发器：启动时实际创建 **1** 个，已移植 **1** 个，未移植 **0** 个（源码中另有 2 处 CREATE TRIGGER，启动不创建）
@@ -44,7 +44,7 @@ MySQL InnoDB 无主键会生成隐藏聚簇索引，且原 `rowid` 语义丢失�
 
 静态提取看不到运行时拼接的 SQL，且把每个表名只归到一个库；应用启动后实际在各库建出的表，以下为静态结果之外补上的部分：
 
-- 补充的表：**43**
+- 补充的表：**44**
   - `game_data.accessory_package_operations`
   - `game_data.activity_boss_damage`
   - `game_data.activity_boss_fight_log`
@@ -88,7 +88,8 @@ MySQL InnoDB 无主键会生成隐藏聚簇索引，且原 `rowid` 语义丢失�
   - `trade_data.auction_history`
   - `player_data.player_pet`
   - `player_data.player_pet_item`
-- 补充的列：**137**
+  - `player_data.reincarnation_memory`
+- 补充的列：**147**
   - `game_data.closing_settlement_operations.exp_time`
   - `game_data.closing_settlement_operations.effects_event_id`
   - `game_data.closing_settlement_operations.occurred_at`
@@ -193,6 +194,16 @@ MySQL InnoDB 无主键会生成隐藏聚簇索引，且原 `rowid` 语义丢失�
   - `impart_data.xiuxian_impart_duplicate_archive.__xiuxian_archive_migration`
   - `impart_data.xiuxian_impart_duplicate_archive.__xiuxian_archive_created_at`
   - `impart_data.xiuxian_impart_duplicate_archive.__xiuxian_archive_restored_at`
+  - `player_data.statistics.自废修为次数`
+  - `player_data.statistics.轮回次数`
+  - `player_data.statistics.普通轮回次数`
+  - `player_data.statistics.无限轮回次数`
+  - `player_data.statistics.回忆前世次数`
+  - `player_data.statistics.回忆前世主功法`
+  - `player_data.statistics.回忆前世辅修`
+  - `player_data.statistics.回忆前世神通`
+  - `player_data.statistics.回忆前世身法`
+  - `player_data.statistics.回忆前世瞳术`
   - `player_data.mix_elixir_info.收取时间`
   - `player_data.mix_elixir_info.收取等级`
   - `player_data.mix_elixir_info.灵田数量`
@@ -322,6 +333,7 @@ MySQL InnoDB 无主键会生成隐藏聚簇索引，且原 `rowid` 语义丢失�
 - `player_data.natal_treasure`
 - `player_data.player_pet`
 - `player_data.player_pet_item`
+- `player_data.reincarnation_memory`
 - `impart_data.xiuxian_impart_duplicate_archive`
 
 ## 5. 未解析的语句（需人工确认）

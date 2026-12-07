@@ -15,7 +15,7 @@
 | 30-trade_data.sql | 0 | 0.1s | 无 |
 | 40-impart_data.sql | 0 | 0.1s | 无 |
 | 50-message_data.sql | 0 | 0.0s | 无 |
-| 90-indexes.sql | 0 | 0.7s | 无 |
+| 90-indexes.sql | 0 | 0.6s | 无 |
 | 95-triggers.sql | 0 | 0.0s | 无 |
 
 ## 重复导入（幂等性）
@@ -35,7 +35,7 @@
 | 库 | 脚本中的表数 | 实例中的表数 | 字段数 | 无主键表 | 索引行数 | 缺表注释 |
 | --- | --- | --- | --- | --- | --- | --- |
 | game_data | 457 | 457 | 3066 | 0 | 1184 | 0 |
-| player_data | 105 | 105 | 838 | 0 | 263 | 0 |
+| player_data | 106 | 106 | 861 | 0 | 265 | 0 |
 | trade_data | 17 | 17 | 143 | 0 | 37 | 0 |
 | impart_data | 15 | 15 | 132 | 0 | 34 | 0 |
 | message_data | 6 | 6 | 62 | 0 | 42 | 0 |
@@ -603,6 +603,7 @@
 | player_data | player_dungeon_status | rowid |
 | player_data | player_pet | rowid |
 | player_data | player_pet_item | rowid |
+| player_data | reincarnation_memory | rowid |
 | player_data | rift | rowid |
 | player_data | schema_migrations | rowid |
 | player_data | sect_fairyland_claim_days | rowid |
