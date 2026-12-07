@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import os
 import shlex
+import socket
 import subprocess
 import sys
 import tempfile
@@ -15,12 +16,96 @@ SCRIPTS = ROOT / "scripts"
 
 class InstallerScriptTests(unittest.TestCase):
     def test_shell_scripts_are_valid_bash(self) -> None:
-        for name in ("install.sh", "install_termux.sh"):
+        for name in ("install.sh", "install_termux.sh", "install_macos.sh"):
             subprocess.run(
                 ["bash", "-n", str(SCRIPTS / name)],
                 check=True,
                 cwd=ROOT,
             )
+
+    def test_macos_installer_help_and_invalid_options_do_not_install(self) -> None:
+        installer = SCRIPTS / "install_macos.sh"
+        target = ROOT / "bin"
+        existed = target.exists() or target.is_symlink()
+        help_result = subprocess.run(
+            ["bash", str(installer), "--help"], cwd=ROOT,
+            capture_output=True, text=True, check=True,
+        )
+        self.assertIn("用法: bash scripts/install_macos.sh [选项]", help_result.stdout)
+        self.assertIn("--mysql-datadir PATH", help_result.stdout)
+        self.assertIn("--mysql-option-file PATH", help_result.stdout)
+        self.assertIn("以 root 账号连接", help_result.stdout)
+        invalid = subprocess.run(
+            ["bash", str(installer), "--mysql-socket", "/missing/mysql.sock",
+             "--mysql-user", "bad-user", "--mysql-datadir", "/missing/data"],
+            cwd=ROOT, capture_output=True, text=True,
+        )
+        self.assertNotEqual(0, invalid.returncode)
+        self.assertIn("用户名仅支持", invalid.stderr)
+        self.assertEqual(existed, target.exists() or target.is_symlink())
+
+    def test_macos_installer_detects_local_mysql_without_reusing_data(self) -> None:
+        source = (SCRIPTS / "install_macos.sh").read_text(encoding="utf-8")
+        self.assertIn("socket='' user=root expected_datadir=''", source)
+        self.assertIn('socket=$(mysql_config --socket)', source)
+        self.assertIn('[[ ! -e $local_dir && ! -L $local_dir ]]', source)
+        self.assertIn('[[ -z $expected_datadir || $actual_datadir == "$expected_datadir" ]]', source)
+        self.assertIn('[[ $lower_case_tables == 1 || $lower_case_tables == 2 ]]', source)
+        self.assertIn('[[ $existing_tables == 0 ]]', source)
+        self.assertIn('[[ $latest == "$existing" ]]', source)
+        self.assertIn('[[ $latest_tables == 0 ]]', source)
+        # macOS stat %Lp omits the sticky bit; the installer must read %Mp for it.
+        self.assertIn('special_mode=$(stat -f %Mp "$socket_dir")', source)
+        self.assertIn('(( (8#$special_mode & 1) != 0 ))', source)
+        # Runtime must match docker/entrypoint.sh: select dev env and the HTTP-capable driver.
+        self.assertIn("printf 'ENVIRONMENT=dev\\nDRIVER=~fastapi+~httpx+~websockets+~aiohttp\\n'", source)
+        self.assertIn('chmod 600 "$local_dir/.env" "$local_dir/.env.dev"', source)
+        self.assertIn("requirements.lock\" nonebot-adapter-onebot websockets", source)
+        # Fixed upgrade path for an existing bin/ deployment.
+        self.assertIn("if [[ ${1:-} == update ]]; then", source)
+        self.assertIn("run_update \"$@\"", source)
+        self.assertIn("with_validation_lock \"$0\" update --locked \"$@\"", source)
+        self.assertIn("backup-update-$stamp", source)
+        self.assertIn("git -C \"$repo\" ls-files -- nonebot_plugin_xiuxian_2 > \"$dest/tracked.txt\"", source)
+        self.assertIn("m nonebot_plugin_xiuxian_2 migrate --data-dir \"$XIUXIAN_DATA_DIR\" --dry-run", source)
+        self.assertNotIn("update()", source)
+        self.assertIn('if [[ -n $existing ]]; then', source)
+        self.assertIn('/tmp/nonebot-project-validation.lock', source)
+        self.assertIn('git -C "$repo" ls-files --cached -z', source)
+        self.assertNotIn('DROP DATABASE', source)
+
+    @unittest.skipUnless(sys.platform == "darwin", "requires macOS stat and Unix socket")
+    def test_macos_default_discovery_refuses_existing_tables_before_install(self) -> None:
+        target = ROOT / "bin"
+        if target.exists() or target.is_symlink():
+            self.skipTest("installer target already exists")
+        with tempfile.TemporaryDirectory() as directory:
+            private = Path(directory)
+            (private / "data").mkdir()
+            socket_path = private / "mysql.sock"
+            with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as server:
+                server.bind(str(socket_path))
+                shell_env = private / "bash_env"
+                shell_env.write_text(
+                    'mysql_config() { printf "%s\\n" "$FAKE_SOCKET"; }\n'
+                    'mysql() { case "$*" in\n'
+                    '  *"SELECT @@version"*) printf "8.0.46\\t%s\\t1\\t1\\n" "$FAKE_DATADIR" ;;\n'
+                    '  *"SELECT schema_name"*) printf "game_data\\n" ;;\n'
+                    '  *"SELECT COUNT(*)"*) printf "1\\n" ;;\n'
+                    '  *) return 2 ;;\n'
+                    'esac; }\n'
+                    'uv() { :; }\n',
+                    encoding="utf-8",
+                )
+                env = dict(os.environ, BASH_ENV=str(shell_env), FAKE_SOCKET=str(socket_path),
+                           FAKE_DATADIR=str(private / "data"), XIUXIAN_MAC_INSTALL_LOCKED="1")
+                result = subprocess.run(
+                    ["bash", str(SCRIPTS / "install_macos.sh")], cwd=ROOT, env=env,
+                    capture_output=True, text=True,
+                )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("目标库已有表", result.stderr)
+        self.assertFalse(target.exists() or target.is_symlink())
 
     def test_release_contract_and_proxy_fallback_are_explicit(self) -> None:
         install = (SCRIPTS / "install.sh").read_text(encoding="utf-8")

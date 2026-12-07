@@ -2,7 +2,7 @@
 
 适用于 QQ 群的修仙文字游戏插件，兼容 OneBot V11 与 QQ 官方适配器，并包含 Web 管理、娱乐、媒体解析、定时任务等扩展功能。
 
-当前使用本地 SQLite 数据库，不需要部署 MySQL。
+正式发行版默认使用本地 SQLite；开发分支的 MySQL 仅用于空数据隔离试运行（见下文），不得直接切换已有业务库。
 
 ## 能力概览
 
@@ -53,6 +53,122 @@ https://raw.githubusercontent.com/joezjm/qqbot_nonebot_plugin_xiuxian/main/scrip
 ```
 
 完整安装、更新和 NapCat 连接说明见 [安装文档](docs/installation.md)。
+
+### macOS 本地 MySQL 隔离试运行（开发分支）
+
+以下是**从本地源码部署一个全新、空数据的试运行实例**的流程，不是正式版安装器的升级步骤。正式版仍使用 SQLite；不要将已有 `data/xiuxian/`、正在运行的 Bot 或历史 SQLite 数据库直接切换到 MySQL。历史数据的正式导入、逐行对账和真实 QQ 收发尚未完成验收。安装目录统一为仓库根目录的 `bin/`，该目录不纳入 Git；原有 `doc/local-deploy` 不会自动搬迁到 `bin/`，尤其不能移动运行中的 MySQL 数据目录。修改已有部署前须先停机、冷备并核验配置和数据。
+
+**推荐使用安装脚本**：在仓库根目录执行，无需填写 MySQL 参数。脚本从 `mysql_config --socket` 获取本机默认 socket，以 `root` 账号连接，并从服务器读取实际数据目录；MySQL 必须已在本机运行，且允许该账号通过 Unix socket 登录。自动检测不等于自动启动或安装 MySQL。
+
+```bash
+bash scripts/install_macos.sh
+# 使用非默认 socket、账号或需要核对数据目录时：
+# bash scripts/install_macos.sh --mysql-socket /绝对路径/mysql.sock \
+#   --mysql-user 本地实例用户 --mysql-datadir /绝对路径/数据目录
+# 如果账号需要密码，额外传入 --mysql-option-file /权限为0600的客户端配置文件
+# 安装成功后手动启动：bash bin/start.sh
+```
+
+**升级已有部署**使用同一个脚本的固定 `update` 动作，不要手工往 `bin/` 拷文件：
+
+```bash
+# 1. 先停止 Bot（在它的终端按 Ctrl+C）；脚本检测到 Bot 在运行会拒绝更新
+bash scripts/install_macos.sh update          # 交互确认
+bash scripts/install_macos.sh update --yes    # 非交互
+bash scripts/install_macos.sh update --yes --apply-migrations   # 同步后顺带执行迁移和健康检查
+# 2. 重新启动
+bash bin/start.sh
+```
+
+更新流程固定为：确认 Bot 已停止 → 持项目互斥锁 → 冷备 `bin/` 的代码、配置和数据到 `bin/backup-update-<时间>/` 并逐项校验 → 按受 Git 跟踪的文件清单同步插件源码（**以工作区为准，含未提交改动**）→ 同步依赖 → 编译并逐文件比对 → 预览待执行的迁移。它不会启动 Bot，默认也不执行迁移（Bot 启动时会自动迁移）；源码里已删除的文件会被移入备份而不是删除。任何一步失败都会中止并保留现场，冷备可用于回退。
+
+脚本仅连接通过 socket 确认的本机 MySQL（8.0.36+，`lower_case_table_names=1` 或 `2`）；若服务器还开放 TCP，会提示但**安装器及 Bot 仍使用 socket**。五个目标库均不存在时会新建；已存在且排序规则为 `utf8mb4_bin`、无表或函数的**空库**不重复创建，只建缺失的库及表；任一目标库已有表、函数或数据时会在写入前中止，**不会在旧库上重复导入索引、运行迁移或健康检查**。没有五库的其他业务库不会被安装器修改。脚本在通过上述检查后安装依赖、复制受 Git 跟踪的源码与静态资源、创建 `bin/` 配置、导入 DDL 并执行迁移和健康检查；**不搬迁旧数据库，不启动 Bot**。已有 `bin/` 时拒绝覆盖，失败后请保留现场排查。可用 `bash scripts/install_macos.sh --help` 查看所有可选参数；旧的 `doc/local-deploy` 实例不能直接作为空实例再次运行安装器。
+
+如需手动安装，可按以下步骤操作：
+
+1. 准备 Python 3.11、`uv` 和 MySQL 8.0.36+；本地实例的五个目标库必须不存在或均不含表，其他已有库不得修改。优先使用数据目录独立、私有 socket 且禁用 TCP 的实例；默认本地实例还开放 TCP 时，请先确认访问权限。**不得把已运行的旧实例或含业务数据的五库直接切换**，也不要使用会删除这五个库的 `scripts/sqlite_to_mysql/import_verify.py`。
+2. 在仓库根目录创建全新 `bin/` 安装目录（若已有安装则跳过，不覆盖已有目录）。`bin/` 被 Git 忽略，新 clone 不包含这里的安装产物：
+
+   ```bash
+   LOCAL="$PWD/bin"
+   umask 077
+   mkdir -p "$LOCAL/src/plugins" "$LOCAL/data/xiuxian"
+   uv venv --python 3.11 "$LOCAL/venv"
+   uv pip install --python "$LOCAL/venv/bin/python" -r requirements.lock nonebot-adapter-onebot
+   cp -R nonebot_plugin_xiuxian_2 "$LOCAL/src/plugins/"
+   cp docker/bot.py docker/pyproject.toml "$LOCAL/"
+   ```
+
+   将仓库 `data/xiuxian/` 中需要的静态图片、字体和玩法 JSON 单独复制到 `$LOCAL/data/xiuxian/`；**不得复制** `*.db*`、`config.json`、`boss_info.json`、运行缓存或旧备份。若所需字体尚不存在，应单独补齐静态资源，不要把旧数据库随资源一起复制。
+3. 仅在确认五个目标库均无表、已停机且做好必要冷备时，检查 MySQL 版本与数据目录，再按顺序导入 `docs-bk/database-info/mysql-db/` 下的 DDL。以下示例仅适用于**私有 socket 下无密码的独立试运行账号**；其他账号使用权限为 `0600` 的 MySQL 客户端选项文件，不要在命令行传密码。
+
+   ```bash
+   MYSQL_SOCKET=/绝对路径/mysql.sock
+   MYSQL_USER=root
+   mysql --no-defaults --protocol=socket --socket="$MYSQL_SOCKET" -u "$MYSQL_USER" \
+     -N -e "SELECT @@version, @@datadir, @@skip_networking, @@lower_case_table_names; SELECT table_schema, COUNT(*) FROM information_schema.tables WHERE table_schema IN ('game_data','player_data','trade_data','impart_data','message_data') GROUP BY table_schema"
+   # 人工确认数据目录确为目标实例、lower_case_table_names=1或2，且第二个查询没有返回任何表后，才导入：
+   for name in 00-create-schemas 10-game_data 20-player_data 30-trade_data 40-impart_data 50-message_data 90-indexes 95-triggers; do
+     mysql --no-defaults --protocol=socket --socket="$MYSQL_SOCKET" -u "$MYSQL_USER" \
+       < "docs-bk/database-info/mysql-db/$name.sql" || break
+   done
+   ```
+
+   任一步失败就停止并排查，不要盲目重跑索引脚本；不能把建表成功当成历史数据迁移成功。首次导入期望共 601 张表。
+4. 在 `$LOCAL/.env.dev` 配置 NoneBot，绑定本机并避开已有实例的 `8080/5888` 端口，例如：
+
+   ```dotenv
+   LOG_LEVEL=INFO
+   SUPERUSERS = []
+   COMMAND_START = [""]
+   NICKNAME = ["修仙"]
+   DEBUG = false
+   HOST = 127.0.0.1
+   PORT = 18080
+   ```
+
+   在 `$LOCAL/runtime.env` 配置插件进程变量（将占位值替换为**新实例**的真实绝对路径及用户）：
+
+   ```dotenv
+   XIUXIAN_DB_BACKEND=mysql
+   XIUXIAN_MYSQL_USER=<本地实例用户>
+   XIUXIAN_MYSQL_SOCKET=<私有目录的mysql.sock绝对路径>
+   XIUXIAN_DATA_DIR=<仓库根目录的绝对路径>/bin/data/xiuxian
+   XIUXIAN_WEB_STATUS=true
+   XIUXIAN_WEB_PORT=15888
+   XIUXIAN_AUTO_INSTALL_DEPENDENCIES=false
+   XIUXIAN_AUTO_DOWNLOAD_RESOURCES=false
+   XIUXIAN_STARTUP_DATABASE_MAINTENANCE=false
+   ```
+
+   `.env.dev` 供 NoneBot 读取，`runtime.env` 需要由启动 shell 导出；两者不要混用。若账号需要密码，仅在权限受限的本机进程环境中配置 `XIUXIAN_MYSQL_PASSWORD`，不要写入版本库或终端输出。将两个配置文件权限设为 `0600`。`SUPERUSERS = []` 表示管理端无法登录；要登录时需自行填写真实管理员 ID，勿使用示例值。
+5. **安装、迁移、启动与本地验证均须串行**：使用项目规定的 `/tmp/nonebot-project-validation.lock` 独占锁，最多等待 600 秒；macOS 没有 `flock` 命令时使用 Python `fcntl.flock` 等价实现，启动成功后不要让长期运行的 Bot 持锁。先从 `$LOCAL` 导出运行变量，在新目录内执行迁移和健康检查：
+
+   ```bash
+   cd "$LOCAL"
+   set -a
+   . ./runtime.env
+   set +a
+   cd src/plugins
+   ../../venv/bin/python -m nonebot_plugin_xiuxian_2 migrate --data-dir "$XIUXIAN_DATA_DIR"
+   ../../venv/bin/python -m nonebot_plugin_xiuxian_2 health --data-dir "$XIUXIAN_DATA_DIR"
+   ```
+
+   任一步失败都应停止，不要启动服务。手动安装还必须补上安装脚本自动生成的 `$LOCAL/.env`（与 `docker/entrypoint.sh` 一致），否则 `.env.dev` 不会被读取，驱动会退化为 `~fastapi`，QQ 适配器启动时报 `does not support http client requests`：
+
+   ```dotenv
+   ENVIRONMENT=dev
+   DRIVER=~fastapi+~httpx+~websockets+~aiohttp
+   ```
+
+   同时需按 `docker/pyproject.toml` 的运行时依赖安装 `websockets`（`requirements.lock` 未包含该包）。通过后返回 `$LOCAL` 以前台方式启动，并核对进程、端口和日志：
+
+   ```bash
+   cd "$LOCAL"
+   ./venv/bin/python ./bot.py
+   ```
+
+   只有进程实际启动且管理端可访问后，才访问 `http://127.0.0.1:15888/`；OneBot 本地端口为 `18080`。还需确认健康检查六项 `ready`、新运行数据目录无意外 `.db` 文件，并仅在独立测试库验证读写与回滚。未完成这些检查，不应宣称部署或真实 QQ 通信成功。若要修改**已有**部署，先停机，将配置、凭据和全部数据冷备到权限受限的新目录并校验，保留旧备份。
 
 ### 安装包下载
 
