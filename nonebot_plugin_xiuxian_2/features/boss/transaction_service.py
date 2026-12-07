@@ -108,7 +108,10 @@ class BossPurchaseService:
                 if conn.execute("SELECT 1 FROM user_xiuxian WHERE user_id=%s", (user_id,)).fetchone() is None:
                     conn.rollback()
                     return rejected("user_missing")
-                required = (("boss", {"weekly_purchases"}), ("boss_limit", {"integral"}))
+                weekly_table = (
+                    "boss_weekly_purchases" if db_backend.get_active_database_backend() == "mysql" else "boss"
+                )
+                required = ((weekly_table, {"weekly_purchases"}), ("boss_limit", {"integral"}))
                 for table, fields in required:
                     exists = conn.execute(
                         "SELECT 1 FROM player_data.sqlite_master WHERE type='table' AND name=%s", (table,)
@@ -124,7 +127,7 @@ class BossPurchaseService:
                     "SELECT COALESCE(integral, 0) FROM player_data.boss_limit WHERE user_id=%s", (user_id,)
                 ).fetchone()
                 weekly_row = conn.execute(
-                    "SELECT COALESCE(weekly_purchases, '{}') FROM player_data.boss WHERE user_id=%s", (user_id,)
+                    f"SELECT COALESCE(weekly_purchases, '{{}}') FROM player_data.{weekly_table} WHERE user_id=%s", (user_id,)
                 ).fetchone()
                 if integral_row is None or weekly_row is None:
                     conn.rollback()
@@ -165,7 +168,7 @@ class BossPurchaseService:
                 ).rowcount != 1:
                     raise DomainError("boss_integral_write_rejected", "boss integral write did not affect one row")
                 conn.execute(
-                    "UPDATE player_data.boss SET weekly_purchases=%s WHERE user_id=%s",
+                    f"UPDATE player_data.{weekly_table} SET weekly_purchases=%s WHERE user_id=%s",
                     (json.dumps(weekly, ensure_ascii=False), user_id),
                 )
                 now = datetime.now()

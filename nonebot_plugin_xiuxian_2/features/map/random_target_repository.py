@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import Any
 
 from ...infrastructure.database import DatabaseUnitOfWork
+from ...infrastructure.database import backend as db_backend
 
 
 CANDIDATE_PAGE_SIZE = 256
@@ -21,13 +22,19 @@ class MapRandomTargetSqlQueryRepository:
         self.player_database = Path(player_database)
         self.game_database = Path(game_database)
 
+    @staticmethod
+    def _profile_rowid() -> str:
+        # SQLite supports legacy user_xiuxian tables without an id column;
+        # in the generated MySQL schema the INTEGER PRIMARY KEY alias is id.
+        return "id" if db_backend.get_active_database_backend() == "mysql" else "rowid"
+
     def upper_rowids(self) -> tuple[int, int] | None:
         try:
             with DatabaseUnitOfWork(self.player_database, read_only=True) as uow:
                 uow.attach_database(f"{self.game_database.resolve().as_uri()}?mode=ro", "game_data")
                 row = uow.query_one(
                     "SELECT (SELECT MAX(rowid) FROM map_status) AS map_upper,"
-                    "(SELECT MAX(rowid) FROM game_data.user_xiuxian) AS profile_upper"
+                    f"(SELECT MAX({self._profile_rowid()}) FROM game_data.user_xiuxian) AS profile_upper"
                 )
             if row["map_upper"] is None or row["profile_upper"] is None:
                 return None
@@ -37,12 +44,13 @@ class MapRandomTargetSqlQueryRepository:
 
     @staticmethod
     def _scope(upper_rowids, position, exclude_user_id):
+        profile_id = MapRandomTargetSqlQueryRepository._profile_rowid()
         return (
             "FROM map_status AS map JOIN game_data.user_xiuxian AS profile "
             "ON CAST(profile.user_id AS TEXT)=CAST(map.user_id AS TEXT) "
             "WHERE map.realm=? AND map.heaven=? AND map.node_id=? "
             "AND CAST(map.user_id AS TEXT) COLLATE BINARY<>? "
-            "AND map.rowid<=? AND profile.rowid<=? ",
+            f"AND map.rowid<=? AND profile.{profile_id}<=? ",
             (*position, exclude_user_id, *upper_rowids),
         )
 
@@ -54,16 +62,17 @@ class MapRandomTargetSqlQueryRepository:
         exclude_user_id: str,
     ) -> list[dict[str, Any]]:
         scope, params = self._scope(upper_rowids, position, exclude_user_id)
+        profile_id = self._profile_rowid()
         if after is not None:
-            scope += "AND (map.rowid,profile.rowid)>(?,?) "
+            scope += f"AND (map.rowid,profile.{profile_id})>(?,?) "
             params += after
         try:
             with DatabaseUnitOfWork(self.player_database, read_only=True) as uow:
                 uow.attach_database(f"{self.game_database.resolve().as_uri()}?mode=ro", "game_data")
                 # Numeric metadata only: large profile fields are fetched one at a time.
                 rows = uow.query_all(
-                    "SELECT map.rowid AS map_cursor,profile.rowid AS profile_cursor "
-                    + scope + "ORDER BY map.rowid ASC,profile.rowid ASC LIMIT ?",
+                    f"SELECT map.rowid AS map_cursor,profile.{profile_id} AS profile_cursor "
+                    + scope + f"ORDER BY map.rowid ASC,profile.{profile_id} ASC LIMIT ?",
                     (*params, CANDIDATE_PAGE_SIZE),
                 )
             return rows
@@ -80,6 +89,7 @@ class MapRandomTargetSqlQueryRepository:
         expected_user_id: str | None = None,
     ) -> dict[str, Any] | None:
         scope, params = self._scope(upper_rowids, position, exclude_user_id)
+        profile_id = self._profile_rowid()
         if expected_user_id is not None:
             scope += "AND CAST(map.user_id AS TEXT) COLLATE BINARY=? "
             params += (str(expected_user_id),)
@@ -88,7 +98,7 @@ class MapRandomTargetSqlQueryRepository:
                 uow.attach_database(f"{self.game_database.resolve().as_uri()}?mode=ro", "game_data")
                 row = uow.query_one(
                     "SELECT map.user_id,profile.user_name,profile.level,profile.power "
-                    + scope + "AND map.rowid=? AND profile.rowid=? LIMIT 1",
+                    + scope + f"AND map.rowid=? AND profile.{profile_id}=? LIMIT 1",
                     (*params, *cursor),
                 )
             if row is None:

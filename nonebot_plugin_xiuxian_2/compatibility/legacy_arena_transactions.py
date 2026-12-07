@@ -439,7 +439,7 @@ class ArenaPurchaseService:
                     (user_id, item_id, item_name, item_type, quantity, now, now, quantity if bind_flag else 0, bind_flag),
                 )
                 conn.execute(
-                    "INSERT INTO arena_purchase_operations VALUES (%s, %s, %s, %s, %s, %s, %s, CURRENT_TIMESTAMP)",
+                    "INSERT INTO arena_purchase_operations (operation_id,payload,quantity,cost,honor_points,purchased,inventory,created_at) VALUES (%s, %s, %s, %s, %s, %s, %s, CURRENT_TIMESTAMP)",
                     (operation_id, payload, quantity, cost, honor_points, purchased, inventory),
                 )
                 conn.commit()
@@ -514,7 +514,7 @@ class ArenaChallengePurchaseService:
                 stone, bought, extra = expected_stone - cost, expected_bought + real_amount, expected_extra + real_amount
                 conn.execute("UPDATE user_xiuxian SET stone=xiuxian_int_store(%s,'stone','actor') WHERE user_id=%s", (stone, user_id))
                 conn.execute("UPDATE player_data.arena SET daily_challenge_buys=%s,daily_extra_challenges=%s,last_buy_date=%s WHERE user_id=%s", (bought, extra, expected_last_buy_date, user_id))
-                conn.execute("INSERT INTO arena_challenge_purchase_operations VALUES (%s,%s,%s,%s,%s,%s,%s)", (operation_id, payload, real_amount, cost, stone, bought, extra))
+                conn.execute("INSERT INTO arena_challenge_purchase_operations (operation_id,payload,amount,cost,stone,bought,extra) VALUES (%s,%s,%s,%s,%s,%s,%s)", (operation_id, payload, real_amount, cost, stone, bought, extra))
                 conn.commit(); return ArenaChallengePurchaseResult("applied", real_amount, cost, stone, bought, extra)
             except Exception:
                 conn.rollback(); raise

@@ -235,7 +235,7 @@ class VoidRealmPvpApplication:
                 actual = current["version"] if current else 0
                 if version != actual:
                     raise Rejection("pvp_build_stale")
-                catalog = [dict(r) for r in uow.query_all("SELECT kind,definition,rank FROM void_realm_catalog WHERE owner=?", (owner,))]
+                catalog = [dict(r) for r in uow.query_all('SELECT kind,definition,"rank" FROM void_realm_catalog WHERE owner=?', (owner,))]
                 build = validate_build(args.get("build"), catalog)
                 payload = encode(build)
                 cursor = uow.execute("INSERT INTO void_realm_builds(owner,version,build_json) VALUES (?,?,?) ON CONFLICT(owner) DO UPDATE SET version=excluded.version,build_json=excluded.build_json", (owner, actual + 1, payload))
@@ -293,7 +293,7 @@ class VoidRealmPvpApplication:
                     if uow.query_one("SELECT 1 FROM void_realm_pvp_active WHERE owner IN (?,?)", tuple(state["owners"])):
                         raise Rejection("pvp_participant_already_active")
                     for participant, build in zip(state["owners"], state["builds"], strict=True):
-                        catalog = [dict(r) for r in uow.query_all("SELECT kind,definition,rank FROM void_realm_catalog WHERE owner=?", (participant,))]
+                        catalog = [dict(r) for r in uow.query_all('SELECT kind,definition,"rank" FROM void_realm_catalog WHERE owner=?', (participant,))]
                         validate_build(build, catalog)
                     match_id = uuid.uuid5(uuid.NAMESPACE_URL, invite_id + "/match").hex
                     actors = [build_actor(b, str(i), "甲" if i == 0 else "乙") for i, b in enumerate(state["builds"])]

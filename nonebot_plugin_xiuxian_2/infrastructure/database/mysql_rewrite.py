@@ -54,7 +54,7 @@ _RANK_DECIMAL = "DECIMAL(65,0)"
 _SQLITE_ONLY = {"unixepoch", "json_tree"}
 _JSON_CALLS = {"json_extract", "json_type"}
 # Every function rewrite_functions() has to look at.
-_KNOWN_CALLS = set(ARGUMENTS) | set(RENAMED) | _SORT_KEYS | {_SUM, "julianday", "datetime", "group_concat", "max", "min"} | _SQLITE_ONLY | _JSON_CALLS
+_KNOWN_CALLS = set(ARGUMENTS) | set(RENAMED) | _SORT_KEYS | {_SUM, "julianday", "datetime", "group_concat", "max", "min", "changes", "last_insert_rowid"} | _SQLITE_ONLY | _JSON_CALLS
 _JSON_EACH_RE = re.compile(r"(?<![\w$.])json_each\s*\(", re.IGNORECASE)
 _JSON_ALIAS_RE = re.compile(r"\s+(?:AS\s+)?(?P<alias>[A-Za-z_]\w*)\b", re.IGNORECASE)
 _ROWID_ALIASES = {"xiuxian_impart": "id", "user_xiuxian": "id", "sects": "sect_id", "buffinfo": "id"}
@@ -113,6 +113,14 @@ def _sqlite_json_type(expression: str) -> str:
 
 def _rewrite_call(name: str, arity: int, inner: str) -> str:
     lowered = name.lower()
+    if lowered in {"changes", "last_insert_rowid"}:
+        if arity:
+            raise UnsupportedSql(f"{name}() expects no arguments")
+        if lowered == "changes":
+            # COM_STMT_PREPARE used by the driver resets ROW_COUNT(). The UOW
+            # must return its tracked affected-row count for SELECT changes().
+            raise UnsupportedSql("changes() requires a standalone SELECT on the unit of work")
+        return "LAST_INSERT_ID()"
     if lowered in _JSON_CALLS:
         parts = _split_top_level(inner, masked(inner))
         if len(parts) not in ({1, 2} if lowered == "json_type" else {2}):
@@ -299,9 +307,16 @@ def rewrite_rowid(sql: str) -> str:
         return sql
     if not identity:
         return sql
+    table = next(iter(names - {"first_sects"})) if names else ""
     result = []
     for code, segment in sql_segments(sql):
-        result.append(re.sub(r"\browid\b", identity, segment, flags=re.IGNORECASE) if code else segment)
+        if code:
+            segment = re.sub(r"\browid\b", identity, segment, flags=re.IGNORECASE)
+            if table:
+                # MySQL rejects ``SELECT id AS rid,* FROM t``; ``t.*`` keeps
+                # the rowid alias in first position, unlike moving ``*``.
+                segment = re.sub(r",\s*\*(?=\s+FROM\b)", f", {table}.*", segment, flags=re.IGNORECASE)
+        result.append(segment)
     return "".join(result)
 
 
@@ -432,18 +447,56 @@ def rewrite_insert(sql: str) -> tuple[str, bool]:
     trailing = text[len(body):]
     if not conflict.group("kind").upper().startswith("NOTHING"):
         assignments = body[conflict.end():].strip()  # the match ends after "SET"
-        converted = []
-        bounds = [0] + _top_level_commas(assignments) + [len(assignments)]
-        for index in range(len(bounds) - 1):
-            begin = bounds[index] + (1 if index else 0)
-            converted.append(_EXCLUDED_RE.sub(
+        def proposed(value: str) -> str:
+            return _EXCLUDED_RE.sub(
                 lambda found: "VALUES(" + (
                     '"' + found.group("name")[1:-1] + '"' if found.group("name").startswith("[")
                     else found.group("name")
-                ) + ")",
-                assignments[begin:bounds[index + 1]].strip(),
-            ))
-        return text[:conflict.start()].rstrip() + " ON DUPLICATE KEY UPDATE " + ", ".join(converted) + trailing, True
+                ) + ")", value,
+            )
+
+        # MySQL has no ``ON DUPLICATE KEY UPDATE ... WHERE``. Turn the
+        # conflict guard into a conditional assignment, retaining a zero-row
+        # update on rejection. A column read by the predicate must be updated
+        # *last*, as MySQL evaluates assignments from left to right.
+        condition = None
+        visible = masked(assignments)
+        depth = 0
+        for match in re.finditer(r"\bWHERE\b|[()]", visible, re.IGNORECASE):
+            token = match.group()
+            if token == "(":
+                depth += 1
+            elif token == ")":
+                depth -= 1
+            elif depth == 0:
+                condition = proposed(assignments[match.end():].strip())
+                assignments = assignments[:match.start()].strip()
+                break
+        if condition is not None and re.search(r"\?|%s\b", condition, re.IGNORECASE):
+            raise UnsupportedSql("conditional upsert with bound parameters in WHERE requires call-site rewrite")
+        bounds = [0] + _top_level_commas(assignments) + [len(assignments)]
+        converted = []
+        deferred = []
+        for index in range(len(bounds) - 1):
+            begin = bounds[index] + (1 if index else 0)
+            assignment = proposed(assignments[begin:bounds[index + 1]].strip())
+            if condition is None:
+                converted.append(assignment)
+                continue
+            column = re.match(r'\s*(?P<name>`[^`]+`|"[^"]+"|[A-Za-z_]\w*)\s*=\s*(?P<value>.*)', assignment, re.DOTALL)
+            if column is None:
+                raise UnsupportedSql("conditional upsert assignment cannot be safely guarded")
+            name = column.group("name")
+            bare = name.strip('`"')
+            safe_name = name
+            guarded = f"{safe_name}=IF(({condition}), {column.group('value')}, {safe_name})"
+            if re.search(rf"\b[A-Za-z_]\w*\s*\.\s*[`\"]?{re.escape(bare)}[`\"]?\b", condition, re.IGNORECASE):
+                deferred.append(guarded)
+            else:
+                converted.append(guarded)
+        if len(deferred) > 1:
+            raise UnsupportedSql("conditional upsert predicate references several updated columns")
+        return text[:conflict.start()].rstrip() + " ON DUPLICATE KEY UPDATE " + ", ".join(converted + deferred) + trailing, True
     head = text[:conflict.start()].rstrip()
     head = _INSERT_INTO_RE.sub(r"\1IGNORE INTO", head, count=1)
     return head + trailing, False
@@ -480,18 +533,38 @@ def rewrite_is_parameter(sql: str) -> str:
     result = []
     for code, segment in sql_segments(sql):
         if code:
+            segment = re.sub(
+                rf"(?P<lhs>{_PATH})\s+IS\s+NOT\s+(?P<rhs>\?|0\b)",
+                lambda match: f"NOT ({match.group('lhs')} <=> {match.group('rhs')})",
+                segment,
+                flags=re.IGNORECASE,
+            )
             segment = re.sub(r"\bIS\s+\?", "<=> ?", segment, flags=re.IGNORECASE)
         result.append(segment)
     return "".join(result)
 
 
 def rewrite(sql: str) -> tuple[str, bool]:
+    # SQLite's arena column ``rank`` is a reserved window-function keyword in
+    # MySQL 8. Quote only bare identifiers, not strings, quoted names or RANK().
+    sql = "".join(
+        re.sub(r"\brank\b(?!\s*\()", "`rank`", segment, flags=re.IGNORECASE)
+        if is_code else segment
+        for is_code, segment in sql_segments(sql)
+    )
     sql = rewrite_rowid(sql)
     sql = rewrite_is_parameter(sql)
     sql = rewrite_json_each(sql)
     sql = rewrite_functions(sql)
     sql = rewrite_casts(sql)
     sql = rewrite_derived_tables(sql)
+    sql = "".join(
+        re.sub(r"\bCOLLATE\s+BINARY\b", "COLLATE utf8mb4_bin",
+               re.sub(r"\bCOLLATE\s+NOCASE\b", "COLLATE utf8mb4_0900_as_ci", segment,
+                      flags=re.IGNORECASE), flags=re.IGNORECASE)
+        if is_code else segment
+        for is_code, segment in sql_segments(sql)
+    )
     return rewrite_insert(sql)
 
 

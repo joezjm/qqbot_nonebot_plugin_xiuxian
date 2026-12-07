@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 
 from ...infrastructure.database import DatabaseUnitOfWork
+from ...infrastructure.database import backend as db_backend
 
 
 class NormalTrainingCompleteResult:
@@ -41,7 +42,7 @@ class NormalTrainingCompleteSqlRepository:
     def complete(self, operation_id: str, task_period: str, user_id: str | None = None) -> NormalTrainingCompleteResult:
         if not operation_id or not task_period:
             raise ValueError("operation and task period are required")
-        if not Path(self.game_database).is_file():
+        if not db_backend.database_exists(self.game_database):
             return NormalTrainingCompleteResult("schema_missing")
         with DatabaseUnitOfWork(self.game_database, immediate=True) as uow:
             return self.complete_in_uow(uow, operation_id, task_period, user_id)
@@ -95,7 +96,7 @@ class NormalTrainingCompleteSqlRepository:
             or str(cd["create_time"]) != create_time
         ):
             return NormalTrainingCompleteResult("state_changed", kind, create_time, reason="exp_changed" if as_int_like(user["exp"]) != expected_exp else "stone_changed" if as_int_like(user["stone"]) != expected_stone else "activity_type_changed" if int(cd["type"] or 0) != 5 else "training_start_changed")
-        if not Path(self.player_database).is_file():
+        if not db_backend.database_exists(self.player_database):
             return NormalTrainingCompleteResult("schema_missing", kind, create_time)
         uow.attach_database(self.player_database, "player_data")
         stat_columns = self._columns(uow, "statistics", "player_data")

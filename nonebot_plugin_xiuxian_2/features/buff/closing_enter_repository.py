@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from ...infrastructure.database import AttachedDatabaseUnitOfWork
+from ...infrastructure.database import backend as db_backend
 
 
 @dataclass(frozen=True)
@@ -154,8 +155,8 @@ class ClosingEnterSqlRepository:
 
         changed = uow.execute(
             "UPDATE user_cd SET type=1,create_time=?,scheduled_time=NULL "
-            "WHERE rowid=(SELECT rowid FROM user_cd WHERE user_id=? "
-            "AND COALESCE(type,0)=0 ORDER BY rowid LIMIT 1) "
+            "WHERE rowid=(SELECT rowid FROM (SELECT rowid FROM user_cd WHERE user_id=? "
+            "AND COALESCE(type,0)=0 ORDER BY rowid LIMIT 1) AS first_idle_cd) "
             "AND COALESCE(type,0)=0",
             (started_at, user_id),
         )
@@ -193,7 +194,7 @@ class ClosingEnterSqlRepository:
 
     def enter(self, operation_id: str, user_id: str, started_at: str) -> ClosingEnterResult:
         """Convenience adapter for direct repository callers and tests."""
-        if not self.game_database.is_file() or not self.player_database.is_file():
+        if not db_backend.database_exists(self.game_database) or not db_backend.database_exists(self.player_database):
             return ClosingEnterResult("schema_missing")
         try:
             with AttachedDatabaseUnitOfWork(

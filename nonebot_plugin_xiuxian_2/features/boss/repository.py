@@ -9,6 +9,7 @@ import json
 from datetime import date, datetime
 
 from ...infrastructure.database import DatabaseUnitOfWork
+from ...infrastructure.database import backend as db_backend
 from ...infrastructure.clock import SystemClock
 from ..base.schema_catalog import sqlite_table_columns
 from .battle_repository import (
@@ -104,7 +105,7 @@ class BossPurchaseSqlRepository:
 
     def weekly_purchases(self, user_id: str, today=None) -> dict[str, Any] | None:
         user_id = str(user_id).strip()
-        if not user_id or not Path(self.player_database).is_file():
+        if not user_id or not db_backend.database_exists(self.player_database):
             return None
         today = today or self.clock.now().date()
         with DatabaseUnitOfWork(self.player_database, read_only=True) as uow:

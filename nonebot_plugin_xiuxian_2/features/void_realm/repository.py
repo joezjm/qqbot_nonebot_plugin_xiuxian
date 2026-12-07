@@ -5,6 +5,7 @@ from hashlib import sha256
 from pathlib import Path
 
 from ...infrastructure.database import DatabaseUnitOfWork
+from ...infrastructure.database import backend as db_backend
 from .content import EQUIPMENT, IDENTITIES, ITEMS, SKILLS, TITLES
 from .schemas import Rejection
 from .run import Gain, Run
@@ -24,7 +25,7 @@ class VoidRealmRepository:
         self.database = Path(database)
 
     def _uow(self, writable=False):
-        if not self.database.is_file():
+        if not db_backend.database_exists(self.database):
             raise Rejection("void_realm_schema_missing")
         return DatabaseUnitOfWork(self.database, read_only=not writable, immediate=writable,
                                   require_exists=True, timeout=5)
@@ -63,7 +64,7 @@ class VoidRealmRepository:
     def catalog(self, owner):
         with self._uow() as uow:
             self.require_schema(uow)
-            return [dict(r) for r in uow.query_all("SELECT kind,definition,rank FROM void_realm_catalog WHERE owner=? ORDER BY kind,definition", (owner,))]
+            return [dict(r) for r in uow.query_all("SELECT kind,definition,\"rank\" FROM void_realm_catalog WHERE owner=? ORDER BY kind,definition", (owner,))]
 
     def records(self, owner, limit=10):
         with self._uow() as uow:
@@ -280,7 +281,7 @@ class VoidRealmRepository:
         first_run = old["first_run"] if old else run_id
         first_operation = old["first_operation"] if old else operation
         cursor = uow.execute(
-            "INSERT INTO void_realm_catalog(owner,kind,definition,rank,first_run,first_operation,highest_operation) VALUES (?,?,?,?,?,?,?) ON CONFLICT(owner,kind,definition) DO UPDATE SET rank=excluded.rank,highest_operation=excluded.highest_operation",
+            'INSERT INTO void_realm_catalog(owner,kind,definition,"rank",first_run,first_operation,highest_operation) VALUES (?,?,?,?,?,?,?) ON CONFLICT(owner,kind,definition) DO UPDATE SET "rank"=excluded."rank",highest_operation=excluded.highest_operation',
             (owner, gain.kind, gain.definition, gain.rank, first_run, first_operation, operation))
         if cursor.rowcount != 1:
             raise Rejection("catalog_unlock_rejected", gain.definition)
@@ -303,7 +304,7 @@ class VoidRealmRepository:
                 result = json.loads(receipt["result_json"])
                 result["replayed"] = True
                 return result
-            uow.execute("DELETE FROM void_realm_previews WHERE owner IN (SELECT owner FROM void_realm_previews WHERE expires_at<? AND owner<>? ORDER BY expires_at LIMIT 32)", (now, owner))
+            uow.execute("DELETE FROM void_realm_previews WHERE owner IN (SELECT owner FROM (SELECT owner FROM void_realm_previews WHERE expires_at<? AND owner<>? ORDER BY expires_at LIMIT 32) AS expired_preview_owners)", (now, owner))
             row = uow.query_one("SELECT * FROM void_realm_runs WHERE owner=? AND json_extract(state_json,'$.phase')<>'terminal'", (owner,))
             active = self._decode_run(row, owner)
             writes, gains, result = callback(active, uow)

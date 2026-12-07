@@ -31,6 +31,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from ...infrastructure.database import DatabaseUnitOfWork
+from ...infrastructure.database import backend as db_backend
 from ...infrastructure.filesystem.atomic import atomic_write
 
 STATE_VERSION = 1
@@ -116,13 +117,17 @@ def _candidate_clause(task: RetentionTask) -> str:
     # Only canonical ISO dates are eligible: a row whose business_date is not
     # `YYYY-MM-DD` (legacy/unknown format) is never expired, because string
     # comparison cannot order it safely against the cutoff.
+    canonical_date = (
+        "t.business_date REGEXP '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'"
+        if db_backend.get_active_database_backend() == "mysql"
+        else "t.business_date GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'"
+    )
     return (
-        'FROM "%s" AS t WHERE t.business_date < ? '
-        "AND t.business_date GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]' "
-        "AND t.status IN (%s) "
-        'AND EXISTS (SELECT 1 FROM "%s" AS o '
+        f'FROM "{task.table}" AS t WHERE t.business_date < ? '
+        f"AND {canonical_date} "
+        f"AND t.status IN ({placeholders}) "
+        f'AND EXISTS (SELECT 1 FROM "{task.operation_table}" AS o '
         "WHERE o.business_date = t.business_date AND o.status = 'completed')"
-        % (task.table, placeholders, task.operation_table)
     )
 
 
@@ -162,7 +167,7 @@ def prune_task(
 
     report = RetentionTaskReport(key=task.key)
     path = Path(database)
-    if not path.is_file():
+    if not db_backend.database_exists(path):
         report.skipped = True
         return report
     clause = _candidate_clause(task)
@@ -178,9 +183,14 @@ def prune_task(
             if clock() - started >= budget_seconds:
                 report.candidates_remaining = True
                 return report
+            selection = f"SELECT t.rowid {clause} ORDER BY t.rowid LIMIT ?"
+            if db_backend.get_active_database_backend() == "mysql":
+                # MySQL rejects LIMIT directly inside IN and reading the
+                # target table during DELETE. The extra derived table is
+                # materialized; only rows selected by the guards are deleted.
+                selection = f"SELECT rowid FROM ({selection}) AS expired_targets"
             cursor = uow.execute(
-                'DELETE FROM "%s" WHERE rowid IN (SELECT t.rowid %s ORDER BY t.rowid LIMIT ?)'
-                % (task.table, clause),
+                'DELETE FROM "%s" WHERE rowid IN (%s)' % (task.table, selection),
                 (*params, batch_size),
             )
             deleted = int(getattr(cursor, "rowcount", 0) or 0)
@@ -223,7 +233,7 @@ def prune_reset_targets(
             # have completed since and become eligible.
             path = databases[task.database]
             still_clear = True
-            if path.is_file():
+            if db_backend.database_exists(path):
                 with DatabaseUnitOfWork(path, read_only=True) as uow:
                     if _tables_ready(uow, task):
                         probe = uow.query_one(

@@ -14,6 +14,7 @@ from typing import Any
 
 from ...infrastructure.clock import SystemClock
 from ...infrastructure.database import DatabaseUnitOfWork
+from ...infrastructure.database import backend as db_backend
 from .xianshi_market_schemas import (
     WATCH_LIMIT,
     is_valid_goods_name,
@@ -127,7 +128,7 @@ class XianshiWatchSqlRepository:
         """Return the player's watched names, newest first (read-only)."""
 
         user_id = str(user_id or "").strip()
-        if not user_id or not self.database.is_file():
+        if not user_id or not db_backend.database_exists(self.database):
             return []
         try:
             with DatabaseUnitOfWork(self.database, read_only=True) as uow:

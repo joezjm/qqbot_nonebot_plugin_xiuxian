@@ -17,6 +17,7 @@ import os
 import re
 from pathlib import Path
 from typing import Any
+from urllib.parse import unquote, urlsplit
 
 # SQLite database files and the ATTACH aliases that the SQL already uses as
 # schema-qualified names (``player_data.statistics``).
@@ -43,7 +44,13 @@ def schema_for(database: str | Path) -> tuple[str, bool]:
     databases in tests) gets a private ``t_<name>`` schema so that two
     different test files never share tables.
     """
-    path = Path(database)
+    raw = str(database)
+    if raw.startswith("file:"):
+        uri = urlsplit(raw)
+        if uri.netloc not in ("", "localhost"):
+            raise ValueError("ATTACH accepts only local SQLite file URIs")
+        raw = unquote(uri.path)
+    path = Path(raw)
     name = path.name
     if name in KNOWN_SCHEMAS:
         return KNOWN_SCHEMAS[name], True

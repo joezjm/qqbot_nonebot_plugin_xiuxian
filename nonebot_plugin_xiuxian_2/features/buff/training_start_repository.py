@@ -7,6 +7,7 @@ from pathlib import Path
 
 from ...infrastructure.clock import SystemClock
 from ...infrastructure.database import DatabaseUnitOfWork
+from ...infrastructure.database import backend as db_backend
 
 
 class NormalTrainingStartResult:
@@ -20,7 +21,7 @@ class NormalTrainingStartSqlRepository:
         self.database = str(database)
 
     def start(self, operation_id: str, user_id: str, kind: str, expected_exp: int, expected_stone: int, reward: int, exp_cap: int, power_multiplier: float, duration_seconds: int = 60, now: datetime | None = None) -> NormalTrainingStartResult:
-        if not Path(self.database).is_file():
+        if not db_backend.database_exists(self.database):
             return NormalTrainingStartResult("schema_missing")
         with DatabaseUnitOfWork(self.database, immediate=True) as uow:
             return self.start_in_uow(

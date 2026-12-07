@@ -326,7 +326,7 @@ class TrainingEventService:
                 try: conn.execute('ALTER TABLE player_data.statistics ADD COLUMN "历练次数" INTEGER DEFAULT 0')
                 except db_backend.Error: pass
                 conn.execute('INSERT INTO player_data.statistics(user_id,"历练次数") VALUES (%s,1) ON CONFLICT(user_id) DO UPDATE SET "历练次数"=COALESCE(statistics."历练次数",0)+1', (user_id,))
-                conn.execute("INSERT INTO training_event_operations VALUES (%s,%s)", (operation_id, payload)); conn.commit()
+                conn.execute("INSERT INTO training_event_operations (operation_id,payload) VALUES (%s,%s)", (operation_id, payload)); conn.commit()
                 return TrainingEventResult("applied", str(state.get("last_event", "")))
             except Exception:
                 conn.rollback(); raise

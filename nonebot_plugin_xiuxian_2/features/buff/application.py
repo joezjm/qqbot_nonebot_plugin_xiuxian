@@ -14,6 +14,7 @@ from ...infrastructure.database import (
     OperationLedger,
     OutboxStore,
 )
+from ...infrastructure.database import backend as db_backend
 from ...infrastructure.database.ledger import request_hash
 from ...infrastructure.database.uow import STONE_TRAINING_WRITE_OWNER
 from .._legacy_application import LegacyApplication
@@ -165,7 +166,7 @@ class BuffApplication(LegacyApplication):
         repository = ClosingEnterSqlRepository(
             self.game_database, self.player_database, clock=self.clock
         )
-        if not Path(self.game_database).is_file() or not Path(self.player_database).is_file():
+        if not db_backend.database_exists(self.game_database) or not db_backend.database_exists(self.player_database):
             return OperationOutcome.rejected(
                 operation_id,
                 action,
@@ -312,7 +313,7 @@ class BuffApplication(LegacyApplication):
         operation_id, user_id = str(operation_id).strip(), str(user_id).strip()
         if not operation_id or not user_id:
             raise ValidationError("operation_id and user_id are required")
-        if any(not Path(database).is_file() for database in required_databases):
+        if any(not db_backend.database_exists(database) for database in required_databases):
             return OperationOutcome.rejected(
                 operation_id, action, "修炼数据结构尚未就绪。",
                 code="schema_missing", data={"status": "schema_missing"},

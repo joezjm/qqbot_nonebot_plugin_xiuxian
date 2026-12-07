@@ -182,6 +182,44 @@ class ParityTests(_MySQLEnv):
         rows = self.assert_same("SELECT 'CAST(1 AS TEXT)' AS text, k AS label FROM t WHERE k = ?", ("bob",), reset=False)
         self.assertEqual(rows, [["CAST(1 AS TEXT)", "bob"]])
 
+    def test_named_parameters_keep_repeats_and_quoted_literals(self) -> None:
+        self.assert_same("INSERT INTO t(k,n) VALUES(:key,:amount)", {"key": "named", "amount": 6})
+        rows = self.assert_same(
+            "SELECT ':key' AS literal, n FROM t WHERE k=:key OR k=:key",
+            {"key": "named"}, reset=False,
+        )
+        self.assertEqual(rows, [[":key", "6"]])
+
+    def test_is_not_keeps_null_safe_change_counts(self) -> None:
+        rows = self.assert_same("SELECT k FROM t WHERE note IS NOT ? ORDER BY k", (None,))
+        self.assertEqual(rows, [["alice"]])
+        rows = self.assert_same("SELECT k FROM t WHERE note IS NOT ? ORDER BY k", ("first",), reset=False)
+        self.assertEqual(rows, [["bob"], ["carol"]])
+        self.assert_same("INSERT INTO t(k,note) VALUES(?,?)", ("no_note", None), reset=False)
+        rows = self.assert_same("SELECT k FROM t WHERE note IS NOT 0 AND k=?", ("no_note",), reset=False)
+        self.assertEqual(rows, [["no_note"]])
+        rows = self.assert_same("SELECT k FROM t WHERE note IS NOT ? AND k=?", (None, "no_note"), reset=False)
+        self.assertEqual(rows, [])
+
+    def test_last_write_count_and_insert_rowid_in_the_same_session(self) -> None:
+        for backend, database in (("sqlite", self.sqlite_db), ("mysql", self.db_a)):
+            self._on(backend)
+            with DatabaseUnitOfWork(database) as uow:
+                uow.execute("INSERT INTO t(k,n) VALUES(?,?)", ("inserted", 1))
+                changed = uow.query_one("SELECT changes() AS affected")
+                self.assertEqual(int(changed["affected"]), 1, backend)
+                row = uow.query_one("SELECT last_insert_rowid() AS id")
+                self.assertEqual(int(row["id"]), int(uow.query_one(
+                    "SELECT id FROM t WHERE k=?", ("inserted",))["id"]))
+        self._on("mysql")
+
+    def test_delete_with_limited_derived_table_on_both(self) -> None:
+        self.assert_same(
+            "DELETE FROM t WHERE k IN (SELECT k FROM (SELECT k FROM t WHERE k<>? ORDER BY k LIMIT 1) AS expired_keys)",
+            ("bob",),
+        )
+        self.assertEqual(set(self.state()), {"bob", "carol"})
+
     def test_rowid_primary_key_alias_for_sect_directory(self) -> None:
         from nonebot_plugin_xiuxian_2.infrastructure.database.mysql_rewrite import rewrite
 
@@ -333,6 +371,53 @@ class ParityTests(_MySQLEnv):
             ("dave", 7), reset=False,
         )
         self.assertEqual(self.state()["dave"][0], "7")
+
+    def test_update_first_row_through_materialized_same_table_read(self) -> None:
+        sql = (
+            "UPDATE t SET n=n+? WHERE id=(SELECT id FROM (SELECT id FROM t WHERE k=? "
+            "ORDER BY id LIMIT 1) AS first_row) AND n=?"
+        )
+        self.assert_same(sql, (5, "alice", 3))
+        self.assertEqual(self.state()["alice"][2], "8")
+        self.assert_same(sql, (5, "alice", 3), reset=False)
+        self.assertEqual(self.state()["alice"][2], "8")
+
+    def test_rowid_alias_first_column_with_star(self) -> None:
+        from nonebot_plugin_xiuxian_2.infrastructure.database.mysql_rewrite import rewrite
+
+        sql = "SELECT rowid AS first_rowid,* FROM user_xiuxian WHERE user_id=? ORDER BY rowid LIMIT 1"
+        converted, _ = rewrite(sql)
+        self.assertIn("SELECT id AS first_rowid, user_xiuxian.* FROM user_xiuxian", converted)
+        self.assertEqual(converted, rewrite(converted)[0])
+        with DatabaseUnitOfWork(self.db_a, read_only=True) as uow:
+            uow.execute("SELECT id AS first_rowid, t.* FROM t WHERE k=?", ("alice",)).fetchone()
+
+    def test_conditional_upsert_preserves_old_receipt_and_rowcount(self) -> None:
+        sql = (
+            "INSERT INTO t(k,n,note) VALUES(?,?,?) ON CONFLICT(k) DO UPDATE SET "
+            "note=excluded.note,n=excluded.n WHERE excluded.n>t.n"
+        )
+        # An older administrative progress receipt may not overwrite a newer one.
+        self.assert_same(sql, ("alice", 2, "stale"))
+        self.assertEqual(self.state()["alice"][2:], ("3", "first"))
+        # A newer receipt must update both text and numeric fields exactly once.
+        self.assert_same(sql, ("alice", 5, "latest"), reset=False)
+        self.assertEqual(self.state()["alice"][2:], ("5", "latest"))
+        self.assert_same(sql, ("alice", 4, "stale again"), reset=False)
+        self.assertEqual(self.state()["alice"][2:], ("5", "latest"))
+
+    def test_conditional_upsert_exact_absolute_progress(self) -> None:
+        sql = (
+            "INSERT INTO t(k,n,note) VALUES(?,?,?) ON CONFLICT(k) DO UPDATE SET "
+            "note=excluded.note,n=excluded.n WHERE "
+            "xiuxian_int_cmp(xiuxian_int_abs(excluded.n),xiuxian_int_abs(t.n))>0"
+        )
+        self.assert_same(sql, ("alice", -2, "stale"))
+        self.assertEqual(self.state()["alice"][2:], ("3", "first"))
+        self.assert_same(sql, ("alice", -5, "newer"), reset=False)
+        self.assertEqual(self.state()["alice"][2:], ("-5", "newer"))
+        self.assert_same(sql, ("alice", 4, "stale again"), reset=False)
+        self.assertEqual(self.state()["alice"][2:], ("-5", "newer"))
 
     def test_upsert_excluded_quoted_or_unicode_column(self) -> None:
         rows = self.assert_same(

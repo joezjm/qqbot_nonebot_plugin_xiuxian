@@ -114,7 +114,7 @@ class PlayerProfileSqlRepository:
             with DatabaseUnitOfWork(self.database, read_only=True) as uow:
                 rows = uow.query_all(
                     "SELECT user_id, user_name FROM user_xiuxian "
-                    "WHERE COALESCE(CAST(user_name AS TEXT), '') LIKE ? ESCAPE '\\' "
+                    "WHERE COALESCE(CAST(user_name AS TEXT), '') LIKE ? ESCAPE char(92) "
                     "ORDER BY rowid ASC LIMIT ?",
                     (pattern, MAX_USER_SEARCH_RESULTS),
                 )

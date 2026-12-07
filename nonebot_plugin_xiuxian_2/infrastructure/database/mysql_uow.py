@@ -281,6 +281,31 @@ def business_refusal(exc: BaseException) -> Exception | None:
     )
 
 
+def bind_named_params(sql: str, params: Any) -> tuple[str, Any]:
+    """Bind SQLite ``:name`` parameters as positional MySQL prepared values.
+
+    Scan only SQL code, not string literals or comments; repeated names must
+    bind the same value each time, just as sqlite3 does.
+    """
+    if not isinstance(params, Mapping):
+        return sql, params
+    from .dialect import sql_segments
+
+    names: list[str] = []
+    parts = []
+    for is_code, segment in sql_segments(sql):
+        if is_code:
+            segment = re.sub(
+                r"(?<![:\w]):([A-Za-z_]\w*)\b",
+                lambda match: names.append(match.group(1)) or "?",
+                segment,
+            )
+        parts.append(segment)
+    if not names:
+        raise ValueError("mapping parameters require named SQL placeholders")
+    return "".join(parts), tuple(params[name] for name in names)
+
+
 def adapt_mysql_params(params: Any) -> Any:
     """Normalize one parameter set for MySQL.
 
@@ -481,6 +506,7 @@ class MySQLUnitOfWork:
         if write_owner is not None and (self.read_only or self.query_only or read_owner is not None):
             raise ValueError("a retained writer requires a writable unit of work")
         self._read_failed = False
+        self._last_changes = 0
         self.connection: _Session | None = None
         self.schema, self._catalogued = schema_for(database)
         # ATTACH alias -> real schema, for aliases that are not schema names.
@@ -697,6 +723,15 @@ class MySQLUnitOfWork:
         if info is not None:
             rows = self._rows(compat.table_info_sql(info), (self._resolve(info.schema), info.table))
             return _fetched(rows)
+        schema_version = re.fullmatch(
+            r'\s*PRAGMA\s+(?:(?P<schema>[A-Za-z_]\w*)\s*\.\s*)?schema_version\s*;?\s*',
+            sql, flags=re.IGNORECASE,
+        )
+        if schema_version is not None:
+            # The installed MySQL DDL is immutable from request transactions;
+            # schema_version is used only as a stable schema-cache key.
+            self._resolve(schema_version.group("schema"))
+            return _fetched([{"schema_version": 1}])
         name = compat.pragma_setting(sql)
         if name in _IGNORED_PRAGMAS:
             # Connection tuning that has no MySQL counterpart; journal_mode is
@@ -773,6 +808,15 @@ class MySQLUnitOfWork:
     def execute(self, sql: str, params: Any = ()):
         text = str(sql)
         head = text.lstrip().upper()
+        changes = re.fullmatch(
+            r"\s*SELECT\s+changes\(\)(?:\s+AS\s+(?P<alias>[A-Za-z_]\w*))?\s*;?\s*",
+            text, re.IGNORECASE,
+        )
+        if changes is not None:
+            self._conn()
+            if params:
+                raise ValueError("changes() does not accept parameters")
+            return _fetched([{changes.group("alias") or "changes()": self._last_changes}])
         # Transaction-control statements the SQLite path issues are already
         # handled by the unit of work itself.
         if head.startswith("PRAGMA"):
@@ -812,6 +856,7 @@ class MySQLUnitOfWork:
             self._attach(sql, params)
             return _noop()
         sql = self._rewrite(text)
+        sql, params = bind_named_params(sql, params)
         rows = None
         try:
             cursor = self._conn().cnx.cursor(prepared=True)
@@ -830,7 +875,10 @@ class MySQLUnitOfWork:
             if refusal is not None:
                 raise refusal from exc
             raise
-        return _wrap(cursor, _sqlite_rowcount(cursor, upsert), rows)
+        rowcount = _sqlite_rowcount(cursor, upsert)
+        if cursor.description is None and head.startswith(("INSERT", "REPLACE", "UPDATE", "DELETE")):
+            self._last_changes = cursor.rowcount if rowcount is None else rowcount
+        return _wrap(cursor, rowcount, rows)
 
     def executemany(self, sql: str, params: Any):
         sql, _ = mysql_rewrite.rewrite(str(sql))

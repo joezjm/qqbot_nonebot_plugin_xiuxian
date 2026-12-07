@@ -85,6 +85,13 @@ class SQLiteStatementCompatibilityTests(_MySQLEnv):
         self.assertEqual(str(rows[1]["dflt_value"]).strip("'"), "x")
         self.assertIsNone(rows[2]["dflt_value"])
 
+    def test_schema_version_for_read_model_cache(self) -> None:
+        with DatabaseUnitOfWork(self.db_a, read_only=True) as uow:
+            self.assertEqual(uow.query_one("PRAGMA schema_version")["schema_version"], 1)
+            self.assertEqual(uow.execute("PRAGMA main.schema_version").fetchone()[0], 1)
+            uow.attach_database(self.db_b, "player_data")
+            self.assertEqual(uow.query_one("PRAGMA player_data.schema_version")["schema_version"], 1)
+
     def test_pragma_table_info_is_usable_through_execute(self) -> None:
         with DatabaseUnitOfWork(self.db_a, read_only=True) as uow:
             rows = uow.execute("PRAGMA table_info(t)").fetchall()

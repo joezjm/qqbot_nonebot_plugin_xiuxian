@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from ...infrastructure.database import DatabaseUnitOfWork
+from ...infrastructure.database import backend as db_backend
 
 
 class DongfuNearbyTargetSqlQueryRepository:
@@ -22,7 +23,7 @@ class DongfuNearbyTargetSqlQueryRepository:
         user_id = str(user_id or "").strip()
         if not user_id or not user_name:
             return None
-        if not self.player_database.is_file() or not self.game_database.is_file():
+        if not db_backend.database_exists(self.player_database) or not db_backend.database_exists(self.game_database):
             return None
         try:
             with DatabaseUnitOfWork(self.player_database, read_only=True) as uow:
@@ -51,11 +52,14 @@ class DongfuNearbyTargetSqlQueryRepository:
                     f"{self.game_database.resolve().as_uri()}?mode=ro", "game_data"
                 )
                 # Match the first profile for each ID before filtering its name.
+                # Legacy SQLite user_xiuxian tables may have no explicit id;
+                # the generated MySQL table aliases rowid through id.
+                profile_id = "id" if db_backend.get_active_database_backend() == "mysql" else "rowid"
                 target = uow.query_one(
                     "SELECT profile.user_id,profile.user_name FROM map_status AS nearby "
-                    "JOIN game_data.user_xiuxian AS profile ON profile.rowid=("
-                    "SELECT rowid FROM game_data.user_xiuxian "
-                    "WHERE user_id=CAST(nearby.user_id AS TEXT) ORDER BY rowid ASC LIMIT 1) "
+                    f"JOIN game_data.user_xiuxian AS profile ON profile.{profile_id}=("
+                    f"SELECT {profile_id} FROM game_data.user_xiuxian "
+                    f"WHERE user_id=CAST(nearby.user_id AS TEXT) ORDER BY {profile_id} ASC LIMIT 1) "
                     "WHERE nearby.realm=? AND nearby.heaven=? AND nearby.node_id=? "
                     "AND profile.user_name COLLATE BINARY=? ORDER BY nearby.rowid ASC LIMIT 1",
                     (*values, str(user_name)),

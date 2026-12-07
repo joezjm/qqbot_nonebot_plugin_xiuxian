@@ -13,6 +13,7 @@ from typing import Any, Mapping
 
 from ...infrastructure.clock import SystemClock
 from ...infrastructure.database import DatabaseUnitOfWork
+from ...infrastructure.database import backend as db_backend
 
 
 @dataclass(frozen=True)
@@ -76,7 +77,7 @@ class WorldBossBattleSettlementSqlRepository:
 
     def daily_limit_snapshot(self, user_id: str) -> WorldBossDailyLimitSnapshot:
         user_id = str(user_id).strip()
-        if not user_id or not Path(self.player_database).is_file():
+        if not user_id or not db_backend.database_exists(self.player_database):
             return WorldBossDailyLimitSnapshot()
 
         fields = {

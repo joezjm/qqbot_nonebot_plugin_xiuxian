@@ -6,6 +6,7 @@ from pathlib import Path
 from ...core.errors import OperationConflictError
 from ...core.result import OperationOutcome
 from ...infrastructure.database import DatabaseUnitOfWork, OperationLedger
+from ...infrastructure.database import backend as db_backend
 
 
 @dataclass(frozen=True)
@@ -96,7 +97,7 @@ class PuppetStatusSqlRepository:
         enabled = 1 if bool(enabled) else 0
         if not operation_id or not user_id:
             return PuppetStatusResult("invalid", operation_id, user_id, enabled)
-        if not self.database.is_file():
+        if not db_backend.database_exists(self.database):
             return PuppetStatusResult("schema_missing", operation_id, user_id, enabled)
 
         payload = {"user_id": user_id, "enabled": enabled}
@@ -160,7 +161,7 @@ class PuppetStatusSqlRepository:
 
     def get_status(self, user_id: str) -> int:
         user_id = str(user_id).strip()
-        if not self.database.is_file():
+        if not db_backend.database_exists(self.database):
             raise RuntimeError("puppet.002 schema_missing")
         with DatabaseUnitOfWork(self.database, read_only=True) as uow:
             if not self._player_schema_ready(uow):
@@ -172,7 +173,7 @@ class PuppetStatusSqlRepository:
         return int(row["puppet_status"] or 0) if row is not None else 0
 
     def enabled_user_high_watermark(self) -> int:
-        if not self.database.is_file():
+        if not db_backend.database_exists(self.database):
             raise RuntimeError("puppet.002 schema_missing")
         with DatabaseUnitOfWork(self.database, read_only=True) as uow:
             if not self._player_schema_ready(uow):
@@ -189,7 +190,7 @@ class PuppetStatusSqlRepository:
     ) -> list[PuppetEnabledUser]:
         limit = max(1, min(int(limit), self.MAX_PAGE_SIZE))
         after_row_id, through_row_id = int(after_row_id), int(through_row_id)
-        if not self.database.is_file():
+        if not db_backend.database_exists(self.database):
             raise RuntimeError("puppet.002 schema_missing")
         with DatabaseUnitOfWork(self.database, read_only=True) as uow:
             if not self._player_schema_ready(uow):

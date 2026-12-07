@@ -196,7 +196,7 @@ class PetSkillReplaceService:
                 row=conn.execute("SELECT COALESCE(skill_id,'') FROM player_pet_item WHERE user_id=%s AND uid=%s",values[:2]).fetchone()
                 if row is None or str(row[0])!=values[2]: conn.rollback(); return PetSkillReplaceResult("state_changed")
                 conn.execute("UPDATE player_pet_item SET skill_id=%s,updated_at=strftime('%%s','now') WHERE user_id=%s AND uid=%s",(values[3],values[0],values[1]))
-                conn.execute("INSERT INTO pet_skill_replace_operations VALUES (%s,%s,%s)",(operation_id,payload,values[3])); conn.commit(); return PetSkillReplaceResult("applied",values[3])
+                conn.execute("INSERT INTO pet_skill_replace_operations (operation_id,payload,skill_id) VALUES (%s,%s,%s)",(operation_id,payload,values[3])); conn.commit(); return PetSkillReplaceResult("applied",values[3])
             except Exception: conn.rollback(); raise
 
 @dataclass(frozen=True)

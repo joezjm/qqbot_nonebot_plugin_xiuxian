@@ -198,9 +198,9 @@ class SectTaskSettlementSqlRepository:
             if sect_update.rowcount != 1:
                 self._reject('sect', sect_id)
             task_update = uow.execute(
-                'UPDATE sect_task_state SET status="completed",progress=target, '
+                "UPDATE sect_task_state SET status='completed',progress=target, "
                 "updated_at=?,completed_at=? WHERE user_id=? AND period=? "
-                'AND sect_id=? AND status="accepted"',
+                "AND sect_id=? AND status='accepted'",
                 (now, now, user_id, period, sect_id),
             )
             if task_update.rowcount != 1:

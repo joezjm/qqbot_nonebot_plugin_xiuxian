@@ -28,7 +28,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
 SCHEMAS = ("game_data", "player_data", "trade_data", "impart_data", "message_data")
-ALIASES = {"guishi_trade": "trade_data", "activity": "game_data"}
+ALIASES = {"guishi_trade": "trade_data", "auction_trade": "trade_data", "guishi_player": "player_data", "activity": "game_data"}
 CALLS = {"execute", "executemany", "query_one", "query_all"}
 SKIP_HEADS = ("PRAGMA", "ATTACH", "DETACH", "BEGIN", "COMMIT", "END", "ROLLBACK", "SAVEPOINT", "RELEASE")
 
@@ -85,7 +85,8 @@ def main() -> int:
     from nonebot_plugin_xiuxian_2.infrastructure.database import mysql_compat as compat
     from nonebot_plugin_xiuxian_2.infrastructure.database import mysql_rewrite
     from nonebot_plugin_xiuxian_2.infrastructure.database.mysql_rewrite import UnsupportedSql
-    from nonebot_plugin_xiuxian_2.infrastructure.database.mysql_uow import install_functions
+    from nonebot_plugin_xiuxian_2.infrastructure.database.mysql_uow import bind_named_params, install_functions
+    from nonebot_plugin_xiuxian_2.infrastructure.database.dialect import sql_segments
 
     statements, dynamic = collect(ROOT / "nonebot_plugin_xiuxian_2")
     cnx = mysql.connector.connect(user=args.user, unix_socket=args.socket, sql_mode=mysql_rewrite.SESSION_SQL_MODE)
@@ -114,6 +115,7 @@ def main() -> int:
             or compat.create_table(sql)
             or compat.create_index(sql)
             or compat.alter_add(sql)
+            or re.fullmatch(r"\s*SELECT\s+changes\(\)(?:\s+AS\s+[A-Za-z_]\w*)?\s*;?\s*", sql, re.I)
         ):
             skipped += 1
             continue
@@ -130,6 +132,12 @@ def main() -> int:
                 break
             for alias, target in ALIASES.items():
                 text = re.sub(rf"(?<![\w`]){alias}\.", f"`{target}`.", text)
+            names = {
+                name for code, part in sql_segments(text) if code
+                for name in re.findall(r"(?<![:\w]):([A-Za-z_]\w*)\b", part)
+            }
+            if names:
+                text, _ = bind_named_params(text, dict.fromkeys(names))
             text = text.replace("%%", "%").replace("%s", "?")
             try:
                 cur.execute(f"USE `{schema}`")

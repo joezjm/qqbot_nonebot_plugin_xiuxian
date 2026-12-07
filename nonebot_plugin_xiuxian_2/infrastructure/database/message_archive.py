@@ -402,7 +402,26 @@ def _get_message_cleanup_config() -> tuple[int, int, int]:
     return max_size_mb, group_keep_days, private_keep_days
 
 
-def _message_db_size_mb() -> float:
+def _message_db_size_mb(conn=None) -> float:
+    if db_backend.get_active_database_backend() == "mysql":
+        # InnoDB DATA_LENGTH is allocated pages, not live message bytes: it
+        # does not shrink after DELETE. Using it for the SQLite file-size loop
+        # would repeatedly delete *all* archived messages. Measure the live
+        # payload instead, with a small per-row overhead for metadata/indexes.
+        fields = (
+            "adapter", "bot_id", "direction", "scene", "message_id", "reference_id",
+            "source_message_id", "group_id", "group_name", "user_id", "username",
+            "nickname", "avatar", "content", "created_at",
+        )
+        sql = "SELECT COALESCE(SUM(128 + " + " + ".join(
+            f"OCTET_LENGTH(COALESCE(`{field}`,''))" for field in fields
+        ) + "),0) FROM messages"
+        if conn is not None:
+            row = conn.execute(sql).fetchone()
+        else:
+            with db_backend.connect_readonly(_message_db_path()) as reader:
+                row = reader.execute(sql).fetchone()
+        return float(row[0] or 0) / 1024 / 1024
     try:
         message_db = _message_db_path()
         paths = (message_db, Path(f"{message_db}-wal"), Path(f"{message_db}-shm"))
@@ -412,6 +431,8 @@ def _message_db_size_mb() -> float:
 
 
 def _vacuum_message_db(conn):
+    if db_backend.get_active_database_backend() == "mysql":
+        return  # InnoDB is not a SQLite file; OPTIMIZE TABLE would commit implicitly.
     try:
         conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
         conn.execute("VACUUM")
@@ -424,7 +445,7 @@ def _cleanup_message_db_by_size(conn, max_size_mb: int) -> int:
     if max_size_mb <= 0:
         return 0
 
-    current_size_mb = _message_db_size_mb()
+    current_size_mb = _message_db_size_mb(conn)
     if current_size_mb < max_size_mb:
         return 0
 
@@ -445,7 +466,9 @@ def _cleanup_message_db_by_size(conn, max_size_mb: int) -> int:
         """
         DELETE FROM messages
         WHERE id IN (
-            SELECT id FROM messages ORDER BY id ASC LIMIT %s
+            SELECT id FROM (
+                SELECT id FROM messages ORDER BY id ASC LIMIT %s
+            ) AS oldest_messages
         )
         """,
         (delete_count,),
@@ -456,17 +479,20 @@ def _cleanup_message_db_by_size(conn, max_size_mb: int) -> int:
 
     # 消息大小差异可能很大；估算不足时继续按固定批次删除，最多执行 20 轮。
     rounds = 0
-    while _message_db_size_mb() >= max_size_mb and rounds < 20:
+    while _message_db_size_mb(conn) >= max_size_mb and rounds < 20:
         remaining = conn.execute("SELECT COUNT(*) FROM messages").fetchone()
         remaining_rows = int(remaining[0] or 0) if remaining else 0
         if remaining_rows <= 0:
             break
-        batch_size = min(remaining_rows, max(1000, math.ceil(remaining_rows * 0.1)))
+        minimum_batch = 1 if db_backend.get_active_database_backend() == "mysql" else 1000
+        batch_size = min(remaining_rows, max(minimum_batch, math.ceil(remaining_rows * 0.1)))
         cur.execute(
             """
             DELETE FROM messages
             WHERE id IN (
-                SELECT id FROM messages ORDER BY id ASC LIMIT %s
+                SELECT id FROM (
+                    SELECT id FROM messages ORDER BY id ASC LIMIT %s
+                ) AS oldest_messages
             )
             """,
             (batch_size,),
@@ -482,7 +508,7 @@ def _cleanup_message_db_by_size(conn, max_size_mb: int) -> int:
     if deleted_total > 0:
         logger.info(
             f"[message.db] 容量 {current_size_mb:.1f}MB 超过上限 {max_size_mb}MB，"
-            f"已清理最早消息 {deleted_total} 条，当前 {_message_db_size_mb():.1f}MB"
+            f"已清理最早消息 {deleted_total} 条，当前 {_message_db_size_mb(conn):.1f}MB"
         )
     return deleted_total
 
