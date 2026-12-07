@@ -26,6 +26,13 @@ _TABLE_INFO_RE = re.compile(
     re.IGNORECASE,
 )
 _PRAGMA_RE = re.compile(r"^\s*PRAGMA\s+(?P<rest>.+?)\s*;?\s*$", re.IGNORECASE | re.DOTALL)
+# ``PRAGMA [schema.]index_list(table)`` / ``index_info(index)``: index shape checks.
+_INDEX_PRAGMA_RE = re.compile(
+    r"^\s*PRAGMA\s+(?:(?P<schema>[A-Za-z_]\w*|\"[^\"]+\"|`[^`]+`|\[[^\]]+\])\s*\.\s*)?"
+    r"(?P<kind>index_list|index_info)\s*\(\s*"
+    r"(?P<target>\"[^\"]+\"|`[^`]+`|\[[^\]]+\]|[A-Za-z_]\w*)\s*\)\s*;?\s*$",
+    re.IGNORECASE | re.DOTALL,
+)
 
 _IDENT = r"(?:`[^`]+`|\"[^\"]+\"|\[[^\]]+\]|[\w\u4e00-\u9fa5]+)"
 _QUALIFIED = rf"(?:(?P<schema>{_IDENT})\s*\.\s*)?(?P<name>{_IDENT})"
@@ -163,6 +170,57 @@ def table_info_sql(info: TableInfo) -> str:
     if info.extended:
         return _TABLE_INFO_SQL.replace("AS pk\n", "AS pk, 0 AS hidden\n")
     return _TABLE_INFO_SQL
+
+
+class IndexPragma(NamedTuple):
+    schema: str | None
+    kind: str
+    target: str
+
+
+# SQLite columns: seq, name, unique, origin, partial. MySQL has no partial
+# indexes, so ``partial`` is always 0 and the origin is always ``c`` (created).
+_INDEX_LIST_SQL = """
+SELECT 0 AS seq, s.INDEX_NAME AS name, IF(s.NON_UNIQUE = 0, 1, 0) AS `unique`,
+  'c' AS origin, 0 AS partial
+FROM information_schema.statistics s
+WHERE s.table_schema = %s AND s.table_name = %s
+GROUP BY s.INDEX_NAME, s.NON_UNIQUE
+ORDER BY s.INDEX_NAME
+"""
+# SQLite columns: seqno, cid, name. ``cid`` is the 0-based ordinal of the column
+# in its table, as ``PRAGMA table_info`` reports it.
+_INDEX_INFO_SQL = """
+SELECT s.SEQ_IN_INDEX - 1 AS seqno, c.ORDINAL_POSITION - 1 AS cid, s.COLUMN_NAME AS name
+FROM information_schema.statistics s
+JOIN information_schema.columns c
+  ON c.table_schema = s.table_schema AND c.table_name = s.table_name
+  AND c.column_name = s.column_name
+WHERE s.table_schema = %s AND s.index_name = %s
+  AND s.table_name = (
+    SELECT MIN(table_name) FROM information_schema.statistics
+    WHERE table_schema = %s AND index_name = %s
+  )
+ORDER BY s.SEQ_IN_INDEX
+"""
+
+
+def index_pragma(sql: str, default_schema: str) -> IndexPragma | None:
+    match = _INDEX_PRAGMA_RE.match(str(sql))
+    if match is None:
+        return None
+    return IndexPragma(
+        strip_ident(match.group("schema")) or default_schema,
+        match.group("kind").lower(),
+        strip_ident(match.group("target")) or "",
+    )
+
+
+def index_pragma_sql(info: IndexPragma) -> tuple[str, tuple[str, ...]]:
+    """The ``information_schema`` query and its parameters for an index pragma."""
+    if info.kind == "index_list":
+        return _INDEX_LIST_SQL, (info.schema, info.target)
+    return _INDEX_INFO_SQL, (info.schema, info.target, info.schema, info.target)
 
 
 def pragma_setting(sql: str) -> str | None:
@@ -303,6 +361,8 @@ __all__ = [
     "alter_add",
     "create_index",
     "create_table",
+    "index_pragma",
+    "index_pragma_sql",
     "index_is_expression_only",
     "is_ddl",
     "pragma_setting",

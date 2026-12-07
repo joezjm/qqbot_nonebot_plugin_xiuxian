@@ -17,9 +17,10 @@ import threading
 import time
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from nonebot_plugin_xiuxian_2.infrastructure.database import backend as db_backend
-from nonebot_plugin_xiuxian_2.infrastructure.database.mysql_settings import MySQLNotConfigured
+from nonebot_plugin_xiuxian_2.infrastructure.database.mysql_settings import MySQLNotConfigured, read_settings
 from nonebot_plugin_xiuxian_2.infrastructure.database.mysql_uow import (
     MySQLOperationalError,
     MySQLUnitOfWork,
@@ -44,6 +45,25 @@ SOCKET = os.environ.get("XIUXIAN_TEST_MYSQL_SOCKET", "")
 HOST = os.environ.get("XIUXIAN_TEST_MYSQL_HOST", "")
 USER = os.environ.get("XIUXIAN_TEST_MYSQL_USER", "root")
 SUPPORTED = bool(SOCKET or HOST)
+
+
+class MySQLSettingsTests(unittest.TestCase):
+    def test_option_file_password_is_not_overridden_by_implicit_empty_password(self) -> None:
+        env = {
+            "XIUXIAN_DB_BACKEND": "mysql",
+            "XIUXIAN_MYSQL_USER": "root",
+            "XIUXIAN_MYSQL_SOCKET": "/tmp/test-mysql.sock",
+            "XIUXIAN_MYSQL_CONFIG": "/tmp/test-client.cnf",
+        }
+        with patch.dict(os.environ, env, clear=True):
+            self.assertNotIn("password", read_settings())
+            os.environ["XIUXIAN_MYSQL_PASSWORD"] = ""
+            self.assertEqual(read_settings()["password"], "")
+            os.environ["XIUXIAN_MYSQL_PASSWORD"] = "example-only"
+            self.assertEqual(read_settings()["password"], "example-only")
+        env.pop("XIUXIAN_MYSQL_CONFIG")
+        with patch.dict(os.environ, env, clear=True):
+            self.assertEqual(read_settings()["password"], "")
 
 
 def _drop_schemas(prefix: str) -> None:
@@ -101,6 +121,89 @@ class _MySQLEnv(unittest.TestCase):
     def _create(self, database=None) -> None:
         # Schema is created outside any transaction: a unit of work refuses DDL.
         apply_ddl(database or self.db_a, [TEST_TABLE])
+
+
+@unittest.skipUnless(SUPPORTED, "needs XIUXIAN_TEST_MYSQL_SOCKET or XIUXIAN_TEST_MYSQL_HOST")
+class MySQLWithoutSQLiteFilesTests(_MySQLEnv):
+    """Fresh MySQL installs have no ``.db`` files; repositories must not gate on them."""
+
+    def test_entertainment_rooms_restore_and_save_without_a_sqlite_file(self) -> None:
+        from nonebot_plugin_xiuxian_2.features.entertainment.room_repository import (
+            EntertainmentRoomSqlRepository,
+        )
+
+        self.db_a = Path(self.directory.name) / "muow_rooms.db"
+        self.assertFalse(self.db_a.exists())
+        apply_ddl(self.db_a, [
+            "CREATE TABLE entertainment_game_rooms("
+            "game_type VARCHAR(16) NOT NULL,room_id VARCHAR(64) NOT NULL,"
+            "status VARCHAR(32) NOT NULL,state_json LONGTEXT NOT NULL,"
+            "updated_at VARCHAR(32) NOT NULL,PRIMARY KEY(game_type,room_id))"
+        ])
+        repository = EntertainmentRoomSqlRepository(self.db_a)
+
+        self.assertEqual(
+            {game: [] for game in ("gomoku", "half_ten", "minesweeper")},
+            repository.list_all_states(),
+        )
+        state = {
+            "room_id": "r1", "creator_id": "u1", "player_black": "u1", "player_white": None,
+            "player_names": {"u1": "one"}, "current_player": "u1",
+            "board": [[0] * 15 for _ in range(15)], "moves": [], "status": "waiting",
+            "winner": None, "create_time": "2026-10-05 00:00:00", "last_move_time": None,
+        }
+        repository.save_state("gomoku", "r1", state)
+        self.assertEqual(["r1"], [row["room_id"] for row in repository.list_states("gomoku")])
+        self.assertTrue(repository.delete_state("gomoku", "r1"))
+        self.assertEqual([], repository.list_states("gomoku"))
+        self.assertFalse(self.db_a.exists())
+
+
+@unittest.skipUnless(SUPPORTED, "needs XIUXIAN_TEST_MYSQL_SOCKET or XIUXIAN_TEST_MYSQL_HOST")
+class MySQLIndexPragmaTests(_MySQLEnv):
+    """Index shape checks read ``PRAGMA index_list`` / ``index_info`` on any backend."""
+
+    def test_index_pragmas_and_dungeon_team_gates_without_partial_indexes(self) -> None:
+        from nonebot_plugin_xiuxian_2.features.dungeon.team_repository import DungeonTeamRepository
+
+        self.db_a = Path(self.directory.name) / "muow_idx.db"
+        apply_ddl(self.db_a, [
+            "CREATE TABLE teams(user_id VARCHAR(64), team_id VARCHAR(64), team_name VARCHAR(64),"
+            "group_id VARCHAR(64), leader VARCHAR(64), members TEXT, create_time VARCHAR(32),"
+            "max_members INT, description TEXT, version INT, PRIMARY KEY(team_id, user_id))",
+            "CREATE TABLE dungeon_team_invites(invite_id VARCHAR(64) PRIMARY KEY, team_id VARCHAR(64),"
+            "inviter_id VARCHAR(64), invitee_id VARCHAR(64), group_id VARCHAR(64), created_at VARCHAR(32),"
+            "expires_at VARCHAR(32), status VARCHAR(16), consumed_at VARCHAR(32),"
+            "resolved_operation_id VARCHAR(64), bot_id VARCHAR(64), source_message_id VARCHAR(64),"
+            "notification_scene VARCHAR(32))",
+            "CREATE TABLE dungeon_team_members(team_id VARCHAR(64), member_id VARCHAR(64),"
+            "version INT, PRIMARY KEY(team_id, member_id))",
+            "CREATE INDEX dungeon_team_invites_expiry_idx ON dungeon_team_invites(expires_at, invite_id)",
+            "CREATE INDEX dungeon_team_members_member_idx ON dungeon_team_members(member_id, team_id)",
+            "CREATE TABLE dungeon_team_operations(operation_id VARCHAR(64), payload TEXT,"
+            " result_status VARCHAR(16), team_id VARCHAR(64), result_json TEXT, action VARCHAR(32))",
+            "CREATE TABLE team_cd(user_id VARCHAR(64), join_cd_until INT, had_first_join INT)",
+            "CREATE TABLE dungeon_team_exit_operations(operation_id VARCHAR(64), payload TEXT, result_json TEXT)",
+            "CREATE TABLE player_dungeon_status(user_id VARCHAR(64), dungeon_status VARCHAR(32))",
+        ])
+        with DatabaseUnitOfWork(self.db_a, read_only=True, timeout=0) as uow:
+            names = {str(row["name"]) for row in uow.query_all("PRAGMA main.index_list(dungeon_team_members)")}
+            self.assertIn("dungeon_team_members_member_idx", names)
+            self.assertTrue(all(not row["partial"] for row in uow.query_all("PRAGMA index_list(dungeon_team_members)")))
+            self.assertEqual(["expires_at", "invite_id"], [
+                str(row["name"]) for row in uow.query_all("PRAGMA main.index_info(dungeon_team_invites_expiry_idx)")
+            ])
+            self.assertEqual(["member_id", "team_id"], [
+                str(row["name"]) for row in uow.query_all("PRAGMA index_info(dungeon_team_members_member_idx)")
+            ])
+            # cid is the column's ordinal in its table: team_id is 0, member_id is 1.
+            self.assertEqual([1, 0], [int(row["cid"]) for row in uow.query_all("PRAGMA index_info(dungeon_team_members_member_idx)")])
+            self.assertTrue(DungeonTeamRepository._schema_ready(uow))
+            self.assertTrue(DungeonTeamRepository._member_index_ready(uow))
+            self.assertTrue(DungeonTeamRepository._invite_expiry_schema_ready(uow))
+        batch = DungeonTeamRepository(self.db_a).due_invites(0)
+        self.assertEqual("ok", batch.status)
+        self.assertEqual([], list(batch.invites))
 
 
 @unittest.skipUnless(SUPPORTED, "needs XIUXIAN_TEST_MYSQL_SOCKET or XIUXIAN_TEST_MYSQL_HOST")

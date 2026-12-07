@@ -85,6 +85,9 @@ def read_settings() -> dict[str, Any]:
             "XIUXIAN_DB_BACKEND=mysql 需要 XIUXIAN_MYSQL_USER 以及 "
             "XIUXIAN_MYSQL_SOCKET 或 XIUXIAN_MYSQL_HOST"
         )
+    if config["option_files"] and "XIUXIAN_MYSQL_PASSWORD" not in os.environ:
+        # Explicit empty password overrides the option file in mysql-connector.
+        del config["password"]
     return config
 
 

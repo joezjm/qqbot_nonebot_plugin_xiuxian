@@ -8,7 +8,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from ...infrastructure.database import DatabaseUnitOfWork
+from ...infrastructure.database import DatabaseUnitOfWork, backend as db_backend
 
 
 @dataclass(frozen=True)
@@ -140,7 +140,7 @@ class DungeonTeamRepository:
         return json.dumps(value, ensure_ascii=True, sort_keys=True, separators=(",", ":"))
 
     def _database_exists(self) -> bool:
-        return Path(self.database).is_file()
+        return db_backend.database_exists(self.database)
 
     @staticmethod
     def _columns(uow: DatabaseUnitOfWork, table: str, schema: str = "main") -> set[str]:
@@ -209,13 +209,18 @@ class DungeonTeamRepository:
         )
         if index is None:
             return False
-        normalized = " ".join(str(index["sql"] or "").split())
-        return (
-            normalized.endswith("WHERE status='pending' AND consumed_at IS NULL")
-            and [str(row["name"]) for row in uow.query_all(
-                "PRAGMA index_info(dungeon_team_invites_expiry_idx)"
-            )] == ["expires_at", "invite_id"]
-        )
+        columns = [str(row["name"]) for row in uow.query_all(
+            "PRAGMA index_info(dungeon_team_invites_expiry_idx)"
+        )]
+        if columns != ["expires_at", "invite_id"]:
+            return False
+        definition = str(index["sql"] or "").strip()
+        if not definition:
+            # MySQL has no partial indexes: it reports no definition text and
+            # indexes every row. The indexed columns are what the expiry scan
+            # relies on, so the shape is complete once they match.
+            return True
+        return " ".join(definition.split()).endswith("WHERE status='pending' AND consumed_at IS NULL")
 
     def due_invites(self, now_timestamp: float, *, limit: int = 100, after: tuple[Any, Any] | None = None) -> TeamInviteBatch:
         limit = min(max(int(limit), 0), self.MAX_INVITE_EXPIRY_BATCH)
@@ -251,7 +256,7 @@ class DungeonTeamRepository:
             if not self._table_ready(uow, "user_xiuxian", {"user_id"}):
                 return None
             return uow.query_one("SELECT 1 FROM user_xiuxian WHERE user_id=?", (user_id,)) is not None
-        if not Path(self.game_database).is_file():
+        if not db_backend.database_exists(self.game_database):
             return None
         with DatabaseUnitOfWork(self.game_database, read_only=True) as game:
             if not self._table_ready(game, "user_xiuxian", {"user_id"}):

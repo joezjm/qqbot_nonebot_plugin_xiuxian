@@ -139,6 +139,65 @@ def database_exists(database: str | Path) -> bool:
     return Path(database).exists()
 
 
+def schema_name(database: str | Path) -> str | None:
+    """The MySQL schema of a logical database; ``None`` when SQLite is active."""
+    if get_active_database_backend() != "mysql":
+        return None
+    from .mysql_settings import schema_for
+
+    return schema_for(database)[0]
+
+
+def storage_errors() -> tuple[type[BaseException], ...]:
+    """Storage exception classes of the active backend.
+
+    Call sites write ``except db_backend.storage_errors()`` so an unavailable
+    or unmigrated table is reported the same way on SQLite and on MySQL.
+    """
+    errors: tuple[type[BaseException], ...] = (sqlite3.Error,)
+    if get_active_database_backend() == "mysql":
+        from .mysql_uow import MySQLOperationalError
+
+        errors += (MySQLOperationalError,)
+        try:
+            from mysql.connector import Error as MySQLError
+        except Exception:  # the connector is validated where the backend is configured
+            return errors
+        errors += (MySQLError,)
+    return errors
+
+
+def operational_errors() -> tuple[type[BaseException], ...]:
+    """The storage errors that mean "unavailable or not migrated", per backend."""
+    errors: tuple[type[BaseException], ...] = (sqlite3.OperationalError,)
+    if get_active_database_backend() == "mysql":
+        from .mysql_uow import MySQLOperationalError
+
+        errors += (MySQLOperationalError,)
+        try:
+            from mysql.connector import Error as MySQLError
+        except Exception:
+            return errors
+        errors += (MySQLError,)
+    return errors
+
+
+_MISSING_SCHEMA_MARKERS = (
+    "no such table",
+    "no such column",
+    "doesn't exist",
+    "does not exist",
+    "unknown column",
+    "undefined column",
+)
+
+
+def is_missing_schema_error(exc: BaseException) -> bool:
+    """Whether a storage error says a table or column is absent (SQLite or MySQL)."""
+    message = str(exc).casefold()
+    return any(marker in message for marker in _MISSING_SCHEMA_MARKERS)
+
+
 def quote_ident(name: str) -> str:
     return _DIALECT.quote_ident(name)
 

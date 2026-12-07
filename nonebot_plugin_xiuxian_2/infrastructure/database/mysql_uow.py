@@ -723,6 +723,17 @@ class MySQLUnitOfWork:
         if info is not None:
             rows = self._rows(compat.table_info_sql(info), (self._resolve(info.schema), info.table))
             return _fetched(rows)
+        index = compat.index_pragma(sql, self.schema)
+        if index is not None:
+            statement, parameters = compat.index_pragma_sql(index)
+            # ``main`` / ``temp`` and ATTACH aliases stand for the current schema.
+            schema = self._resolve(index.schema)
+            if len(parameters) == 2:
+                bound = (schema, parameters[1])
+            else:
+                bound = (schema, parameters[1], schema, parameters[3])
+            rows = self._rows(statement, bound)
+            return _fetched(rows)
         schema_version = re.fullmatch(
             r'\s*PRAGMA\s+(?:(?P<schema>[A-Za-z_]\w*)\s*\.\s*)?schema_version\s*;?\s*',
             sql, flags=re.IGNORECASE,
