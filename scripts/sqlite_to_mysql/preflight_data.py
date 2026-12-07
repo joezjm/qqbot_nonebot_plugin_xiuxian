@@ -218,7 +218,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--snapshot-dir", type=Path, required=True)
     parser.add_argument("--socket", required=True)
-    parser.add_argument("--user", default="root")
+    parser.add_argument("--user", default=os.environ.get("XIUXIAN_MYSQL_USER", "root"))
     parser.add_argument("--i-confirm-isolated-copy", action="store_true")
     args = parser.parse_args()
     if not args.i_confirm_isolated_copy:
@@ -230,7 +230,10 @@ def main() -> int:
     try:
         import mysql.connector
 
-        connection = mysql.connector.connect(unix_socket=args.socket, user=args.user, autocommit=False)
+        connection = mysql.connector.connect(
+            unix_socket=args.socket, user=args.user,
+            password=os.environ.get("XIUXIAN_MYSQL_PASSWORD", ""), autocommit=False,
+        )
         try:
             connection.start_transaction(readonly=True)
             report = preflight(source, connection)
