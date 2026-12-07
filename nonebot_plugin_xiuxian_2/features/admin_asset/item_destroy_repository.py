@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 
-from ...infrastructure.database import DatabaseUnitOfWork
+from ...infrastructure.database import DatabaseUnitOfWork, backend as db_backend
 
 
 @dataclass(frozen=True)
@@ -82,7 +82,7 @@ class AdminItemDestroySqlRepository:
         if not operation_id or not operator_id or not user_id or item_id <= 0 or quantity <= 0 or expected_quantity < 0:
             raise ValueError("valid admin item destroy request is required")
         payload = json.dumps([operator_id, user_id, item_id, str(item_name), str(item_type), quantity, str(target_name)], ensure_ascii=True, separators=(",", ":"))
-        if not self.database.is_file():
+        if not db_backend.database_exists(self.database):
             return AdminItemDestroyResult("schema_missing")
         with DatabaseUnitOfWork(self.database, immediate=True) as uow:
             if not self._schema_ready(uow):

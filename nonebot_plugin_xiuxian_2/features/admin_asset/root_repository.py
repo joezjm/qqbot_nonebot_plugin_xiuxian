@@ -8,7 +8,7 @@ import json
 from dataclasses import dataclass
 from pathlib import Path
 
-from ...infrastructure.database import DatabaseUnitOfWork
+from ...infrastructure.database import DatabaseUnitOfWork, backend as db_backend
 
 
 ROOT_CHANGES = {1: ("全属性灵根", "混沌灵根"), 2: ("融合万物灵根", "融合灵根"), 3: ("月灵根", "超灵根"), 4: ("言灵灵根", "龙灵根"), 5: ("金灵根", "天灵根"), 6: ("轮回千次不灭，只为臻至巅峰", "轮回道果"), 7: ("轮回万次不灭，只为超越巅峰", "真·轮回道果"), 8: ("轮回无尽不灭，只为触及永恒之境", "永恒道果")}
@@ -71,7 +71,7 @@ class AdminRootChangeSqlRepository:
             raise ValueError("invalid root change snapshot or configuration")
         expected = (str(expected[0] or ""), str(expected[1] or ""), int(expected[2] or 0), str(expected[3] or ""), as_int_like(expected[4]), as_int_like(expected[5]), str(expected[6] or ""))
         payload = json.dumps([operator_id, user_id, int(root_id), float(level_spend), float(new_root_rate)], ensure_ascii=True, separators=(",", ":"))
-        if not self.database.is_file():
+        if not db_backend.database_exists(self.database):
             return AdminRootChangeResult("schema_missing")
         with DatabaseUnitOfWork(self.database, immediate=True) as uow:
             if not self._schema_ready(uow):

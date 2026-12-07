@@ -6,7 +6,7 @@ from datetime import date
 from pathlib import Path
 from typing import Any
 
-from ...infrastructure.database import DatabaseUnitOfWork
+from ...infrastructure.database import DatabaseUnitOfWork, backend as db_backend
 from ..base.indexed_ranking import (
     ARENA_SCORE_ORDER_INDEX,
     ARENA_SCORE_RANK_INDEX,
@@ -206,7 +206,7 @@ class ArenaStateRepository:
             return state
 
     def ranking(self, limit: int) -> tuple[tuple[str, int], ...]:
-        if not Path(self.player_database).is_file():
+        if not db_backend.database_exists(self.player_database):
             return ()
         with DatabaseUnitOfWork(self.player_database, read_only=True) as uow:
             if not table_ready(uow, "arena", frozenset({"user_id", "score"})):
@@ -233,7 +233,7 @@ class ArenaStateRepository:
     ) -> tuple[tuple[tuple[str, int], ...], PersonalRank]:
         """Read the public top slice and exact viewer rank from one DB snapshot."""
         user_id = str(user_id).strip()
-        if not user_id or not Path(self.player_database).is_file():
+        if not user_id or not db_backend.database_exists(self.player_database):
             return (), PersonalRank()
         try:
             with DatabaseUnitOfWork(self.player_database, read_only=True) as uow:
@@ -248,7 +248,7 @@ class ArenaStateRepository:
     def rank_of(self, user_id: str) -> PersonalRank:
         """本人竞技场名次：并列名次 + 有分人数 + 本人积分（只读、缺库/缺表降级）。"""
         user_id = str(user_id).strip()
-        if not user_id or not Path(self.player_database).is_file():
+        if not user_id or not db_backend.database_exists(self.player_database):
             return PersonalRank()
         try:
             with DatabaseUnitOfWork(self.player_database, read_only=True) as uow:

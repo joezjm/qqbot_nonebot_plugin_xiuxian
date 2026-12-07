@@ -8,7 +8,7 @@ from pathlib import Path
 from datetime import timezone, tzinfo
 from typing import Any
 
-from ...infrastructure.database import DatabaseUnitOfWork
+from ...infrastructure.database import DatabaseUnitOfWork, backend as db_backend
 from .guishi_lifecycle import DEFAULT_GUISHI_TIMEZONE, baitan_deadline, qiugou_deadline, business_time, parse_created_at
 
 
@@ -271,7 +271,7 @@ class GuishiOrderMatchSqlRepository:
                 self.player_database is not None,
             )
             if self.player_database is not None:
-                if not Path(self.player_database).is_file():
+                if not db_backend.database_exists(self.player_database):
                     raise DomainError("schema_missing", "Guishi statistics database is missing",
                                       {"reason": "schema_missing", "subject": "guishi_match_statistics"})
                 uow.attach_database(self.player_database, "guishi_player")

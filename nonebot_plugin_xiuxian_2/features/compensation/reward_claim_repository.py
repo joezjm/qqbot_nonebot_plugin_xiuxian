@@ -7,7 +7,7 @@ from typing import Any, Iterable
 
 from ...core.errors import OperationConflictError
 from ...core.result import OperationOutcome
-from ...infrastructure.database import OperationLedger
+from ...infrastructure.database import OperationLedger, backend as db_backend
 from ...infrastructure.database import DatabaseUnitOfWork
 
 
@@ -83,7 +83,7 @@ class CompensationRewardClaimSqlRepository:
         self, reward_type: str, record_id: str, legacy_used_count: int = 0
     ) -> int:
         legacy_used_count = max(int(legacy_used_count or 0), 0)
-        if not Path(self.database).is_file():
+        if not db_backend.database_exists(self.database):
             return legacy_used_count
         with DatabaseUnitOfWork(self.database, read_only=True) as uow:
             if not self._schema_ready(uow):
@@ -103,7 +103,7 @@ class CompensationRewardClaimSqlRepository:
             return max(baseline, legacy_used_count) + claimed
 
     def has_claimed(self, reward_type: str, record_id: str, user_id: str) -> bool:
-        if not Path(self.database).is_file():
+        if not db_backend.database_exists(self.database):
             return False
         with DatabaseUnitOfWork(self.database, read_only=True) as uow:
             if not self._schema_ready(uow):
@@ -119,7 +119,7 @@ class CompensationRewardClaimSqlRepository:
 
     def list_claims(self, reward_type: str) -> dict[str, list[str]]:
         reward_type = str(reward_type).strip()
-        if not Path(self.database).is_file():
+        if not db_backend.database_exists(self.database):
             return {}
         with DatabaseUnitOfWork(self.database, read_only=True) as uow:
             if not self._schema_ready(uow):
@@ -137,7 +137,7 @@ class CompensationRewardClaimSqlRepository:
             return result
 
     def get_claim_count(self, reward_type: str, record_id: str) -> int:
-        if not Path(self.database).is_file():
+        if not db_backend.database_exists(self.database):
             return 0
         with DatabaseUnitOfWork(self.database, read_only=True) as uow:
             if not self._schema_ready(uow):
@@ -161,7 +161,7 @@ class CompensationRewardClaimSqlRepository:
         record_id = None if record_id is None else str(record_id)
         if not operation_id or not reward_type:
             raise ValueError("operation_id and reward_type are required")
-        if not Path(self.database).is_file():
+        if not db_backend.database_exists(self.database):
             return CompensationRewardClaimsDeleteResult(
                 "schema_missing", reward_type, record_id
             )
@@ -276,7 +276,7 @@ class CompensationRewardClaimSqlRepository:
             else int(expected_definition_version)
         )
 
-        if not Path(self.database).is_file():
+        if not db_backend.database_exists(self.database):
             return CompensationRewardClaimResult(
                 "schema_missing", reward_type, record_id, user_id
             )

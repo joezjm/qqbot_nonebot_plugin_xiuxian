@@ -5,7 +5,7 @@ from pathlib import Path
 
 from ...core.numeric import require_exact_integer
 from ...core.errors import DomainError
-from ...infrastructure.database import DatabaseUnitOfWork
+from ...infrastructure.database import DatabaseUnitOfWork, backend as db_backend
 from ..base.schema_catalog import read_sqlite_table_names
 
 
@@ -111,7 +111,7 @@ class BankCommandReceiptRepository:
         return payload[0], action, amount, result
 
     def find(self, *, operation_id: str, user_id: str, action: str, amount: int | None = None) -> dict | None:
-        if not self.database.is_file():
+        if not db_backend.database_exists(self.database):
             return {"action": action, "status": "schema_missing"}
         try:
             with DatabaseUnitOfWork(self.database, read_only=True) as uow:

@@ -5,7 +5,7 @@ from pathlib import Path
 from ...core.numeric import as_int_like, bind_sqlite_param, require_exact_integer
 from ...core.errors import DomainError
 
-from ...infrastructure.database import DatabaseUnitOfWork
+from ...infrastructure.database import DatabaseUnitOfWork, backend as db_backend
 from ...infrastructure.database.uow import PLAYER_PROJECTION_READ_OWNER
 from ..base.first_user_rows import first_user_rows
 from ..base.indexed_ranking import (
@@ -62,7 +62,7 @@ class BossIntegralSqlRepository:
             limit = max(0, min(int(limit), self.MAX_RANKED_USERS))
         except (TypeError, ValueError, OverflowError):
             return []
-        if limit == 0 or not self.database.is_file():
+        if limit == 0 or not db_backend.database_exists(self.database):
             return []
 
         with DatabaseUnitOfWork(self.database, read_only=True,
@@ -124,7 +124,7 @@ class BossIntegralSqlRepository:
             return self.top_integrals_snapshot(normalized_limit), PersonalRank()
 
         def load_top_and_rank():
-            if not self.database.is_file():
+            if not db_backend.database_exists(self.database):
                 return [], PersonalRank()
             with DatabaseUnitOfWork(self.database, read_only=True,
                                     read_owner=PLAYER_PROJECTION_READ_OWNER.when_unscoped()) as uow:
@@ -147,7 +147,7 @@ class BossIntegralSqlRepository:
     def integral_rank(self, user_id: str) -> PersonalRank:
         """本人世界积分名次：并列名次 + 有分人数 + 本人积分。"""
         user_id = str(user_id).strip()
-        if not user_id or not self.database.is_file():
+        if not user_id or not db_backend.database_exists(self.database):
             return PersonalRank()
         with DatabaseUnitOfWork(self.database, read_only=True,
                                 read_owner=PLAYER_PROJECTION_READ_OWNER.when_unscoped()) as uow:
@@ -190,7 +190,7 @@ class BossIntegralSqlRepository:
 
     def get_integral(self, user_id: str) -> BossIntegralSnapshot:
         user_id = str(user_id)
-        if not self.database.is_file():
+        if not db_backend.database_exists(self.database):
             return BossIntegralSnapshot("schema_missing", user_id)
 
         with DatabaseUnitOfWork(self.database, read_only=True,
@@ -213,7 +213,7 @@ class BossIntegralSqlRepository:
             return self._result("invalid", user_id, amount)
         if amount == 0:
             return self._result("applied", user_id, amount, 0, 0)
-        if not self.database.is_file():
+        if not db_backend.database_exists(self.database):
             return self._result("schema_missing", user_id, amount)
 
         with DatabaseUnitOfWork(self.database, immediate=True) as uow:

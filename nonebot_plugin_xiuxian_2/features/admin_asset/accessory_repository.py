@@ -7,7 +7,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from ...infrastructure.database import AttachedDatabaseUnitOfWork, DatabaseUnitOfWork
+from ...infrastructure.database import AttachedDatabaseUnitOfWork, DatabaseUnitOfWork, backend as db_backend
 
 
 @dataclass(frozen=True)
@@ -133,7 +133,7 @@ class AdminAccessorySqlRepository:
         user_id = str(user_id).strip()
         if not user_id:
             raise ValueError("user id is required")
-        if not self.player_database.is_file():
+        if not db_backend.database_exists(self.player_database):
             return AdminAccessorySnapshot("schema_missing")
         with DatabaseUnitOfWork(self.player_database, read_only=True) as uow:
             if not {"user_id", "equipped", "bag"}.issubset(
@@ -228,7 +228,7 @@ class AdminAccessorySqlRepository:
 
     def _run(self, operation_id: str, action: str, payload: dict, apply: Callable) -> AdminAccessoryAdjustmentResult:
         payload_json = self._json(payload)
-        if not self.game_database.is_file() or not self.player_database.is_file():
+        if not db_backend.database_exists(self.game_database) or not db_backend.database_exists(self.player_database):
             return AdminAccessoryAdjustmentResult(
                 "schema_missing", action, str(payload.get("user_id", ""))
             )

@@ -5,7 +5,7 @@ from ...core.numeric import as_int_like
 from pathlib import Path
 from typing import Any, Callable
 
-from ...infrastructure.database import DatabaseUnitOfWork
+from ...infrastructure.database import DatabaseUnitOfWork, backend as db_backend
 from .schemas import PlayerStateResult
 
 
@@ -62,7 +62,7 @@ class PlayerStateRepository:
         user_id = str(user_id).strip()
         if not user_id:
             raise ValueError("user_id is required")
-        if not self.player_database.is_file():
+        if not db_backend.database_exists(self.player_database):
             return self._fallback("schema_missing", user_id, fallback)
 
         with DatabaseUnitOfWork(self.player_database, read_only=True) as uow:
@@ -124,7 +124,7 @@ class PlayerStateRepository:
         if not user_id:
             raise ValueError("user_id is required")
         hp, mp = int(hp), int(mp)
-        if not self.player_database.is_file():
+        if not db_backend.database_exists(self.player_database):
             return self._vital_fallback("schema_missing", user_id, hp, mp, fallback)
 
         with DatabaseUnitOfWork(self.player_database, read_only=True) as uow:

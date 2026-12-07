@@ -12,7 +12,7 @@ from typing import Any
 
 from ...core.numeric import as_int_like
 from ...infrastructure.clock import SystemClock
-from ...infrastructure.database import DatabaseUnitOfWork, OutboxStore
+from ...infrastructure.database import DatabaseUnitOfWork, OutboxStore, backend as db_backend
 
 
 @dataclass(frozen=True)
@@ -73,7 +73,7 @@ class BaseDirectBreakthroughSqlRepository:
         return f"direct-breakthrough:{operation_id}:effects"
 
     def get_result(self, operation_id: str, user_id: str):
-        if not self.database.is_file():
+        if not db_backend.database_exists(self.database):
             return None
         with DatabaseUnitOfWork(self.database, read_only=True) as uow:
             if not self._schema_ready(uow):
@@ -84,7 +84,7 @@ class BaseDirectBreakthroughSqlRepository:
         operation_id, user_id = str(operation_id).strip(), str(user_id).strip()
         if not operation_id or not user_id:
             return self._result("invalid", user_id)
-        if not self.database.is_file():
+        if not db_backend.database_exists(self.database):
             return self._result("schema_missing", user_id)
         with DatabaseUnitOfWork(self.database, immediate=True) as uow:
             if not self._schema_ready(uow):
@@ -213,7 +213,7 @@ class BaseDirectBreakthroughSqlRepository:
             ensure_ascii=True,
             separators=(",", ":"),
         )
-        if not self.database.is_file():
+        if not db_backend.database_exists(self.database):
             return self._result("schema_missing", user_id, outcome)
 
         with (nullcontext(_uow) if _uow is not None else DatabaseUnitOfWork(self.database, immediate=True)) as uow:

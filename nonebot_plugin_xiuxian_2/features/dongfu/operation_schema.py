@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from ...infrastructure.database import DatabaseUnitOfWork
+from ...infrastructure.database import DatabaseUnitOfWork, backend as db_backend
 
 
 OPERATION_TABLE_DDL = (
@@ -53,7 +53,7 @@ OPERATION_TABLE_COLUMNS = {
 
 
 def operation_databases_ready(game_database: str | Path, player_database: str | Path) -> bool:
-    return Path(game_database).is_file() and Path(player_database).is_file()
+    return db_backend.database_exists(game_database) and db_backend.database_exists(player_database)
 
 
 def operation_schema_ready(uow: DatabaseUnitOfWork, table: str) -> bool:

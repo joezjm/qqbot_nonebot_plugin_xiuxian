@@ -9,7 +9,7 @@ from pathlib import Path
 from threading import RLock, current_thread, main_thread
 from typing import Any, ClassVar
 
-from ...infrastructure.database import DatabaseUnitOfWork
+from ...infrastructure.database import DatabaseUnitOfWork, backend as db_backend
 from ...infrastructure.database.uow import ReadOnlyConnectionOwner
 
 
@@ -54,7 +54,7 @@ class AdminBlackhouseSqlRepository:
             cls._schema_cache.clear()
 
     def _require_read_database(self) -> None:
-        if not self.database.is_file():
+        if not db_backend.database_exists(self.database):
             if current_thread() is main_thread():
                 self.close_read_connection()
             raise RuntimeError("schema_missing")
@@ -251,7 +251,7 @@ class AdminBlackhouseSqlRepository:
         if not isinstance(name, str) or not isinstance(reason, str):
             raise ValueError("name and reason must be strings")
         action = "ban" if banned else "unban"
-        if not self.database.is_file():
+        if not db_backend.database_exists(self.database):
             return AdminBlackhouseStatusResult("schema_missing", action)
 
         # Descriptive metadata is not operation identity, preserving legacy receipts.

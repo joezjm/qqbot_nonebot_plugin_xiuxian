@@ -18,7 +18,7 @@ from pathlib import Path
 from typing import Any, Mapping
 
 from ...infrastructure.clock import SystemClock
-from ...infrastructure.database import DatabaseUnitOfWork
+from ...infrastructure.database import DatabaseUnitOfWork, backend as db_backend
 from .field_rules import (
     DEFAULT_SPEED_BASE,
     DEFAULT_TIME_COST_HOURS,
@@ -152,7 +152,7 @@ class PuppetFieldApplication:
         user_id = str(user_id or "").strip()
         if not user_id:
             return PuppetFieldSnapshot(False, "缺少玩家身份，无法查询灵田。")
-        if not Path(self.player_database).is_file():
+        if not db_backend.database_exists(self.player_database):
             return PuppetFieldSnapshot(False, "灵田数据暂不可用（玩家数据库缺失）。")
         now = self.clock.now()
         try:

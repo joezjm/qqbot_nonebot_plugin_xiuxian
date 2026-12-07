@@ -7,7 +7,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from ...infrastructure.database import DatabaseUnitOfWork
+from ...infrastructure.database import DatabaseUnitOfWork, backend as db_backend
 from ...infrastructure.database.uow import LIVE_PROJECTION_READ_OWNER
 from ...core.numeric import as_int_like
 from ..base.schema_catalog import sqlite_table_names
@@ -89,7 +89,7 @@ class ActivityReadModelSqlRepository:
     ) -> tuple[ActivityClaimReceiptView, ...]:
         user_id = str(user_id).strip()
         limit = max(int(limit), 0)
-        if not user_id or limit == 0 or not self.database.is_file():
+        if not user_id or limit == 0 or not db_backend.database_exists(self.database):
             return ()
         try:
             with DatabaseUnitOfWork(self.database, read_only=True) as uow:
@@ -110,7 +110,7 @@ class ActivityReadModelSqlRepository:
     ) -> tuple[ActivitySignDayView, ...]:
         user_id = str(user_id).strip()
         limit = max(int(limit), 0)
-        if not user_id or limit == 0 or not self.database.is_file():
+        if not user_id or limit == 0 or not db_backend.database_exists(self.database):
             return ()
         try:
             with DatabaseUnitOfWork(self.database, read_only=True) as uow:
@@ -135,7 +135,7 @@ class ActivityReadModelSqlRepository:
     def task_progress(
         self, activity_key: str, user_id: str
     ) -> dict[tuple[str, str, str], dict[str, Any]]:
-        if not self.database.is_file():
+        if not db_backend.database_exists(self.database):
             return {}
         with DatabaseUnitOfWork(self.database, read_only=True) as uow:
             self._assert_tables(uow, {"activity_task_progress"})
@@ -162,7 +162,7 @@ class ActivityReadModelSqlRepository:
         level_exp: int,
         max_level: int,
     ) -> dict[str, Any]:
-        if not self.database.is_file():
+        if not db_backend.database_exists(self.database):
             return {
                 "exp": 0,
                 "total_exp": 0,
@@ -213,7 +213,7 @@ class ActivityReadModelSqlRepository:
         }
 
     def sign_rank(self, limit: int = 10) -> list[dict[str, Any]]:
-        if not self.database.is_file():
+        if not db_backend.database_exists(self.database):
             return []
         limit = max(0, min(int(limit), 100))
         if limit == 0:
@@ -248,7 +248,7 @@ class ActivityReadModelSqlRepository:
     ) -> dict[str, dict[tuple[str, str], int]]:
         keys = tuple(dict.fromkeys(str(key) for key in activity_keys if str(key)))
         empty = {"inventory": {}, "claims": {}, "pity": {}}
-        if not self.database.is_file() or not keys:
+        if not db_backend.database_exists(self.database) or not keys:
             return empty
 
         placeholders = ",".join("?" for _ in keys)
@@ -302,7 +302,7 @@ class ActivityReadModelSqlRepository:
         self, user_id: str, activity_keys: list[str]
     ) -> dict[str, dict[str, int]]:
         keys = tuple(dict.fromkeys(str(key) for key in activity_keys if str(key)))
-        if not self.database.is_file() or not keys:
+        if not db_backend.database_exists(self.database) or not keys:
             return {}
         placeholders = ",".join("?" for _ in keys)
         with DatabaseUnitOfWork(self.database, read_only=True) as uow:
@@ -331,7 +331,7 @@ class ActivityReadModelSqlRepository:
         settlement-side daily-limit accumulation exactly.
         """
         keys = tuple(dict.fromkeys(str(key) for key in activity_keys if str(key)))
-        if not self.database.is_file() or not keys:
+        if not db_backend.database_exists(self.database) or not keys:
             return {}
         placeholders = ",".join("?" for _ in keys)
         try:
@@ -359,7 +359,7 @@ class ActivityReadModelSqlRepository:
     ) -> dict[str, dict[tuple[str, str], int]]:
         keys = tuple(dict.fromkeys(str(key) for key in activity_keys if str(key)))
         empty = {"balances": {}, "purchases": {}, "stock": {}}
-        if not self.database.is_file() or not keys:
+        if not db_backend.database_exists(self.database) or not keys:
             return empty
         placeholders = ",".join("?" for _ in keys)
         params = (*keys, str(user_id))
@@ -410,7 +410,7 @@ class ActivityReadModelSqlRepository:
     ) -> dict[str, dict[str, Any]]:
         """Read boss state in one bounded, read-only database snapshot."""
         keys = tuple(dict.fromkeys(str(key) for key in activity_keys if str(key)))
-        if not self.database.is_file() or not keys:
+        if not db_backend.database_exists(self.database) or not keys:
             return {}
         placeholders = ",".join("?" for _ in keys)
         with DatabaseUnitOfWork(self.database, read_only=True) as uow:
@@ -522,7 +522,7 @@ class ActivityReadModelSqlRepository:
     def boss_rank_snapshot(
         self, activity_key: str, limit: int = 10
     ) -> dict[str, Any]:
-        if not self.database.is_file():
+        if not db_backend.database_exists(self.database):
             return {"rows": [], "as_of": ""}
         activity_key = str(activity_key).strip()
         limit = max(0, min(int(limit), 100))
@@ -565,7 +565,7 @@ class ActivityReadModelSqlRepository:
 
     def stage_claims(self, user_id: str, activity_key: str) -> set[str]:
         """Stage keys the player already claimed (empty when the table is absent)."""
-        if not self.database.is_file():
+        if not db_backend.database_exists(self.database):
             return set()
         with DatabaseUnitOfWork(self.database, read_only=True) as uow:
             if "activity_stage_claim" not in self._table_names(uow):
@@ -671,7 +671,7 @@ class ActivityReadModelSqlRepository:
             }
         spec = self._BOARD_RANK_SQL.get(source)
         key = str(activity_key).strip()
-        if spec is None or not key or not self.database.is_file():
+        if spec is None or not key or not db_backend.database_exists(self.database):
             return {"rows": [], "as_of": ""}
         return shared_display_snapshot(
             self.database,
@@ -733,7 +733,7 @@ class ActivityReadModelSqlRepository:
         source = str(source or "").strip()
         uid = str(user_id or "").strip()
         key = str(activity_key).strip()
-        if not uid or not self.database.is_file():
+        if not uid or not db_backend.database_exists(self.database):
             return 0, 0
         if tables is None:
             tables = self._table_names(uow)
@@ -802,7 +802,7 @@ class ActivityReadModelSqlRepository:
         """Number of ranked participants on one board (0 when unavailable)."""
         source = str(source or "").strip()
         key = str(activity_key).strip()
-        if not self.database.is_file():
+        if not db_backend.database_exists(self.database):
             return 0
         if source == "sign":
             with DatabaseUnitOfWork(self.database, read_only=True) as uow:
@@ -850,7 +850,7 @@ class ActivityReadModelSqlRepository:
         normalized = tuple(dict.fromkeys(str(source or "").strip() for source in sources))
         if not normalized:
             return {}
-        if not self.database.is_file():
+        if not db_backend.database_exists(self.database):
             return {source: (0, 0, 0) for source in normalized}
 
         key = str(activity_key).strip()
@@ -1053,7 +1053,7 @@ class ActivityReadModelSqlRepository:
             "boss_progress": {},
             "point_event_daily_totals": None,
         }
-        if not self.database.is_file():
+        if not db_backend.database_exists(self.database):
             return empty
 
         required = {"activity_user"}

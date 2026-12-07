@@ -4,7 +4,7 @@ import logging
 from hashlib import sha256
 from pathlib import Path
 
-from ...infrastructure.database import DatabaseUnitOfWork
+from ...infrastructure.database import DatabaseUnitOfWork, backend as db_backend
 
 logger = logging.getLogger(__name__)
 
@@ -15,7 +15,7 @@ class DisplayNames:
 
     def __call__(self, owner, fallback=""):
         default = fallback or "旅人·" + sha256(owner.encode()).hexdigest()[:6]
-        if not self.database.is_file():
+        if not db_backend.database_exists(self.database):
             return default
         try:
             with DatabaseUnitOfWork(self.database, read_only=True, require_exists=True, timeout=2) as uow:

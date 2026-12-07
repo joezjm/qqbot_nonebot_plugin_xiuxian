@@ -5,7 +5,7 @@ import json
 from dataclasses import dataclass
 from pathlib import Path
 
-from ...infrastructure.database import DatabaseUnitOfWork
+from ...infrastructure.database import DatabaseUnitOfWork, backend as db_backend
 from ...core.errors import DomainError
 
 
@@ -75,7 +75,7 @@ class AdminExpAdjustmentSqlRepository:
         if not operation_id or not operator_id or not user_id or expected_exp < 0 or requested_delta == 0:
             raise ValueError("valid experience adjustment request is required")
         payload = json.dumps([operator_id, user_id, requested_delta], ensure_ascii=True, separators=(",", ":"))
-        if not self.database.is_file():
+        if not db_backend.database_exists(self.database):
             return AdminExpAdjustmentResult("schema_missing")
         with DatabaseUnitOfWork(self.database, immediate=True) as uow:
             if not self._schema_ready(uow):
@@ -110,7 +110,7 @@ class AdminExpAdjustmentSqlRepository:
         payload = json.dumps(
             [operator_id, requested_delta], ensure_ascii=True, separators=(",", ":")
         )
-        if not self.database.is_file():
+        if not db_backend.database_exists(self.database):
             return AdminExpBatchAdjustmentResult("schema_missing")
         with DatabaseUnitOfWork(self.database, immediate=True) as uow:
             tables = {

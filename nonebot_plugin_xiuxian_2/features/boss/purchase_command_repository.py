@@ -5,7 +5,7 @@ import re
 from pathlib import Path
 from typing import Any, Mapping
 
-from ...infrastructure.database import DatabaseUnitOfWork, OperationLedger
+from ...infrastructure.database import DatabaseUnitOfWork, OperationLedger, backend as db_backend
 from ...infrastructure.database.ledger import request_hash
 from ..base.schema_catalog import sqlite_table_columns, sqlite_table_names
 
@@ -482,7 +482,7 @@ class BossPurchaseCommandRepository:
             weekly_limit=weekly_limit,
             max_goods_num=max_goods_num,
         )
-        if not self.database.is_file():
+        if not db_backend.database_exists(self.database):
             raise BossPurchaseCommandSchemaError("boss purchase database missing")
         with DatabaseUnitOfWork(self.database, read_only=True) as uow:
             tables = sqlite_table_names(uow, self.database)
@@ -588,7 +588,7 @@ class BossPurchaseCommandRepository:
         user_id = str(user_id).strip()
         if not user_id:
             raise ValueError("user_id is required")
-        if not self.database.is_file():
+        if not db_backend.database_exists(self.database):
             raise BossPurchaseCommandSchemaError("boss purchase database missing")
         required = {"user_id"}
         with DatabaseUnitOfWork(self.database, read_only=True) as uow:

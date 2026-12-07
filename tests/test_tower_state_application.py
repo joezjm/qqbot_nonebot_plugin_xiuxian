@@ -56,7 +56,9 @@ def test_feature_tower_state_path_uses_uow_clock_and_migration_owned_schema():
     limit = ((Path(__file__).parents[1]) / 'nonebot_plugin_xiuxian_2/features/tower/tower_limit.py').read_text(encoding="utf-8")
 
     assert "DatabaseUnitOfWork" in repository
-    assert all(token not in repository for token in ("xiuxian_utils", "db_backend", "date.today", "datetime.now", "CREATE TABLE"))
+    # Repositories may ask the backend whether a database exists (any backend),
+    # but must not open raw driver connections outside the unit of work.
+    assert all(token not in repository for token in ("xiuxian_utils", "db_backend.connect", "date.today", "datetime.now", "CREATE TABLE"))
     assert "self.clock.now().date()" in application
     assert "lock=_state_lock" in limit
     assert "TowerStateService" not in limit

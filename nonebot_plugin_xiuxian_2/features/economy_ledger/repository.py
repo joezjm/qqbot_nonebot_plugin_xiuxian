@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 from typing import Any, Iterator, Mapping
 
-from ...infrastructure.database import DatabaseUnitOfWork
+from ...infrastructure.database import DatabaseUnitOfWork, backend as db_backend
 from ...core.numeric import as_int_like
 from .flow_expressions import flow_delta_expressions
 from .schemas import (
@@ -327,7 +327,7 @@ class EconomyLedgerSqlRepository:
         return [_prepare_row(row) for row in rows]
 
     def query_page(self, filters: Mapping[str, str], page: int, page_size: int) -> dict[str, Any]:
-        if not self.database.is_file():
+        if not db_backend.database_exists(self.database):
             return _empty_result(filters, page, page_size, notice="修仙数据库不存在，暂无经济流水。")
         try:
             with DatabaseUnitOfWork(self.database, read_only=True) as uow:
@@ -380,7 +380,7 @@ class EconomyLedgerSqlRepository:
             return _empty_result(filters, page, page_size, error=f"查询经济流水失败：{exc}")
 
     def iter_export_rows(self, filters: Mapping[str, str]) -> Iterator[dict[str, Any]]:
-        if not self.database.is_file():
+        if not db_backend.database_exists(self.database):
             return
         with DatabaseUnitOfWork(self.database, read_only=True) as uow:
             if not self._table_exists(uow, "economy_log"):

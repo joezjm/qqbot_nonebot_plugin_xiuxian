@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Any, Protocol
 
 from ...features.info.profile_application import PlayerProfileApplication
-from ...infrastructure.database import DatabaseUnitOfWork
+from ...infrastructure.database import DatabaseUnitOfWork, backend as db_backend
 
 
 class DungeonExploreSnapshotError(RuntimeError):
@@ -58,7 +58,7 @@ class DungeonExploreSnapshotRepository:
         ids = self._ids(member_ids)
         if not ids:
             return {"cd_types": {}, "inventory": {}}
-        if not self.game_database.is_file():
+        if not db_backend.database_exists(self.game_database):
             raise DungeonExploreSnapshotError(
                 f"dungeon exploration snapshot database is unavailable: {self.game_database}"
             )

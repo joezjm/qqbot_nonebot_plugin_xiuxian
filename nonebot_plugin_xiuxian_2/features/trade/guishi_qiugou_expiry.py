@@ -22,7 +22,7 @@ from datetime import tzinfo
 from typing import Any, Callable
 
 from ...infrastructure.clock import SystemClock
-from ...infrastructure.database import DatabaseUnitOfWork
+from ...infrastructure.database import DatabaseUnitOfWork, backend as db_backend
 from .guishi_cancel_repository import GuishiOrderCancelResult
 from .guishi_lifecycle import (
     DEFAULT_GUISHI_END_HOUR,
@@ -64,7 +64,7 @@ class GuishiQiugouExpiryService:
 
     def _candidates(self, user_id: str | None) -> list[dict[str, Any]]:
         database = Path(self.trade_database)
-        if not database.is_file():
+        if not db_backend.database_exists(database):
             return []
         with DatabaseUnitOfWork(database, read_only=True) as uow:
             if not self._table_exists(uow, "guishi_item"):

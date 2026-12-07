@@ -5,7 +5,7 @@ from dataclasses import replace as _reason_replace
 from dataclasses import dataclass
 from pathlib import Path
 
-from ...infrastructure.database import DatabaseUnitOfWork
+from ...infrastructure.database import DatabaseUnitOfWork, backend as db_backend
 
 
 class _StateChanged(Exception):
@@ -80,7 +80,7 @@ class BaseStoneTheftSqlRepository:
     ) -> BaseStoneTheftResult | None:
         operation_id = str(operation_id).strip()
         thief_id, victim_id = str(thief_id), str(victim_id)
-        if not operation_id or not self.database.is_file():
+        if not operation_id or not db_backend.database_exists(self.database):
             return None
         with DatabaseUnitOfWork(self.database, read_only=True) as uow:
             if not self._schema_ready(uow):
@@ -139,7 +139,7 @@ class BaseStoneTheftSqlRepository:
                 thief_stamina=int(thief_stamina),
             )
 
-        if not self.database.is_file():
+        if not db_backend.database_exists(self.database):
             return result("schema_missing")
 
         with DatabaseUnitOfWork(self.database, immediate=True) as uow:

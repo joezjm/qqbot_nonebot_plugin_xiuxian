@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Mapping
 
-from ...infrastructure.database import DatabaseUnitOfWork
+from ...infrastructure.database import DatabaseUnitOfWork, backend as db_backend
 from .refresh_repository import WorkRefreshResult, WorkRefreshSqlRepository
 
 
@@ -34,7 +34,7 @@ class WorkStatusSqlRepository:
         return parsed
 
     def get_state(self, user_id: str) -> WorkStatusState:
-        if not self.database.is_file():
+        if not db_backend.database_exists(self.database):
             return WorkStatusState()
 
         with DatabaseUnitOfWork(self.database, read_only=True) as uow:
@@ -76,7 +76,7 @@ class WorkStatusSqlRepository:
         )
 
     def get_offer(self, user_id: str) -> dict[str, Any] | None:
-        if not self.database.is_file():
+        if not db_backend.database_exists(self.database):
             return None
 
         with DatabaseUnitOfWork(self.database, read_only=True) as uow:

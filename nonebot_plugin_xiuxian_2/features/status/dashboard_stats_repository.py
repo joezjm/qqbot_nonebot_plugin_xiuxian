@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from ...infrastructure.database import DatabaseUnitOfWork
+from ...infrastructure.database import DatabaseUnitOfWork, backend as db_backend
 
 
 @dataclass(frozen=True, slots=True)
@@ -50,7 +50,7 @@ class DashboardStatsSqlRepository:
         return DashboardStatsSnapshot(*game_stats, *message_stats)
 
     def _game_stats(self, now: datetime) -> tuple[int, int, int, int, int]:
-        if not self.game_database.is_file():
+        if not db_backend.database_exists(self.game_database):
             return (0, 0, 0, 0, 0)
 
         with DatabaseUnitOfWork(self.game_database, read_only=True) as uow:
@@ -85,7 +85,7 @@ class DashboardStatsSqlRepository:
         return tuple(int(value or 0) for value in row)
 
     def _message_stats(self) -> tuple[int, int]:
-        if not self.message_database.is_file():
+        if not db_backend.database_exists(self.message_database):
             return (0, 0)
         with DatabaseUnitOfWork(self.message_database, read_only=True) as uow:
             columns = self._table_columns(uow, "messages")

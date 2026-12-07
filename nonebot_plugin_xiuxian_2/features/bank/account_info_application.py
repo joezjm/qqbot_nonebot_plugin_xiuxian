@@ -6,7 +6,7 @@ import sqlite3
 from pathlib import Path
 from typing import Any
 
-from ...infrastructure.database import DatabaseUnitOfWork
+from ...infrastructure.database import DatabaseUnitOfWork, backend as db_backend
 from .account_repository import BankAccountRepository
 from .history_view import BankOperationView
 from .legacy_account_repository import BankLegacyAccountReadRepository
@@ -29,7 +29,7 @@ class BankAccountInfoApplication:
     def get_legacy_info(self, *, user_id: str, default_saved_at: str) -> dict[str, Any]:
         user_id = str(user_id)
         bank_data = None
-        if Path(self.player_database).is_file():
+        if db_backend.database_exists(self.player_database):
             with DatabaseUnitOfWork(self.player_database, read_only=True) as uow:
                 bank_data = self.legacy_account_reader.read_fields(uow, user_id)
         if not bank_data:
@@ -50,7 +50,7 @@ class BankAccountInfoApplication:
         }
 
     def legacy_record_status(self, *, user_id: str) -> str:
-        if not Path(self.player_database).is_file():
+        if not db_backend.database_exists(self.player_database):
             return "missing"
         with DatabaseUnitOfWork(self.player_database, read_only=True) as uow:
             return self.legacy_account_reader.record_status(uow, str(user_id))
@@ -60,7 +60,7 @@ class BankAccountInfoApplication:
     ) -> tuple[BankOperationView, ...]:
         user_id = str(user_id).strip()
         limit = max(int(limit), 0)
-        if not user_id or limit == 0 or not Path(self.database).is_file():
+        if not user_id or limit == 0 or not db_backend.database_exists(self.database):
             return ()
         try:
             with DatabaseUnitOfWork(self.database, read_only=True) as uow:
@@ -112,7 +112,7 @@ class BankAccountInfoApplication:
         user_id = str(user_id).strip()
         if not user_id:
             raise ValueError("user_id is required")
-        if not Path(self.database).is_file():
+        if not db_backend.database_exists(self.database):
             return {"status": "schema_missing", "user_id": user_id}
         with DatabaseUnitOfWork(self.database, read_only=True) as uow:
             self.repository.assert_schema_ready(uow)

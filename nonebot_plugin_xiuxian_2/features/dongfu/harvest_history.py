@@ -16,7 +16,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from ...infrastructure.database import DatabaseUnitOfWork
+from ...infrastructure.database import DatabaseUnitOfWork, backend as db_backend
 
 DAYS = 7
 RECENT = 10
@@ -102,7 +102,7 @@ class DongfuHarvestHistoryApplication:
         if not user_id:
             return self._empty("缺少玩家身份，无法查询洞府收获记录。")
         since = (self._now() - timedelta(days=DAYS)).strftime("%Y-%m-%d %H:%M:%S")
-        if not Path(self.database).is_file():
+        if not db_backend.database_exists(self.database):
             return self._empty()
         with DatabaseUnitOfWork(self.database, read_only=True) as uow:
             if not _columns(uow, "dongfu_harvest_operations").issuperset(

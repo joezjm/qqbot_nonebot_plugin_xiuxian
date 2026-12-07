@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 from typing import Any, Protocol
 
-from ...infrastructure.database import DatabaseUnitOfWork
+from ...infrastructure.database import DatabaseUnitOfWork, backend as db_backend
 
 
 class GuishiQueryRepository(Protocol):
@@ -46,7 +46,7 @@ class GuishiQuerySqlRepository:
         order_type: str | None = None,
         order_id: str | None = None,
     ) -> list[dict[str, Any]] | None:
-        if not self.database.is_file():
+        if not db_backend.database_exists(self.database):
             return None
 
         filters: list[str] = []
@@ -81,7 +81,7 @@ class GuishiQuerySqlRepository:
             return rows or None
 
     def get_account(self, user_id: str) -> tuple[int, dict[str, Any]]:
-        if not self.database.is_file():
+        if not db_backend.database_exists(self.database):
             return 0, {}
 
         with DatabaseUnitOfWork(self.database, read_only=True) as uow:

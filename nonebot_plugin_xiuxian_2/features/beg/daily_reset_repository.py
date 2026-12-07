@@ -6,7 +6,7 @@ from pathlib import Path
 
 from ...core.errors import OperationConflictError
 from ...core.result import OperationOutcome
-from ...infrastructure.database import DatabaseUnitOfWork, OperationLedger
+from ...infrastructure.database import DatabaseUnitOfWork, OperationLedger, backend as db_backend
 
 
 @dataclass(frozen=True)
@@ -72,7 +72,7 @@ class BegDailyResetSqlRepository:
         business_date = date.fromisoformat(str(business_date)).isoformat()
         if not operation_id:
             return BegDailyResetResult("invalid", operation_id, business_date)
-        if not self.database.is_file():
+        if not db_backend.database_exists(self.database):
             return BegDailyResetResult("schema_missing", operation_id, business_date)
 
         payload = {"business_date": business_date}

@@ -4,7 +4,7 @@ from collections.abc import Iterable
 from pathlib import Path
 from typing import Any, Protocol
 
-from ...infrastructure.database import DatabaseUnitOfWork
+from ...infrastructure.database import DatabaseUnitOfWork, backend as db_backend
 from ...core.numeric import require_exact_integer
 
 
@@ -52,7 +52,7 @@ class XianshiQuerySqlRepository:
         listing_id: str | None = None,
         name: str | None = None,
     ) -> list[dict[str, Any]]:
-        if not self.database.is_file():
+        if not db_backend.database_exists(self.database):
             return []
         filters: list[str] = []
         params: list[str] = []
@@ -75,7 +75,7 @@ class XianshiQuerySqlRepository:
 
     def minimum_prices(self, names: Iterable[str]) -> dict[str, int]:
         """Project exact minima in one read stage without materializing listings."""
-        if not self.database.is_file():
+        if not db_backend.database_exists(self.database):
             return {}
         names = list(dict.fromkeys(str(name) for name in names))
         if not names:
@@ -108,7 +108,7 @@ class XianshiQuerySqlRepository:
     def my_trades(self, user_id: str, *, limit: int = 5) -> list[dict[str, Any]]:
         """Read the player's recent Xianshi purchases and sales (read-only)."""
 
-        if not self.database.is_file():
+        if not db_backend.database_exists(self.database):
             return []
         user_id = str(user_id or "").strip()
         if not user_id:

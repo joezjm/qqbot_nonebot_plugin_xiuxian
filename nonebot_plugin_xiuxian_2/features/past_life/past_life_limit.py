@@ -5,7 +5,7 @@ import json
 from datetime import datetime, timedelta
 from pathlib import Path
 from ...infrastructure.database.game_storage import PlayerDataManager
-from ...infrastructure.database import DatabaseUnitOfWork
+from ...infrastructure.database import DatabaseUnitOfWork, backend as db_backend
 from ...infrastructure.clock import SystemClock
 from ...paths import get_paths
 from ...infrastructure.cache.shared_read_cache import process_read_cache, shared_snapshot_key
@@ -56,7 +56,7 @@ class PastLifeLimit:
     def get_all_field_data(self, field):
         """Read a past-life column without creating missing tables or fields."""
         database = Path(get_paths().player_db)
-        if not database.is_file():
+        if not db_backend.database_exists(database):
             return []
 
         field_name = str(field or "").strip()
@@ -112,7 +112,7 @@ class PastLifeLimit:
         )
 
         def load_rows():
-            if not player_database.is_file():
+            if not db_backend.database_exists(player_database):
                 return {"has_scores": False, "rows": []}
 
             with DatabaseUnitOfWork(player_database, read_only=True) as uow:
@@ -184,7 +184,7 @@ class PastLifeLimit:
                             endings.setdefault(user_id, ending)
 
                 names: dict[str, Any] = {}
-                if game_database.is_file():
+                if db_backend.database_exists(game_database):
                     uow.attach_database(game_database, "game_data", read_only=True)
                     game_tables = {
                         str(row["name"]).casefold()

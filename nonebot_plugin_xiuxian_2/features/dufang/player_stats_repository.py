@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Mapping
 
-from ...infrastructure.database import DatabaseUnitOfWork
+from ...infrastructure.database import DatabaseUnitOfWork, backend as db_backend
 
 
 @dataclass(frozen=True)
@@ -134,13 +134,13 @@ class DufangPlayerStatsSqlRepository:
         return user_key == 1 and primary_keys.get("operation_id") == 1 and primary_keys.get("event_type") == 2
 
     def schema_ready(self) -> bool:
-        if not self.player_database.is_file():
+        if not db_backend.database_exists(self.player_database):
             return False
         with DatabaseUnitOfWork(self.player_database, read_only=True) as uow:
             return self._player_schema_ready(uow)
 
     def total_cost(self, user_id: str) -> int:
-        if not self.player_database.is_file():
+        if not db_backend.database_exists(self.player_database):
             return 0
         with DatabaseUnitOfWork(self.player_database, read_only=True) as uow:
             if not self._player_schema_ready(uow):
@@ -154,7 +154,7 @@ class DufangPlayerStatsSqlRepository:
     def snapshot(self, user_id: str) -> DufangPlayerStatsSnapshot:
         """Read projected statistics without creating schema or user rows."""
         user_id = str(user_id).strip()
-        if not user_id or not self.player_database.is_file():
+        if not user_id or not db_backend.database_exists(self.player_database):
             return DufangPlayerStatsSnapshot("schema_missing")
         with DatabaseUnitOfWork(self.player_database, read_only=True) as uow:
             if not self._player_schema_ready(uow):
@@ -192,7 +192,7 @@ class DufangPlayerStatsSqlRepository:
     ) -> bool | None:
         """Import a legacy file only when no SQL projection exists yet."""
         user_id, imported_at = str(user_id).strip(), str(imported_at).strip()
-        if not user_id or not imported_at or not self.player_database.is_file():
+        if not user_id or not imported_at or not db_backend.database_exists(self.player_database):
             return None
         unseal = data.get("unseal_info", {})
         sharing = data.get("sharing_info", {})
@@ -232,7 +232,7 @@ class DufangPlayerStatsSqlRepository:
 
     def reconcile(self, *, limit: int = 25, priority_event_id: str = "") -> DufangPlayerStatsResult:
         limit = max(1, min(int(limit), 25))
-        if not self.game_database.is_file() or not self.player_database.is_file():
+        if not db_backend.database_exists(self.game_database) or not db_backend.database_exists(self.player_database):
             return DufangPlayerStatsResult("schema_missing", pending=0)
         with DatabaseUnitOfWork(self.player_database, read_only=True) as uow:
             if not self._player_schema_ready(uow):

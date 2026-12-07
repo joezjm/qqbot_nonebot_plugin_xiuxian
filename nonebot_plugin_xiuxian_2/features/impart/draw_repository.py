@@ -9,7 +9,7 @@ from typing import Any, Mapping
 
 from ...core.errors import DomainError
 from ...core.numeric import crystal_precision_reason
-from ...infrastructure.database import DatabaseUnitOfWork
+from ...infrastructure.database import DatabaseUnitOfWork, backend as db_backend
 from .card_bonus import refresh_card_bonuses
 from .legacy_state import (
     crystal_balance,
@@ -57,7 +57,7 @@ class ImpartDrawSqlRepository:
         self, operation_id: str, user_id: str, requested_pulls: int
     ) -> ImpartDrawResult | None:
         operation_id = str(operation_id).strip()
-        if not operation_id or not Path(self.game_database).is_file():
+        if not operation_id or not db_backend.database_exists(self.game_database):
             return None
         with DatabaseUnitOfWork(self.game_database, read_only=True) as uow:
             table = uow.query_one(
@@ -338,7 +338,7 @@ class ImpartCrystalDrawSqlRepository:
         self, operation_id: str, user_id: str, cost: int, pulls: int
     ) -> ImpartCrystalDrawResult | None:
         operation_id = str(operation_id).strip()
-        if not operation_id or not Path(self.database).is_file():
+        if not operation_id or not db_backend.database_exists(self.database):
             return None
         with DatabaseUnitOfWork(self.database, read_only=True) as uow:
             table = uow.query_one(

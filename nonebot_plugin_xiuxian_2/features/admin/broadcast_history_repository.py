@@ -3,7 +3,7 @@ from __future__ import annotations
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from ...infrastructure.database import DatabaseUnitOfWork
+from ...infrastructure.database import DatabaseUnitOfWork, backend as db_backend
 from .broadcast_repository import adapter_family
 
 
@@ -28,7 +28,7 @@ class AdminBroadcastHistoryRepository:
         scenes = self._SCENES.get(kind)
         family = adapter_family(adapter)
         qq = family == "qq"
-        if not scenes or not bot_id or not family or not self.database.is_file():
+        if not scenes or not bot_id or not family or not db_backend.database_exists(self.database):
             return []
 
         with DatabaseUnitOfWork(self.database, read_only=True) as uow:

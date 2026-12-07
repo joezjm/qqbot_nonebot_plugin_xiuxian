@@ -134,7 +134,7 @@ class ActivityConfigEventService:
 
     def read_state(self) -> ActivityConfigState | None:
         """Read the current projection without creating or locking the legacy DB."""
-        if not self._database.is_file():
+        if not db_backend.database_exists(self._database):
             return None
         with DatabaseUnitOfWork(self._database, read_only=True) as uow:
             table = uow.query_one(
@@ -154,7 +154,7 @@ class ActivityConfigEventService:
         operation_id = str(operation_id).strip()
         if not operation_id:
             raise ValueError("operation is required")
-        if not self._database.is_file():
+        if not db_backend.database_exists(self._database):
             return None
         payload = self._request_payload(request_identity)
         with DatabaseUnitOfWork(self._database, read_only=True) as uow:

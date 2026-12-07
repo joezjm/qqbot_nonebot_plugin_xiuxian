@@ -7,7 +7,7 @@ from typing import Any
 from ...core.errors import DomainError
 from ...core.numeric import require_exact_integer
 from ...infrastructure.clock import SystemClock
-from ...infrastructure.database import DatabaseUnitOfWork
+from ...infrastructure.database import DatabaseUnitOfWork, backend as db_backend
 
 
 @dataclass(frozen=True)
@@ -77,7 +77,7 @@ class AuctionQueueSqlRepository:
 
     def get_player_items(self, user_id: str | None = None) -> list[dict[str, Any]]:
         database = Path(self.trade_database)
-        if not database.is_file():
+        if not db_backend.database_exists(database):
             return []
         with DatabaseUnitOfWork(database, read_only=True) as uow:
             if uow.query_one(
@@ -98,7 +98,7 @@ class AuctionQueueSqlRepository:
 
     def count_player_items(self, user_id: str | None = None) -> int:
         database = Path(self.trade_database)
-        if not database.is_file():
+        if not db_backend.database_exists(database):
             return 0
         with DatabaseUnitOfWork(database, read_only=True) as uow:
             if uow.query_one(

@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from ...infrastructure.database import DatabaseUnitOfWork
+from ...infrastructure.database import DatabaseUnitOfWork, backend as db_backend
 from .accessory_repository import AdminAccessorySqlRepository
 
 
@@ -179,7 +179,7 @@ class AdminAccessoryBatchSqlRepository:
         quantity: int,
         max_accessories: int,
     ) -> str | None:
-        if not self.game_database.is_file():
+        if not db_backend.database_exists(self.game_database):
             return None
         request = self._request(
             action, operator_id, item_id, item_name, quality, quantity, max_accessories
@@ -430,7 +430,7 @@ class AdminAccessoryBatchSqlRepository:
             or create_accessory is None
         ):
             raise ValueError("grant requires quality, capacity and instance factory")
-        if not self.game_database.is_file() or not self.player_database.is_file():
+        if not db_backend.database_exists(self.game_database) or not db_backend.database_exists(self.player_database):
             return AdminAccessoryBatchAdjustmentResult("not_ready", request["action"])
 
         previous, pending = self._begin(

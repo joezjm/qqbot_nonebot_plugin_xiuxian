@@ -3,7 +3,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-from ...infrastructure.database import DatabaseUnitOfWork
+from ...infrastructure.database import DatabaseUnitOfWork, backend as db_backend
 
 
 class RiftCooldownSqlRepository:
@@ -16,7 +16,7 @@ class RiftCooldownSqlRepository:
 
     def read(self, user_id: str) -> dict[str, Any] | None:
         user_id = str(user_id).strip()
-        if not user_id or not self.database.is_file():
+        if not user_id or not db_backend.database_exists(self.database):
             return None
         with DatabaseUnitOfWork(self.database, read_only=True) as uow:
             if uow.query_one(

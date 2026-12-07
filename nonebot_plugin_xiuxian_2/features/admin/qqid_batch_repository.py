@@ -8,7 +8,7 @@ from pathlib import Path
 from threading import RLock
 from typing import Iterator
 
-from ...infrastructure.database import DatabaseUnitOfWork
+from ...infrastructure.database import DatabaseUnitOfWork, backend as db_backend
 
 
 _RUN_LOCK = RLock()
@@ -35,7 +35,7 @@ class AdminQqidBatchRepository:
 
     @contextmanager
     def _connection(self, *, write: bool = False) -> Iterator[DatabaseUnitOfWork]:
-        if not self.database.is_file():
+        if not db_backend.database_exists(self.database):
             raise QqidBatchSchemaError("QQID batch database missing")
         uow = DatabaseUnitOfWork(
             self.database,

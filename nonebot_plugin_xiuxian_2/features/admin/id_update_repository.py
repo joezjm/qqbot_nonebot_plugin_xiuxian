@@ -8,7 +8,7 @@ from typing import Any, Callable, Iterator, Mapping
 
 from ...core.errors import OperationConflictError
 from ...core.result import OperationOutcome
-from ...infrastructure.database import DatabaseUnitOfWork, OperationLedger, OutboxStore
+from ...infrastructure.database import DatabaseUnitOfWork, OperationLedger, OutboxStore, backend as db_backend
 from ...infrastructure.database.backup_capacity import preflight_capacity
 from ...infrastructure.database.ledger import request_hash
 from .id_mutation_lock import exclusive_id_mutation_lock
@@ -58,7 +58,7 @@ class AdminIdUpdateSqlRepository:
         rejection = self._validate_ids(old_id, new_id)
         if rejection is not None:
             return self._rejected(operation_id, rejection, "invalid_id")
-        if not all(self.databases[key].is_file() for key in DATABASE_ORDER):
+        if not all(db_backend.database_exists(self.databases[key]) for key in DATABASE_ORDER):
             return OperationOutcome.failed(
                 operation_id,
                 ACTION,
@@ -564,7 +564,7 @@ class AdminIdUpdateSqlRepository:
         return outcome
 
     def reconcile_pending(self, *, limit: int = 100) -> dict[str, int]:
-        if not all(self.databases[key].is_file() for key in DATABASE_ORDER):
+        if not all(db_backend.database_exists(self.databases[key]) for key in DATABASE_ORDER):
             return {"recovered": 0, "pending": 0, "failed": 0}
         with exclusive_id_mutation_lock(self.databases["game_db"]):
             with DatabaseUnitOfWork(self.databases["game_db"], read_only=True) as uow:

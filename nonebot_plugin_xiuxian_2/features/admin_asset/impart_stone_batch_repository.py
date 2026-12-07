@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from ...infrastructure.database import DatabaseUnitOfWork
+from ...infrastructure.database import DatabaseUnitOfWork, backend as db_backend
 from ..impart.legacy_state import crystal_progress_sum
 from .impart_stone_repository import (
     AdminImpartStoneResult,
@@ -116,7 +116,7 @@ class AdminImpartStoneBatchSqlRepository:
         return True
 
     def _impart_schema_ready(self) -> bool:
-        if not self.impart_database.is_file():
+        if not db_backend.database_exists(self.impart_database):
             return False
         try:
             with DatabaseUnitOfWork(self.impart_database, read_only=True) as uow:
@@ -192,7 +192,7 @@ class AdminImpartStoneBatchSqlRepository:
         )
 
     def find_running(self, operator_id: str, requested_delta: int) -> str | None:
-        if not self.game_database.is_file():
+        if not db_backend.database_exists(self.game_database):
             return None
         request = self._request(operator_id, requested_delta)
         try:
@@ -465,7 +465,7 @@ class AdminImpartStoneBatchSqlRepository:
         chunk_size = min(self.max_chunk_size, max(1, int(chunk_size)))
         if not operation_id or not request["operator_id"] or not request["requested_delta"]:
             raise ValueError("invalid impart stone batch arguments")
-        if not self.game_database.is_file() or not self.impart_database.is_file():
+        if not db_backend.database_exists(self.game_database) or not db_backend.database_exists(self.impart_database):
             return AdminImpartStoneBatchAdjustmentResult("not_ready")
 
         previous, pending = self._begin(operation_id, request, chunk_size)

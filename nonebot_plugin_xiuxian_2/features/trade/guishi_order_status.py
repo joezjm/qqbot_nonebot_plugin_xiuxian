@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Any
 
 from ...infrastructure.clock import SystemClock
-from ...infrastructure.database import DatabaseUnitOfWork
+from ...infrastructure.database import DatabaseUnitOfWork, backend as db_backend
 from .guishi_lifecycle import DEFAULT_GUISHI_END_HOUR
 from .guishi_order_view import order_status_lines
 
@@ -50,7 +50,7 @@ class GuishiOrderStatusService:
         self, user_id: str
     ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
         database = Path(self.trade_database)
-        if not database.is_file():
+        if not db_backend.database_exists(database):
             return [], {}
         with DatabaseUnitOfWork(database, read_only=True) as uow:
             if not self._table_exists(uow, "guishi_item"):

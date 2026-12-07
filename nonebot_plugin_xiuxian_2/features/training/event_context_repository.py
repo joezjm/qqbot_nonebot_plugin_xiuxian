@@ -5,7 +5,7 @@ from ...core.numeric import as_int_like
 from pathlib import Path
 from typing import Any
 
-from ...infrastructure.database import DatabaseUnitOfWork
+from ...infrastructure.database import DatabaseUnitOfWork, backend as db_backend
 
 
 class TrainingEventContextSqlRepository:
@@ -30,7 +30,7 @@ class TrainingEventContextSqlRepository:
 
     def read(self, user_id: str) -> dict[str, Any]:
         user_id = str(user_id).strip()
-        if not user_id or not self.game_database.is_file():
+        if not user_id or not db_backend.database_exists(self.game_database):
             return {"status": "schema_missing"}
         with DatabaseUnitOfWork(self.game_database, read_only=True) as uow:
             tables = {

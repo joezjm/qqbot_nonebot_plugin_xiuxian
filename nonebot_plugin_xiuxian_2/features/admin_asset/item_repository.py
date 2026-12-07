@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from ...infrastructure.database import DatabaseUnitOfWork
+from ...infrastructure.database import DatabaseUnitOfWork, backend as db_backend
 
 
 class AdminItemResult:
@@ -83,7 +83,7 @@ class AdminItemSqlRepository:
         target_name: str = "",
     ) -> AdminItemResult:
         payload = json.dumps([operator_id, user_id, int(item_id), int(quantity)], separators=(",", ":"))
-        if not self.database.is_file():
+        if not db_backend.database_exists(self.database):
             return AdminItemResult("schema_missing", user_id, int(item_id))
         with DatabaseUnitOfWork(self.database, immediate=True) as uow:
             if not self._schema_ready(uow) or (

@@ -19,7 +19,7 @@ from pathlib import Path
 from typing import Any, Iterable
 
 from ...infrastructure.clock import SystemClock
-from ...infrastructure.database import DatabaseUnitOfWork
+from ...infrastructure.database import DatabaseUnitOfWork, backend as db_backend
 from .xianshi_market_schemas import (
     MARKET_WINDOW_DAYS,
     WATCH_SNAPSHOT_LIMIT,
@@ -126,7 +126,7 @@ class XianshiMarketSqlRepository:
         if not cleaned:
             return {}
 
-        if not self.database.is_file():
+        if not db_backend.database_exists(self.database):
             return self._empty(cleaned, trades_ready=False, listings_ready=False)
 
         quotes: dict[str, XianshiMarketQuote] = {}

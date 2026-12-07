@@ -7,7 +7,7 @@ from typing import Any, Callable, Mapping
 
 from ...core.errors import DomainError
 from ...infrastructure.clock import SystemClock
-from ...infrastructure.database import DatabaseUnitOfWork
+from ...infrastructure.database import DatabaseUnitOfWork, backend as db_backend
 
 
 class DungeonResetResult(dict):
@@ -148,7 +148,7 @@ class DungeonResetSqlRepository:
         if not callable(dungeon_factory):
             raise TypeError("dungeon_factory must be callable")
         now = self.clock.now().isoformat() if hasattr(self.clock, "now") else str(self.clock())
-        if not Path(self.database).is_file():
+        if not db_backend.database_exists(self.database):
             return self._schema_missing()
         with DatabaseUnitOfWork(self.database, immediate=True) as uow:
             if not self.schema_ready(uow):
@@ -178,7 +178,7 @@ class DungeonResetSqlRepository:
             return self._result(row, "applied")
 
     def operation_result(self, operation_id: str) -> dict[str, Any] | None:
-        if not Path(self.database).is_file():
+        if not db_backend.database_exists(self.database):
             return None
         with DatabaseUnitOfWork(self.database, read_only=True) as uow:
             if not self.schema_ready(uow):
@@ -187,7 +187,7 @@ class DungeonResetSqlRepository:
             return None if row is None else self._result(row, "duplicate")
 
     def global_state(self) -> dict[str, Any] | None:
-        if not Path(self.database).is_file():
+        if not db_backend.database_exists(self.database):
             return None
         with DatabaseUnitOfWork(self.database, read_only=True) as uow:
             if not self.schema_ready(uow):
@@ -202,7 +202,7 @@ class DungeonResetSqlRepository:
         user_id = str(user_id).strip()
         if not user_id:
             raise ValueError("user_id is required")
-        if not Path(self.database).is_file():
+        if not db_backend.database_exists(self.database):
             raise RuntimeError("dungeon schema_missing")
         with DatabaseUnitOfWork(self.database, immediate=True) as uow:
             if not self.schema_ready(uow):

@@ -10,7 +10,7 @@ from zoneinfo import ZoneInfo
 
 from ...core.errors import DomainError
 from ...core.numeric import require_exact_integer
-from ...infrastructure.database import DatabaseUnitOfWork
+from ...infrastructure.database import DatabaseUnitOfWork, backend as db_backend
 from ...infrastructure.clock import SystemClock
 from ..base.receipt_payload import build_payload, payload_matches
 
@@ -160,7 +160,7 @@ class WorldBossManualSpawnSqlRepository:
         return result
 
     def snapshot(self) -> tuple[list[dict[str, Any]], int]:
-        if not self.database.is_file():
+        if not db_backend.database_exists(self.database):
             return [], 0
         with self.lock, DatabaseUnitOfWork(self.database, read_only=True) as uow:
             if not self._schema_ready(uow):
@@ -170,7 +170,7 @@ class WorldBossManualSpawnSqlRepository:
 
     def get_result(self, operation_id: str, *, request=None) -> WorldBossManualSpawnResult | None:
         operation_id = str(operation_id).strip()
-        if not operation_id or not self.database.is_file():
+        if not operation_id or not db_backend.database_exists(self.database):
             return None
         with self.lock, DatabaseUnitOfWork(self.database, read_only=True) as uow:
             if not self._schema_ready(uow):
@@ -205,7 +205,7 @@ class WorldBossManualSpawnSqlRepository:
         boss = dict(boss)
         if not operation_id:
             raise ValueError("operation_id is required")
-        if not self.database.is_file():
+        if not db_backend.database_exists(self.database):
             return WorldBossManualSpawnResult("schema_missing", reason='schema_missing', subject=operation_id)
         payload_data = {
             "expected_revision": expected_revision,
@@ -384,7 +384,7 @@ class WorldBossFullRefreshSqlRepository:
             raise WorldBossRefreshError("world_boss_refresh_receipt_invalid", operation_id) from exc
 
     def snapshot(self) -> tuple[list[dict[str, Any]], int]:
-        if not self.database.is_file():
+        if not db_backend.database_exists(self.database):
             return [], 0
         with self.lock, DatabaseUnitOfWork(self.database, read_only=True) as uow:
             if not self._schema_ready(uow):
@@ -394,7 +394,7 @@ class WorldBossFullRefreshSqlRepository:
 
     def get_result(self, operation_id: str) -> WorldBossFullRefreshResult | None:
         operation_id = str(operation_id).strip()
-        if not operation_id or not self.database.is_file():
+        if not operation_id or not db_backend.database_exists(self.database):
             return None
         with self.lock, DatabaseUnitOfWork(self.database, read_only=True) as uow:
             if not self._schema_ready(uow):
@@ -437,7 +437,7 @@ class WorldBossFullRefreshSqlRepository:
         bosses = [dict(boss) for boss in bosses]
         if not operation_id or trigger not in {"manual", "scheduled"}:
             raise ValueError("valid operation and trigger are required")
-        if not self.database.is_file():
+        if not db_backend.database_exists(self.database):
             return WorldBossFullRefreshResult("schema_missing", trigger=trigger, reason="schema_missing", subject="player_db")
         snapshot = self._json({
             "trigger": trigger,
@@ -609,7 +609,7 @@ class WorldBossDailyLimitResetSqlRepository:
         now = self.clock.now()
         updated_at = str(updated_at or now.strftime("%Y-%m-%d %H:%M:%S"))
         baseline = [WorldBossDailyLimitResetResult('state_changed', business_date)]
-        if not self.database.is_file():
+        if not db_backend.database_exists(self.database):
             return replace(baseline[0], status='schema_missing', reason='schema_missing', subject=business_date)
         try:
             return self._reset(business_date, chunk_size, updated_at, baseline)

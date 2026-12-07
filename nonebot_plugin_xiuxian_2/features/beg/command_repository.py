@@ -4,7 +4,7 @@ import json
 from contextlib import contextmanager
 from pathlib import Path
 
-from ...infrastructure.database import DatabaseUnitOfWork, OperationLedger
+from ...infrastructure.database import DatabaseUnitOfWork, OperationLedger, backend as db_backend
 from ...infrastructure.database.ledger import request_hash
 
 
@@ -33,7 +33,7 @@ class BegCommandRepository:
 
     @contextmanager
     def _read(self):
-        if not self.database.is_file():
+        if not db_backend.database_exists(self.database):
             raise BegCommandSchemaError("beg command database missing")
         with DatabaseUnitOfWork(self.database, read_only=True) as uow:
             yield uow

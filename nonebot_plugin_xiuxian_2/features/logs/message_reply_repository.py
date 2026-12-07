@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from ...infrastructure.clock import SystemClock
-from ...infrastructure.database import DatabaseUnitOfWork
+from ...infrastructure.database import DatabaseUnitOfWork, backend as db_backend
 
 
 class MessageReplyRepository:
@@ -116,7 +116,7 @@ class MessageReplyRepository:
         )
 
     def _query_all(self, sql: str, params: tuple[Any, ...]) -> list[dict[str, Any]]:
-        if not self.database.is_file():
+        if not db_backend.database_exists(self.database):
             return []
         try:
             with DatabaseUnitOfWork(self.database, read_only=True) as uow:
@@ -124,12 +124,12 @@ class MessageReplyRepository:
                     return []
                 return uow.query_all(sql, params)
         except (FileNotFoundError, sqlite3.OperationalError):
-            if not self.database.is_file():
+            if not db_backend.database_exists(self.database):
                 return []
             raise
 
     def _query_one(self, sql: str, params: tuple[Any, ...] | list[Any]) -> dict[str, Any] | None:
-        if not self.database.is_file():
+        if not db_backend.database_exists(self.database):
             return None
         try:
             with DatabaseUnitOfWork(self.database, read_only=True) as uow:
@@ -137,7 +137,7 @@ class MessageReplyRepository:
                     return None
                 return uow.query_one(sql, params)
         except (FileNotFoundError, sqlite3.OperationalError):
-            if not self.database.is_file():
+            if not db_backend.database_exists(self.database):
                 return None
             raise
 

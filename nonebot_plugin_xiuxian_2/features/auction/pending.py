@@ -20,7 +20,7 @@ from typing import Any
 from ...core.errors import DomainError
 from ...core.numeric import require_exact_integer
 from ...infrastructure.clock import SystemClock
-from ...infrastructure.database import DatabaseUnitOfWork
+from ...infrastructure.database import DatabaseUnitOfWork, backend as db_backend
 from .settlement_repository import DEFAULT_MAX_GOODS_NUM, configured_max_goods_num
 
 _ROLE_LABELS = {"winner": "中标", "seller": "流拍"}
@@ -144,7 +144,7 @@ class AuctionPendingApplication:
         """Return the player's unclaimed auction items (read-only, no DDL)."""
 
         database = Path(self.database)
-        if not database.is_file():
+        if not db_backend.database_exists(database):
             return []
         with DatabaseUnitOfWork(database, read_only=True) as uow:
             if not self._table_exists(uow, "auction_pending_items"):
@@ -270,7 +270,7 @@ class AuctionPendingApplication:
         payload = json.dumps([user_id, scoped_auction or ""], ensure_ascii=False)
 
         database = Path(self.database)
-        if not database.is_file():
+        if not db_backend.database_exists(database):
             return AuctionPendingClaimResult("schema_missing", reason="schema_missing", subject="auction_pending_items")
         with DatabaseUnitOfWork(database, immediate=True) as uow:
             for table in ("auction_pending_items", "auction_pending_claim_operations"):

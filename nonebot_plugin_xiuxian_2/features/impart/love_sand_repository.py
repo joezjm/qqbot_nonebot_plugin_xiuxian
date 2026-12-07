@@ -7,7 +7,7 @@ import json
 from dataclasses import dataclass
 from pathlib import Path
 
-from ...infrastructure.database import DatabaseUnitOfWork
+from ...infrastructure.database import DatabaseUnitOfWork, backend as db_backend
 from .migrations import LOVE_SAND_STATISTICS_COLUMNS
 
 
@@ -53,7 +53,7 @@ class LoveSandSqlRepository:
         if not operation_id or quantity <= 0 or gained < 0:
             raise ValueError("invalid love sand request")
         if not all(
-            Path(database).is_file()
+            db_backend.database_exists(database)
             for database in (self.game_database, self.impart_database, self.player_database)
         ):
             return LoveSandResult("schema_missing")

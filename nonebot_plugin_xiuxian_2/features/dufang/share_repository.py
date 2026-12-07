@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Iterable
 
-from ...infrastructure.database import DatabaseUnitOfWork
+from ...infrastructure.database import DatabaseUnitOfWork, backend as db_backend
 
 
 @dataclass(frozen=True)
@@ -184,7 +184,7 @@ class DufangShareSqlRepository:
         ):
             raise ValueError("invalid sharing settlement request")
         normalized = self._normalize_recipients(source_id, recipients)
-        if not self.game_database.is_file() or not self.player_database.is_file():
+        if not db_backend.database_exists(self.game_database) or not db_backend.database_exists(self.player_database):
             return DufangShareSettlementResult("schema_missing")
         with DatabaseUnitOfWork(self.game_database, read_only=True) as game_uow:
             if not self._schema_ready(game_uow):
@@ -345,7 +345,7 @@ class DufangShareSqlRepository:
             )
 
     def exists(self, operation_id: str) -> bool:
-        if not self.game_database.is_file():
+        if not db_backend.database_exists(self.game_database):
             return False
         with DatabaseUnitOfWork(self.game_database, read_only=True) as uow:
             if not {"operation_id"}.issubset(self._columns(uow, "dufang_share_operations")):
@@ -412,7 +412,7 @@ class DufangShareSqlRepository:
         self, *, operation_id: str, source_id: str, occurred_at: str = ""
     ) -> DufangShareSettlementResult:
         operation_id, source_id = str(operation_id).strip(), str(source_id).strip()
-        if not self.game_database.is_file() or not self.player_database.is_file():
+        if not db_backend.database_exists(self.game_database) or not db_backend.database_exists(self.player_database):
             return DufangShareSettlementResult("schema_missing")
         with DatabaseUnitOfWork(self.game_database) as uow:
             if not {"operation_id", "source_id"}.issubset(self._columns(uow, "dufang_share_operations")):

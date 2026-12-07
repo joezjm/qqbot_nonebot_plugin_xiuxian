@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Mapping
 
-from ...infrastructure.database import DatabaseUnitOfWork
+from ...infrastructure.database import DatabaseUnitOfWork, backend as db_backend
 from .player_stats_repository import append_player_outbox
 
 
@@ -75,7 +75,7 @@ class DufangPayoutSqlRepository:
         return required.issubset(cls._columns(uow, "dufang_payout_operations"))
 
     def get_result(self, operation_id: str) -> DufangPayoutResult | None:
-        if not Path(self.game_database).is_file():
+        if not db_backend.database_exists(self.game_database):
             return DufangPayoutResult("schema_missing")
         with DatabaseUnitOfWork(self.game_database, read_only=True) as uow:
             if not self._payout_schema_ready(uow):
@@ -88,7 +88,7 @@ class DufangPayoutSqlRepository:
         settled_at = str(settled_at).strip()
         if not operation_id or not bet_id or not settled_at:
             raise ValueError("valid payout operation, bet and settlement time are required")
-        if not Path(self.game_database).is_file():
+        if not db_backend.database_exists(self.game_database):
             return DufangPayoutResult("schema_missing")
         payload = json.dumps([bet_id, user_id], ensure_ascii=True, separators=(",", ":"))
         with DatabaseUnitOfWork(self.game_database, immediate=True) as uow:

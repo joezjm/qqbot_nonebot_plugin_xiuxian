@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from ...infrastructure.database import DatabaseUnitOfWork
+from ...infrastructure.database import DatabaseUnitOfWork, backend as db_backend
 
 
 class BaseRenameResult:
@@ -51,7 +51,7 @@ class BaseRenameSqlRepository:
 
     def get_result(self, operation_id: str) -> BaseRenameResult | None:
         operation_id = str(operation_id).strip()
-        if not operation_id or not Path(self.database).is_file():
+        if not operation_id or not db_backend.database_exists(self.database):
             return None
         with DatabaseUnitOfWork(self.database, read_only=True) as uow:
             required = {"operation_id", "user_id", "rename_type", "new_name", "previous_name"}

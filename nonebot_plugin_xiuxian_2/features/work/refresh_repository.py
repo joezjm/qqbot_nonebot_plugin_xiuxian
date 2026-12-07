@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Mapping
 
-from ...infrastructure.database import DatabaseUnitOfWork
+from ...infrastructure.database import DatabaseUnitOfWork, backend as db_backend
 
 
 @dataclass(frozen=True)
@@ -73,7 +73,7 @@ class WorkRefreshSqlRepository:
         operation_id = str(operation_id).strip()
         if not operation_id:
             return None
-        if not self.database.is_file():
+        if not db_backend.database_exists(self.database):
             return WorkRefreshResult("schema_missing")
         with DatabaseUnitOfWork(self.database, read_only=True) as uow:
             if not self._schema_ready(uow):
@@ -99,7 +99,7 @@ class WorkRefreshSqlRepository:
     ) -> WorkRefreshResult:
         user_id = str(user_id)
         expected_offer = dict(expected_offer)
-        if not self.database.is_file():
+        if not db_backend.database_exists(self.database):
             return WorkRefreshResult("schema_missing")
 
         with DatabaseUnitOfWork(self.database, immediate=True) as uow:
@@ -156,7 +156,7 @@ class WorkRefreshSqlRepository:
         expected_cd = dict(expected_cd or {})
         expected_offer = dict(expected_offer) if expected_offer else None
         new_offer = dict(new_offer)
-        if not self.database.is_file():
+        if not db_backend.database_exists(self.database):
             return WorkRefreshResult("schema_missing")
 
         payload = self._payload(user_id, force)

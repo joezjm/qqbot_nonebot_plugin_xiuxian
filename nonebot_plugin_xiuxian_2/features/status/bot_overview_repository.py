@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from ...infrastructure.database import DatabaseUnitOfWork
+from ...infrastructure.database import DatabaseUnitOfWork, backend as db_backend
 
 
 @dataclass(frozen=True, slots=True)
@@ -57,7 +57,7 @@ class BotOverviewSqlRepository:
         return BotOverviewSnapshot(*game_stats, trade_total)
 
     def _game_stats(self, now: datetime) -> tuple[int, int, int, int, int | float] | None:
-        if not self.game_database.is_file():
+        if not db_backend.database_exists(self.game_database):
             return None
         required = {
             "user_xiuxian": set(),
@@ -97,7 +97,7 @@ class BotOverviewSqlRepository:
         )
 
     def _trade_total(self) -> int | None:
-        if not self.trade_database.is_file():
+        if not db_backend.database_exists(self.trade_database):
             return None
         required = {
             "xianshi_item": {"user_id", "quantity"},

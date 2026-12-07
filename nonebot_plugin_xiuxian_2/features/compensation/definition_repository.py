@@ -9,7 +9,7 @@ from typing import Any, Mapping
 
 from ...core.errors import OperationConflictError
 from ...core.result import OperationOutcome
-from ...infrastructure.database import DatabaseUnitOfWork, OperationLedger
+from ...infrastructure.database import DatabaseUnitOfWork, OperationLedger, backend as db_backend
 from ...infrastructure.database.ledger import request_hash
 
 
@@ -193,7 +193,7 @@ class CompensationDefinitionSqlRepository:
         self.ledger.finish(uow, outcome)
 
     def _require_database(self) -> None:
-        if not self.database.is_file():
+        if not db_backend.database_exists(self.database):
             raise RuntimeError("compensation definition database is missing")
 
     def list_definitions(self) -> dict[str, dict[str, Any]]:
@@ -311,7 +311,7 @@ class CompensationDefinitionSqlRepository:
         )
         normalized, record_payload = self._canonical_record(record)
         occurred_at = str(occurred_at or datetime.now().strftime("%Y-%m-%d %H:%M:%S"))
-        if not self.database.is_file():
+        if not db_backend.database_exists(self.database):
             return CompensationDefinitionMutation(
                 "schema_missing", operation_id, "upsert", record_id
             )
@@ -463,7 +463,7 @@ class CompensationDefinitionSqlRepository:
             separators=(",", ":"),
         )
         occurred_at = str(occurred_at or datetime.now().strftime("%Y-%m-%d %H:%M:%S"))
-        if not self.database.is_file():
+        if not db_backend.database_exists(self.database):
             return CompensationDefinitionMutation(
                 "schema_missing", operation_id, "delete", record_id
             )
@@ -577,7 +577,7 @@ class CompensationDefinitionSqlRepository:
             separators=(",", ":"),
         )
         occurred_at = str(occurred_at or datetime.now().strftime("%Y-%m-%d %H:%M:%S"))
-        if not self.database.is_file():
+        if not db_backend.database_exists(self.database):
             return CompensationDefinitionMutation("schema_missing", operation_id, "clear")
 
         try:

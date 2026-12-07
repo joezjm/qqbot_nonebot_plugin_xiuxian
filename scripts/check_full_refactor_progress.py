@@ -4845,9 +4845,12 @@ def _slice_status() -> dict[str, dict[str, object]]:
                 for token in ("CREATE TABLE", "ALTER TABLE")
             ),
             "bet_payout_missing_schema_fails_closed": (
-                all("if not self.game_database.is_file()" in source or "if not Path(self.game_database).is_file()" in source
+                all("if not self.game_database.is_file()" in source
+                    or "if not Path(self.game_database).is_file()" in source
+                    or "if not db_backend.database_exists(self.game_database)" in source
                     for source in (dufang_bet_repository, dufang_payout_repository))
-                and "if not self.player_database.is_file()" in dufang_player_stats_repository
+                and ("if not self.player_database.is_file()" in dufang_player_stats_repository
+                     or "if not db_backend.database_exists(self.player_database)" in dufang_player_stats_repository)
                 and "if not self.repository.player_projection_ready()" in dufang_application
             ),
             "bet_payout_migration_registered": (

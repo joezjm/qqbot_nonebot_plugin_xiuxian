@@ -4,7 +4,7 @@ from pathlib import Path
 from typing import Any
 from ...core.numeric import as_int_like
 
-from ...infrastructure.database import DatabaseUnitOfWork
+from ...infrastructure.database import DatabaseUnitOfWork, backend as db_backend
 from ...infrastructure.database.uow import PLAYER_PROJECTION_READ_OWNER
 from ..base.first_user_rows import first_user_rows
 from ..base.indexed_ranking import (
@@ -36,7 +36,7 @@ class TrainingLeaderboardSqlRepository:
         if field not in self._FIELDS:
             raise ValueError("unsupported training leaderboard field")
         limit = max(1, min(int(limit), 50))
-        if not self.game_database.is_file() or not self.player_database.is_file():
+        if not db_backend.database_exists(self.game_database) or not db_backend.database_exists(self.player_database):
             raise RuntimeError("历练排行榜 schema 尚未迁移。")
         with DatabaseUnitOfWork(self.game_database, read_only=True) as uow:
             uow.attach_database(self.player_database, "player_data")
@@ -124,7 +124,7 @@ class TrainingLeaderboardSqlRepository:
     def _top_and_rank(
         self, field: str, limit: int, user_id: str
     ) -> tuple[list[dict[str, Any]], PersonalRank]:
-        if not self.game_database.is_file() or not self.player_database.is_file():
+        if not db_backend.database_exists(self.game_database) or not db_backend.database_exists(self.player_database):
             raise RuntimeError("历练排行榜 schema 尚未迁移。")
         with DatabaseUnitOfWork(self.game_database, read_only=True) as uow:
             uow.attach_database(self.player_database, "player_data")
@@ -159,7 +159,7 @@ class TrainingLeaderboardSqlRepository:
         if field not in self._FIELDS:
             raise ValueError("unsupported training leaderboard field")
         user_id = str(user_id).strip()
-        if not user_id or not self.game_database.is_file() or not self.player_database.is_file():
+        if not user_id or not db_backend.database_exists(self.game_database) or not db_backend.database_exists(self.player_database):
             return PersonalRank()
         try:
             with DatabaseUnitOfWork(self.player_database, read_only=True,

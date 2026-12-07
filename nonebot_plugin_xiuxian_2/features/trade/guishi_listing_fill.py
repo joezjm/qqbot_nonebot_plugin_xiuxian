@@ -20,7 +20,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from ...infrastructure.clock import SystemClock
-from ...infrastructure.database import DatabaseUnitOfWork
+from ...infrastructure.database import DatabaseUnitOfWork, backend as db_backend
 from ...core.errors import DomainError
 from .guishi_match_repository import GuishiMatchResult
 from .guishi_immediate_match import GuishiMatchFailure
@@ -55,7 +55,7 @@ class GuishiListingFillService:
 
     def _listing(self, baitan_order_id: str) -> dict[str, Any] | None:
         database = Path(self.trade_database)
-        if not database.is_file():
+        if not db_backend.database_exists(database):
             return None
         with DatabaseUnitOfWork(database, read_only=True) as uow:
             row = uow.query_one(
@@ -71,7 +71,7 @@ class GuishiListingFillService:
 
     def _candidates(self, listing: dict[str, Any]) -> list[dict[str, Any]]:
         database = Path(self.trade_database)
-        if not database.is_file():
+        if not db_backend.database_exists(database):
             return []
         with DatabaseUnitOfWork(database, read_only=True) as uow:
             if not self._table_exists(uow, "guishi_item"):

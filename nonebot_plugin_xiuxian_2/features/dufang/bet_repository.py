@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Mapping
 
-from ...infrastructure.database import DatabaseUnitOfWork
+from ...infrastructure.database import DatabaseUnitOfWork, backend as db_backend
 from .player_stats_repository import append_player_outbox
 
 
@@ -80,7 +80,7 @@ class DufangBetSqlRepository:
 
     def get_resolution(self, operation_id: str) -> DufangBetResult:
         operation_id = str(operation_id).strip()
-        if not self.game_database.is_file():
+        if not db_backend.database_exists(self.game_database):
             return DufangBetResult("schema_missing")
         with DatabaseUnitOfWork(self.game_database, read_only=True) as uow:
             if not self._schema_ready(uow):
@@ -103,13 +103,13 @@ class DufangBetSqlRepository:
             )
 
     def schema_ready(self) -> bool:
-        if not self.game_database.is_file():
+        if not db_backend.database_exists(self.game_database):
             return False
         with DatabaseUnitOfWork(self.game_database, read_only=True) as uow:
             return self._schema_ready(uow)
 
     def total_cost(self, user_id: str) -> int:
-        if not Path(self.game_database).is_file():
+        if not db_backend.database_exists(self.game_database):
             return 0
         with DatabaseUnitOfWork(self.game_database, read_only=True) as uow:
             if not self._schema_ready(uow):
@@ -122,7 +122,7 @@ class DufangBetSqlRepository:
 
     def pending_resolutions(self, *, limit: int = 25) -> list[Mapping[str, str]]:
         limit = max(1, min(int(limit), 25))
-        if not self.game_database.is_file():
+        if not db_backend.database_exists(self.game_database):
             return []
         with DatabaseUnitOfWork(self.game_database, read_only=True) as uow:
             if not self._schema_ready(uow):
@@ -135,7 +135,7 @@ class DufangBetSqlRepository:
             )
 
     def pending_count(self) -> int:
-        if not self.game_database.is_file():
+        if not db_backend.database_exists(self.game_database):
             return 0
         with DatabaseUnitOfWork(self.game_database, read_only=True) as uow:
             if not self._schema_ready(uow):
@@ -170,7 +170,7 @@ class DufangBetSqlRepository:
         resolution_json = json.dumps(
             normalized_resolution, ensure_ascii=True, sort_keys=True, separators=(",", ":")
         )
-        if not Path(self.game_database).is_file():
+        if not db_backend.database_exists(self.game_database):
             return DufangBetResult("schema_missing")
         payload = json.dumps([user_id, cost], ensure_ascii=True, separators=(",", ":"))
         with DatabaseUnitOfWork(self.game_database, immediate=True) as uow:

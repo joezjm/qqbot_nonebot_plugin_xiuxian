@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Any, Callable, Mapping
 
 from ...infrastructure.database.attached_uow import AttachedDatabaseUnitOfWork
-from ...infrastructure.database import DatabaseUnitOfWork
+from ...infrastructure.database import DatabaseUnitOfWork, backend as db_backend
 
 
 class TrainingEventSqlRepository:
@@ -128,7 +128,7 @@ class TrainingEventSqlRepository:
 
     def get_result(self, operation_id: str, user_id: str) -> dict[str, Any]:
         operation_id, user_id = str(operation_id).strip(), str(user_id).strip()
-        if not operation_id or not user_id or not Path(self.game_database).is_file():
+        if not operation_id or not user_id or not db_backend.database_exists(self.game_database):
             return {"status": "schema_missing", "message": ""}
         with DatabaseUnitOfWork(self.game_database, read_only=True) as uow:
             tables = {
@@ -150,7 +150,7 @@ class TrainingEventSqlRepository:
 
     def get_plan(self, operation_id: str, user_id: str) -> dict[str, Any]:
         operation_id, user_id = str(operation_id).strip(), str(user_id).strip()
-        if not operation_id or not user_id or not Path(self.game_database).is_file():
+        if not operation_id or not user_id or not db_backend.database_exists(self.game_database):
             return {"status": "schema_missing"}
         with DatabaseUnitOfWork(self.game_database, read_only=True) as uow:
             tables = {
@@ -179,7 +179,7 @@ class TrainingEventSqlRepository:
         operation_id, user_id = str(operation_id).strip(), str(user_id).strip()
         if not operation_id or not user_id or not plan:
             raise ValueError("operation_id, user_id and a non-empty plan are required")
-        if not Path(self.game_database).is_file():
+        if not db_backend.database_exists(self.game_database):
             return {"status": "schema_missing"}
         with DatabaseUnitOfWork(self.game_database, immediate=True) as uow:
             tables = {

@@ -7,7 +7,7 @@ import uuid
 from pathlib import Path
 from typing import Any, Callable
 
-from ...infrastructure.database import DatabaseUnitOfWork
+from ...infrastructure.database import DatabaseUnitOfWork, backend as db_backend
 
 GUESS_SESSION_TABLE = "entertainment_guess_sessions"
 GUESS_GAME_TYPES = frozenset({"number", "puzzle"})
@@ -52,7 +52,7 @@ class EntertainmentGuessSessionSqlRepository:
         self._schema_verified = True
 
     def _require_database_file(self) -> None:
-        if not self.database.is_file():
+        if not db_backend.database_exists(self.database):
             raise RuntimeError("legacy.entertainment.004 schema_missing: game database")
 
     def _verify_schema(self) -> None:

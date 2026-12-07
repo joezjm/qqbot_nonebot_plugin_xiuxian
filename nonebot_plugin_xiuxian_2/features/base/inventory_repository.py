@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from ...infrastructure.database import DatabaseUnitOfWork
+from ...infrastructure.database import DatabaseUnitOfWork, backend as db_backend
 
 
 @dataclass(frozen=True)
@@ -81,7 +81,7 @@ class PlayerInventorySqlRepository:
             return self._result("invalid", user_id, item_id, requested)
         if require_full and raw_quantity > max_goods_num:
             return self._result("inventory_full", user_id, item_id, requested)
-        if not self.database.is_file():
+        if not db_backend.database_exists(self.database):
             return self._result("schema_missing", user_id, item_id, requested)
 
         if uow is not None:

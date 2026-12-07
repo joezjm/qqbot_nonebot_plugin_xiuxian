@@ -5,7 +5,7 @@ from pathlib import Path
 
 from ...core.errors import OperationConflictError
 from ...core.result import OperationOutcome
-from ...infrastructure.database import DatabaseUnitOfWork, OperationLedger
+from ...infrastructure.database import DatabaseUnitOfWork, OperationLedger, backend as db_backend
 
 
 @dataclass(frozen=True)
@@ -79,7 +79,7 @@ class WorkAdminRefreshResetSqlRepository:
         reset_count = int(reset_count)
         if not operation_id or not operator_id:
             return WorkAdminRefreshResetResult("invalid", operation_id)
-        if not self.database.is_file():
+        if not db_backend.database_exists(self.database):
             return WorkAdminRefreshResetResult("schema_missing", operation_id)
 
         payload = {"operator_id": operator_id, "reset_count": reset_count}

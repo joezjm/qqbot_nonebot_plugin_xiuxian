@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from ...infrastructure.database import DatabaseUnitOfWork
+from ...infrastructure.database import DatabaseUnitOfWork, backend as db_backend
 
 
 _ACTION_RECEIPTS = {
@@ -38,7 +38,7 @@ class DongfuOperationReceiptSqlQueryRepository:
     def get(self, action: str, operation_id: str) -> dict | None:
         table, result_columns = _ACTION_RECEIPTS[str(action)]
         operation_id = str(operation_id).strip()
-        if not operation_id or not self.database.is_file():
+        if not operation_id or not db_backend.database_exists(self.database):
             return None
         with DatabaseUnitOfWork(self.database, read_only=True) as uow:
             table_row = uow.query_one(

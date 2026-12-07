@@ -7,7 +7,7 @@ from pathlib import Path
 from threading import RLock
 
 from ...infrastructure.clock import SystemClock
-from ...infrastructure.database import DatabaseUnitOfWork
+from ...infrastructure.database import DatabaseUnitOfWork, backend as db_backend
 from ...core.numeric import as_int_like, sqlite_int_compare
 from .schema import table_ready
 
@@ -29,7 +29,7 @@ class ArenaOpponentRepository:
         self._lock = RLock()
 
     def require_available(self):
-        if not self.game_db.is_file() or not self.player_db.is_file():
+        if not db_backend.database_exists(self.game_db) or not db_backend.database_exists(self.player_db):
             raise FileNotFoundError("arena opponent databases are unavailable")
 
     @contextmanager

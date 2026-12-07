@@ -5,7 +5,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Callable
 
-from ...infrastructure.database import DatabaseUnitOfWork
+from ...infrastructure.database import DatabaseUnitOfWork, backend as db_backend
 from .schemas import LOG_SCENES
 
 
@@ -384,7 +384,7 @@ class MessageHistoryRepository:
         }
 
     def _uow(self) -> DatabaseUnitOfWork:
-        if not self.database.is_file():
+        if not db_backend.database_exists(self.database):
             raise FileNotFoundError("消息日志数据库不存在")
         return DatabaseUnitOfWork(self.database, read_only=True)
 

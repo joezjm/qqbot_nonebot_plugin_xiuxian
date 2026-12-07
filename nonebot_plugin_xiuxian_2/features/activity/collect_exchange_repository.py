@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Any
 
 from ...core.numeric import as_int_like
-from ...infrastructure.database import DatabaseUnitOfWork
+from ...infrastructure.database import DatabaseUnitOfWork, backend as db_backend
 from ._operation_payload import operation_payload_matches
 from .redemption import ActivityRedemptionRejected, require_redemption_write
 
@@ -36,7 +36,7 @@ class ActivityCollectExchangeSqlRepository:
     def lookup_receipt(
         self, operation_id: str, user_id: str
     ) -> ActivityCollectExchangeResult | None:
-        if not self.database.is_file():
+        if not db_backend.database_exists(self.database):
             return None
         with DatabaseUnitOfWork(self.database, read_only=True) as uow:
             table = uow.query_one(

@@ -8,7 +8,7 @@ from threading import RLock
 from typing import Any
 
 from ...core.numeric import as_int_like
-from ...infrastructure.database import DatabaseUnitOfWork
+from ...infrastructure.database import DatabaseUnitOfWork, backend as db_backend
 
 
 @dataclass(frozen=True)
@@ -136,7 +136,7 @@ class AdminPlayerStatusBatchResetSqlRepository:
         return shutil.disk_usage(self.database.parent).free >= required
 
     def find_running(self, operator_id: Any, max_stamina: Any) -> str | None:
-        if not self.database.is_file():
+        if not db_backend.database_exists(self.database):
             return None
         request = self._request(operator_id, max_stamina)
         with self.lock, DatabaseUnitOfWork(self.database, read_only=True) as uow:
@@ -379,7 +379,7 @@ class AdminPlayerStatusBatchResetSqlRepository:
         if not operation_id or not request["operator_id"] or request["max_stamina"] <= 0:
             raise ValueError("invalid player status batch reset arguments")
         chunk_size = min(self.MAX_CHUNK_SIZE, max(1, int(chunk_size)))
-        if not self.database.is_file():
+        if not db_backend.database_exists(self.database):
             return AdminPlayerStatusBatchResetResult("schema_missing")
 
         previous, pending = self._begin(operation_id, request, chunk_size)

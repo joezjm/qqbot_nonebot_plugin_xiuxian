@@ -10,7 +10,7 @@ import json
 from pathlib import Path
 from typing import Any, Mapping
 
-from ...infrastructure.database import AttachedDatabaseUnitOfWork
+from ...infrastructure.database import AttachedDatabaseUnitOfWork, backend as db_backend
 
 
 class _StateChanged(Exception):
@@ -78,7 +78,7 @@ class NormalPvpSqlRepository:
     def get_result(self, operation_id: str, challenger_id: str, opponent_id: str) -> dict[str, Any] | None:
         operation_id = str(operation_id).strip()
         challenger_id, opponent_id = str(challenger_id), str(opponent_id)
-        if not operation_id or not self.game_database.is_file() or not self.player_database.is_file():
+        if not operation_id or not db_backend.database_exists(self.game_database) or not db_backend.database_exists(self.player_database):
             return None
         try:
             with AttachedDatabaseUnitOfWork(
@@ -162,7 +162,7 @@ class NormalPvpSqlRepository:
                 "battle_messages": messages,
             }
 
-        if not self.game_database.is_file() or not self.player_database.is_file():
+        if not db_backend.database_exists(self.game_database) or not db_backend.database_exists(self.player_database):
             return result("schema_missing")
 
         with AttachedDatabaseUnitOfWork(

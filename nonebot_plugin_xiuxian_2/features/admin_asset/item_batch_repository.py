@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from ...infrastructure.database import DatabaseUnitOfWork
+from ...infrastructure.database import DatabaseUnitOfWork, backend as db_backend
 from .item_destroy_repository import AdminItemDestroyResult, AdminItemDestroySqlRepository
 from .item_repository import AdminItemResult, AdminItemSqlRepository
 
@@ -253,7 +253,7 @@ class AdminItemBatchSqlRepository:
         quantity: int,
         max_goods_num: int = 0,
     ) -> str | None:
-        if not self.database.is_file():
+        if not db_backend.database_exists(self.database):
             return None
         request = self._request(
             action, operator_id, item_id, item_name, item_type, quantity, max_goods_num
@@ -615,7 +615,7 @@ class AdminItemBatchSqlRepository:
             or (action == "grant" and max_goods_num <= 0)
         ):
             raise ValueError("invalid admin item batch arguments")
-        if not self.database.is_file():
+        if not db_backend.database_exists(self.database):
             return AdminItemBatchAdjustmentResult("not_ready", action)
 
         request = self._request(

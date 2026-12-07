@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from ...core.numeric import require_exact_integer, bind_sqlite_param
 
-from ...infrastructure.database import DatabaseUnitOfWork
+from ...infrastructure.database import DatabaseUnitOfWork, backend as db_backend
 
 
 @dataclass(frozen=True)
@@ -102,7 +102,7 @@ class AdminStoneBatchSqlRepository:
         )
 
     def find_running(self, operator_id: str, requested_delta: int) -> str | None:
-        if not self.database.is_file():
+        if not db_backend.database_exists(self.database):
             return None
         request = self._request(operator_id, requested_delta)
         try:
@@ -135,7 +135,7 @@ class AdminStoneBatchSqlRepository:
         chunk_size = max(1, int(chunk_size))
         if not operation_id or not request["operator_id"] or not request["requested_delta"]:
             raise ValueError("invalid stone batch adjustment arguments")
-        if not self.database.is_file():
+        if not db_backend.database_exists(self.database):
             return AdminStoneBatchAdjustmentResult("not_ready")
 
         payload = self._payload(request)

@@ -8,7 +8,7 @@ from typing import Any, Protocol
 
 import json
 
-from ...infrastructure.database import DatabaseUnitOfWork
+from ...infrastructure.database import DatabaseUnitOfWork, backend as db_backend
 from ...infrastructure.clock import SystemClock
 from .team_repository import DungeonTeamRepository
 
@@ -440,7 +440,7 @@ class DungeonSessionSqlRepository(DungeonPurchaseSqlRepository):
         operation_id,user_id=str(operation_id).strip(),str(user_id);plan=dict(plan)
         if not operation_id or not plan: raise ValueError("operation and plan required")
         identity=json.dumps({"action":"explore","user_id":user_id},ensure_ascii=True,sort_keys=True);prepared=json.dumps(plan,ensure_ascii=True,sort_keys=True,separators=(",",":"))
-        if not Path(self.game_database).is_file():
+        if not db_backend.database_exists(self.game_database):
             return self._schema_missing()
         with DatabaseUnitOfWork(self.game_database,immediate=True) as uow:
             if not self._table_ready(
@@ -480,7 +480,7 @@ class DungeonSessionSqlRepository(DungeonPurchaseSqlRepository):
             raise ValueError("operation and intent required")
         identity = json.dumps({"action": "explore", "user_id": user_id}, ensure_ascii=True, sort_keys=True)
         intent_json = json.dumps(intent, ensure_ascii=True, sort_keys=True, separators=(",", ":"))
-        if not Path(self.game_database).is_file():
+        if not db_backend.database_exists(self.game_database):
             return self._schema_missing()
         with DatabaseUnitOfWork(self.game_database, immediate=True) as uow:
             columns = self._explore_columns(uow)
@@ -502,7 +502,7 @@ class DungeonSessionSqlRepository(DungeonPurchaseSqlRepository):
             raise ValueError("operation and plan required")
         identity = json.dumps({"action": "explore", "user_id": user_id}, ensure_ascii=True, sort_keys=True)
         prepared = json.dumps(plan, ensure_ascii=True, sort_keys=True, separators=(",", ":"))
-        if not Path(self.game_database).is_file():
+        if not db_backend.database_exists(self.game_database):
             return self._schema_missing()
         with DatabaseUnitOfWork(self.game_database, immediate=True) as uow:
             columns = self._explore_columns(uow)
@@ -542,7 +542,7 @@ class DungeonSessionSqlRepository(DungeonPurchaseSqlRepository):
         response_json = json.dumps(
             dict(response), ensure_ascii=True, sort_keys=True, separators=(",", ":")
         )
-        if not operation_id or not Path(self.game_database).is_file():
+        if not operation_id or not db_backend.database_exists(self.game_database):
             return self._schema_missing()
         with DatabaseUnitOfWork(self.game_database,immediate=True) as uow:
             columns = self._explore_columns(uow)
@@ -678,7 +678,7 @@ class DungeonSessionSqlRepository(DungeonPurchaseSqlRepository):
         if not operation_id or max_goods_num < 0:
             raise ValueError("valid operation and inventory limit are required")
         identity = json.dumps({"action": "explore", "user_id": user_id}, ensure_ascii=True, sort_keys=True)
-        if not Path(self.game_database).is_file():
+        if not db_backend.database_exists(self.game_database):
             return self._schema_missing()
         with DatabaseUnitOfWork(self.game_database, immediate=True) as uow:
             if not self._table_ready(
@@ -706,7 +706,7 @@ class DungeonSessionSqlRepository(DungeonPurchaseSqlRepository):
             if str(row["phase"]) != "prepared":
                 return {"status": "invalid_phase", "phase": str(row["phase"]), "result_status": "", "response": {}, "plan": {}, "current_layer": 0, "dungeon_status": ""}
             original_record = uow.query_one("SELECT * FROM dungeon_explore_operations WHERE operation_id=?", (operation_id,))
-            if not Path(self.player_database).is_file():
+            if not db_backend.database_exists(self.player_database):
                 return self._schema_missing("prepared")
             uow.attach_database(self.player_database, "player_data")
             if not self._settlement_schema_ready(uow):
@@ -838,7 +838,7 @@ class DungeonSessionSqlRepository(DungeonPurchaseSqlRepository):
 
     def replay(self, operation_id: str, user_id: str) -> dict[str, Any]:
         identity = json.dumps({"action":"explore","user_id":str(user_id)}, ensure_ascii=True, sort_keys=True)
-        if not Path(self.game_database).is_file():
+        if not db_backend.database_exists(self.game_database):
             return {"status":"missing","phase":"","result_status":"","response":{},"plan":{},"current_layer":0,"dungeon_status":""}
         with DatabaseUnitOfWork(self.game_database, read_only=True) as uow:
             if not {
@@ -859,7 +859,7 @@ class DungeonSessionSqlRepository(DungeonPurchaseSqlRepository):
         operation_id, user_id, action = str(operation_id).strip(), str(user_id), str(action)
         if not operation_id or action not in {"enter", "exit"}:
             raise ValueError("valid operation is required")
-        if not Path(self.player_database).is_file():
+        if not db_backend.database_exists(self.player_database):
             return {"status": "schema_missing", "dungeon_status": ""}
         with DatabaseUnitOfWork(self.player_database, read_only=True) as uow:
             if not self._table_ready(uow, "dungeon_session_operations", self._SESSION_COLUMNS):
@@ -895,7 +895,7 @@ class DungeonSessionSqlRepository(DungeonPurchaseSqlRepository):
         operation_id,user_id,action=str(operation_id).strip(),str(user_id),str(action);expected=dict(expected);dungeon=dict(dungeon)
         if not operation_id or action not in {"enter","exit"}: raise ValueError("valid operation required")
         payload=json.dumps({"user_id":user_id,"dungeon":dungeon,"action":action},ensure_ascii=True,sort_keys=True)
-        if not Path(self.player_database).is_file():
+        if not db_backend.database_exists(self.player_database):
             return {"status": "schema_missing", "dungeon_status": ""}
         with DatabaseUnitOfWork(self.player_database, read_only=True) as uow:
             if not self._table_ready(uow, "dungeon_session_operations", self._SESSION_COLUMNS):

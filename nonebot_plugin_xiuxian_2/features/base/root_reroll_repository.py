@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any, Mapping
 
 from ...core.numeric import as_int_like
-from ...infrastructure.database import DatabaseUnitOfWork
+from ...infrastructure.database import DatabaseUnitOfWork, backend as db_backend
 
 
 @dataclass(frozen=True)
@@ -89,7 +89,7 @@ class BaseRootRerollSqlRepository:
 
     def get_result(self, operation_id: str, user_id: str | None = None) -> BaseRootRerollResult | None:
         operation_id = str(operation_id).strip()
-        if not operation_id or not self.database.is_file():
+        if not operation_id or not db_backend.database_exists(self.database):
             return None
         with DatabaseUnitOfWork(self.database, read_only=True) as uow:
             if not self._schema_ready(uow):
@@ -134,7 +134,7 @@ class BaseRootRerollSqlRepository:
             ensure_ascii=True,
             separators=(",", ":"),
         )
-        if not self.database.is_file():
+        if not db_backend.database_exists(self.database):
             return self._result("schema_missing", user_id)
 
         with DatabaseUnitOfWork(self.database, immediate=True) as uow:

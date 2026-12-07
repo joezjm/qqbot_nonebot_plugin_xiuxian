@@ -6,7 +6,7 @@ from datetime import timedelta
 from pathlib import Path
 from typing import Any
 
-from ...infrastructure.database import DatabaseUnitOfWork
+from ...infrastructure.database import DatabaseUnitOfWork, backend as db_backend
 
 from .._legacy_application import LegacyApplication
 from .contest_repository import BaseStoneContestSqlRepository
@@ -99,7 +99,7 @@ class BaseApplication(LegacyApplication):
         except Exception:
             # Keep the committed core and durable reservation available to reconcile.
             try:
-                if repo.database.is_file():
+                if db_backend.database_exists(repo.database):
                     with DatabaseUnitOfWork(repo.database, immediate=True) as uow:
                         current = repo.outbox.get(uow, event_id)
                         if current is not None and current["status"] == "pending":
@@ -124,7 +124,7 @@ class BaseApplication(LegacyApplication):
 
     def resume_pending_direct_breakthroughs(self, *, limit=5):
         repo = self._direct_breakthrough_repository
-        if not repo.database.is_file():
+        if not db_backend.database_exists(repo.database):
             return
         with DatabaseUnitOfWork(repo.database, read_only=True) as uow:
             outbox_columns = repo._columns(uow, "domain_outbox")

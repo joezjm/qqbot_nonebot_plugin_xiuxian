@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from ...infrastructure.database import DatabaseUnitOfWork
+from ...infrastructure.database import DatabaseUnitOfWork, backend as db_backend
 
 
 @dataclass(frozen=True)
@@ -84,7 +84,7 @@ class RiftGenerationSqlRepository:
         rift_key = str(rift_key).strip()
         if not rift_key:
             raise ValueError("rift_key is required")
-        if not self.database.is_file():
+        if not db_backend.database_exists(self.database):
             return None
         with DatabaseUnitOfWork(self.database, read_only=True) as uow:
             if self.world_table not in self._tables(uow):
@@ -98,7 +98,7 @@ class RiftGenerationSqlRepository:
         rift_data, participants = self.normalize_plan(legacy_snapshot)
         if not rift_key or not rift_data:
             raise ValueError("rift_key and legacy snapshot are required")
-        if not self.database.is_file():
+        if not db_backend.database_exists(self.database):
             return None
 
         digest = hashlib.sha256(
@@ -157,7 +157,7 @@ class RiftGenerationSqlRepository:
             sort_keys=True,
             separators=(",", ":"),
         )
-        if not self.database.is_file():
+        if not db_backend.database_exists(self.database):
             return RiftGenerationSqlResult("schema_missing")
 
         with DatabaseUnitOfWork(self.database, immediate=True) as uow:

@@ -6,7 +6,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Iterable, Mapping
 
-from ...infrastructure.database import DatabaseUnitOfWork
+from ...infrastructure.database import DatabaseUnitOfWork, backend as db_backend
 
 
 @dataclass(frozen=True)
@@ -86,7 +86,7 @@ class InvitationRewardClaimSqlRepository:
         inviter_id: str,
     ) -> int:
         inviter_id = str(inviter_id).strip()
-        if not inviter_id or not self.database.is_file():
+        if not inviter_id or not db_backend.database_exists(self.database):
             raise RuntimeError("invitation schema is missing")
         with DatabaseUnitOfWork(self.database, read_only=True) as uow:
             if not self._schema_ready(uow):
@@ -102,7 +102,7 @@ class InvitationRewardClaimSqlRepository:
         user_id: str,
     ) -> str | None:
         user_id = str(user_id).strip()
-        if not user_id or not self.database.is_file():
+        if not user_id or not db_backend.database_exists(self.database):
             raise RuntimeError("invitation schema is missing")
         with DatabaseUnitOfWork(self.database, read_only=True) as uow:
             if not self._schema_ready(uow):
@@ -128,7 +128,7 @@ class InvitationRewardClaimSqlRepository:
         inviter_id, invited_id = str(inviter_id).strip(), str(invited_id).strip()
         if not inviter_id or not invited_id or inviter_id == invited_id:
             raise ValueError("valid invitation binding is required")
-        if not self.database.is_file():
+        if not db_backend.database_exists(self.database):
             return InvitationBindingResult("schema_missing", inviter_id, invited_id)
         with DatabaseUnitOfWork(self.database, immediate=True) as uow:
             if not self._schema_ready(uow):
@@ -151,7 +151,7 @@ class InvitationRewardClaimSqlRepository:
     def reward_definitions(
         self,
     ) -> dict[str, list[dict[str, Any]]]:
-        if not self.database.is_file():
+        if not db_backend.database_exists(self.database):
             raise RuntimeError("invitation schema is missing")
         with DatabaseUnitOfWork(self.database, read_only=True) as uow:
             if not self._schema_ready(uow):
@@ -183,7 +183,7 @@ class InvitationRewardClaimSqlRepository:
         items = [dict(item) for item in reward_items if isinstance(item, Mapping)]
         if not items:
             raise ValueError("invitation reward items are required")
-        if not self.database.is_file():
+        if not db_backend.database_exists(self.database):
             return {"status": "schema_missing", "threshold": threshold}
         with DatabaseUnitOfWork(self.database, immediate=True) as uow:
             if not self._schema_ready(uow):
@@ -235,7 +235,7 @@ class InvitationRewardClaimSqlRepository:
         return normalized
 
     def claimed_thresholds(self, user_id: str) -> set[int]:
-        if not self.database.is_file():
+        if not db_backend.database_exists(self.database):
             raise RuntimeError("invitation schema is missing")
         with DatabaseUnitOfWork(self.database, read_only=True) as uow:
             if not self._schema_ready(uow):
@@ -248,7 +248,7 @@ class InvitationRewardClaimSqlRepository:
 
     def get_result(self, operation_id: str) -> InvitationRewardClaimResult | None:
         operation_id = str(operation_id).strip()
-        if not operation_id or not self.database.is_file():
+        if not operation_id or not db_backend.database_exists(self.database):
             return None
         with DatabaseUnitOfWork(self.database, read_only=True) as uow:
             if not self._schema_ready(uow):
@@ -284,7 +284,7 @@ class InvitationRewardClaimSqlRepository:
         requested = tuple(sorted({int(value) for value in requested_thresholds}))
         payload = json.dumps([user_id, requested], ensure_ascii=True, separators=(",", ":"))
 
-        if not self.database.is_file():
+        if not db_backend.database_exists(self.database):
             return InvitationRewardClaimResult("schema_missing")
 
         with DatabaseUnitOfWork(self.database, immediate=True) as uow:

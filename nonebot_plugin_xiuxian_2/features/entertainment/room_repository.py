@@ -5,7 +5,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from ...infrastructure.database import DatabaseUnitOfWork
+from ...infrastructure.database import DatabaseUnitOfWork, backend as db_backend
 
 ROOM_TABLE = "entertainment_game_rooms"
 GAME_TYPES = frozenset({"gomoku", "half_ten", "minesweeper"})
@@ -56,7 +56,7 @@ class EntertainmentRoomSqlRepository:
             self._require_schema(uow)
 
     def _require_database_file(self) -> None:
-        if not self.database.is_file():
+        if not db_backend.database_exists(self.database):
             raise RuntimeError("legacy.entertainment.002 schema_missing: game database")
 
     @staticmethod
@@ -90,7 +90,7 @@ class EntertainmentRoomSqlRepository:
 
     def list_states(self, game_type: str) -> list[dict[str, Any]]:
         game_type = self._game_type(game_type)
-        if not self.database.is_file():
+        if not db_backend.database_exists(self.database):
             raise RuntimeError("legacy.entertainment.002 schema_missing: game database")
         with DatabaseUnitOfWork(self.database, read_only=True, timeout=0) as uow:
             self._require_schema(uow)
@@ -124,7 +124,7 @@ class EntertainmentRoomSqlRepository:
         snapshot. Schema and bounds checks match the single-type read, and the
         returned mapping always carries every known type.
         """
-        if not self.database.is_file():
+        if not db_backend.database_exists(self.database):
             raise RuntimeError("legacy.entertainment.002 schema_missing: game database")
         result: dict[str, list[dict[str, Any]]] = {}
         with DatabaseUnitOfWork(self.database, read_only=True, timeout=0) as uow:

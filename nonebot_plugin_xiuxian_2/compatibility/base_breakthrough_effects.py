@@ -8,7 +8,7 @@ from pathlib import Path
 from ..core.numeric import as_int_like
 from ..features.base.breakthrough_relations import DirectBreakthroughRelations
 from ..features.game_events.statistics import GameEventStatisticsRepository
-from ..infrastructure.database import DatabaseUnitOfWork
+from ..infrastructure.database import DatabaseUnitOfWork, backend as db_backend
 from ..infrastructure.random_source import SystemRandom
 from .buff_closing_effects import log_closing_event_once
 
@@ -175,7 +175,7 @@ class LegacyDirectBreakthroughEffects:
         )
 
     def plan_relations(self, game, user, new_level, occurred_at):
-        if not self.player_database.is_file():
+        if not db_backend.database_exists(self.player_database):
             raise RuntimeError("direct breakthrough player database unavailable")
         rules = _loaded_partner_rules(self._relation_defaults)
         numeric = sys.modules.get(_NUMERIC_MODULE)
@@ -239,7 +239,7 @@ class LegacyDirectBreakthroughEffects:
 
     def on_settled(self, *, payload, event_id):
         user_id, occurred_at = str(payload["user_id"]), payload["occurred_at"]
-        if not self.player_database.is_file():
+        if not db_backend.database_exists(self.player_database):
             raise RuntimeError("direct breakthrough player database unavailable")
         self.statistics.record(
             event_id=event_id, user_id=user_id, increments=payload["statistics"], occurred_at=occurred_at,

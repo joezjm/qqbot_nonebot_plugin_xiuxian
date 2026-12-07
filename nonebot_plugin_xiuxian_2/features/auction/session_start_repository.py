@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Mapping
 
-from ...infrastructure.database import DatabaseUnitOfWork
+from ...infrastructure.database import DatabaseUnitOfWork, backend as db_backend
 
 
 @dataclass(frozen=True)
@@ -60,7 +60,7 @@ class AuctionSessionStartSqlRepository:
         )
 
     def get_active_session(self) -> dict[str, Any] | None:
-        if not Path(self.game_database).is_file():
+        if not db_backend.database_exists(self.game_database):
             return None
         with DatabaseUnitOfWork(self.game_database, read_only=True) as uow:
             exists = uow.query_one(
@@ -83,7 +83,7 @@ class AuctionSessionStartSqlRepository:
         }
 
     def get_start_operation(self, operation_id: str) -> AuctionSessionStartResult | None:
-        if not Path(self.game_database).is_file():
+        if not db_backend.database_exists(self.game_database):
             return None
         with DatabaseUnitOfWork(self.game_database, read_only=True) as uow:
             exists = uow.query_one(

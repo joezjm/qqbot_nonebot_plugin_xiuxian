@@ -9,7 +9,6 @@ progress in a JSON state file, and -- when rows were actually converted -- asks
 Nothing here claims a file-size win: the measured before/after bytes are part of
 the report and the startup log.
 """
-
 from __future__ import annotations
 
 import time
@@ -17,6 +16,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable
 
+from ...infrastructure.database import backend as db_backend
 from ...infrastructure.database.maintenance import database_space, reclaim_space
 from .repository import ReceiptCompactionRepository
 from .schemas import DEFAULT_BATCH_SIZE, DEFAULT_BUDGET_SECONDS, TASKS, TaskSpec
@@ -117,7 +117,7 @@ class ReceiptCompactionApplication:
             if task.done:
                 continue
             database = databases[spec.database]
-            if not database.is_file():
+            if not db_backend.database_exists(database):
                 task.done = True
                 state["tasks"][spec.key] = {
                     "watermark": task.watermark, "done": True,

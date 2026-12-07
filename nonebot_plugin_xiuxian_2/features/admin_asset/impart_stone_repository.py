@@ -7,7 +7,7 @@ import json
 from dataclasses import dataclass
 from pathlib import Path
 
-from ...infrastructure.database import DatabaseUnitOfWork
+from ...infrastructure.database import DatabaseUnitOfWork, backend as db_backend
 
 
 @dataclass(frozen=True)
@@ -64,7 +64,7 @@ class AdminImpartStoneSqlRepository:
         user_id = str(user_id).strip()
         if not user_id:
             raise ValueError("user id is required")
-        if not self.impart_database.is_file():
+        if not db_backend.database_exists(self.impart_database):
             return AdminImpartStoneSnapshot("schema_missing")
 
         with DatabaseUnitOfWork(self.impart_database, read_only=True) as uow:
@@ -117,7 +117,7 @@ class AdminImpartStoneSqlRepository:
         if requested_delta == 0:
             raise ValueError("adjustment cannot be zero")
 
-        if not self.game_database.is_file() or not self.impart_database.is_file():
+        if not db_backend.database_exists(self.game_database) or not db_backend.database_exists(self.impart_database):
             return AdminImpartStoneResult("schema_missing")
 
         payload = json.dumps(

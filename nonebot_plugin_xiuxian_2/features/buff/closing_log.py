@@ -5,7 +5,7 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
-from ...infrastructure.database import DatabaseUnitOfWork
+from ...infrastructure.database import DatabaseUnitOfWork, backend as db_backend
 from ...infrastructure.filesystem import atomic_write
 
 
@@ -20,7 +20,7 @@ def log_closing_event_once(
     resolve_impersonation: bool = True,
 ) -> bool:
     """Append one closing log record without duplicating a projection replay."""
-    if not Path(player_database).is_file():
+    if not db_backend.database_exists(player_database):
         raise RuntimeError("player database is unavailable for closing log projection")
     try:
         when = datetime.fromisoformat(str(occurred_at)).astimezone()

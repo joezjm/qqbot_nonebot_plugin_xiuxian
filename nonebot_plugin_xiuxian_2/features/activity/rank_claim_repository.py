@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Iterable
 
-from ...infrastructure.database import DatabaseUnitOfWork
+from ...infrastructure.database import DatabaseUnitOfWork, backend as db_backend
 
 
 class ActivityRankClaimRepository:
@@ -23,7 +23,7 @@ class ActivityRankClaimRepository:
 
     def claimed_tiers(self, user_id: str, activity_key: str) -> set[tuple[str, str]]:
         """Board/tier pairs already claimed (empty when the table is absent)."""
-        if not self.database.is_file():
+        if not db_backend.database_exists(self.database):
             return set()
         with DatabaseUnitOfWork(self.database, read_only=True) as uow:
             if "activity_rank_claim" not in self._table_names(uow):

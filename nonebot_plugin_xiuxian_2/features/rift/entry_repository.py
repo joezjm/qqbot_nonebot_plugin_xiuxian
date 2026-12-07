@@ -6,7 +6,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from ...infrastructure.database import DatabaseUnitOfWork
+from ...infrastructure.database import DatabaseUnitOfWork, backend as db_backend
 from .generation_repository import RiftGenerationSqlRepository
 
 
@@ -38,7 +38,7 @@ class RiftEntrySqlRepository:
     def read_entry(self, user_id: str, *, active_only: bool = False) -> dict[str, Any] | None:
         """Read an entry projection without creating or upgrading its schema."""
         user_id = str(user_id).strip()
-        if not user_id or not self.database.is_file():
+        if not user_id or not db_backend.database_exists(self.database):
             return None
         with DatabaseUnitOfWork(self.database, read_only=True) as uow:
             if self.entry_table not in self._tables(uow):
@@ -115,7 +115,7 @@ class RiftEntrySqlRepository:
             ticket_id,
             stamina_cost,
         ])
-        if not self.database.is_file():
+        if not db_backend.database_exists(self.database):
             return RiftEntryResult("schema_missing")
 
         with DatabaseUnitOfWork(self.database, immediate=True) as uow:

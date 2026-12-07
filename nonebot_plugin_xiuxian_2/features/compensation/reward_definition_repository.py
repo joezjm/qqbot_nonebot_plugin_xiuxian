@@ -9,7 +9,7 @@ from typing import Any, Mapping
 
 from ...core.errors import OperationConflictError
 from ...core.result import OperationOutcome
-from ...infrastructure.database import DatabaseUnitOfWork, OperationLedger
+from ...infrastructure.database import DatabaseUnitOfWork, OperationLedger, backend as db_backend
 from ...infrastructure.database.ledger import request_hash
 
 
@@ -146,7 +146,7 @@ class CompensationRewardDefinitionSqlRepository:
 
     def list_definitions(self, reward_type: str) -> dict[str, dict[str, Any]]:
         reward_type = self._reward_type(reward_type)
-        if not self.database.is_file():
+        if not db_backend.database_exists(self.database):
             raise RuntimeError("compensation reward definition database is missing")
         with DatabaseUnitOfWork(self.database, read_only=True) as uow:
             if not self._schema_ready(uow):
@@ -163,7 +163,7 @@ class CompensationRewardDefinitionSqlRepository:
     ) -> dict[str, Any] | None:
         reward_type = self._reward_type(reward_type)
         record_id = str(record_id).strip()
-        if not self.database.is_file():
+        if not db_backend.database_exists(self.database):
             raise RuntimeError("compensation reward definition database is missing")
         with DatabaseUnitOfWork(self.database, read_only=True) as uow:
             if not self._schema_ready(uow):
@@ -186,7 +186,7 @@ class CompensationRewardDefinitionSqlRepository:
             "reward_type": reward_type,
             "request_identity": str(request_identity).strip(),
         }
-        if not self.database.is_file():
+        if not db_backend.database_exists(self.database):
             raise RuntimeError("compensation reward definition database is missing")
         with DatabaseUnitOfWork(self.database, read_only=True) as uow:
             if not self._schema_ready(uow):
@@ -222,7 +222,7 @@ class CompensationRewardDefinitionSqlRepository:
             raise ValueError("valid reward definition is required")
         payload = {"reward_type": reward_type, "request_identity": request_identity}
         action = self.ACTION_UPSERT
-        if not self.database.is_file():
+        if not db_backend.database_exists(self.database):
             return CompensationRewardDefinitionResult("schema_missing", operation_id, reward_type, record_id)
         try:
             with DatabaseUnitOfWork(self.database, immediate=True) as uow:
@@ -307,7 +307,7 @@ class CompensationRewardDefinitionSqlRepository:
             raise ValueError("operation_id and record_id are required")
         action = self.ACTION_DELETE
         payload = {"reward_type": reward_type, "record_id": record_id}
-        if not self.database.is_file():
+        if not db_backend.database_exists(self.database):
             return CompensationRewardDefinitionResult("schema_missing", operation_id, reward_type, record_id)
         with DatabaseUnitOfWork(self.database, immediate=True) as uow:
             if not self._schema_ready(uow):
@@ -374,7 +374,7 @@ class CompensationRewardDefinitionSqlRepository:
             raise ValueError("operation_id is required")
         action = self.ACTION_CLEAR
         payload = {"reward_type": reward_type}
-        if not self.database.is_file():
+        if not db_backend.database_exists(self.database):
             return CompensationRewardDefinitionResult("schema_missing", operation_id, reward_type)
         with DatabaseUnitOfWork(self.database, immediate=True) as uow:
             if not self._schema_ready(uow):

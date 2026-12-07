@@ -8,7 +8,7 @@ from datetime import datetime
 from pathlib import Path
 from threading import RLock
 
-from ...infrastructure.database import DatabaseUnitOfWork
+from ...infrastructure.database import DatabaseUnitOfWork, backend as db_backend
 
 
 @dataclass(frozen=True)
@@ -413,7 +413,7 @@ class XiangyuanSqlRepository:
         max_goods_num = int(max_goods_num)
         if max_goods_num <= 0:
             raise ValueError("max_goods_num must be positive")
-        if not self._game_database.is_file():
+        if not db_backend.database_exists(self._game_database):
             return 0, 0, 0, 0
         with self._lock, DatabaseUnitOfWork(self._game_database, immediate=True) as uow:
             conn = uow.connection

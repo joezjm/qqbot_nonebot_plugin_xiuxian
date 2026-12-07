@@ -5,7 +5,7 @@ from loguru import logger
 
 from ...core.errors import DomainError
 from ..base.schema_catalog import sqlite_table_columns
-from ...infrastructure.database import DatabaseUnitOfWork
+from ...infrastructure.database import DatabaseUnitOfWork, backend as db_backend
 from ...infrastructure.database.uow import PLAYER_PROJECTION_READ_OWNER
 from ...paths import get_paths
 from ...infrastructure.database.game_storage import PlayerDataManager
@@ -44,7 +44,7 @@ class NatalTreasure:
     def read_existing_data(cls, user_id: int | str) -> dict | None:
         """Read an existing treasure without creating its table, row, or columns."""
         database = Path(get_paths().player_db)
-        if not database.is_file():
+        if not db_backend.database_exists(database):
             return None
 
         try:

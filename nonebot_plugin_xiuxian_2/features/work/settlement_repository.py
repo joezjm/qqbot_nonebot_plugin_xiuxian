@@ -6,7 +6,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Mapping
 
-from ...infrastructure.database import DatabaseUnitOfWork
+from ...infrastructure.database import DatabaseUnitOfWork, backend as db_backend
 
 
 def _cd_time_matches(actual: Any, expected: Any) -> bool:
@@ -154,7 +154,7 @@ class WorkSettlementSqlRepository:
         # Historical receipts use user identity only.  Keep that identity so
         # replays remain compatible when a caller re-supplies a frozen result.
         payload = json.dumps([user_id], ensure_ascii=False, separators=(",", ":"))
-        if not Path(self.database).is_file():
+        if not db_backend.database_exists(self.database):
             return WorkSettlementResult("schema_missing")
         with DatabaseUnitOfWork(self.database, immediate=True) as uow:
             if not self._schema_ready(uow):

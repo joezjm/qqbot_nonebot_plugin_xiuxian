@@ -72,7 +72,7 @@ def savef(user_id, data, sync_snapshot=True):
     }
     if sync_snapshot:
         database = get_paths().game_db
-        if not database.is_file():
+        if not db_backend.database_exists(database):
             raise RuntimeError("work_offer_snapshots schema is not migrated")
         with db_backend.connection(database, row_factory=None) as conn:
             if not _has_offer_snapshot_table(conn):
@@ -101,7 +101,7 @@ def readf(user_id):
     user_id = str(user_id)
     FILEPATH = PLAYERSDATA / user_id / "workinfo.json"
     database = get_paths().game_db
-    if database.is_file():
+    if db_backend.database_exists(database):
         with db_backend.connection(database, row_factory=None) as conn:
             if _has_offer_snapshot_table(conn):
                 row = conn.execute(
@@ -116,7 +116,7 @@ def delete_work_file(user_id, delete_snapshot=True):
     user_id = str(user_id)
     FILEPATH = PLAYERSDATA / user_id / "workinfo.json"
     database = get_paths().game_db
-    if delete_snapshot and database.is_file():
+    if delete_snapshot and db_backend.database_exists(database):
         with db_backend.connection(database, row_factory=None) as conn:
             if _has_offer_snapshot_table(conn):
                 conn.execute("DELETE FROM work_offer_snapshots WHERE user_id=%s", (user_id,))

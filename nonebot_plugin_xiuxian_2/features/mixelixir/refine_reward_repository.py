@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from ...infrastructure.database import DatabaseUnitOfWork
+from ...infrastructure.database import DatabaseUnitOfWork, backend as db_backend
 from ..base.schema_catalog import read_sqlite_table_names
 
 
@@ -109,7 +109,7 @@ class MixelixirRefineRewardSqlRepository:
         max_goods_num = int(max_goods_num)
         if not operation_id or not task_id or max_goods_num <= 0:
             raise ValueError("valid operation, task and capacity are required")
-        if not Path(self.player_database).is_file():
+        if not db_backend.database_exists(self.player_database):
             return MixelixirRefineRewardResult("schema_missing")
         payload = json.dumps([user_id, task_id], ensure_ascii=True, separators=(",", ":"))
         with DatabaseUnitOfWork(self.game_database, immediate=True) as uow:

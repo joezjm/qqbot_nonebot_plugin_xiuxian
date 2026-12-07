@@ -8,7 +8,7 @@ import json
 from dataclasses import dataclass
 from pathlib import Path
 
-from ...infrastructure.database import DatabaseUnitOfWork
+from ...infrastructure.database import DatabaseUnitOfWork, backend as db_backend
 
 
 @dataclass(frozen=True)
@@ -67,7 +67,7 @@ class AdminLevelChangeSqlRepository:
             raise ValueError("invalid realm change snapshot or configuration")
         expected = (str(expected[0] or ""), *[as_int_like(value) for value in expected[1:6]], str(expected[6] or ""), int(expected[7] or 0))
         payload = json.dumps([operator_id, user_id, new_level, int(new_exp), float(level_spend), float(root_rate)], ensure_ascii=True, separators=(",", ":"))
-        if not self.database.is_file():
+        if not db_backend.database_exists(self.database):
             return AdminLevelChangeResult("schema_missing")
         with DatabaseUnitOfWork(self.database, immediate=True) as uow:
             if not self._schema_ready(uow):

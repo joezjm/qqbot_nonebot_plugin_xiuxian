@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 
 from ...core.numeric import as_int_like
-from ...infrastructure.database import DatabaseUnitOfWork
+from ...infrastructure.database import DatabaseUnitOfWork, backend as db_backend
 
 
 def _encode(value):
@@ -126,7 +126,7 @@ class DirectBreakthroughRelations:
             player.execute("UPDATE direct_breakthrough_relation_receipts SET status='applied' WHERE event_id=?", (event_id,))
 
     def settle(self, operation_id, event_id, intent, *, skip=False):
-        if not self.game_database.is_file() or not self.player_database.is_file():
+        if not db_backend.database_exists(self.game_database) or not db_backend.database_exists(self.player_database):
             raise RuntimeError("direct breakthrough relation databases unavailable")
         if intent["kind"] not in {"partner", "mentor"} or int(intent["reward_exp"]) <= 0 or intent["source_id"] == intent["target_id"]:
             raise ValueError("invalid direct breakthrough reward")

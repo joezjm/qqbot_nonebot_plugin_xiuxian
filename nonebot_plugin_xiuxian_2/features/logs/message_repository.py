@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from ...infrastructure.database import DatabaseUnitOfWork
+from ...infrastructure.database import DatabaseUnitOfWork, backend as db_backend
 
 
 class MessageLogsRepository:
@@ -20,7 +20,7 @@ class MessageLogsRepository:
         ) is not None
 
     def xiuxian_user_candidates(self, query: str, limit: int) -> list[dict]:
-        if not self.game_database.is_file():
+        if not db_backend.database_exists(self.game_database):
             return []
         with DatabaseUnitOfWork(self.game_database, read_only=True) as uow:
             if not self._table_exists(uow, "user_xiuxian"):
@@ -44,7 +44,7 @@ class MessageLogsRepository:
         return rows
 
     def _require_messages(self) -> None:
-        if not self.message_database.is_file():
+        if not db_backend.database_exists(self.message_database):
             raise FileNotFoundError("消息日志数据库不存在")
 
     def message_user_candidates(self, query: str, limit: int) -> list[dict]:
@@ -255,7 +255,7 @@ class MessageLogsRepository:
             )
 
         user = {}
-        if self.game_database.is_file():
+        if db_backend.database_exists(self.game_database):
             with DatabaseUnitOfWork(self.game_database, read_only=True) as uow:
                 if self._table_exists(uow, "user_xiuxian"):
                     user = uow.query_one(

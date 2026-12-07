@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from ...infrastructure.database import DatabaseUnitOfWork
+from ...infrastructure.database import DatabaseUnitOfWork, backend as db_backend
 from .card_bonus import refresh_card_bonuses
 from .migrations import PRAYER_STATISTICS_COLUMNS
 
@@ -67,7 +67,7 @@ class ImpartPrayerSqlRepository:
         ):
             raise ValueError("invalid prayer request")
         if not all(
-            Path(database).is_file()
+            db_backend.database_exists(database)
             for database in (self.game_database, self.impart_database, self.player_database)
         ):
             return ImpartPrayerResult("schema_missing")

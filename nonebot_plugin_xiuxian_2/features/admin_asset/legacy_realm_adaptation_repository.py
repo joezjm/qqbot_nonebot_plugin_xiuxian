@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Mapping
 
-from ...infrastructure.database import DatabaseUnitOfWork
+from ...infrastructure.database import DatabaseUnitOfWork, backend as db_backend
 
 
 @dataclass(frozen=True)
@@ -82,7 +82,7 @@ class AdminLegacyRealmAdaptationSqlRepository:
         payload = json.dumps(
             [operator_id, expanded], ensure_ascii=True, separators=(",", ":")
         )
-        if not self.database.is_file():
+        if not db_backend.database_exists(self.database):
             return self._result("schema_missing", operation_id)
 
         mapping_values = ",".join("(?,?)" for _ in expanded)

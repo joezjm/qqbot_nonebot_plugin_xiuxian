@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 from typing import Any
 
-from ...infrastructure.database import DatabaseUnitOfWork
+from ...infrastructure.database import DatabaseUnitOfWork, backend as db_backend
 
 
 _STATUS_FIELDS = (
@@ -41,7 +41,7 @@ class DongfuStatusSqlQueryRepository:
 
     def get(self, user_id: str) -> dict[str, Any] | None:
         user_id = str(user_id or "").strip()
-        if not user_id or not self.player_database.is_file():
+        if not user_id or not db_backend.database_exists(self.player_database):
             return None
         with DatabaseUnitOfWork(self.player_database, read_only=True) as uow:
             table = uow.query_one(

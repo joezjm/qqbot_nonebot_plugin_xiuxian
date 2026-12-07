@@ -9,7 +9,7 @@ from threading import RLock
 from typing import Any
 
 from ...core.numeric import as_int_like
-from ...infrastructure.database import DatabaseUnitOfWork
+from ...infrastructure.database import DatabaseUnitOfWork, backend as db_backend
 
 
 @dataclass(frozen=True)
@@ -69,7 +69,7 @@ class AdminPlayerStatusResetSqlRepository:
         user_id = str(user_id).strip()
         if not user_id:
             raise ValueError("user id is required")
-        if not self.database.is_file():
+        if not db_backend.database_exists(self.database):
             raise RuntimeError("schema_missing")
         with self.lock, DatabaseUnitOfWork(self.database, read_only=True) as uow:
             if not self._schema_ready(uow):
@@ -111,7 +111,7 @@ class AdminPlayerStatusResetSqlRepository:
                 raise ValueError("complete status snapshot is required")
         del target_name
 
-        if not self.database.is_file():
+        if not db_backend.database_exists(self.database):
             return AdminPlayerStatusResetResult("schema_missing")
         payload = json.dumps(
             [operator_id, user_id, max_stamina, int(force)],

@@ -10,7 +10,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-from ...infrastructure.database import DatabaseUnitOfWork
+from ...infrastructure.database import DatabaseUnitOfWork, backend as db_backend
 
 # (table, scoped_by_activity_key) — activity_sign_log is global per player.
 EVIDENCE_TABLES: tuple[tuple[str, bool], ...] = (
@@ -78,7 +78,7 @@ class ActivityStageParticipationRepository:
         ``"%Y-%m-%d %H:%M:%S"`` bounds; ``None`` means unbounded. Missing log
         tables are skipped so older databases keep working.
         """
-        if not self.database.is_file() or not windows:
+        if not db_backend.database_exists(self.database) or not windows:
             return set()
         with DatabaseUnitOfWork(self.database, read_only=True) as uow:
             return self.participated_stages_in_uow(
@@ -97,7 +97,7 @@ class ActivityStageParticipationRepository:
         ``overview_snapshot`` uses this so the whole personal overview stays
         ONE read-only unit of work.
         """
-        if not self.database.is_file() or not windows:
+        if not db_backend.database_exists(self.database) or not windows:
             return set()
         found: set[str] = set()
         existing = self._table_names(uow)

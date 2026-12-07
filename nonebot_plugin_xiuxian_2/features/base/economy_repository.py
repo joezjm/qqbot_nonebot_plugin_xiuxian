@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from ...core.numeric import as_int_like, bind_sqlite_param, require_exact_integer
-from ...infrastructure.database import DatabaseUnitOfWork
+from ...infrastructure.database import DatabaseUnitOfWork, backend as db_backend
 
 
 @dataclass(frozen=True)
@@ -89,7 +89,7 @@ class PlayerEconomySqlRepository:
             return self._result("invalid", user_id, amount)
         if amount == 0:
             return self._result("applied", user_id, amount, 0, expected_value)
-        if not self.database.is_file():
+        if not db_backend.database_exists(self.database):
             return self._result("schema_missing", user_id, amount)
 
         with DatabaseUnitOfWork(self.database, immediate=True) as uow:
@@ -173,7 +173,7 @@ class PlayerEconomySqlRepository:
             return ExperienceNormalizationResult("invalid", user_id)
         if not user_id:
             return ExperienceNormalizationResult("invalid", user_id)
-        if not self.database.is_file():
+        if not db_backend.database_exists(self.database):
             return ExperienceNormalizationResult("schema_missing", user_id)
 
         with DatabaseUnitOfWork(self.database, immediate=True) as uow:

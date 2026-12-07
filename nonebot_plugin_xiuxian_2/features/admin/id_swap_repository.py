@@ -10,7 +10,7 @@ from typing import Any, Callable, Iterator, Mapping
 from ...core.errors import OperationConflictError
 from ...core.result import OperationOutcome
 from ...infrastructure.database.backup_capacity import preflight_capacity
-from ...infrastructure.database import DatabaseUnitOfWork, OperationLedger, OutboxStore
+from ...infrastructure.database import DatabaseUnitOfWork, OperationLedger, OutboxStore, backend as db_backend
 from ...infrastructure.database.ledger import request_hash
 from .id_mutation_lock import exclusive_id_mutation_lock
 
@@ -59,7 +59,7 @@ class AdminIdSwapSqlRepository:
         id1, id2 = str(id1).strip(), str(id2).strip()
         if not operation_id:
             return OperationOutcome.rejected("", ACTION, "operation_id 不能为空", code="invalid_operation")
-        if not all(self.databases[key].is_file() for key in DATABASE_ORDER):
+        if not all(db_backend.database_exists(self.databases[key]) for key in DATABASE_ORDER):
             return OperationOutcome.failed(
                 operation_id,
                 ACTION,
@@ -496,7 +496,7 @@ class AdminIdSwapSqlRepository:
         id2: str,
         temp_id: str,
     ) -> int:
-        if not self.databases[database_key].is_file():
+        if not db_backend.database_exists(self.databases[database_key]):
             raise RuntimeError(f"{database_key} 数据库文件不存在")
         with DatabaseUnitOfWork(
             self.databases[database_key], immediate=True, foreign_keys=False
@@ -653,7 +653,7 @@ class AdminIdSwapSqlRepository:
         return outcome
 
     def reconcile_pending(self, *, limit: int = 100) -> dict[str, int]:
-        if not all(self.databases[key].is_file() for key in DATABASE_ORDER):
+        if not all(db_backend.database_exists(self.databases[key]) for key in DATABASE_ORDER):
             return {"recovered": 0, "pending": 0, "failed": 0}
         with exclusive_id_mutation_lock(self.databases["game_db"]):
             with DatabaseUnitOfWork(

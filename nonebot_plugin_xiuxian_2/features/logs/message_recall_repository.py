@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from ...infrastructure.database import DatabaseUnitOfWork
+from ...infrastructure.database import DatabaseUnitOfWork, backend as db_backend
 
 
 class MessageRecallRepository:
@@ -19,7 +19,7 @@ class MessageRecallRepository:
         message_id: str,
         row_id: str = "",
     ) -> int:
-        if not self.database.is_file():
+        if not db_backend.database_exists(self.database):
             raise FileNotFoundError("消息日志数据库不存在")
 
         # require_exists opens mode=rw, so a database deleted after the

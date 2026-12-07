@@ -7,7 +7,7 @@ from datetime import date
 from pathlib import Path
 from typing import Any
 
-from ...infrastructure.database import DatabaseUnitOfWork
+from ...infrastructure.database import DatabaseUnitOfWork, backend as db_backend
 from ..base.public_display_snapshot import (
     shared_display_snapshot,
     shared_display_snapshot_with_live_value,
@@ -168,7 +168,7 @@ class TowerStateRepository:
         )
         if not operation_id or source not in {"admin", "scheduler"} or not period_key:
             raise ValueError("valid tower reset identity is required")
-        if not Path(self.player_database).is_file():
+        if not db_backend.database_exists(self.player_database):
             return TowerFloorResetResult("schema_missing")
 
         required = {
@@ -248,7 +248,7 @@ class TowerStateRepository:
         if field not in {"current_floor", "score"}:
             raise ValueError("unsupported tower ranking field")
         limit = min(50, max(0, int(limit)))
-        if limit == 0 or not Path(self.player_database).is_file():
+        if limit == 0 or not db_backend.database_exists(self.player_database):
             return []
         with DatabaseUnitOfWork(self.player_database) as uow:
             columns = sqlite_table_columns(uow, self.player_database, "tower")
@@ -296,7 +296,7 @@ class TowerStateRepository:
     def _ranking_and_rank(
         self, field: str, limit: int, user_id: str
     ) -> tuple[list[tuple[str, int]], PersonalRank]:
-        if not Path(self.player_database).is_file():
+        if not db_backend.database_exists(self.player_database):
             return [], PersonalRank()
         with DatabaseUnitOfWork(self.player_database, read_only=True) as uow:
             columns = sqlite_table_columns(uow, self.player_database, "tower")
@@ -315,7 +315,7 @@ class TowerStateRepository:
         if field not in {"current_floor", "score"}:
             raise ValueError("unsupported tower ranking field")
         user_id = str(user_id).strip()
-        if not user_id or not Path(self.player_database).is_file():
+        if not user_id or not db_backend.database_exists(self.player_database):
             return PersonalRank()
         with DatabaseUnitOfWork(self.player_database, read_only=True) as uow:
             columns = sqlite_table_columns(uow, self.player_database, "tower")

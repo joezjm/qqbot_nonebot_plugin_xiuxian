@@ -5,7 +5,7 @@ from typing import Any
 
 from ...core.errors import DomainError
 from ...core.numeric import as_int_like, require_exact_integer
-from ...infrastructure.database import DatabaseUnitOfWork
+from ...infrastructure.database import DatabaseUnitOfWork, backend as db_backend
 
 
 class SectScheduledMaterialSqlRepository:
@@ -52,7 +52,7 @@ class SectScheduledMaterialSqlRepository:
 
     def _grant(self, base, multiplier):
         grant_key, sect_id = base['grant_key'], base['sect_id']
-        if not Path(self.database).is_file():
+        if not db_backend.database_exists(self.database):
             return {**base, 'status': 'schema_missing', 'reason': 'schema_missing', 'subject': str(sect_id)}
         with DatabaseUnitOfWork(self.database, immediate=True, require_exists=True) as uow:
             receipt_table = uow.query_one(

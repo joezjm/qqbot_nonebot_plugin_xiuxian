@@ -6,7 +6,7 @@ from ...core.numeric import as_int_like, bind_sqlite_param, require_exact_intege
 from pathlib import Path
 from typing import Any, Mapping, Protocol
 
-from ...infrastructure.database import DatabaseUnitOfWork
+from ...infrastructure.database import DatabaseUnitOfWork, backend as db_backend
 from ...infrastructure.database.inventory import read_inventory_rows
 from ...infrastructure.clock import SystemClock
 from .schema import SCHEMA_MISSING, table_ready
@@ -137,7 +137,7 @@ class SectRenameSqlRepository:
             raise DomainError("sect_elixir_receipt_invalid", "invalid elixir receipt", {"subject": subject}) from exc
 
     def elixir_claim_receipt(self, operation_id, user_id):
-        if not Path(self.database).is_file():
+        if not db_backend.database_exists(self.database):
             return None
         with DatabaseUnitOfWork(self.database, read_only=True) as uow:
             if not table_ready(uow, "sect_elixir_claim_operations", frozenset({"operation_id", "payload", "rewards"})):
@@ -159,7 +159,7 @@ class SectRenameSqlRepository:
                       materials_required, normalized, max_goods_num, payload, legacy):
         reject = lambda reason, subject=user_id: {"status": reason, "reason": reason, "subject": subject}
         number = lambda value, field: require_exact_integer(value, field=field, subject=user_id)
-        if not Path(self.database).is_file():
+        if not db_backend.database_exists(self.database):
             return reject("schema_missing")
         with DatabaseUnitOfWork(self.database, immediate=True, require_exists=True) as uow:
             if not table_ready(uow, "sect_elixir_claim_operations", frozenset({"operation_id", "payload", "rewards"})):
@@ -798,7 +798,7 @@ class SectRenameSqlRepository:
             return {}
         week_key = str(week_key or weekly_shop_key(self.clock.now()))
         purchased: dict[str, int] = {}
-        if Path(self.database).is_file():
+        if db_backend.database_exists(self.database):
             try:
                 with DatabaseUnitOfWork(self.database, read_only=True) as uow:
                     table = uow.query_one(

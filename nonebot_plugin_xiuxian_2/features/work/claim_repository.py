@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 from typing import Mapping
 
-from ...infrastructure.database import DatabaseUnitOfWork
+from ...infrastructure.database import DatabaseUnitOfWork, backend as db_backend
 
 
 class WorkClaimResult:
@@ -36,7 +36,7 @@ class WorkClaimSqlRepository:
         }
 
     def get_active_snapshot(self, user_id: str) -> dict | None:
-        if not Path(self.database).is_file():
+        if not db_backend.database_exists(self.database):
             return None
         with DatabaseUnitOfWork(self.database, read_only=True) as uow:
             table = uow.query_one(
@@ -99,7 +99,7 @@ class WorkClaimSqlRepository:
         names = self._ordered_task_names(expected_offer)
         task_name = names[task_index - 1]
         payload = json.dumps([user_id, task_index], ensure_ascii=False, separators=(",", ":"))
-        if not Path(self.database).is_file():
+        if not db_backend.database_exists(self.database):
             return WorkClaimResult("schema_missing")
         with DatabaseUnitOfWork(self.database, immediate=True) as uow:
             if not self._schema_ready(uow):

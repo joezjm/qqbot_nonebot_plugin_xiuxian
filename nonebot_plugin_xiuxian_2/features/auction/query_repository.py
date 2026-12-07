@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import Any, Mapping, Protocol
 
 from ...infrastructure.clock import SystemClock
-from ...infrastructure.database import DatabaseUnitOfWork
+from ...infrastructure.database import DatabaseUnitOfWork, backend as db_backend
 
 
 class AuctionQueryRepository(Protocol):
@@ -53,7 +53,7 @@ class AuctionQuerySqlRepository:
         return result
 
     def get_current_auction(self, auction_id: str | None = None):
-        if not self.database.is_file():
+        if not db_backend.database_exists(self.database):
             return None if auction_id is not None else []
         with DatabaseUnitOfWork(self.database, read_only=True) as uow:
             if not self._table_exists(uow, "auction_current"):
@@ -69,7 +69,7 @@ class AuctionQuerySqlRepository:
             return self._auction_row(row) if row else None
 
     def count_current_auctions(self) -> int:
-        if not self.database.is_file():
+        if not db_backend.database_exists(self.database):
             return 0
         with DatabaseUnitOfWork(self.database, read_only=True) as uow:
             if not self._table_exists(uow, "auction_current"):
@@ -78,7 +78,7 @@ class AuctionQuerySqlRepository:
             return int(row["total"]) if row else 0
 
     def get_auction_history(self, auction_id: str | None = None) -> list[dict[str, Any]]:
-        if not self.database.is_file():
+        if not db_backend.database_exists(self.database):
             return []
         with DatabaseUnitOfWork(self.database, read_only=True) as uow:
             if not self._table_exists(uow, "auction_history"):
@@ -93,7 +93,7 @@ class AuctionQuerySqlRepository:
             )
 
     def get_recent_auction_deals(self, limit: int = 5) -> list[dict[str, Any]]:
-        if not self.database.is_file():
+        if not db_backend.database_exists(self.database):
             return []
         limit = max(int(limit), 0)
         if limit == 0:
@@ -109,7 +109,7 @@ class AuctionQuerySqlRepository:
             )
 
     def count_auction_history(self) -> int:
-        if not self.database.is_file():
+        if not db_backend.database_exists(self.database):
             return 0
         with DatabaseUnitOfWork(self.database, read_only=True) as uow:
             if not self._table_exists(uow, "auction_history"):
@@ -125,7 +125,7 @@ class AuctionQuerySqlRepository:
         bid operation ledger; ``bids`` supplies the current top for the leader flag.
         """
 
-        if not self.database.is_file():
+        if not db_backend.database_exists(self.database):
             return []
         user_id = str(user_id or "").strip()
         if not user_id:
@@ -178,7 +178,7 @@ class AuctionQuerySqlRepository:
         """
 
         empty: dict[str, Any] = {"lots": [], "records": []}
-        if not self.database.is_file():
+        if not db_backend.database_exists(self.database):
             return empty
         user_id = str(user_id or "").strip()
         if not user_id:

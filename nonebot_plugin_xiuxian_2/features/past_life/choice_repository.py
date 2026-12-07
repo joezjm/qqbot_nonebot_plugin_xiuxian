@@ -3,7 +3,7 @@ import sqlite3
 import json
 from dataclasses import dataclass
 from pathlib import Path
-from ...infrastructure.database import DatabaseUnitOfWork
+from ...infrastructure.database import DatabaseUnitOfWork, backend as db_backend
 from ..base.receipt_payload import build_payload
 from .schema import CHOICE_OPERATIONS_COLUMNS, PAST_LIFE_COLUMNS, SCHEMA_MISSING, table_ready
 
@@ -53,7 +53,7 @@ class PastLifeChoiceSqlRepository:
         if not operation_id:
             raise ValueError("operation_id is required")
         database = Path(self.game_database)
-        if not database.is_file():
+        if not db_backend.database_exists(database):
             return None
         try:
             with DatabaseUnitOfWork(database, read_only=True) as uow:

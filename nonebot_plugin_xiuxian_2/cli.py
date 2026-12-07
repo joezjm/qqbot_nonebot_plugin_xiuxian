@@ -7,6 +7,7 @@ import json
 from .bootstrap import build_runtime_context
 from .plugin import build_migrations, build_registry, migrations_for_database, startup
 from .infrastructure.database import (
+    backend as db_backend,
     BackupService,
     DatabaseUnitOfWork,
     MigrationRunner,
@@ -107,7 +108,7 @@ def main(argv: list[str] | None = None) -> int:
             # it when present; migrated deployments keep the game database as
             # the single activity state owner.
             activity_db = context.paths.data / "activity" / "activity.db"
-            if not activity_db.is_file():
+            if not db_backend.database_exists(activity_db):
                 activity_db = game_db
             accessory = AccessoryPackageApplication(game_db, player_db)
             auction = AuctionBidApplication(

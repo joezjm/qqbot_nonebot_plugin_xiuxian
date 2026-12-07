@@ -9,7 +9,7 @@ from urllib.parse import urlsplit, urlunsplit
 from .._service_port import ServicePort
 from ...core.errors import OperationConflictError
 from ...core.result import OperationOutcome
-from ...infrastructure.database import DatabaseUnitOfWork, OperationLedger
+from ...infrastructure.database import DatabaseUnitOfWork, OperationLedger, backend as db_backend
 from .newapi_policy import (
     MAX_ACCOUNT_BASE_URL_CHARS,
     MAX_ACCOUNT_ID_CHARS,
@@ -206,7 +206,7 @@ class EntertainmentRepository(ServicePort):
         )
 
     def _read_status(self, user_id: str) -> tuple[str, list[dict] | None]:
-        if not self.database.is_file():
+        if not db_backend.database_exists(self.database):
             return "missing", None
         try:
             with DatabaseUnitOfWork(self.database, read_only=True, timeout=0) as uow:
@@ -260,7 +260,7 @@ class EntertainmentRepository(ServicePort):
     ) -> tuple[tuple[int, str, NewApiCheckinTarget], ...]:
         after_account_id = max(0, int(after_account_id))
         limit = max(1, min(int(limit), MAX_AUTO_CHECKIN_PAGE))
-        if not self.database.is_file():
+        if not db_backend.database_exists(self.database):
             raise RuntimeError("legacy.entertainment.003 schema_missing: game database")
         with DatabaseUnitOfWork(self.database, read_only=True, timeout=0) as uow:
             self._require_schema(uow)
@@ -495,7 +495,7 @@ class EntertainmentRepository(ServicePort):
         return self._write_operation(operation_id, user_id, "toggle_auto_checkin", payload, mutate)
 
     def list_checkin_history(self, user_id: str) -> list[dict] | None:
-        if not self.database.is_file():
+        if not db_backend.database_exists(self.database):
             return None
         try:
             with DatabaseUnitOfWork(self.database, read_only=True, timeout=0) as uow:
@@ -519,7 +519,7 @@ class EntertainmentRepository(ServicePort):
         summary: str,
         source: str = "manual",
     ) -> None:
-        if not self.database.is_file():
+        if not db_backend.database_exists(self.database):
             raise RuntimeError("legacy.entertainment.003 schema_missing: game database")
         with DatabaseUnitOfWork(self.database, immediate=True) as uow:
             self._require_schema(uow)

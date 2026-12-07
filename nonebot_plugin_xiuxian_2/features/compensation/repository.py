@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 
 from .._service_port import ServicePort
-from ...infrastructure.database import DatabaseUnitOfWork
+from ...infrastructure.database import DatabaseUnitOfWork, backend as db_backend
 from .definition_repository import CompensationDefinitionSqlRepository
 from .invitation_repository import InvitationRewardClaimSqlRepository
 from .reward_claim_repository import CompensationRewardClaimSqlRepository
@@ -28,7 +28,7 @@ class RewardCenterSqlRepository:
         table = self._DEFINITION_TABLES.get(reward_type)
         if table is None:
             raise ValueError("发放类型无效")
-        if not self.database.is_file():
+        if not db_backend.database_exists(self.database):
             raise RuntimeError("compensation reward definition database is missing")
 
         with DatabaseUnitOfWork(self.database, read_only=True) as uow:

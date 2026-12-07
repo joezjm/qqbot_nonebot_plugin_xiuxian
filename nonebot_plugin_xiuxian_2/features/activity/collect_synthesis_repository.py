@@ -5,7 +5,7 @@ from datetime import datetime
 from pathlib import Path
 
 from ...core.numeric import as_int_like
-from ...infrastructure.database import DatabaseUnitOfWork
+from ...infrastructure.database import DatabaseUnitOfWork, backend as db_backend
 from .collect_synthesis import reject
 from .redemption import ActivityRedemptionRejected, require_redemption_write
 
@@ -60,7 +60,7 @@ class ActivityCollectSynthesisSqlRepository:
         return {**data, "status": "duplicate"}
 
     def lookup_receipt(self, operation_id: str, user_id: str, query: str) -> dict | None:
-        if not self.database.is_file():
+        if not db_backend.database_exists(self.database):
             return reject("schema_missing")
         with DatabaseUnitOfWork(self.database, read_only=True) as uow:
             if not self.schema_ready(uow):

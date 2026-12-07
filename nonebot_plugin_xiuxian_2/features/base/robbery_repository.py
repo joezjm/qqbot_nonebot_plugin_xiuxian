@@ -9,7 +9,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Mapping
 
-from ...infrastructure.database import AttachedDatabaseUnitOfWork
+from ...infrastructure.database import AttachedDatabaseUnitOfWork, backend as db_backend
 
 
 class _StateChanged(Exception):
@@ -82,7 +82,7 @@ class BaseStoneRobberySqlRepository:
     def get_result(self, operation_id: str, robber_id: str, victim_id: str):
         operation_id = str(operation_id).strip()
         robber_id, victim_id = str(robber_id), str(victim_id)
-        if not operation_id or not self.game_database.is_file() or not self.player_database.is_file():
+        if not operation_id or not db_backend.database_exists(self.game_database) or not db_backend.database_exists(self.player_database):
             return None
         with AttachedDatabaseUnitOfWork(
             self.game_database,
@@ -130,7 +130,7 @@ class BaseStoneRobberySqlRepository:
         def result(status: str) -> BaseStoneRobberyResult:
             return BaseStoneRobberyResult(status=status, robber_id=robber_id, victim_id=victim_id, winner_id=winner_id)
 
-        if not self.game_database.is_file() or not self.player_database.is_file():
+        if not db_backend.database_exists(self.game_database) or not db_backend.database_exists(self.player_database):
             return result("schema_missing")
         with AttachedDatabaseUnitOfWork(
             self.game_database,

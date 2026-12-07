@@ -6,7 +6,7 @@ from pathlib import Path
 
 from ...core.errors import DomainError
 from ...core.numeric import require_exact_integer
-from ...infrastructure.database import DatabaseUnitOfWork
+from ...infrastructure.database import DatabaseUnitOfWork, backend as db_backend
 from .schema import DAILY_RESET_COLUMNS, SCHEMA_MISSING, table_ready
 
 
@@ -100,7 +100,7 @@ class SectDailyMaintenanceSqlRepository:
                 self._reject("material", sid)
 
     def _settle(self, day, costs, payload):
-        if not Path(self.database).is_file():
+        if not db_backend.database_exists(self.database):
             return SectDailyResetResult(SCHEMA_MISSING, day, reason=SCHEMA_MISSING, subject=day)
         with DatabaseUnitOfWork(self.database, immediate=True, require_exists=True) as uow:
             if not table_ready(uow, "sect_daily_reset_operations", DAILY_RESET_COLUMNS):

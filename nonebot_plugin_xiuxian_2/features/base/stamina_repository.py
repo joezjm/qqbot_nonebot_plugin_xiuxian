@@ -6,7 +6,7 @@ from typing import Any
 
 from ...core.errors import DomainError
 from ...core.numeric import require_exact_integer
-from ...infrastructure.database import DatabaseUnitOfWork
+from ...infrastructure.database import DatabaseUnitOfWork, backend as db_backend
 
 
 class PlayerStaminaSqlRepository:
@@ -71,7 +71,7 @@ class PlayerStaminaSqlRepository:
             return self._result("invalid")
         if amount == 0:
             return self._result("applied", expected_stamina)
-        if not self.database.is_file():
+        if not db_backend.database_exists(self.database):
             return self._result("schema_missing")
 
         with DatabaseUnitOfWork(self.database, immediate=True) as uow:
@@ -152,7 +152,7 @@ class PlayerStaminaSqlRepository:
         batch_size = max(1, values['batch_size'])
         if points == 0:
             return {"status": "applied", "updated": 0}
-        if not self.database.is_file():
+        if not db_backend.database_exists(self.database):
             return {"status": "schema_missing", "reason": "schema_missing", "subject": "user_xiuxian", "updated": 0}
 
         total = 0
@@ -222,7 +222,7 @@ class PlayerStaminaSqlRepository:
             return self._result("invalid")
         if points == 0:
             return self._result("applied")
-        if not self.database.is_file():
+        if not db_backend.database_exists(self.database):
             return self._result("schema_missing")
 
         with DatabaseUnitOfWork(self.database, immediate=True) as uow:

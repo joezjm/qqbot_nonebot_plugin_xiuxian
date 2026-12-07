@@ -12,7 +12,7 @@ from typing import Any, ClassVar
 
 from ...core.errors import OperationConflictError
 from ...infrastructure.clock import SystemClock
-from ...infrastructure.database import DatabaseUnitOfWork, request_hash
+from ...infrastructure.database import DatabaseUnitOfWork, request_hash, backend as db_backend
 from ...infrastructure.database.uow import PLAYER_PROJECTION_READ_OWNER
 
 
@@ -109,7 +109,7 @@ class AvatarStateSqlRepository:
 
     def get_avatar_info(self, user_id: str) -> dict[str, Any]:
         owner = PLAYER_PROJECTION_READ_OWNER.when_unscoped()
-        if not self.database.is_file():
+        if not db_backend.database_exists(self.database):
             if owner is not None and current_thread() is main_thread():
                 owner.close()
             return {}
@@ -139,7 +139,7 @@ class AvatarStateSqlRepository:
 
     def get_active_id(self, user_id: str) -> str | None:
         owner = PLAYER_PROJECTION_READ_OWNER.when_unscoped()
-        if not self.database.is_file():
+        if not db_backend.database_exists(self.database):
             if owner is not None and current_thread() is main_thread():
                 owner.close()
             return None
@@ -218,7 +218,7 @@ class AvatarStateSqlRepository:
         proposed_create_time: str,
         digest: str,
     ) -> AvatarInitializationPlan | AvatarStateResult:
-        if not self.database.is_file():
+        if not db_backend.database_exists(self.database):
             return AvatarStateResult("schema_missing")
         try:
             with DatabaseUnitOfWork(self.database, read_only=True) as uow:
@@ -377,7 +377,7 @@ class AvatarStateSqlRepository:
         user_id = str(user_id)
         if not operation_id:
             raise ValueError("operation_id is required")
-        if not self.database.is_file():
+        if not db_backend.database_exists(self.database):
             return AvatarStateResult("schema_missing")
 
         try:

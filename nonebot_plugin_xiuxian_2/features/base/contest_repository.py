@@ -4,7 +4,7 @@ from ...core.numeric import as_int_like
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
-from ...infrastructure.database import DatabaseUnitOfWork
+from ...infrastructure.database import DatabaseUnitOfWork, backend as db_backend
 
 
 class _StateChanged(Exception):
@@ -92,7 +92,7 @@ class BaseStoneContestSqlRepository:
     ) -> BaseStoneContestResult | None:
         operation_id = str(operation_id).strip()
         payer_id, receiver_id = str(payer_id), str(receiver_id)
-        if not operation_id or not self.database.is_file():
+        if not operation_id or not db_backend.database_exists(self.database):
             return None
         with DatabaseUnitOfWork(self.database, read_only=True) as uow:
             if not self._schema_ready(uow):
@@ -126,7 +126,7 @@ class BaseStoneContestSqlRepository:
         requested_amount = int(requested_amount)
         if not operation_id or not payer_id or not receiver_id or payer_id == receiver_id or requested_amount <= 0:
             raise ValueError("valid operation, distinct players and positive amount are required")
-        if not self.database.is_file():
+        if not db_backend.database_exists(self.database):
             return self._result("schema_missing", payer_id, receiver_id, requested_amount)
 
         with DatabaseUnitOfWork(self.database, immediate=True) as uow:

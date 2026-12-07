@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Mapping
 
-from ...infrastructure.database import DatabaseUnitOfWork
+from ...infrastructure.database import DatabaseUnitOfWork, backend as db_backend
 
 
 @dataclass(frozen=True)
@@ -106,7 +106,7 @@ class WorkAbortCleanupSqlRepository:
             raise ValueError("invalid work cleanup request")
         if reason == "active_abort" and expected_stone is None:
             raise ValueError("active abort requires a stone snapshot")
-        if not self.database.is_file():
+        if not db_backend.database_exists(self.database):
             return WorkAbortCleanupResult("schema_missing")
 
         payload = self._payload(

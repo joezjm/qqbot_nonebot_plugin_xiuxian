@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from ...infrastructure.database import DatabaseUnitOfWork
+from ...infrastructure.database import DatabaseUnitOfWork, backend as db_backend
 
 
 @dataclass(frozen=True)
@@ -57,7 +57,7 @@ class RiftTerminationSqlRepository:
     def replay(self, operation_id: str, user_id: str) -> RiftTerminationSqlResult | None:
         operation_id = str(operation_id).strip()
         user_id = str(user_id).strip()
-        if not operation_id or not user_id or not self.database.is_file():
+        if not operation_id or not user_id or not db_backend.database_exists(self.database):
             return None
         with DatabaseUnitOfWork(self.database, read_only=True) as uow:
             if self.operation_table not in self._tables(uow):
@@ -84,7 +84,7 @@ class RiftTerminationSqlRepository:
         snapshot, payload = self._payload(user_id, rift_data)
         if not operation_id or not user_id:
             raise ValueError("operation_id and user_id are required")
-        if not self.database.is_file():
+        if not db_backend.database_exists(self.database):
             return RiftTerminationSqlResult("schema_missing")
 
         with DatabaseUnitOfWork(self.database, immediate=True) as uow:
