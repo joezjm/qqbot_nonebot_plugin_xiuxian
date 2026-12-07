@@ -486,7 +486,7 @@ class LunhuiSettlementService:
                         )
                 if attached_player:
                     memory = {key: int(buffs[key] or 0) for key in MEMORY_FIELDS}
-                    memory.update({"memory_level": expected_level, **{f"retrieved_{key.split('_')[0]}": 0 for key in MEMORY_FIELDS}})
+                    memory.update({"memory_level": expected_level, **{f"retrieved_{key.removesuffix('_buff')}": 0 for key in MEMORY_FIELDS}})
                     _set_player_fields(conn, "reincarnation_memory", user_id, memory)
                     _increment_stat(conn, user_id, "轮回次数")
                     _increment_stat(conn, user_id, "无限轮回次数" if root_key in {0, 9} else "普通轮回次数")

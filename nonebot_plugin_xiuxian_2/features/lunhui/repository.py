@@ -5,6 +5,7 @@ from typing import Any
 
 from .._service_port import ServicePort
 from ...infrastructure.database import DatabaseUnitOfWork
+from ...infrastructure.database import backend as db_backend
 
 
 class LunhuiRepository(ServicePort):
@@ -74,7 +75,7 @@ class LunhuiRepository(ServicePort):
 
     def get_reincarnation_memory(self, user_id: str) -> dict[str, Any] | None:
         player_database = Path(self.databases[0] if self.databases else self.database)
-        if not player_database.exists():
+        if not db_backend.database_exists(player_database):
             return None
 
         try:

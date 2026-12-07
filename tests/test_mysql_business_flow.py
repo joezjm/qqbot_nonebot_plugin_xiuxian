@@ -63,6 +63,10 @@ GAME_TABLES = (
     "closing_settlement_operations",
     "normal_training_operations",
     "work_daily_refresh_reset_targets",
+    "lunhui_recall_operations",
+    "lunhui_settlement_operations",
+    "cultivation_reset_operations",
+    "buffinfo",
 )
 # column carrying the e2e prefix in each table
 KEY_COLUMN = {
@@ -84,6 +88,10 @@ KEY_COLUMN = {
     "closing_settlement_operations": "operation_id",
     "normal_training_operations": "operation_id",
     "work_daily_refresh_reset_targets": "user_id",
+    "lunhui_recall_operations": "operation_id",
+    "lunhui_settlement_operations": "operation_id",
+    "cultivation_reset_operations": "operation_id",
+    "buffinfo": "user_id",
 }
 
 
@@ -131,8 +139,9 @@ def _clean() -> None:
         for table in GAME_TABLES:
             cur.execute(f"DELETE FROM `{table}` WHERE `{KEY_COLUMN[table]}` LIKE %s", (f"{PREFIX}%",))
         cur.execute("DELETE FROM `domain_outbox` WHERE `event_id` LIKE %s", (f"buff.closing.effects:{PREFIX}%",))
-        for table in ("mix_elixir_info", "natal_treasure", "boss", "boss_limit", "boss_weekly_purchases", "statistics", "xiuxian_tasks", "arena", "map_status", "map_explore_status", "world_boss_daily_limit_reset_targets"):
+        for table in ("mix_elixir_info", "natal_treasure", "boss", "boss_limit", "boss_weekly_purchases", "statistics", "xiuxian_tasks", "arena", "map_status", "map_explore_status", "reincarnation_memory", "world_boss_daily_limit_reset_targets"):
             cur.execute(f"DELETE FROM `player_data`.`{table}` WHERE `user_id` LIKE %s", (f"{PREFIX}%",))
+        cur.execute("DELETE FROM `impart_data`.`xiuxian_impart` WHERE `user_id` LIKE %s", (f"{PREFIX}%",))
         cnx.commit()
     finally:
         cnx.close()
@@ -453,6 +462,133 @@ class SignInOnMySQLTests(unittest.TestCase):
         self.assertEqual(PlayerProfileSqlRepository(self.database).search_users(name),
                          [{"id": target, "name": name}])
         self.assertFalse(self.database.exists())
+        self.assertFalse(player_db.exists())
+
+    def test_cultivation_reset_updates_player_and_stat_once(self) -> None:
+        from nonebot_plugin_xiuxian_2.features.lunhui.transaction_service import CultivationResetService
+
+        user, operation = f"{PREFIX}u1", f"{PREFIX}cultivation-reset"
+        player_db = Path(self.directory.name) / "player.db"
+        with DatabaseUnitOfWork(self.database) as uow:
+            uow.execute("UPDATE user_xiuxian SET level=?,exp=? WHERE user_id=?",
+                        ("感气境中期", 900, user))
+        service = CultivationResetService(self.database, player_database=player_db)
+        self.assertEqual(service.reset(operation, user, "感气境中期", 900).status, "applied")
+        self.assertEqual(service.reset(operation, user, "感气境中期", 900).status, "duplicate")
+        self.assertEqual(service.reset(f"{PREFIX}stale-reset", user, "感气境中期", 900).status,
+                         "state_changed")
+        with DatabaseUnitOfWork(self.database, read_only=True) as uow:
+            row = uow.query_one("SELECT level,exp FROM user_xiuxian WHERE user_id=?", (user,))
+            self.assertEqual((row["level"], as_int_like(row["exp"])), ("江湖好手", 100))
+        with DatabaseUnitOfWork(player_db, read_only=True) as uow:
+            self.assertEqual(int(uow.query_one('SELECT "自废修为次数" FROM statistics WHERE user_id=?',
+                                               (user,))["自废修为次数"]), 1)
+        self.assertEqual(self._count("cultivation_reset_operations", "operation_id", operation), 1)
+        self.assertFalse(player_db.exists())
+
+    def test_reincarnation_recall_is_atomic_and_replayed(self) -> None:
+        from nonebot_plugin_xiuxian_2.features.lunhui.repository import LunhuiRepository
+        from nonebot_plugin_xiuxian_2.features.lunhui.transaction_service import LunhuiRecallService
+
+        user, operation = f"{PREFIX}u1", f"{PREFIX}recall-1"
+        player_db = Path(self.directory.name) / "player.db"
+        with DatabaseUnitOfWork(player_db) as uow:
+            uow.execute("INSERT INTO reincarnation_memory(user_id,main_buff,retrieved_main) VALUES(?,?,0)",
+                        (user, 42))
+        with DatabaseUnitOfWork(self.database) as uow:
+            uow.execute("INSERT INTO buffinfo(user_id,main_buff) VALUES(?,0)", (user,))
+        service = LunhuiRecallService(self.database, player_db)
+        self.assertEqual(service.recall(f"{PREFIX}stale", user, "main_buff", 43).status,
+                         "state_changed")
+        self.assertEqual(service.recall(operation, user, "main_buff", 42).status, "applied")
+        self.assertEqual(service.recall(operation, user, "main_buff", 99).status, "duplicate")
+        self.assertEqual(service.get_result(operation).skill_id, 42)
+        self.assertTrue(LunhuiRepository(self.database, player_db).get_reincarnation_memory(user)[
+            "retrieved"]["main"])
+        with DatabaseUnitOfWork(self.database, read_only=True) as uow:
+            self.assertEqual(int(uow.query_one("SELECT main_buff FROM buffinfo WHERE user_id=?", (user,))[
+                "main_buff"]), 42)
+        with DatabaseUnitOfWork(player_db, read_only=True) as uow:
+            stats = uow.query_one('SELECT "回忆前世次数","回忆前世主功法" FROM statistics WHERE user_id=?',
+                                  (user,))
+            self.assertEqual((int(stats["回忆前世次数"]), int(stats["回忆前世主功法"])), (1, 1))
+        self.assertFalse(self.database.exists())
+        self.assertFalse(player_db.exists())
+
+    def test_reincarnation_settlement_across_three_schemas_is_atomic(self) -> None:
+        from nonebot_plugin_xiuxian_2.features.lunhui.repository import LunhuiRepository
+        from nonebot_plugin_xiuxian_2.features.lunhui.transaction_service import LunhuiSettlementService
+
+        user, operation = f"{PREFIX}u1", f"{PREFIX}lunhui-1"
+        player_db = Path(self.directory.name) / "player.db"
+        impart_db = Path(self.directory.name) / "xiuxian_impart.db"
+        with DatabaseUnitOfWork(self.database) as uow:
+            uow.execute("UPDATE user_xiuxian SET level=?,exp=?,root=?,root_type=?,root_level=? "
+                        "WHERE user_id=?", ("元婴境", 1000, "旧灵根", "火", 4, user))
+            uow.execute("INSERT INTO buffinfo(user_id,main_buff,effect1_buff,effect2_buff) "
+                        "VALUES(?,?,?,?)", (user, 42, 9, 8))
+        with DatabaseUnitOfWork(impart_db) as uow:
+            uow.execute("INSERT INTO xiuxian_impart(user_id,stone_num,stone_num_exact,"
+                        "stone_num_precision_state,exp_day) VALUES(?,?,?,?,?)",
+                        (user, 1000, "1000", "exact", 50))
+        service = LunhuiSettlementService(self.database, player_db, impart_db)
+        request = dict(operation_id=operation, user_id=user, expected_level="元婴境",
+                       root_key=0, expected_root_type="火", expected_exp=1000,
+                       expected_stone=1_000_000, expected_root_level=4,
+                       expected_buffs={"main_buff": 42, "effect1_buff": 9, "effect2_buff": 8},
+                       expected_impart_exp_day=50, expected_impart_stone=1000)
+        applied = service.settle(**request)
+        self.assertEqual(applied.status, "applied", applied)
+        self.assertEqual((applied.stone, applied.root_level, applied.wishing_stones),
+                         (1_000_000, 5, 10))
+        self.assertEqual(service.settle(**request).status, "duplicate")
+        self.assertEqual(service.settle(**{**request, "operation_id": f"{PREFIX}stale"}).status,
+                         "state_changed")
+        with DatabaseUnitOfWork(self.database, read_only=True) as uow:
+            record = uow.query_one("SELECT level,root_level,exp,stone FROM user_xiuxian "
+                                   "WHERE user_id=?", (user,))
+            self.assertEqual((record["level"], int(record["root_level"]),
+                              as_int_like(record["exp"]), as_int_like(record["stone"])),
+                             ("江湖好手", 5, 100, 1_000_000))
+            self.assertEqual(int(uow.query_one("SELECT goods_num FROM back WHERE user_id=? "
+                                               "AND goods_id=?", (user, 20005))["goods_num"]), 10)
+        with DatabaseUnitOfWork(impart_db, read_only=True) as uow:
+            row = uow.query_one("SELECT stone_num,stone_num_exact,exp_day "
+                                "FROM xiuxian_impart WHERE user_id=?", (user,))
+            self.assertEqual((as_int_like(row["stone_num"]), as_int_like(row["stone_num_exact"]),
+                              as_int_like(row["exp_day"])), (0, 0, 0))
+        memory = LunhuiRepository(self.database, player_db).get_reincarnation_memory(user)
+        self.assertEqual((memory["main_buff"], memory["effect1_buff"], memory["effect2_buff"]),
+                         (42, 9, 8))
+        self.assertFalse(memory["retrieved"]["effect1"])
+        self.assertFalse(memory["retrieved"]["effect2"])
+        with DatabaseUnitOfWork(player_db, read_only=True) as uow:
+            stats = uow.query_one('SELECT "轮回次数","无限轮回次数" FROM statistics WHERE user_id=?',
+                                  (user,))
+            self.assertEqual((int(stats["轮回次数"]), int(stats["无限轮回次数"])), (1, 1))
+        self.assertEqual(self._count("lunhui_settlement_operations", "operation_id", operation), 1)
+        self.assertFalse(self.database.exists())
+        self.assertFalse(player_db.exists())
+        self.assertFalse(impart_db.exists())
+
+    def test_reincarnation_memory_read_without_sqlite_file(self) -> None:
+        from nonebot_plugin_xiuxian_2.features.lunhui.repository import LunhuiRepository
+
+        player_db = Path(self.directory.name) / "player.db"
+        user = f"{PREFIX}u1"
+        repository = LunhuiRepository(self.database, player_db)
+        self.assertIsNone(repository.get_reincarnation_memory(user))
+        with DatabaseUnitOfWork(player_db) as uow:
+            uow.execute(
+                "INSERT INTO reincarnation_memory(user_id,main_buff,sub_buff,retrieved_main,memory_level) "
+                "VALUES(?,?,?,?,?)",
+                (user, 42, 7, 0, "筑基"),
+            )
+        memory = repository.get_reincarnation_memory(user)
+        self.assertEqual(memory["main_buff"], 42)
+        self.assertEqual(memory["sub_buff"], 7)
+        self.assertEqual(memory["memory_level"], "筑基")
+        self.assertFalse(memory["retrieved"]["main"])
         self.assertFalse(player_db.exists())
 
     def test_exploration_snapshot_beyond_small_varchar_round_trips(self) -> None:
