@@ -13,9 +13,15 @@ from .repository import (
     is_database_backup_archive_name,
 )
 from .schemas import DATABASE_ALIASES, MAX_DATABASE_BACKUP_BATCH
+from ...infrastructure.database import backend as db_backend
 
 
 _logger = logging.getLogger(__name__)
+
+_MYSQL_FILE_BACKUP_UNSUPPORTED = (
+    "当前数据库后端为 MySQL：数据库文件备份/恢复只适用于 SQLite，"
+    "不会生成空备份或改写 MySQL 数据，请使用 MySQL 自身的导出/导入工具"
+)
 
 
 class DatabaseBackupRuntime(Protocol):
@@ -38,6 +44,9 @@ class DatabaseBackupApplication:
         self._runtime = runtime
 
     def create_backup(self) -> tuple[bool, str]:
+        # The archive holds SQLite files. On MySQL it would be empty yet "succeed".
+        if db_backend.get_active_database_backend() == "mysql":
+            return False, _MYSQL_FILE_BACKUP_UNSUPPORTED
         if not self._create_lock.acquire(blocking=False):
             return False, "已有数据库备份任务正在执行"
         try:
@@ -177,6 +186,8 @@ class DatabaseBackupApplication:
     def restore_local_backup(
         self, filename: object, selected_databases: list[object]
     ) -> tuple[bool, str]:
+        if db_backend.get_active_database_backend() == "mysql":
+            return False, _MYSQL_FILE_BACKUP_UNSUPPORTED
         selected = self._normalize_selected_databases(selected_databases)
         if not selected:
             return False, "至少选择一个数据库进行恢复"
@@ -202,6 +213,8 @@ class DatabaseBackupApplication:
     ) -> tuple[bool, str]:
         if not is_database_backup_archive_name(filename):
             return False, "无效云端数据库备份文件名"
+        if db_backend.get_active_database_backend() == "mysql":
+            return False, _MYSQL_FILE_BACKUP_UNSUPPORTED
         selected = self._normalize_selected_databases(selected_databases)
         if not selected:
             return False, "至少选择一个数据库进行恢复"

@@ -1,13 +1,12 @@
 from __future__ import annotations
 
-import sqlite3
-
 from flask import Blueprint, request
 
 from ..api import api_error, api_success
 from ._common import guard
 from ....core.errors import DomainError
 from ....infrastructure.clock import SystemClock
+from ....infrastructure.database import backend as db_backend
 from ....infrastructure.ids import UUIDGenerator
 
 
@@ -27,8 +26,8 @@ def create_blueprint(*, application, settlement=None, permission, clock=None, id
                 bid_price=payload.get("bid_price", 0), expected_price=payload.get("expected_price", 0),
                 expected_bids=payload.get("expected_bids", {}), bid_time=clock.now().timestamp(),
             )
-        except sqlite3.OperationalError as exc:
-            if "no such table" not in str(exc):
+        except db_backend.operational_errors() as exc:
+            if not db_backend.is_missing_schema_error(exc):
                 raise
             return api_error("migrations_required", "数据库尚未完成迁移", status=503)
         except DomainError as exc:
@@ -46,8 +45,8 @@ def create_blueprint(*, application, settlement=None, permission, clock=None, id
                 fee_rate=payload.get("fee_rate", 0.1),
                 item_types=payload.get("item_types", {}),
             )
-        except sqlite3.OperationalError as exc:
-            if "no such table" not in str(exc):
+        except db_backend.operational_errors() as exc:
+            if not db_backend.is_missing_schema_error(exc):
                 raise
             return api_error("migrations_required", "数据库尚未完成迁移", status=503)
         except DomainError as exc:

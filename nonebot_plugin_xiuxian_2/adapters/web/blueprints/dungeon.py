@@ -1,12 +1,11 @@
 from __future__ import annotations
 
-import sqlite3
-
 from flask import Blueprint, request
 
 from ....core.errors import DomainError
 from ..api import api_error, api_success
 from ._common import guard
+from ....infrastructure.database import backend as db_backend
 
 
 def create_blueprint(*, application, permission) -> Blueprint:
@@ -21,8 +20,8 @@ def create_blueprint(*, application, permission) -> Blueprint:
                 operation_id=request.headers.get("Idempotency-Key") or payload.get("operation_id", ""),
                 **{key: value for key, value in payload.items() if key != "operation_id"},
             )
-        except sqlite3.OperationalError as exc:
-            if "no such table" not in str(exc):
+        except db_backend.operational_errors() as exc:
+            if not db_backend.is_missing_schema_error(exc):
                 raise
             return api_error("migrations_required", "数据库尚未完成迁移", status=503)
         except DomainError as exc:
@@ -50,8 +49,8 @@ def create_blueprint(*, application, permission) -> Blueprint:
                 )
             else:
                 result = application.settle(operation_id=operation_id, user_id=payload.get("user_id", ""), max_goods_num=payload.get("max_goods_num", 0))
-        except sqlite3.OperationalError as exc:
-            if "no such table" not in str(exc):
+        except db_backend.operational_errors() as exc:
+            if not db_backend.is_missing_schema_error(exc):
                 raise
             return api_error("migrations_required", "数据库尚未完成迁移", status=503)
         except DomainError as exc:

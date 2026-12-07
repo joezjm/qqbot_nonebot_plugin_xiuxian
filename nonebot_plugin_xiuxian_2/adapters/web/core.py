@@ -641,8 +641,69 @@ ADMIN_COMMANDS = {
 }
 
 # 从配置类获取表结构信息
+def _console_database_label(database_path):
+    """What the console shows for a logical database: the MySQL schema, or the SQLite file."""
+    if db_backend.get_active_database_backend() != "mysql":
+        return str(database_path)
+    from ...infrastructure.database.mysql_settings import schema_for
+    schema, catalogued = schema_for(database_path)
+    if catalogued:
+        return f"mysql:{schema}"
+    # Legacy split files (activity.db) live in their parent schema on MySQL.
+    parent, parent_catalogued = schema_for(get_paths().game_db)
+    return f"mysql:{parent}" if parent_catalogued else f"mysql:{schema}"
+
+
+def _get_config_tables_mysql():
+    """List every console group from the tables that really exist in MySQL.
+
+    The preset column lists describe the first SQLite tables only; under MySQL
+    the schemas hold hundreds of tables and the legacy activity split files
+    were folded into the main schema.
+    """
+    main_tables = get_database_tables(DATABASE)
+    activity_prefixes = ("activity_", "activity_config_")
+    # ``activity_config_`` also starts with ``activity_``: keep each table in one group.
+    activity_tables = {
+        name: info for name, info in main_tables.items()
+        if name.startswith("activity_") and not name.startswith("activity_config_")
+    }
+    activity_config_tables = {
+        name: info for name, info in main_tables.items() if name.startswith("activity_config_")
+    }
+    return {
+        "主数据库": {
+            "path": _console_database_label(DATABASE),
+            "tables": {name: info for name, info in main_tables.items()
+                       if not name.startswith(activity_prefixes)},
+        },
+        "虚神界数据库": {
+            "path": _console_database_label(IMPART_DB),
+            "tables": get_database_tables(IMPART_DB),
+        },
+        "游戏数据库": {
+            "path": _console_database_label(PLAYER_DB),
+            "tables": get_dynamic_player_tables(),
+        },
+        "交易数据库": {
+            "path": _console_database_label(TRADE_DB),
+            "tables": get_dynamic_trade_tables(),
+        },
+        "活动数据库": {
+            "path": _console_database_label(ACTIVITY_DB),
+            "tables": activity_tables,
+        },
+        "活动配置事件数据库": {
+            "path": _console_database_label(DATABASE),
+            "tables": activity_config_tables,
+        },
+    }
+
+
 def get_config_tables():
     """获取所有数据库的表结构，按数据库分组"""
+    if db_backend.get_active_database_backend() == "mysql":
+        return _get_config_tables_mysql()
     tables = {
         "主数据库": {
             "path": DATABASE,
