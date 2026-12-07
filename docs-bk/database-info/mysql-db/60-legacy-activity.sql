@@ -14,7 +14,9 @@ CREATE TABLE IF NOT EXISTS `activity_boss_damage` (
   `user_id` VARCHAR(191) NOT NULL COMMENT '玩家',
   `total_damage` BIGINT NOT NULL DEFAULT 0 COMMENT '累计伤害',
   `update_time` VARCHAR(32) NULL DEFAULT ('') COMMENT '更新时间',
-  PRIMARY KEY (`activity_key`, `user_id`)
+  `rowid` BIGINT NOT NULL AUTO_INCREMENT INVISIBLE COMMENT '行序号（对应 SQLite 隐式 rowid：按插入先后递增，SELECT * 不返回）',
+  PRIMARY KEY (`activity_key`, `user_id`),
+  UNIQUE KEY `uk_rowid` (`rowid`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='活动 BOSS 玩家伤害累计';
 
 -- 定义: features/activity/migrations.py:30
@@ -34,7 +36,9 @@ CREATE TABLE IF NOT EXISTS `activity_boss_milestone` (
   `activity_key` VARCHAR(191) NOT NULL COMMENT '活动标识',
   `milestone_key` VARCHAR(191) NOT NULL COMMENT '里程碑标识',
   `unlocked_time` VARCHAR(32) NULL DEFAULT ('') COMMENT '解锁时间',
-  PRIMARY KEY (`activity_key`, `milestone_key`)
+  `rowid` BIGINT NOT NULL AUTO_INCREMENT INVISIBLE COMMENT '行序号（对应 SQLite 隐式 rowid：按插入先后递增，SELECT * 不返回）',
+  PRIMARY KEY (`activity_key`, `milestone_key`),
+  UNIQUE KEY `uk_rowid` (`rowid`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='活动 BOSS 里程碑解锁';
 
 -- 定义: features/activity/migrations.py:28
@@ -43,5 +47,7 @@ CREATE TABLE IF NOT EXISTS `activity_boss_state` (
   `hp_left` DECIMAL(65,0) NOT NULL COMMENT '剩余血量',
   `max_hp` DECIMAL(65,0) NOT NULL COMMENT '最大血量',
   `update_time` VARCHAR(32) NULL DEFAULT ('') COMMENT '更新时间',
-  PRIMARY KEY (`activity_key`)
+  `rowid` BIGINT NOT NULL AUTO_INCREMENT INVISIBLE COMMENT '行序号（对应 SQLite 隐式 rowid：按插入先后递增，SELECT * 不返回）',
+  PRIMARY KEY (`activity_key`),
+  UNIQUE KEY `uk_rowid` (`rowid`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='活动 BOSS 血量';

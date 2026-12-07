@@ -254,6 +254,14 @@ MySQL：game_data | player_data | trade_data | impart_data | message_data
 
 未做：`health` 在 MySQL 上尚未执行；探测只覆盖字面量 SQL，运行时拼出来的 SQL（1512 处调用）看不到；`ReadOnlyQuery` 与 `backend.py` 直连查询仍未接 MySQL。
 
+**进度更新（2026-12-07，隔离实例实测）**
+
+- SQL 兼容层统一处理 `rowid` 对整型主键别名、`IS ?`、JSON 标量和 `json_each` 数组、两参数 `group_concat` / `MAX` / `MIN`、匿名派生表，不改历史 SQLite 迁移源码或校验和。MySQL 8.0.46 上 `probe_migrations.py`：**353/353 条迁移成功**（对新建的一次性库）；`cli health` 六项检查全部 `ready`。
+- `backend.connect/connect_readonly` 和 `ReadOnlyQuery` 均接 MySQL 事务适配器，模块级旧式长驻对象使用懒连接及空闲只读会话释放，数据库存在性改查 schema；MySQL 启动迁移不再创建 `player.db` 占位文件。隔离的 `health --data-dir` 检查结束，临时目录内**没有 `.db` 文件**。
+- 建表生成器补了模块导入时创建的 `trade_data` 六张表，以及宠物首次访问懒建的 `player_data.player_pet`、`player_data.player_pet_item` 及两个索引；另有隐藏自增 `rowid` 和传承表 `id` 的建表适配。整库导入：`game_data` 457、`player_data` 105、`trade_data` 17、`impart_data` 15、`message_data` 6，**合计 600 张**。`compare_layout.py` 的缺表/缺列/普通索引均为 0（8 个 SQLite 表达式排序索引单列说明）。
+- MySQL 四组相关测试 **87 项 + 27 个子测试通过**（包括签到、补签、并发扣费、读写、回滚、只读）；默认 SQLite 后端回归 **168 项 + 131 个子测试通过**。宠物 `_ensure_pet_storage()` 在 MySQL player 库的首次调用实际通过。
+
+**验收边界（不能将上述结果解释为线上全功能已经无差异）**：静态探测 3859 条可准备 SQL 中 3746 条成功、113 条失败（部分是探测逐库试错和参数占位造成的假阳性；真实缺列及方言差异也仍存在）；1517 个动态 SQL 调用点不能靠静态探测验证。未做历史 SQLite 数据迁移到 MySQL 的隔离副本全量对账、真实 QQ 收发与部署/性能验证。有旧 `message.db` 时禁止运行旧逻辑将其转存 SQLite，必须先另行导入 MySQL 并对账。**仅可在空数据隔离实例进行启动、迁移和上述业务范围试运行；有历史数据的生产环境不可直接切换。**
 
 ### 第 3 步：SQL 改写（工作量最大，按功能模块分批）
 

@@ -7,18 +7,18 @@
 | schema | 表数 |
 | --- | ---: |
 | game_data | 457 |
-| player_data | 103 |
-| trade_data | 13 |
+| player_data | 105 |
+| trade_data | 17 |
 | impart_data | 15 |
 | message_data | 6 |
 | legacy_activity | 4 |
 
-- 表总数：**598**
-- 字段总数：**3596**
-- 注释来自人工文档：**2195**
-- 注释由规则生成 `[auto]`：**1401**
+- 表总数：**604**
+- 字段总数：**3655**
+- 注释来自人工文档：**2228**
+- 注释由规则生成 `[auto]`：**1427**
 - 注释缺失 `[TODO]`：**0**
-- 索引：**126**
+- 索引：**128**
 - 触发器：启动时实际创建 **1** 个，已移植 **1** 个，未移植 **0** 个（源码中另有 2 处 CREATE TRIGGER，启动不创建）
 
 ## 2. 无主键表
@@ -44,7 +44,7 @@ MySQL InnoDB 无主键会生成隐藏聚簇索引，且原 `rowid` 语义丢失�
 
 静态提取看不到运行时拼接的 SQL，且把每个表名只归到一个库；应用启动后实际在各库建出的表，以下为静态结果之外补上的部分：
 
-- 补充的表：**37**
+- 补充的表：**43**
   - `game_data.accessory_package_operations`
   - `game_data.activity_boss_damage`
   - `game_data.activity_boss_fight_log`
@@ -82,6 +82,12 @@ MySQL InnoDB 无主键会生成隐藏聚簇索引，且原 `rowid` 语义丢失�
   - `impart_data.impart_pk_feature_migrations`
   - `message_data.messages`
   - `message_data.user_nicknames`
+  - `trade_data.xianshi_item`
+  - `trade_data.guishi_item`
+  - `trade_data.auction_current`
+  - `trade_data.auction_history`
+  - `player_data.player_pet`
+  - `player_data.player_pet_item`
 - 补充的列：**104**
   - `game_data.closing_settlement_operations.exp_time`
   - `game_data.closing_settlement_operations.effects_event_id`
@@ -281,6 +287,8 @@ MySQL InnoDB 无主键会生成隐藏聚簇索引，且原 `rowid` 语义丢失�
 - `player_data.impart_pk_daily`
 - `player_data.mix_elixir_info`
 - `player_data.natal_treasure`
+- `player_data.player_pet`
+- `player_data.player_pet_item`
 - `impart_data.xiuxian_impart_duplicate_archive`
 
 ## 5. 未解析的语句（需人工确认）
@@ -877,6 +885,8 @@ MySQL InnoDB 无主键会生成隐藏聚簇索引，且原 `rowid` 语义丢失�
 - player_data.mentor_applications.mentor_application_pending_mentor ← features/buff/transaction_service.py:1470
 - player_data.partner_cultivation_invites.partner_invite_pending_inviter ← features/buff/migrations.py:73
 - player_data.partner_cultivation_invites.partner_invite_pending_target ← features/buff/migrations.py:77
+- player_data.player_pet_item.idx_player_pet_item_user_active ← features/pet/storage.py:376
+- player_data.player_pet_item.idx_player_pet_item_user_uid ← features/pet/storage.py:376
 - player_data.task_reward_claim_reservations.idx_task_reward_claim_reservations_operation ← features/tasks/migrations.py:102
 - player_data.teams.dungeon_teams_leader_idx ← features/dungeon/migrations.py:160
 - player_data.training.training_completed_exact_rank_v1 — 跳过表达式列 ['CASE WHEN xiuxian_int_cmp(COALESCE("completed",0']（MySQL 函数索引需改写为 ((expr)) 语法）

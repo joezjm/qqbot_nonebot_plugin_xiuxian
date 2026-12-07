@@ -16,6 +16,7 @@ Pipeline
 
 from __future__ import annotations
 
+import ast
 import json
 import re
 from dataclasses import dataclass, field
@@ -89,6 +90,10 @@ def _load_overflow_fields() -> frozenset[str]:
 
 
 OVERFLOW_INT_FIELDS = _load_overflow_fields()
+
+# The hidden row-identity column added to tables whose SQLite ``rowid`` has no
+# integer primary key to stand for it.
+ROWID_COLUMN = "rowid"
 FLOAT_TYPES = {"REAL", "FLOAT", "DOUBLE", "DOUBLE PRECISION"}
 TEXT_TYPES = {"TEXT", "CLOB", "VARCHAR", "CHAR", "NVARCHAR", "NCHAR"}
 BLOB_TYPES = {"BLOB", "BYTEA", "BINARY", "VARBINARY"}
@@ -172,6 +177,10 @@ class Table:
     conflicts: list[str] = field(default_factory=list)
     purpose: str = ""
     origin: str = ""
+    # What stands in for SQLite's implicit ``rowid``: the name of the integer
+    # primary key it aliases there, or ``ROWID_COLUMN`` for a hidden column added
+    # on MySQL. ``None`` until decided.
+    row_identity: str | None = None
 
     def add_column(self, column: Column) -> None:
         existing = self.columns.get(column.name)
@@ -746,10 +755,23 @@ def render_table(table: Table, indexed_columns: set[str], doc_columns: dict[str,
                     f"列 `{column.name}` 由 TEXT 收窄为 {type_sql}（参与索引）"
                 )
 
+    if table.row_identity == ROWID_COLUMN:
+        # SQLite's implicit rowid: insertion order, addressable, and absent from
+        # ``SELECT *``. An AUTO_INCREMENT column must be a key of its own.
+        lines.append(
+            "  " + qi(ROWID_COLUMN)
+            + " BIGINT NOT NULL AUTO_INCREMENT INVISIBLE COMMENT '行序号（对应 SQLite 隐式 rowid：按插入先后递增，SELECT * 不返回）'"
+        )
     if table.primary_key:
         lines.append(
             "  PRIMARY KEY (" + ", ".join(qi(c) for c in table.primary_key) + ")"
         )
+    if table.row_identity == ROWID_COLUMN:
+        if not table.primary_key:
+            # No business key: the row identity is the primary key.
+            lines.append("  PRIMARY KEY (" + qi(ROWID_COLUMN) + ")")
+        else:
+            lines.append("  UNIQUE KEY " + qi("uk_rowid") + " (" + qi(ROWID_COLUMN) + ")")
     for unique in table.uniques:
         lines.append(
             "  UNIQUE KEY " + qi("uk_" + "_".join(unique)[:60]) + " ("
@@ -1168,6 +1190,72 @@ def build() -> dict[str, Any]:
                     index["schema"] = schema
                     observed_indexes.append(index)
 
+    # CLI health reads a temporary catalog, but imports also construct the
+    # legacy TradeDataManager using the process default data path. Capture its
+    # _check_data CREATE TABLE literals with their actual owner, trade_data;
+    # otherwise imports fail before the CLI gets to run any migration.
+    storage_path = BASE.parents[2] / "nonebot_plugin_xiuxian_2" / "infrastructure" / "database" / "game_storage.py"
+    storage_tree = ast.parse(storage_path.read_text(encoding="utf-8"))
+    for node in storage_tree.body:
+        if not isinstance(node, ast.ClassDef) or node.name != "TradeDataManager":
+            continue
+        for method in node.body:
+            if not isinstance(method, (ast.FunctionDef, ast.AsyncFunctionDef)) or method.name != "_check_data":
+                continue
+            for call in ast.walk(method):
+                if not (isinstance(call, ast.Call) and isinstance(call.func, ast.Attribute)
+                        and call.func.attr == "execute" and call.args and isinstance(call.args[0], ast.Constant)
+                        and isinstance(call.args[0].value, str)):
+                    continue
+                statement_sql = call.args[0].value
+                match = re.match(r"\s*CREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?[`\"]?(\w+)",
+                                 statement_sql, re.IGNORECASE)
+                if not match:
+                    continue
+                statement = {"sql": statement_sql, "table": match.group(1), "file": str(storage_path),
+                             "lineno": call.lineno, "scope": "TradeDataManager._check_data"}
+                candidate = parse_create_table(statement)
+                if candidate is None:
+                    continue
+                target = find_table("trade_data", candidate.name)
+                if target is None:
+                    candidate.schema = "trade_data"
+                    merged[("trade_data", candidate.name)] = candidate
+                    observed_tables.append(f"trade_data.{candidate.name}")
+                else:
+                    for column in candidate.columns.values():
+                        if column.name not in target.columns:
+                            target.add_column(column)
+                            observed_columns.append(f"trade_data.{candidate.name}.{column.name}")
+
+    # Pet assets are intentionally created on first pet access by a non-
+    # versioned legacy helper. They are not present in the CLI health snapshot,
+    # but MySQL must pre-install them before transactional gameplay begins.
+    pet_meta = parse_create_table({
+        "sql": ("CREATE TABLE player_pet (user_id TEXT PRIMARY KEY, active_uid TEXT, "
+                "egg_pity_count TEXT, egg_pity_no_mythic_count TEXT, travel TEXT, "
+                "active TEXT, bag TEXT)"),
+        "table": "player_pet", "file": "features/pet/storage.py", "lineno": 333, "scope": "_ensure_pet_storage",
+    })
+    pet_items = parse_create_table({
+        "sql": ("CREATE TABLE player_pet_item (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, "
+                "uid TEXT NOT NULL, is_active INTEGER DEFAULT 0, pet_id TEXT DEFAULT NULL, "
+                "stars INTEGER DEFAULT 1, exp INTEGER DEFAULT 0, total_exp INTEGER DEFAULT 0, "
+                "skill_id TEXT DEFAULT NULL, created_at INTEGER DEFAULT 0, updated_at INTEGER DEFAULT 0)"),
+        "table": "player_pet_item", "file": "features/pet/storage.py", "lineno": 340, "scope": "_ensure_pet_storage",
+    })
+    for pet_table in (pet_meta, pet_items):
+        if ("player_data", pet_table.name) not in merged:
+            pet_table.schema = "player_data"
+            merged[("player_data", pet_table.name)] = pet_table
+            observed_tables.append(f"player_data.{pet_table.name}")
+    for name, columns, unique in (
+        ("idx_player_pet_item_user_uid", ("user_id", "uid"), True),
+        ("idx_player_pet_item_user_active", ("user_id", "is_active"), False),
+    ):
+        observed_indexes.append({"name": name, "schema": "player_data", "table": "player_pet_item",
+                                 "columns": list(columns), "unique": unique, "file": "features/pet/storage.py", "lineno": 376})
+
     # Pass 4: documentation comments.
     for (schema, name), table in merged.items():
         info = doc_tables.get(name, {})
@@ -1213,6 +1301,46 @@ def build() -> dict[str, Any]:
             present.add(marker)
             indexes.append(index)
 
+    # Pass 3.7: what stands in for SQLite's implicit ``rowid``.
+    #
+    # The application orders by ``rowid`` to mean "inserted first" and addresses
+    # a row by it (``WHERE rowid=?``, ``MIN(rowid) ... GROUP BY``). A business key
+    # does not order that way, so each table gets a real row identity:
+    #   * a single ``INTEGER PRIMARY KEY`` column in SQLite: ``rowid`` *is* that
+    #     column, so the existing primary key is the identity (nothing is added);
+    #   * every other table: a hidden ``rowid BIGINT AUTO_INCREMENT INVISIBLE``
+    #     with a unique key. INVISIBLE keeps ``SELECT *`` and ``INSERT`` without a
+    #     column list exactly as they are.
+    row_identity_notes: list[str] = []
+    seen_layout = load_json(BUILD / "observed.json")["schemas"] if (BUILD / "observed.json").exists() else {}
+    for (schema, name), table in sorted(merged.items()):
+        existing = next((c for c in table.columns if c.lower() == "rowid"), None)
+        if existing is not None:
+            table.row_identity = existing
+            row_identity_notes.append(f"{schema}.{table.name}: 已有名为 rowid 的列，未加隐藏列")
+            continue
+        table.row_identity = ROWID_COLUMN
+        sqlite_sql = seen_layout.get(schema, {}).get("tables", {}).get(name, {}).get("sql", "")
+        if sqlite_sql:
+            alias = re.search(r"[\"`\[]?(\w+)[\"`\]]?\s+INTEGER\s+PRIMARY\s+KEY\b", sqlite_sql, re.IGNORECASE)
+        else:
+            # Not created at start-up: judge from the extracted definition.
+            alias = None
+            integer_keys = [c for c in table.columns.values() if c.primary_key and c.type_sql.upper().startswith("INT")]
+            if len(table.primary_key) == 1 and integer_keys and integer_keys[0].name == table.primary_key[0]:
+                table.row_identity = integer_keys[0].name
+        if alias is not None and alias.group(1) in table.columns:
+            table.row_identity = alias.group(1)
+        if name == "xiuxian_impart" and table.row_identity == "id":
+            # SQLite id INTEGER PRIMARY KEY *is* rowid and fills itself on
+            # inserts. Keep that behaviour even though the MySQL impart schema
+            # has a separate user_id primary key for its active state.
+            identity = table.columns["id"]
+            identity.not_null = True
+            identity.autoincrement = True
+            if "id" not in table.primary_key and ("id",) not in table.uniques:
+                table.uniques.append(("id",))
+
     index_columns: dict[tuple[str, str], set[str]] = {}
     for index in indexes:
         key = (index["schema"], index["table"])
@@ -1238,6 +1366,7 @@ def build() -> dict[str, Any]:
         "indexes": indexes,
         "index_columns": index_columns,
         "pk_fixes": pk_fixes,
+        "row_identity_notes": row_identity_notes,
         "observed_tables": observed_tables,
         "observed_columns": observed_columns,
         "observed_triggers": observed_triggers,

@@ -20,7 +20,9 @@ CREATE TABLE IF NOT EXISTS `domain_outbox` (
   `next_attempt_at` TEXT NULL COMMENT '[auto] next_attempt_at',
   `created_at` VARCHAR(191) NOT NULL COMMENT '[auto] 创建时间',
   `updated_at` TEXT NOT NULL COMMENT '[auto] 最后更新时间',
-  PRIMARY KEY (`event_id`)
+  `rowid` BIGINT NOT NULL AUTO_INCREMENT INVISIBLE COMMENT '行序号（对应 SQLite 隐式 rowid：按插入先后递增，SELECT * 不返回）',
+  PRIMARY KEY (`event_id`),
+  UNIQUE KEY `uk_rowid` (`rowid`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='领域事件发件箱';
 
 -- 定义: observed:sqlite-startup:0
@@ -70,7 +72,9 @@ CREATE TABLE IF NOT EXISTS `operation_ledger` (
   `result_json` LONGTEXT NULL COMMENT '已完成时的结果快照',
   `created_at` TEXT NOT NULL COMMENT '时间',
   `updated_at` TEXT NOT NULL COMMENT '时间',
-  PRIMARY KEY (`operation_id`, `action`)
+  `rowid` BIGINT NOT NULL AUTO_INCREMENT INVISIBLE COMMENT '行序号（对应 SQLite 隐式 rowid：按插入先后递增，SELECT * 不返回）',
+  PRIMARY KEY (`operation_id`, `action`),
+  UNIQUE KEY `uk_rowid` (`rowid`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='幂等台账';
 
 -- 定义: infrastructure/database/migrations.py:39
@@ -80,7 +84,9 @@ CREATE TABLE IF NOT EXISTS `schema_migrations` (
   `checksum` TEXT NOT NULL COMMENT '[auto] checksum（NOT NULL）',
   `applied_at` TEXT NOT NULL COMMENT '[auto] applied_at（NOT NULL）',
   `duration_ms` BIGINT NOT NULL COMMENT '[auto] duration_ms（NOT NULL）',
-  PRIMARY KEY (`version`)
+  `rowid` BIGINT NOT NULL AUTO_INCREMENT INVISIBLE COMMENT '行序号（对应 SQLite 隐式 rowid：按插入先后递增，SELECT * 不返回）',
+  PRIMARY KEY (`version`),
+  UNIQUE KEY `uk_rowid` (`rowid`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='迁移版本记录';
 
 -- 定义: observed:sqlite-startup:0
@@ -93,5 +99,7 @@ CREATE TABLE IF NOT EXISTS `user_nicknames` (
   `source_group_id` VARCHAR(191) NULL COMMENT '[auto] 群号',
   `first_seen_at` TEXT NOT NULL COMMENT '[auto] first_seen_at（NOT NULL）',
   `last_seen_at` TEXT NOT NULL COMMENT '[auto] last_seen_at（NOT NULL）',
-  PRIMARY KEY (`user_id`)
+  `rowid` BIGINT NOT NULL AUTO_INCREMENT INVISIBLE COMMENT '行序号（对应 SQLite 隐式 rowid：按插入先后递增，SELECT * 不返回）',
+  PRIMARY KEY (`user_id`),
+  UNIQUE KEY `uk_rowid` (`rowid`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='用户昵称缓存';

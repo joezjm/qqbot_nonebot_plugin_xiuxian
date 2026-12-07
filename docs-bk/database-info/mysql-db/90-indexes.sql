@@ -104,6 +104,8 @@ CREATE INDEX `mentor_application_pending_expiry` ON `mentor_applications` (`expi
 CREATE INDEX `mentor_application_pending_mentor` ON `mentor_applications` (`mentor_id`, `created_at`);
 CREATE UNIQUE INDEX `partner_invite_pending_inviter` ON `partner_cultivation_invites` (`inviter_id`);
 CREATE UNIQUE INDEX `partner_invite_pending_target` ON `partner_cultivation_invites` (`target_id`);
+CREATE INDEX `idx_player_pet_item_user_active` ON `player_pet_item` (`user_id`, `is_active`);
+CREATE UNIQUE INDEX `idx_player_pet_item_user_uid` ON `player_pet_item` (`user_id`, `uid`);
 CREATE INDEX `idx_task_reward_claim_reservations_operation` ON `task_reward_claim_reservations` (`operation_id`);
 CREATE INDEX `dungeon_teams_leader_idx` ON `teams` (`leader`, `user_id`);
 

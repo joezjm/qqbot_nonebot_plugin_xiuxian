@@ -14,7 +14,9 @@ CREATE TABLE IF NOT EXISTS `admin_id_swap_step_receipts` (
   `payload_hash` TEXT NOT NULL COMMENT '请求参数哈希',
   `updated_cells` BIGINT NOT NULL COMMENT '本步更新的单元格数',
   `created_at` TEXT NOT NULL COMMENT '创建时间',
-  PRIMARY KEY (`operation_id`)
+  `rowid` BIGINT NOT NULL AUTO_INCREMENT INVISIBLE COMMENT '行序号（对应 SQLite 隐式 rowid：按插入先后递增，SELECT * 不返回）',
+  PRIMARY KEY (`operation_id`),
+  UNIQUE KEY `uk_rowid` (`rowid`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='QQ 交换分步回执（各库通用）';
 
 -- 定义: observed:sqlite-startup:0
@@ -23,7 +25,9 @@ CREATE TABLE IF NOT EXISTS `admin_id_update_step_receipts` (
   `payload_hash` TEXT NOT NULL COMMENT '请求参数哈希',
   `updated_cells` BIGINT NOT NULL COMMENT '本步更新的单元格数',
   `created_at` TEXT NOT NULL COMMENT '创建时间',
-  PRIMARY KEY (`operation_id`)
+  `rowid` BIGINT NOT NULL AUTO_INCREMENT INVISIBLE COMMENT '行序号（对应 SQLite 隐式 rowid：按插入先后递增，SELECT * 不返回）',
+  PRIMARY KEY (`operation_id`),
+  UNIQUE KEY `uk_rowid` (`rowid`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='QQ 变更分步回执（各库通用）';
 
 -- 定义: infrastructure/database/ledger.py:317
@@ -38,7 +42,9 @@ CREATE TABLE IF NOT EXISTS `domain_outbox` (
   `next_attempt_at` TEXT NULL COMMENT '[auto] next_attempt_at',
   `created_at` VARCHAR(191) NOT NULL COMMENT '[auto] 创建时间',
   `updated_at` TEXT NOT NULL COMMENT '[auto] 最后更新时间',
-  PRIMARY KEY (`event_id`)
+  `rowid` BIGINT NOT NULL AUTO_INCREMENT INVISIBLE COMMENT '行序号（对应 SQLite 隐式 rowid：按插入先后递增，SELECT * 不返回）',
+  PRIMARY KEY (`event_id`),
+  UNIQUE KEY `uk_rowid` (`rowid`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='领域事件发件箱';
 
 -- 定义: observed:sqlite-startup:0
@@ -47,7 +53,9 @@ CREATE TABLE IF NOT EXISTS `impart_battle_batch_operations` (
   `payload` LONGTEXT NOT NULL COMMENT '[auto] 请求快照（JSON）',
   `result_json` LONGTEXT NOT NULL COMMENT '[auto] 业务结果快照（JSON）',
   `created_at` DATETIME(6) NULL DEFAULT CURRENT_TIMESTAMP(6) COMMENT '[auto] 创建时间',
-  PRIMARY KEY (`operation_id`)
+  `rowid` BIGINT NOT NULL AUTO_INCREMENT INVISIBLE COMMENT '行序号（对应 SQLite 隐式 rowid：按插入先后递增，SELECT * 不返回）',
+  PRIMARY KEY (`operation_id`),
+  UNIQUE KEY `uk_rowid` (`rowid`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='虚神界战斗批次回执';
 
 -- 定义: observed:sqlite-startup:0
@@ -56,7 +64,9 @@ CREATE TABLE IF NOT EXISTS `impart_card_compose_operations` (
   `payload` LONGTEXT NOT NULL COMMENT '请求摘要 JSON',
   `source_quantity` BIGINT NOT NULL COMMENT '合成后源卡剩余数量',
   `target_quantity` BIGINT NOT NULL COMMENT '合成后目标卡数量',
-  PRIMARY KEY (`operation_id`)
+  `rowid` BIGINT NOT NULL AUTO_INCREMENT INVISIBLE COMMENT '行序号（对应 SQLite 隐式 rowid：按插入先后递增，SELECT * 不返回）',
+  PRIMARY KEY (`operation_id`),
+  UNIQUE KEY `uk_rowid` (`rowid`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='传承卡合成回执';
 
 -- 定义: observed:sqlite-startup:0
@@ -67,7 +77,9 @@ CREATE TABLE IF NOT EXISTS `impart_card_disassemble_operations` (
   `stone_quantity` BIGINT NOT NULL COMMENT '操作后结晶余额',
   `stone_quantity_exact` DECIMAL(65,0) NULL COMMENT '余额精确文本',
   `stone_quantity_precision_state` VARCHAR(32) NOT NULL DEFAULT 'exact' COMMENT '余额精度状态',
-  PRIMARY KEY (`operation_id`)
+  `rowid` BIGINT NOT NULL AUTO_INCREMENT INVISIBLE COMMENT '行序号（对应 SQLite 隐式 rowid：按插入先后递增，SELECT * 不返回）',
+  PRIMARY KEY (`operation_id`),
+  UNIQUE KEY `uk_rowid` (`rowid`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='传承卡分解回执';
 
 -- 定义: features/impart/impart_data.py:41
@@ -75,7 +87,9 @@ CREATE TABLE IF NOT EXISTS `impart_cards` (
   `user_id` VARCHAR(191) NOT NULL COMMENT '玩家 QQ 号',
   `card_name` VARCHAR(191) NOT NULL COMMENT '卡牌名称（对应 `impart_all` 卡牌定义）',
   `quantity` BIGINT NULL DEFAULT 1 COMMENT '持有数量',
-  PRIMARY KEY (`user_id`, `card_name`)
+  `rowid` BIGINT NOT NULL AUTO_INCREMENT INVISIBLE COMMENT '行序号（对应 SQLite 隐式 rowid：按插入先后递增，SELECT * 不返回）',
+  PRIMARY KEY (`user_id`, `card_name`),
+  UNIQUE KEY `uk_rowid` (`rowid`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='用户持有传承卡及数量';
 
 -- 定义: observed:sqlite-startup:0
@@ -88,7 +102,9 @@ CREATE TABLE IF NOT EXISTS `impart_crystal_draw_operations` (
   `cards_json` TEXT NOT NULL COMMENT '抽卡结果 JSON',
   `stone_num_exact` DECIMAL(65,0) NULL COMMENT '余额精确文本',
   `stone_num_precision_state` VARCHAR(32) NOT NULL DEFAULT 'exact' COMMENT '余额精度状态',
-  PRIMARY KEY (`operation_id`)
+  `rowid` BIGINT NOT NULL AUTO_INCREMENT INVISIBLE COMMENT '行序号（对应 SQLite 隐式 rowid：按插入先后递增，SELECT * 不返回）',
+  PRIMARY KEY (`operation_id`),
+  UNIQUE KEY `uk_rowid` (`rowid`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='结晶传承抽卡的幂等回执';
 
 -- 定义: features/impart/migrations.py:173
@@ -96,13 +112,17 @@ CREATE TABLE IF NOT EXISTS `impart_legacy_crystal_operations` (
   `operation_id` VARCHAR(191) NOT NULL COMMENT '操作 ID',
   `payload` LONGTEXT NOT NULL COMMENT '请求摘要 JSON',
   `result_json` LONGTEXT NOT NULL COMMENT '迁移结果 JSON',
-  PRIMARY KEY (`operation_id`)
+  `rowid` BIGINT NOT NULL AUTO_INCREMENT INVISIBLE COMMENT '行序号（对应 SQLite 隐式 rowid：按插入先后递增，SELECT * 不返回）',
+  PRIMARY KEY (`operation_id`),
+  UNIQUE KEY `uk_rowid` (`rowid`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='旧版结晶余额迁移回执';
 
 -- 定义: observed:sqlite-startup:0
 CREATE TABLE IF NOT EXISTS `impart_pk_feature_migrations` (
   `version` VARCHAR(191) NOT NULL COMMENT '[auto] version（主键）',
-  PRIMARY KEY (`version`)
+  `rowid` BIGINT NOT NULL AUTO_INCREMENT INVISIBLE COMMENT '行序号（对应 SQLite 隐式 rowid：按插入先后递增，SELECT * 不返回）',
+  PRIMARY KEY (`version`),
+  UNIQUE KEY `uk_rowid` (`rowid`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='虚神界功能迁移标记';
 
 -- 定义: infrastructure/database/ledger.py:117
@@ -130,7 +150,9 @@ CREATE TABLE IF NOT EXISTS `operation_ledger` (
   `result_json` LONGTEXT NULL COMMENT '已完成时的结果快照',
   `created_at` TEXT NOT NULL COMMENT '时间',
   `updated_at` TEXT NOT NULL COMMENT '时间',
-  PRIMARY KEY (`operation_id`, `action`)
+  `rowid` BIGINT NOT NULL AUTO_INCREMENT INVISIBLE COMMENT '行序号（对应 SQLite 隐式 rowid：按插入先后递增，SELECT * 不返回）',
+  PRIMARY KEY (`operation_id`, `action`),
+  UNIQUE KEY `uk_rowid` (`rowid`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='幂等台账';
 
 -- 定义: infrastructure/database/migrations.py:39
@@ -140,7 +162,9 @@ CREATE TABLE IF NOT EXISTS `schema_migrations` (
   `checksum` TEXT NOT NULL COMMENT '[auto] checksum（NOT NULL）',
   `applied_at` TEXT NOT NULL COMMENT '[auto] applied_at（NOT NULL）',
   `duration_ms` BIGINT NOT NULL COMMENT '[auto] duration_ms（NOT NULL）',
-  PRIMARY KEY (`version`)
+  `rowid` BIGINT NOT NULL AUTO_INCREMENT INVISIBLE COMMENT '行序号（对应 SQLite 隐式 rowid：按插入先后递增，SELECT * 不返回）',
+  PRIMARY KEY (`version`),
+  UNIQUE KEY `uk_rowid` (`rowid`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='迁移版本记录';
 
 -- 定义: features/admin/transaction_service.py:2040
@@ -151,7 +175,7 @@ CREATE TABLE IF NOT EXISTS `xiuxian_impart` (
   `USERID` TEXT NULL COMMENT '[auto] USERID',
   `level` BIGINT NULL COMMENT '[auto] 等级',
   `root` BIGINT NULL COMMENT '[auto] root',
-  `id` BIGINT NULL COMMENT '编号',
+  `id` BIGINT NOT NULL AUTO_INCREMENT COMMENT '编号',
   `impart_hp_per` BIGINT NULL DEFAULT 0 COMMENT '气血/攻击/法力加成百分比',
   `impart_atk_per` BIGINT NULL DEFAULT 0 COMMENT '气血/攻击/法力加成百分比',
   `impart_mp_per` BIGINT NULL DEFAULT 0 COMMENT '气血/攻击/法力加成百分比',
@@ -168,7 +192,8 @@ CREATE TABLE IF NOT EXISTS `xiuxian_impart` (
   `wish` BIGINT NULL DEFAULT 0 COMMENT '许愿次数（推断）',
   `stone_num_exact` DECIMAL(65,0) NULL COMMENT '水晶余额的精确文本影子列',
   `stone_num_precision_state` VARCHAR(32) NOT NULL DEFAULT 'exact' COMMENT '结晶精度状态（`exact` 等，取值由 `xiuxian_crystal_precision_state` 决定）',
-  PRIMARY KEY (`user_id`)
+  PRIMARY KEY (`user_id`),
+  UNIQUE KEY `uk_id` (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='传音/水晶数据';
 
 -- 定义: features/impart/migrations.py:263
@@ -198,5 +223,7 @@ CREATE TABLE IF NOT EXISTS `xiuxian_impart_duplicate_archive` (
   `__xiuxian_archive_conflicting_fields` TEXT NULL COMMENT '[auto] __xiuxian_archive_conflicting_fields',
   `__xiuxian_archive_migration` TEXT NULL COMMENT '[auto] __xiuxian_archive_migration',
   `__xiuxian_archive_created_at` TEXT NULL COMMENT '[auto] 创建时间',
-  `__xiuxian_archive_restored_at` TEXT NULL COMMENT '[auto] __xiuxian_archive_restored_at'
+  `__xiuxian_archive_restored_at` TEXT NULL COMMENT '[auto] __xiuxian_archive_restored_at',
+  `rowid` BIGINT NOT NULL AUTO_INCREMENT INVISIBLE COMMENT '行序号（对应 SQLite 隐式 rowid：按插入先后递增，SELECT * 不返回）',
+  PRIMARY KEY (`rowid`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='[auto] [TODO] xiuxian_impart_duplicate_archive 用途待补充';

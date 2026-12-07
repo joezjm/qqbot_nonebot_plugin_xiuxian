@@ -21,7 +21,9 @@ CREATE TABLE IF NOT EXISTS `accessory_package_operations` (
   `status` TEXT NOT NULL COMMENT '操作状态（取值待确认）',
   `error` VARCHAR(32) NOT NULL DEFAULT ('') COMMENT '错误信息，空串表示无错误',
   `updated_at` DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) COMMENT '更新时间',
-  PRIMARY KEY (`operation_id`)
+  `rowid` BIGINT NOT NULL AUTO_INCREMENT INVISIBLE COMMENT '行序号（对应 SQLite 隐式 rowid：按插入先后递增，SELECT * 不返回）',
+  PRIMARY KEY (`operation_id`),
+  UNIQUE KEY `uk_rowid` (`rowid`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='饰品礼包开启操作的幂等回执';
 
 -- 定义: observed:sqlite-startup:0
@@ -30,7 +32,9 @@ CREATE TABLE IF NOT EXISTS `admin_id_swap_step_receipts` (
   `payload_hash` TEXT NOT NULL COMMENT '请求参数哈希',
   `updated_cells` BIGINT NOT NULL COMMENT '本步更新的单元格数',
   `created_at` TEXT NOT NULL COMMENT '创建时间',
-  PRIMARY KEY (`operation_id`)
+  `rowid` BIGINT NOT NULL AUTO_INCREMENT INVISIBLE COMMENT '行序号（对应 SQLite 隐式 rowid：按插入先后递增，SELECT * 不返回）',
+  PRIMARY KEY (`operation_id`),
+  UNIQUE KEY `uk_rowid` (`rowid`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='QQ 交换分步回执（各库通用）';
 
 -- 定义: observed:sqlite-startup:0
@@ -39,7 +43,9 @@ CREATE TABLE IF NOT EXISTS `admin_id_update_step_receipts` (
   `payload_hash` TEXT NOT NULL COMMENT '请求参数哈希',
   `updated_cells` BIGINT NOT NULL COMMENT '本步更新的单元格数',
   `created_at` TEXT NOT NULL COMMENT '创建时间',
-  PRIMARY KEY (`operation_id`)
+  `rowid` BIGINT NOT NULL AUTO_INCREMENT INVISIBLE COMMENT '行序号（对应 SQLite 隐式 rowid：按插入先后递增，SELECT * 不返回）',
+  PRIMARY KEY (`operation_id`),
+  UNIQUE KEY `uk_rowid` (`rowid`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='QQ 变更分步回执（各库通用）';
 
 -- 定义: compatibility/legacy_arena_transactions.py:193
@@ -60,7 +66,9 @@ CREATE TABLE IF NOT EXISTS `arena` (
   `honor_points` VARCHAR(32) NULL DEFAULT 0 COMMENT '可用荣誉点',
   `total_honor_earned` VARCHAR(32) NULL DEFAULT 0 COMMENT '累计获得荣誉',
   `weekly_purchases` TEXT NULL DEFAULT NULL COMMENT '本周购买记录 JSON',
-  PRIMARY KEY (`user_id`)
+  `rowid` BIGINT NOT NULL AUTO_INCREMENT INVISIBLE COMMENT '行序号（对应 SQLite 隐式 rowid：按插入先后递增，SELECT * 不返回）',
+  PRIMARY KEY (`user_id`),
+  UNIQUE KEY `uk_rowid` (`rowid`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='玩家论剑积分与段位';
 
 -- 定义: compatibility/legacy_arena_transactions.py:207
@@ -71,7 +79,9 @@ CREATE TABLE IF NOT EXISTS `arena_state_operations` (
   `period_key` TEXT NOT NULL COMMENT '周期键',
   `snapshot` TEXT NOT NULL COMMENT '变更前/后状态 JSON 快照',
   `created_at` DATETIME(6) NULL DEFAULT CURRENT_TIMESTAMP(6) COMMENT '创建时间',
-  PRIMARY KEY (`operation_id`)
+  `rowid` BIGINT NOT NULL AUTO_INCREMENT INVISIBLE COMMENT '行序号（对应 SQLite 隐式 rowid：按插入先后递增，SELECT * 不返回）',
+  PRIMARY KEY (`operation_id`),
+  UNIQUE KEY `uk_rowid` (`rowid`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='论剑状态变更快照回执';
 
 -- 定义: compatibility/legacy_arena_transactions.py:1243
@@ -87,7 +97,9 @@ CREATE TABLE IF NOT EXISTS `arena_weekly_rank_reduction_operations` (
   `last_error` VARCHAR(32) NOT NULL DEFAULT ('') COMMENT '最近错误',
   `created_at` TEXT NOT NULL COMMENT '创建时间',
   `updated_at` TEXT NOT NULL COMMENT '更新时间',
-  PRIMARY KEY (`business_week`)
+  `rowid` BIGINT NOT NULL AUTO_INCREMENT INVISIBLE COMMENT '行序号（对应 SQLite 隐式 rowid：按插入先后递增，SELECT * 不返回）',
+  PRIMARY KEY (`business_week`),
+  UNIQUE KEY `uk_rowid` (`rowid`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='周降段批处理回执';
 
 -- 定义: compatibility/legacy_arena_transactions.py:1251
@@ -103,7 +115,9 @@ CREATE TABLE IF NOT EXISTS `arena_weekly_rank_reduction_targets` (
   `status` VARCHAR(32) NOT NULL DEFAULT 'pending' COMMENT '处理状态',
   `error_text` VARCHAR(32) NOT NULL DEFAULT ('') COMMENT '错误文本',
   `updated_at` TEXT NOT NULL COMMENT '更新时间',
-  PRIMARY KEY (`business_week`, `user_id`)
+  `rowid` BIGINT NOT NULL AUTO_INCREMENT INVISIBLE COMMENT '行序号（对应 SQLite 隐式 rowid：按插入先后递增，SELECT * 不返回）',
+  PRIMARY KEY (`business_week`, `user_id`),
+  UNIQUE KEY `uk_rowid` (`rowid`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='周降段目标明细';
 
 -- 定义: features/accessory_package/attached_migrations.py:24
@@ -112,7 +126,9 @@ CREATE TABLE IF NOT EXISTS `attached_schema_migrations` (
   `name` TEXT NOT NULL COMMENT '[auto] name（NOT NULL）',
   `checksum` TEXT NOT NULL COMMENT '[auto] checksum（NOT NULL）',
   `applied_at` TEXT NOT NULL COMMENT '[auto] applied_at（NOT NULL）',
-  PRIMARY KEY (`version`)
+  `rowid` BIGINT NOT NULL AUTO_INCREMENT INVISIBLE COMMENT '行序号（对应 SQLite 隐式 rowid：按插入先后递增，SELECT * 不返回）',
+  PRIMARY KEY (`version`),
+  UNIQUE KEY `uk_rowid` (`rowid`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='[auto] [TODO] attached_schema_migrations 用途待补充';
 
 -- 定义: features/auction/migrations.py:88
@@ -122,7 +138,9 @@ CREATE TABLE IF NOT EXISTS `auction_bid_statistics_events` (
   `user_id` TEXT NOT NULL COMMENT '玩家 QQ',
   `increment` BIGINT NOT NULL COMMENT '累加值',
   `created_at` TEXT NOT NULL COMMENT '创建时间（应用层写入）',
-  PRIMARY KEY (`operation_id`, `event_key`)
+  `rowid` BIGINT NOT NULL AUTO_INCREMENT INVISIBLE COMMENT '行序号（对应 SQLite 隐式 rowid：按插入先后递增，SELECT * 不返回）',
+  PRIMARY KEY (`operation_id`, `event_key`),
+  UNIQUE KEY `uk_rowid` (`rowid`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='出价统计事件回放账本';
 
 -- 定义: features/auction/migrations.py:128
@@ -132,7 +150,9 @@ CREATE TABLE IF NOT EXISTS `auction_settlement_statistics_events` (
   `user_id` TEXT NOT NULL COMMENT '玩家 QQ',
   `increment` BIGINT NOT NULL COMMENT '累加值',
   `created_at` TEXT NOT NULL COMMENT '创建时间（应用层写入）',
-  PRIMARY KEY (`event_id`, `event_key`)
+  `rowid` BIGINT NOT NULL AUTO_INCREMENT INVISIBLE COMMENT '行序号（对应 SQLite 隐式 rowid：按插入先后递增，SELECT * 不返回）',
+  PRIMARY KEY (`event_id`, `event_key`),
+  UNIQUE KEY `uk_rowid` (`rowid`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='结算统计事件回放账本';
 
 -- 定义: features/info/migrations.py:16
@@ -142,7 +162,9 @@ CREATE TABLE IF NOT EXISTS `avatar` (
   `avatar_id` TEXT NULL COMMENT '当前头像',
   `active_id` TEXT NULL COMMENT '当前生效头像',
   `create_time` TEXT NULL COMMENT '[auto] 创建时间',
-  PRIMARY KEY (`user_id`)
+  `rowid` BIGINT NOT NULL AUTO_INCREMENT INVISIBLE COMMENT '行序号（对应 SQLite 隐式 rowid：按插入先后递增，SELECT * 不返回）',
+  PRIMARY KEY (`user_id`),
+  UNIQUE KEY `uk_rowid` (`rowid`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='玩家头像';
 
 -- 定义: features/info/migrations.py:36
@@ -153,7 +175,9 @@ CREATE TABLE IF NOT EXISTS `avatar_initialization_plans` (
   `create_time` TEXT NOT NULL COMMENT '[auto] 创建时间',
   `request_hash` TEXT NOT NULL COMMENT '[auto] request_hash（NOT NULL）',
   `created_at` TEXT NOT NULL COMMENT '[auto] 创建时间',
-  PRIMARY KEY (`operation_id`)
+  `rowid` BIGINT NOT NULL AUTO_INCREMENT INVISIBLE COMMENT '行序号（对应 SQLite 隐式 rowid：按插入先后递增，SELECT * 不返回）',
+  PRIMARY KEY (`operation_id`),
+  UNIQUE KEY `uk_rowid` (`rowid`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='头像初始化计划';
 
 -- 定义: features/info/migrations.py:27
@@ -163,7 +187,9 @@ CREATE TABLE IF NOT EXISTS `avatar_operation_receipts` (
   `request_hash` TEXT NOT NULL COMMENT '请求哈希，重放比对',
   `result_json` LONGTEXT NOT NULL COMMENT '[auto] 业务结果快照（JSON）',
   `created_at` TEXT NOT NULL COMMENT '[auto] 创建时间',
-  PRIMARY KEY (`operation_id`, `action`)
+  `rowid` BIGINT NOT NULL AUTO_INCREMENT INVISIBLE COMMENT '行序号（对应 SQLite 隐式 rowid：按插入先后递增，SELECT * 不返回）',
+  PRIMARY KEY (`operation_id`, `action`),
+  UNIQUE KEY `uk_rowid` (`rowid`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='头像操作回执';
 
 -- 定义: compatibility/legacy_bank_upgrade_interest.py:105
@@ -172,7 +198,9 @@ CREATE TABLE IF NOT EXISTS `bankinfo` (
   `savestone` DECIMAL(65,0) NULL COMMENT '[auto] savestone',
   `savetime` TEXT NULL COMMENT '[auto] savetime',
   `banklevel` TEXT NULL COMMENT '[auto] banklevel',
-  PRIMARY KEY (`user_id`)
+  `rowid` BIGINT NOT NULL AUTO_INCREMENT INVISIBLE COMMENT '行序号（对应 SQLite 隐式 rowid：按插入先后递增，SELECT * 不返回）',
+  PRIMARY KEY (`user_id`),
+  UNIQUE KEY `uk_rowid` (`rowid`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='钱庄存款（存款额、存储时间、钱庄等级）';
 
 -- 定义: features/boss/transaction_service.py:547
@@ -181,21 +209,27 @@ CREATE TABLE IF NOT EXISTS `boss` (
   `boss_integral` DECIMAL(65,0) NULL DEFAULT 0 COMMENT '累计 BOSS 积分',
   `boss_stone` DECIMAL(65,0) NULL DEFAULT 0 COMMENT '累计获得灵石',
   `boss_battle_count` BIGINT NULL DEFAULT 0 COMMENT '累计讨伐次数',
-  PRIMARY KEY (`user_id`)
+  `rowid` BIGINT NOT NULL AUTO_INCREMENT INVISIBLE COMMENT '行序号（对应 SQLite 隐式 rowid：按插入先后递增，SELECT * 不返回）',
+  PRIMARY KEY (`user_id`),
+  UNIQUE KEY `uk_rowid` (`rowid`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='玩家世界 BOSS 累计积分/灵石/次数';
 
 -- 定义: compatibility/legacy_sect_weekly_reward_claim.py:48
 CREATE TABLE IF NOT EXISTS `boss_limit` (
   `user_id` VARCHAR(191) NOT NULL COMMENT '玩家',
   `integral` DECIMAL(65,0) NOT NULL DEFAULT 0 COMMENT '当日累计积分',
-  PRIMARY KEY (`user_id`)
+  `rowid` BIGINT NOT NULL AUTO_INCREMENT INVISIBLE COMMENT '行序号（对应 SQLite 隐式 rowid：按插入先后递增，SELECT * 不返回）',
+  PRIMARY KEY (`user_id`),
+  UNIQUE KEY `uk_rowid` (`rowid`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='周目标个人领取上限';
 
 -- 定义: features/boss/migrations.py:35
 CREATE TABLE IF NOT EXISTS `boss_weekly_purchases` (
   `user_id` VARCHAR(191) NOT NULL COMMENT '玩家',
   `weekly_purchases` LONGTEXT NOT NULL DEFAULT ('{}') COMMENT '本周各商品购买次数 JSON',
-  PRIMARY KEY (`user_id`)
+  `rowid` BIGINT NOT NULL AUTO_INCREMENT INVISIBLE COMMENT '行序号（对应 SQLite 隐式 rowid：按插入先后递增，SELECT * 不返回）',
+  PRIMARY KEY (`user_id`),
+  UNIQUE KEY `uk_rowid` (`rowid`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='玩家 BOSS 周购买记录';
 
 -- 定义: features/buff/migrations.py:122
@@ -205,7 +239,9 @@ CREATE TABLE IF NOT EXISTS `closing_statistics_events` (
   `user_id` TEXT NOT NULL COMMENT '[auto] 玩家 QQ 号',
   `increment` BIGINT NOT NULL COMMENT '增量',
   `created_at` TEXT NOT NULL COMMENT '[auto] 创建时间',
-  PRIMARY KEY (`event_id`, `event_key`)
+  `rowid` BIGINT NOT NULL AUTO_INCREMENT INVISIBLE COMMENT '行序号（对应 SQLite 隐式 rowid：按插入先后递增，SELECT * 不返回）',
+  PRIMARY KEY (`event_id`, `event_key`),
+  UNIQUE KEY `uk_rowid` (`rowid`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='闭关统计增量事件';
 
 -- 定义: compatibility/legacy_map_transactions.py:1731
@@ -214,7 +250,9 @@ CREATE TABLE IF NOT EXISTS `dao_record` (
   `total` BIGINT NOT NULL DEFAULT 0 COMMENT '总场次',
   `win` BIGINT NOT NULL DEFAULT 0 COMMENT '胜场',
   `lose` BIGINT NOT NULL DEFAULT 0 COMMENT '负场',
-  PRIMARY KEY (`user_id`)
+  `rowid` BIGINT NOT NULL AUTO_INCREMENT INVISIBLE COMMENT '行序号（对应 SQLite 隐式 rowid：按插入先后递增，SELECT * 不返回）',
+  PRIMARY KEY (`user_id`),
+  UNIQUE KEY `uk_rowid` (`rowid`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='玩家切磋胜负统计';
 
 -- 定义: compatibility/legacy_demon_attack_settlement.py:52
@@ -223,7 +261,9 @@ CREATE TABLE IF NOT EXISTS `demon_attack_settlement_operations` (
   `payload` LONGTEXT NOT NULL COMMENT '[auto] 请求快照（JSON）',
   `result_json` LONGTEXT NOT NULL COMMENT '[auto] 业务结果快照（JSON）',
   `created_at` TEXT NOT NULL COMMENT '[auto] 创建时间',
-  PRIMARY KEY (`operation_id`)
+  `rowid` BIGINT NOT NULL AUTO_INCREMENT INVISIBLE COMMENT '行序号（对应 SQLite 隐式 rowid：按插入先后递增，SELECT * 不返回）',
+  PRIMARY KEY (`operation_id`),
+  UNIQUE KEY `uk_rowid` (`rowid`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='魔修入侵攻击结算回执';
 
 -- 定义: compatibility/legacy_demon_event_lifecycle.py:58
@@ -232,7 +272,9 @@ CREATE TABLE IF NOT EXISTS `demon_event_lifecycle_operations` (
   `payload` LONGTEXT NOT NULL COMMENT '[auto] 请求快照（JSON）',
   `result_json` LONGTEXT NOT NULL COMMENT '[auto] 业务结果快照（JSON）',
   `created_at` TEXT NOT NULL COMMENT '[auto] 创建时间',
-  PRIMARY KEY (`operation_id`)
+  `rowid` BIGINT NOT NULL AUTO_INCREMENT INVISIBLE COMMENT '行序号（对应 SQLite 隐式 rowid：按插入先后递增，SELECT * 不返回）',
+  PRIMARY KEY (`operation_id`),
+  UNIQUE KEY `uk_rowid` (`rowid`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='魔修入侵事件生命周期回执';
 
 -- 定义: compatibility/legacy_demon_wave_refresh.py:61
@@ -241,7 +283,9 @@ CREATE TABLE IF NOT EXISTS `demon_wave_refresh_operations` (
   `payload` LONGTEXT NOT NULL COMMENT '[auto] 请求快照（JSON）',
   `result_json` LONGTEXT NOT NULL COMMENT '[auto] 业务结果快照（JSON）',
   `created_at` TEXT NOT NULL COMMENT '[auto] 创建时间',
-  PRIMARY KEY (`operation_id`)
+  `rowid` BIGINT NOT NULL AUTO_INCREMENT INVISIBLE COMMENT '行序号（对应 SQLite 隐式 rowid：按插入先后递增，SELECT * 不返回）',
+  PRIMARY KEY (`operation_id`),
+  UNIQUE KEY `uk_rowid` (`rowid`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='魔修入侵波次刷新回执';
 
 -- 定义: features/base/migrations.py:78
@@ -250,7 +294,9 @@ CREATE TABLE IF NOT EXISTS `direct_breakthrough_relation_receipts` (
   `intent` TEXT NOT NULL COMMENT '奖励意图（给道侣/师傅/徒弟，推断）',
   `payload` LONGTEXT NOT NULL COMMENT '奖励内容',
   `status` TEXT NOT NULL CHECK (`status` IN ('prepared','applied','skipped')) COMMENT '落地状态',
-  PRIMARY KEY (`event_id`)
+  `rowid` BIGINT NOT NULL AUTO_INCREMENT INVISIBLE COMMENT '行序号（对应 SQLite 隐式 rowid：按插入先后递增，SELECT * 不返回）',
+  PRIMARY KEY (`event_id`),
+  UNIQUE KEY `uk_rowid` (`rowid`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='突破关系奖励 player 侧回执';
 
 -- 定义: infrastructure/database/ledger.py:317
@@ -265,7 +311,9 @@ CREATE TABLE IF NOT EXISTS `domain_outbox` (
   `next_attempt_at` TEXT NULL COMMENT '[auto] next_attempt_at',
   `created_at` VARCHAR(191) NOT NULL COMMENT '[auto] 创建时间',
   `updated_at` TEXT NOT NULL COMMENT '[auto] 最后更新时间',
-  PRIMARY KEY (`event_id`)
+  `rowid` BIGINT NOT NULL AUTO_INCREMENT INVISIBLE COMMENT '行序号（对应 SQLite 隐式 rowid：按插入先后递增，SELECT * 不返回）',
+  PRIMARY KEY (`event_id`),
+  UNIQUE KEY `uk_rowid` (`rowid`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='领域事件发件箱';
 
 -- 定义: features/map/migrations.py:81
@@ -293,7 +341,9 @@ CREATE TABLE IF NOT EXISTS `dongfu_status` (
   `patrol_date` VARCHAR(32) NULL DEFAULT ('') COMMENT '最近巡逻日期',
   `patrol_count` BIGINT NULL DEFAULT 0 COMMENT '当日巡逻次数',
   `patrol_guard` BIGINT NULL DEFAULT 0 COMMENT '巡逻守卫数',
-  PRIMARY KEY (`user_id`)
+  `rowid` BIGINT NOT NULL AUTO_INCREMENT INVISIBLE COMMENT '行序号（对应 SQLite 隐式 rowid：按插入先后递增，SELECT * 不返回）',
+  PRIMARY KEY (`user_id`),
+  UNIQUE KEY `uk_rowid` (`rowid`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='用户洞府状态投影（位置、阵法、种植、巡逻、潜入计数）';
 
 -- 定义: observed:sqlite-startup:0
@@ -302,7 +352,9 @@ CREATE TABLE IF NOT EXISTS `dufang_player_operation_receipts` (
   `event_type` VARCHAR(191) NOT NULL COMMENT '事件类型',
   `payload_json` TEXT NOT NULL COMMENT '事件内容 JSON',
   `created_at` TEXT NOT NULL COMMENT '创建时间（应用层写入）',
-  PRIMARY KEY (`operation_id`, `event_type`)
+  `rowid` BIGINT NOT NULL AUTO_INCREMENT INVISIBLE COMMENT '行序号（对应 SQLite 隐式 rowid：按插入先后递增，SELECT * 不返回）',
+  PRIMARY KEY (`operation_id`, `event_type`),
+  UNIQUE KEY `uk_rowid` (`rowid`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='player.db 侧赌坊事件处理回执';
 
 -- 定义: observed:sqlite-startup:0
@@ -313,14 +365,18 @@ CREATE TABLE IF NOT EXISTS `dufang_share_player_receipts` (
   `event_type` TEXT NOT NULL COMMENT '事件类型',
   `amount` BIGINT NOT NULL COMMENT '入账金额',
   `updated_at` TEXT NOT NULL COMMENT '更新时间',
-  PRIMARY KEY (`operation_id`, `target_id`)
+  `rowid` BIGINT NOT NULL AUTO_INCREMENT INVISIBLE COMMENT '行序号（对应 SQLite 隐式 rowid：按插入先后递增，SELECT * 不返回）',
+  PRIMARY KEY (`operation_id`, `target_id`),
+  UNIQUE KEY `uk_rowid` (`rowid`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='玩家侧分红入账回执';
 
 -- 定义: observed:sqlite-startup:0
 CREATE TABLE IF NOT EXISTS `dufang_sharing_preferences` (
   `user_id` VARCHAR(191) NOT NULL COMMENT '玩家 QQ',
   `enabled_at` TEXT NOT NULL COMMENT '开启分享的时间（推断：存在记录即开启）',
-  PRIMARY KEY (`user_id`)
+  `rowid` BIGINT NOT NULL AUTO_INCREMENT INVISIBLE COMMENT '行序号（对应 SQLite 隐式 rowid：按插入先后递增，SELECT * 不返回）',
+  PRIMARY KEY (`user_id`),
+  UNIQUE KEY `uk_rowid` (`rowid`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='玩家分红分享开关';
 
 -- 定义: compatibility/legacy_dungeon_reset.py:160
@@ -334,7 +390,9 @@ CREATE TABLE IF NOT EXISTS `dungeon_global_state` (
   `description` VARCHAR(32) NOT NULL DEFAULT ('') COMMENT '描述',
   `reset_generation` BIGINT NOT NULL DEFAULT 0 COMMENT '最近一次重置的代际号',
   `reset_operation_id` VARCHAR(32) NOT NULL DEFAULT ('') COMMENT '最近一次重置的回执 ID',
-  PRIMARY KEY (`user_id`)
+  `rowid` BIGINT NOT NULL AUTO_INCREMENT INVISIBLE COMMENT '行序号（对应 SQLite 隐式 rowid：按插入先后递增，SELECT * 不返回）',
+  PRIMARY KEY (`user_id`),
+  UNIQUE KEY `uk_rowid` (`rowid`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='当前秘境全局状态';
 
 -- 定义: compatibility/legacy_dungeon_reset.py:174
@@ -348,7 +406,9 @@ CREATE TABLE IF NOT EXISTS `dungeon_reset_operations` (
   `status` TEXT NOT NULL COMMENT '状态',
   `created_at` TEXT NOT NULL COMMENT '创建时间',
   `updated_at` TEXT NOT NULL COMMENT '更新时间',
-  PRIMARY KEY (`operation_id`)
+  `rowid` BIGINT NOT NULL AUTO_INCREMENT INVISIBLE COMMENT '行序号（对应 SQLite 隐式 rowid：按插入先后递增，SELECT * 不返回）',
+  PRIMARY KEY (`operation_id`),
+  UNIQUE KEY `uk_rowid` (`rowid`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='秘境重置批处理回执';
 
 -- 定义: compatibility/legacy_dungeon_session.py:35
@@ -358,7 +418,9 @@ CREATE TABLE IF NOT EXISTS `dungeon_session_operations` (
   `result_status` TEXT NOT NULL COMMENT '回执状态',
   `dungeon_status` TEXT NOT NULL COMMENT '会话后秘境状态',
   `created_at` DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) COMMENT '创建时间',
-  PRIMARY KEY (`operation_id`)
+  `rowid` BIGINT NOT NULL AUTO_INCREMENT INVISIBLE COMMENT '行序号（对应 SQLite 隐式 rowid：按插入先后递增，SELECT * 不返回）',
+  PRIMARY KEY (`operation_id`),
+  UNIQUE KEY `uk_rowid` (`rowid`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='秘境会话回执';
 
 -- 定义: compatibility/legacy_dungeon_team_transactions.py:155
@@ -367,7 +429,9 @@ CREATE TABLE IF NOT EXISTS `dungeon_team_exit_operations` (
   `payload` VARCHAR(32) NOT NULL DEFAULT ('') COMMENT '[auto] 请求快照（JSON）',
   `result_json` LONGTEXT NOT NULL DEFAULT ('{}') COMMENT '[auto] 业务结果快照（JSON）',
   `created_at` DATETIME(6) NULL DEFAULT CURRENT_TIMESTAMP(6) COMMENT '[auto] 创建时间',
-  PRIMARY KEY (`operation_id`)
+  `rowid` BIGINT NOT NULL AUTO_INCREMENT INVISIBLE COMMENT '行序号（对应 SQLite 隐式 rowid：按插入先后递增，SELECT * 不返回）',
+  PRIMARY KEY (`operation_id`),
+  UNIQUE KEY `uk_rowid` (`rowid`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='秘境退队回执';
 
 -- 定义: compatibility/legacy_dungeon_team_transactions.py:114
@@ -385,7 +449,9 @@ CREATE TABLE IF NOT EXISTS `dungeon_team_invites` (
   `bot_id` VARCHAR(32) NOT NULL DEFAULT ('') COMMENT '发出通知的机器人 ID',
   `source_message_id` VARCHAR(32) NOT NULL DEFAULT ('') COMMENT '触发邀请的消息 ID',
   `notification_scene` VARCHAR(32) NOT NULL DEFAULT ('') COMMENT '通知场景',
-  PRIMARY KEY (`invite_id`)
+  `rowid` BIGINT NOT NULL AUTO_INCREMENT INVISIBLE COMMENT '行序号（对应 SQLite 隐式 rowid：按插入先后递增，SELECT * 不返回）',
+  PRIMARY KEY (`invite_id`),
+  UNIQUE KEY `uk_rowid` (`rowid`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='秘境组队邀请';
 
 -- 定义: features/dungeon/migrations.py:150
@@ -393,7 +459,9 @@ CREATE TABLE IF NOT EXISTS `dungeon_team_members` (
   `team_id` VARCHAR(191) NOT NULL COMMENT '队伍 ID（取自 `teams.user_id`）',
   `member_id` VARCHAR(191) NOT NULL COMMENT '成员 ID',
   `version` BIGINT NOT NULL DEFAULT 0 COMMENT '来源队伍行的 `version`',
-  PRIMARY KEY (`team_id`, `member_id`)
+  `rowid` BIGINT NOT NULL AUTO_INCREMENT INVISIBLE COMMENT '行序号（对应 SQLite 隐式 rowid：按插入先后递增，SELECT * 不返回）',
+  PRIMARY KEY (`team_id`, `member_id`),
+  UNIQUE KEY `uk_rowid` (`rowid`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='队伍成员索引投影';
 
 -- 定义: compatibility/legacy_dungeon_team_transactions.py:99
@@ -405,7 +473,9 @@ CREATE TABLE IF NOT EXISTS `dungeon_team_operations` (
   `result_json` LONGTEXT NOT NULL DEFAULT ('{}') COMMENT '结果 JSON',
   `action` VARCHAR(32) NOT NULL DEFAULT ('') COMMENT '操作类型',
   `created_at` DATETIME(6) NULL DEFAULT CURRENT_TIMESTAMP(6) COMMENT '创建时间',
-  PRIMARY KEY (`operation_id`)
+  `rowid` BIGINT NOT NULL AUTO_INCREMENT INVISIBLE COMMENT '行序号（对应 SQLite 隐式 rowid：按插入先后递增，SELECT * 不返回）',
+  PRIMARY KEY (`operation_id`),
+  UNIQUE KEY `uk_rowid` (`rowid`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='秘境组队操作回执';
 
 -- 定义: features/game_events/migrations.py:14
@@ -415,7 +485,9 @@ CREATE TABLE IF NOT EXISTS `game_event_statistics_events` (
   `user_id` TEXT NOT NULL COMMENT '玩家',
   `increment` BIGINT NOT NULL COMMENT '累加值',
   `created_at` TEXT NOT NULL COMMENT '创建时间',
-  PRIMARY KEY (`event_id`, `event_key`)
+  `rowid` BIGINT NOT NULL AUTO_INCREMENT INVISIBLE COMMENT '行序号（对应 SQLite 隐式 rowid：按插入先后递增，SELECT * 不返回）',
+  PRIMARY KEY (`event_id`, `event_key`),
+  UNIQUE KEY `uk_rowid` (`rowid`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='游戏事件统计幂等日志';
 
 -- 定义: features/impart_pk/settlement_state.py:11
@@ -427,13 +499,17 @@ CREATE TABLE IF NOT EXISTS `impart_pk_daily` (
   `exp_count` BIGINT NOT NULL DEFAULT 0 COMMENT '[auto] 计数',
   `exp_load` BIGINT NOT NULL DEFAULT 0 COMMENT '[auto] exp_load（NOT NULL）',
   `exp_gain` BIGINT NOT NULL DEFAULT 0 COMMENT '[auto] exp_gain（NOT NULL）',
-  PRIMARY KEY (`user_id`)
+  `rowid` BIGINT NOT NULL AUTO_INCREMENT INVISIBLE COMMENT '行序号（对应 SQLite 隐式 rowid：按插入先后递增，SELECT * 不返回）',
+  PRIMARY KEY (`user_id`),
+  UNIQUE KEY `uk_rowid` (`rowid`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='[auto] [TODO] impart_pk_daily 用途待补充';
 
 -- 定义: features/impart_pk/migrations.py:105
 CREATE TABLE IF NOT EXISTS `impart_pk_feature_migrations` (
   `version` VARCHAR(191) NOT NULL COMMENT '[auto] version（主键）',
-  PRIMARY KEY (`version`)
+  `rowid` BIGINT NOT NULL AUTO_INCREMENT INVISIBLE COMMENT '行序号（对应 SQLite 隐式 rowid：按插入先后递增，SELECT * 不返回）',
+  PRIMARY KEY (`version`),
+  UNIQUE KEY `uk_rowid` (`rowid`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='虚神界功能迁移标记';
 
 -- 定义: features/impart_pk/migrations.py:40
@@ -441,7 +517,9 @@ CREATE TABLE IF NOT EXISTS `impart_pk_state` (
   `user_id` VARCHAR(191) NOT NULL COMMENT '玩家',
   `pk_num` BIGINT NOT NULL DEFAULT 7 COMMENT '剩余 PK 次数（初始 7）',
   `win_num` BIGINT NOT NULL DEFAULT 0 COMMENT '胜场',
-  PRIMARY KEY (`user_id`)
+  `rowid` BIGINT NOT NULL AUTO_INCREMENT INVISIBLE COMMENT '行序号（对应 SQLite 隐式 rowid：按插入先后递增，SELECT * 不返回）',
+  PRIMARY KEY (`user_id`),
+  UNIQUE KEY `uk_rowid` (`rowid`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='玩家虚神界 PK 次数与胜场';
 
 -- 定义: observed:sqlite-startup:0
@@ -450,21 +528,27 @@ CREATE TABLE IF NOT EXISTS `impart_project_join_operations` (
   `payload` LONGTEXT NOT NULL COMMENT '[auto] 请求快照（JSON）',
   `result_json` LONGTEXT NOT NULL COMMENT '[auto] 业务结果快照（JSON）',
   `created_at` DATETIME(6) NULL DEFAULT CURRENT_TIMESTAMP(6) COMMENT '[auto] 创建时间',
-  PRIMARY KEY (`operation_id`)
+  `rowid` BIGINT NOT NULL AUTO_INCREMENT INVISIBLE COMMENT '行序号（对应 SQLite 隐式 rowid：按插入先后递增，SELECT * 不返回）',
+  PRIMARY KEY (`operation_id`),
+  UNIQUE KEY `uk_rowid` (`rowid`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='投影加入回执';
 
 -- 定义: observed:sqlite-startup:0
 CREATE TABLE IF NOT EXISTS `impart_project_members` (
   `user_id` VARCHAR(191) NOT NULL COMMENT '玩家',
   `joined_at` DATETIME(6) NULL DEFAULT CURRENT_TIMESTAMP(6) COMMENT '加入时间',
-  PRIMARY KEY (`user_id`)
+  `rowid` BIGINT NOT NULL AUTO_INCREMENT INVISIBLE COMMENT '行序号（对应 SQLite 隐式 rowid：按插入先后递增，SELECT * 不返回）',
+  PRIMARY KEY (`user_id`),
+  UNIQUE KEY `uk_rowid` (`rowid`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='虚神界投影成员';
 
 -- 定义: observed:sqlite-startup:0
 CREATE TABLE IF NOT EXISTS `impart_project_meta` (
   `meta_key` VARCHAR(191) NOT NULL COMMENT '元数据键',
   `meta_value` DECIMAL(65,0) NOT NULL COMMENT '元数据值',
-  PRIMARY KEY (`meta_key`)
+  `rowid` BIGINT NOT NULL AUTO_INCREMENT INVISIBLE COMMENT '行序号（对应 SQLite 隐式 rowid：按插入先后递增，SELECT * 不返回）',
+  PRIMARY KEY (`meta_key`),
+  UNIQUE KEY `uk_rowid` (`rowid`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='虚神界投影元数据';
 
 -- 定义: features/map/migrations.py:129
@@ -475,14 +559,18 @@ CREATE TABLE IF NOT EXISTS `map_combat_plan_operations` (
   `payload` LONGTEXT NOT NULL COMMENT '请求摘要 JSON（代码中传入的是 snapshot，推断两者同值）',
   `snapshot` TEXT NOT NULL COMMENT '战斗快照 JSON',
   `created_at` DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) COMMENT '创建时间',
-  PRIMARY KEY (`operation_id`)
+  `rowid` BIGINT NOT NULL AUTO_INCREMENT INVISIBLE COMMENT '行序号（对应 SQLite 隐式 rowid：按插入先后递增，SELECT * 不返回）',
+  PRIMARY KEY (`operation_id`),
+  UNIQUE KEY `uk_rowid` (`rowid`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='地图战斗计划回执';
 
 -- 定义: compatibility/legacy_map_transactions.py:1172
 CREATE TABLE IF NOT EXISTS `map_combat_settlement` (
   `user_id` VARCHAR(191) NOT NULL COMMENT '玩家 QQ 号',
   `snapshot` VARCHAR(32) NOT NULL DEFAULT ('') COMMENT '战斗快照 JSON',
-  PRIMARY KEY (`user_id`)
+  `rowid` BIGINT NOT NULL AUTO_INCREMENT INVISIBLE COMMENT '行序号（对应 SQLite 隐式 rowid：按插入先后递增，SELECT * 不返回）',
+  PRIMARY KEY (`user_id`),
+  UNIQUE KEY `uk_rowid` (`rowid`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='用户地图战斗结算快照';
 
 -- 定义: compatibility/legacy_map_transactions.py:592
@@ -491,7 +579,9 @@ CREATE TABLE IF NOT EXISTS `map_cooldown` (
   `gather_cd_until` TEXT NULL DEFAULT NULL COMMENT '采集冷却截止时间',
   `combat_cd_until` TEXT NULL DEFAULT NULL COMMENT '战斗冷却截止时间',
   `explore_start_cd_until` DECIMAL(65,0) NULL DEFAULT NULL COMMENT '探索开始冷却截止时间',
-  PRIMARY KEY (`user_id`)
+  `rowid` BIGINT NOT NULL AUTO_INCREMENT INVISIBLE COMMENT '行序号（对应 SQLite 隐式 rowid：按插入先后递增，SELECT * 不返回）',
+  PRIMARY KEY (`user_id`),
+  UNIQUE KEY `uk_rowid` (`rowid`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='地图采集/探索/战斗冷却截止时间';
 
 -- 定义: features/map/migrations.py:139
@@ -502,7 +592,9 @@ CREATE TABLE IF NOT EXISTS `map_daily_limit` (
   `combat_count` BIGINT NULL DEFAULT 0 COMMENT '当日战斗次数',
   `explore_count` BIGINT NULL DEFAULT 0 COMMENT '当日探索次数',
   `resource_total_count` BIGINT NULL DEFAULT 0 COMMENT '当日资源累计',
-  PRIMARY KEY (`user_id`)
+  `rowid` BIGINT NOT NULL AUTO_INCREMENT INVISIBLE COMMENT '行序号（对应 SQLite 隐式 rowid：按插入先后递增，SELECT * 不返回）',
+  PRIMARY KEY (`user_id`),
+  UNIQUE KEY `uk_rowid` (`rowid`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='用户每日采集/战斗/探索次数限制';
 
 -- 定义: compatibility/legacy_map_transactions.py:1700
@@ -510,7 +602,9 @@ CREATE TABLE IF NOT EXISTS `map_dao_battle_operations` (
   `operation_id` VARCHAR(191) NOT NULL COMMENT '[auto] 操作幂等键，重复提交返回同一回执',
   `payload` LONGTEXT NOT NULL COMMENT '[auto] 请求快照（JSON）',
   `created_at` DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) COMMENT '[auto] 创建时间',
-  PRIMARY KEY (`operation_id`)
+  `rowid` BIGINT NOT NULL AUTO_INCREMENT INVISIBLE COMMENT '行序号（对应 SQLite 隐式 rowid：按插入先后递增，SELECT * 不返回）',
+  PRIMARY KEY (`operation_id`),
+  UNIQUE KEY `uk_rowid` (`rowid`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='地图道童切磋回执（推断）';
 
 -- 定义: features/map/migrations.py:55
@@ -524,7 +618,9 @@ CREATE TABLE IF NOT EXISTS `map_explore_status` (
   `settlement` VARCHAR(32) NOT NULL DEFAULT ('') COMMENT '结算快照 JSON',
   `max_duration_min` BIGINT NOT NULL DEFAULT 0 COMMENT '最长探索时长（分钟）',
   `interval_min` BIGINT NOT NULL DEFAULT 0 COMMENT '结算间隔（分钟）',
-  PRIMARY KEY (`user_id`)
+  `rowid` BIGINT NOT NULL AUTO_INCREMENT INVISIBLE COMMENT '行序号（对应 SQLite 隐式 rowid：按插入先后递增，SELECT * 不返回）',
+  PRIMARY KEY (`user_id`),
+  UNIQUE KEY `uk_rowid` (`rowid`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='用户探索进行状态';
 
 -- 定义: compatibility/legacy_map_transactions.py:225
@@ -537,7 +633,9 @@ CREATE TABLE IF NOT EXISTS `map_home_return_operations` (
   `node_id` VARCHAR(32) NOT NULL DEFAULT ('') COMMENT '[auto] node 标识',
   `node_name` VARCHAR(32) NOT NULL DEFAULT ('') COMMENT '[auto] node_name（NOT NULL）',
   `created_at` DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) COMMENT '[auto] 创建时间',
-  PRIMARY KEY (`operation_id`)
+  `rowid` BIGINT NOT NULL AUTO_INCREMENT INVISIBLE COMMENT '行序号（对应 SQLite 隐式 rowid：按插入先后递增，SELECT * 不返回）',
+  PRIMARY KEY (`operation_id`),
+  UNIQUE KEY `uk_rowid` (`rowid`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='回城回执';
 
 -- 定义: compatibility/legacy_map_transactions.py:578
@@ -552,7 +650,9 @@ CREATE TABLE IF NOT EXISTS `map_interactive_actions` (
   `expires_at` DECIMAL(65,0) NOT NULL COMMENT '过期时间',
   `cooldown_seconds` BIGINT NOT NULL COMMENT '结算后的冷却秒数',
   `updated_at` TEXT NOT NULL COMMENT '更新时间（也用于写入冷却截止，推断）',
-  PRIMARY KEY (`user_id`)
+  `rowid` BIGINT NOT NULL AUTO_INCREMENT INVISIBLE COMMENT '行序号（对应 SQLite 隐式 rowid：按插入先后递增，SELECT * 不返回）',
+  PRIMARY KEY (`user_id`),
+  UNIQUE KEY `uk_rowid` (`rowid`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='用户当前进行中的地图互动动作';
 
 -- 定义: compatibility/legacy_map_transactions.py:586
@@ -562,7 +662,9 @@ CREATE TABLE IF NOT EXISTS `map_interactive_terminal_operations` (
   `result_status` TEXT NOT NULL COMMENT '[auto] 状态机当前状态',
   `action_json` LONGTEXT NOT NULL DEFAULT ('{}') COMMENT '[auto] action_json（NOT NULL）',
   `created_at` DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) COMMENT '[auto] 创建时间',
-  PRIMARY KEY (`operation_id`)
+  `rowid` BIGINT NOT NULL AUTO_INCREMENT INVISIBLE COMMENT '行序号（对应 SQLite 隐式 rowid：按插入先后递增，SELECT * 不返回）',
+  PRIMARY KEY (`operation_id`),
+  UNIQUE KEY `uk_rowid` (`rowid`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='地图互动动作结算回执';
 
 -- 定义: features/map/migrations.py:163
@@ -573,7 +675,9 @@ CREATE TABLE IF NOT EXISTS `map_mission` (
   `target` BIGINT NULL DEFAULT 0 COMMENT '目标数量',
   `claimed` BIGINT NULL DEFAULT 0 COMMENT '是否已领取（0/1）',
   `settlement` VARCHAR(32) NULL DEFAULT ('') COMMENT '结算快照 JSON',
-  PRIMARY KEY (`user_id`)
+  `rowid` BIGINT NOT NULL AUTO_INCREMENT INVISIBLE COMMENT '行序号（对应 SQLite 隐式 rowid：按插入先后递增，SELECT * 不返回）',
+  PRIMARY KEY (`user_id`),
+  UNIQUE KEY `uk_rowid` (`rowid`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='用户当日地图任务进度';
 
 -- 定义: features/map/migrations.py:150
@@ -583,7 +687,9 @@ CREATE TABLE IF NOT EXISTS `map_status` (
   `heaven` VARCHAR(191) NULL DEFAULT ('') COMMENT '当前天',
   `node_id` VARCHAR(191) NULL DEFAULT ('') COMMENT '当前节点 ID',
   `visited_nodes` LONGTEXT NULL DEFAULT ('[]') COMMENT '已访问节点 JSON 数组',
-  PRIMARY KEY (`user_id`)
+  `rowid` BIGINT NOT NULL AUTO_INCREMENT INVISIBLE COMMENT '行序号（对应 SQLite 隐式 rowid：按插入先后递增，SELECT * 不返回）',
+  PRIMARY KEY (`user_id`),
+  UNIQUE KEY `uk_rowid` (`rowid`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='用户当前地图位置与已访问节点';
 
 -- 定义: observed:sqlite-startup:0
@@ -594,7 +700,9 @@ CREATE TABLE IF NOT EXISTS `mentor` (
   `bind_time` TEXT NULL COMMENT '[auto] bind_time',
   `breakthrough_reward_count` BIGINT NULL COMMENT '已发突破奖励次数',
   `mentor_history` TEXT NULL COMMENT '[auto] mentor_history',
-  PRIMARY KEY (`user_id`)
+  `rowid` BIGINT NOT NULL AUTO_INCREMENT INVISIBLE COMMENT '行序号（对应 SQLite 隐式 rowid：按插入先后递增，SELECT * 不返回）',
+  PRIMARY KEY (`user_id`),
+  UNIQUE KEY `uk_rowid` (`rowid`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='师徒关系（师傅视角）';
 
 -- 定义: features/buff/transaction_service.py:1291
@@ -606,13 +714,17 @@ CREATE TABLE IF NOT EXISTS `mentor_applications` (
   `created_at` DOUBLE NOT NULL COMMENT '[auto] 创建时间',
   `expires_at` DOUBLE NOT NULL COMMENT '[auto] expires_at（NOT NULL）',
   `resolved_at` DOUBLE NULL COMMENT '[auto] resolved_at',
-  PRIMARY KEY (`invite_id`)
+  `rowid` BIGINT NOT NULL AUTO_INCREMENT INVISIBLE COMMENT '行序号（对应 SQLite 隐式 rowid：按插入先后递增，SELECT * 不返回）',
+  PRIMARY KEY (`invite_id`),
+  UNIQUE KEY `uk_rowid` (`rowid`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='拜师申请';
 
 -- 定义: features/buff/transaction_service.py:2329
 CREATE TABLE IF NOT EXISTS `mix_elixir_info` (
   `user_id` VARCHAR(191) NOT NULL COMMENT '[auto] 玩家 QQ 号',
-  PRIMARY KEY (`user_id`)
+  `rowid` BIGINT NOT NULL AUTO_INCREMENT INVISIBLE COMMENT '行序号（对应 SQLite 隐式 rowid：按插入先后递增，SELECT * 不返回）',
+  PRIMARY KEY (`user_id`),
+  UNIQUE KEY `uk_rowid` (`rowid`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='[auto] [TODO] mix_elixir_info 用途待补充';
 
 -- 定义: observed:sqlite-startup:0
@@ -625,19 +737,25 @@ CREATE TABLE IF NOT EXISTS `natal_awaken_operations` (
   `name` TEXT NOT NULL COMMENT '法宝名',
   `effect_type` BIGINT NOT NULL COMMENT '效果类型',
   `base_value` DOUBLE NOT NULL COMMENT '效果基础值',
-  PRIMARY KEY (`operation_id`)
+  `rowid` BIGINT NOT NULL AUTO_INCREMENT INVISIBLE COMMENT '行序号（对应 SQLite 隐式 rowid：按插入先后递增，SELECT * 不返回）',
+  PRIMARY KEY (`operation_id`),
+  UNIQUE KEY `uk_rowid` (`rowid`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='本命法宝觉醒回执';
 
 -- 定义: features/natal_treasure/transaction_service.py:82
 CREATE TABLE IF NOT EXISTS `natal_treasure` (
   `user_id` VARCHAR(191) NOT NULL COMMENT '[auto] 玩家 QQ 号',
-  PRIMARY KEY (`user_id`)
+  `rowid` BIGINT NOT NULL AUTO_INCREMENT INVISIBLE COMMENT '行序号（对应 SQLite 隐式 rowid：按插入先后递增，SELECT * 不返回）',
+  PRIMARY KEY (`user_id`),
+  UNIQUE KEY `uk_rowid` (`rowid`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='[auto] [TODO] natal_treasure 用途待补充';
 
 -- 定义: features/natal_treasure/migrations.py:80
 CREATE TABLE IF NOT EXISTS `natal_treasure_feature_migrations` (
   `version` VARCHAR(191) NOT NULL COMMENT '[auto] version（主键）',
-  PRIMARY KEY (`version`)
+  `rowid` BIGINT NOT NULL AUTO_INCREMENT INVISIBLE COMMENT '行序号（对应 SQLite 隐式 rowid：按插入先后递增，SELECT * 不返回）',
+  PRIMARY KEY (`version`),
+  UNIQUE KEY `uk_rowid` (`rowid`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='本命法宝功能迁移标记';
 
 -- 定义: infrastructure/database/ledger.py:117
@@ -665,7 +783,9 @@ CREATE TABLE IF NOT EXISTS `operation_ledger` (
   `result_json` LONGTEXT NULL COMMENT '已完成时的结果快照',
   `created_at` TEXT NOT NULL COMMENT '时间',
   `updated_at` TEXT NOT NULL COMMENT '时间',
-  PRIMARY KEY (`operation_id`, `action`)
+  `rowid` BIGINT NOT NULL AUTO_INCREMENT INVISIBLE COMMENT '行序号（对应 SQLite 隐式 rowid：按插入先后递增，SELECT * 不返回）',
+  PRIMARY KEY (`operation_id`, `action`),
+  UNIQUE KEY `uk_rowid` (`rowid`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='幂等台账';
 
 -- 定义: features/buff/migrations.py:40
@@ -674,7 +794,9 @@ CREATE TABLE IF NOT EXISTS `partner` (
   `partner_id` TEXT NULL COMMENT '道侣 QQ 号',
   `affection` BIGINT NULL COMMENT '[auto] affection',
   `bind_time` TEXT NULL COMMENT '绑定时间',
-  PRIMARY KEY (`user_id`)
+  `rowid` BIGINT NOT NULL AUTO_INCREMENT INVISIBLE COMMENT '行序号（对应 SQLite 隐式 rowid：按插入先后递增，SELECT * 不返回）',
+  PRIMARY KEY (`user_id`),
+  UNIQUE KEY `uk_rowid` (`rowid`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='道侣关系';
 
 -- 定义: features/buff/migrations.py:67
@@ -687,7 +809,9 @@ CREATE TABLE IF NOT EXISTS `partner_cultivation_invites` (
   `created_at` DOUBLE NOT NULL COMMENT '创建与过期时间（Unix 秒，推断）',
   `expires_at` DOUBLE NOT NULL COMMENT '创建与过期时间（Unix 秒，推断）',
   `resolved_at` DOUBLE NULL COMMENT '处理时间',
-  PRIMARY KEY (`invite_id`)
+  `rowid` BIGINT NOT NULL AUTO_INCREMENT INVISIBLE COMMENT '行序号（对应 SQLite 隐式 rowid：按插入先后递增，SELECT * 不返回）',
+  PRIMARY KEY (`invite_id`),
+  UNIQUE KEY `uk_rowid` (`rowid`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='双修邀请';
 
 -- 定义: features/buff/presentation/two_exp_cd.py:33
@@ -695,7 +819,9 @@ CREATE TABLE IF NOT EXISTS `partner_two_exp_usage` (
   `user_id` VARCHAR(191) NOT NULL COMMENT '[auto] 玩家 QQ 号',
   `used_count` BIGINT NOT NULL DEFAULT 0 COMMENT '[auto] 计数',
   `updated_at` DATETIME(6) NULL DEFAULT CURRENT_TIMESTAMP(6) COMMENT '[auto] 最后更新时间',
-  PRIMARY KEY (`user_id`)
+  `rowid` BIGINT NOT NULL AUTO_INCREMENT INVISIBLE COMMENT '行序号（对应 SQLite 隐式 rowid：按插入先后递增，SELECT * 不返回）',
+  PRIMARY KEY (`user_id`),
+  UNIQUE KEY `uk_rowid` (`rowid`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='双修经验次数计数';
 
 -- 定义: features/past_life/migrations.py:16
@@ -720,7 +846,9 @@ CREATE TABLE IF NOT EXISTS `past_life` (
   `best_score` BIGINT NULL DEFAULT NULL COMMENT '[auto] best_score',
   `endings_log` TEXT NULL DEFAULT NULL COMMENT '[auto] endings_log',
   `achievement_points` BIGINT NULL DEFAULT NULL COMMENT '[auto] achievement_points',
-  PRIMARY KEY (`user_id`)
+  `rowid` BIGINT NOT NULL AUTO_INCREMENT INVISIBLE COMMENT '行序号（对应 SQLite 隐式 rowid：按插入先后递增，SELECT * 不返回）',
+  PRIMARY KEY (`user_id`),
+  UNIQUE KEY `uk_rowid` (`rowid`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='前世数据';
 
 -- 定义: observed:sqlite-startup:0
@@ -729,7 +857,9 @@ CREATE TABLE IF NOT EXISTS `pet_active_switch_operations` (
   `payload` LONGTEXT NOT NULL COMMENT '[auto] 请求快照（JSON）',
   `active_uid` TEXT NOT NULL COMMENT '[auto] active_uid（NOT NULL）',
   `created_at` DATETIME(6) NULL DEFAULT CURRENT_TIMESTAMP(6) COMMENT '[auto] 创建时间',
-  PRIMARY KEY (`operation_id`)
+  `rowid` BIGINT NOT NULL AUTO_INCREMENT INVISIBLE COMMENT '行序号（对应 SQLite 隐式 rowid：按插入先后递增，SELECT * 不返回）',
+  PRIMARY KEY (`operation_id`),
+  UNIQUE KEY `uk_rowid` (`rowid`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='出战宠物切换回执';
 
 -- 定义: observed:sqlite-startup:0
@@ -739,7 +869,9 @@ CREATE TABLE IF NOT EXISTS `pet_fusion_breakthrough_operations` (
   `stars` BIGINT NULL COMMENT '[auto] stars',
   `exp` DECIMAL(65,0) NULL COMMENT '[auto] 经验值',
   `created_at` DATETIME(6) NULL DEFAULT CURRENT_TIMESTAMP(6) COMMENT '[auto] 创建时间',
-  PRIMARY KEY (`operation_id`)
+  `rowid` BIGINT NOT NULL AUTO_INCREMENT INVISIBLE COMMENT '行序号（对应 SQLite 隐式 rowid：按插入先后递增，SELECT * 不返回）',
+  PRIMARY KEY (`operation_id`),
+  UNIQUE KEY `uk_rowid` (`rowid`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='宠物融合/突破回执';
 
 -- 定义: compatibility/legacy_pet_transactions.py:193
@@ -748,7 +880,9 @@ CREATE TABLE IF NOT EXISTS `pet_skill_replace_operations` (
   `payload` LONGTEXT NOT NULL COMMENT '[auto] 请求快照（JSON）',
   `skill_id` TEXT NOT NULL COMMENT '[auto] skill 标识',
   `created_at` DATETIME(6) NULL DEFAULT CURRENT_TIMESTAMP(6) COMMENT '[auto] 创建时间',
-  PRIMARY KEY (`operation_id`)
+  `rowid` BIGINT NOT NULL AUTO_INCREMENT INVISIBLE COMMENT '行序号（对应 SQLite 隐式 rowid：按插入先后递增，SELECT * 不返回）',
+  PRIMARY KEY (`operation_id`),
+  UNIQUE KEY `uk_rowid` (`rowid`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='宠物技能替换回执';
 
 -- 定义: observed:sqlite-startup:0
@@ -756,7 +890,9 @@ CREATE TABLE IF NOT EXISTS `pet_travel_start_operations` (
   `operation_id` VARCHAR(191) NOT NULL COMMENT '[auto] 操作幂等键，重复提交返回同一回执',
   `payload` LONGTEXT NOT NULL COMMENT '[auto] 请求快照（JSON）',
   `created_at` DATETIME(6) NULL DEFAULT CURRENT_TIMESTAMP(6) COMMENT '[auto] 创建时间',
-  PRIMARY KEY (`operation_id`)
+  `rowid` BIGINT NOT NULL AUTO_INCREMENT INVISIBLE COMMENT '行序号（对应 SQLite 隐式 rowid：按插入先后递增，SELECT * 不返回）',
+  PRIMARY KEY (`operation_id`),
+  UNIQUE KEY `uk_rowid` (`rowid`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='宠物游历开始回执';
 
 -- 定义: compatibility/legacy_back_accessory_package.py:58
@@ -767,7 +903,9 @@ CREATE TABLE IF NOT EXISTS `player_accessory` (
   `preset_1` TEXT NULL COMMENT '[auto] preset_1',
   `preset_2` TEXT NULL COMMENT '[auto] preset_2',
   `preset_3` TEXT NULL COMMENT '[auto] preset_3',
-  PRIMARY KEY (`user_id`)
+  `rowid` BIGINT NOT NULL AUTO_INCREMENT INVISIBLE COMMENT '行序号（对应 SQLite 隐式 rowid：按插入先后递增，SELECT * 不返回）',
+  PRIMARY KEY (`user_id`),
+  UNIQUE KEY `uk_rowid` (`rowid`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='玩家饰品栏与饰品背包';
 
 -- 定义: compatibility/legacy_dungeon_reset.py:166
@@ -781,14 +919,50 @@ CREATE TABLE IF NOT EXISTS `player_dungeon_status` (
   `last_reset_date` TEXT NULL COMMENT '最近重置日期',
   `reset_generation` BIGINT NOT NULL DEFAULT 0 COMMENT '最近应用的重置代际号',
   `reset_operation_id` VARCHAR(32) NOT NULL DEFAULT ('') COMMENT '最近应用的重置回执 ID',
-  PRIMARY KEY (`user_id`)
+  `rowid` BIGINT NOT NULL AUTO_INCREMENT INVISIBLE COMMENT '行序号（对应 SQLite 隐式 rowid：按插入先后递增，SELECT * 不返回）',
+  PRIMARY KEY (`user_id`),
+  UNIQUE KEY `uk_rowid` (`rowid`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='玩家秘境进度';
+
+-- 定义: features/pet/storage.py:333
+CREATE TABLE IF NOT EXISTS `player_pet` (
+  `user_id` VARCHAR(191) NOT NULL COMMENT '[auto] 玩家 QQ 号',
+  `active_uid` TEXT NULL COMMENT '[auto] active_uid',
+  `egg_pity_count` TEXT NULL COMMENT '[auto] 计数',
+  `egg_pity_no_mythic_count` TEXT NULL COMMENT '[auto] 计数',
+  `travel` TEXT NULL COMMENT '[auto] travel',
+  `active` TEXT NULL COMMENT '[auto] active',
+  `bag` TEXT NULL COMMENT '[auto] bag',
+  `rowid` BIGINT NOT NULL AUTO_INCREMENT INVISIBLE COMMENT '行序号（对应 SQLite 隐式 rowid：按插入先后递增，SELECT * 不返回）',
+  PRIMARY KEY (`user_id`),
+  UNIQUE KEY `uk_rowid` (`rowid`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='[auto] [TODO] player_pet 用途待补充';
+
+-- 定义: features/pet/storage.py:340
+CREATE TABLE IF NOT EXISTS `player_pet_item` (
+  `id` VARCHAR(191) NOT NULL COMMENT '[auto] 主键',
+  `user_id` VARCHAR(191) NOT NULL COMMENT '[auto] 玩家 QQ 号',
+  `uid` VARCHAR(191) NOT NULL COMMENT '[auto] uid（NOT NULL）',
+  `is_active` BIGINT NULL DEFAULT 0 COMMENT '[auto] 布尔标记',
+  `pet_id` TEXT NULL DEFAULT NULL COMMENT '[auto] pet 标识',
+  `stars` BIGINT NULL DEFAULT 1 COMMENT '[auto] stars',
+  `exp` DECIMAL(65,0) NULL DEFAULT 0 COMMENT '[auto] 经验值',
+  `total_exp` DECIMAL(65,0) NULL DEFAULT 0 COMMENT '[auto] 经验值',
+  `skill_id` TEXT NULL DEFAULT NULL COMMENT '[auto] skill 标识',
+  `created_at` BIGINT NULL DEFAULT 0 COMMENT '[auto] 创建时间',
+  `updated_at` BIGINT NULL DEFAULT 0 COMMENT '[auto] 最后更新时间',
+  `rowid` BIGINT NOT NULL AUTO_INCREMENT INVISIBLE COMMENT '行序号（对应 SQLite 隐式 rowid：按插入先后递增，SELECT * 不返回）',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_rowid` (`rowid`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='[auto] [TODO] player_pet_item 用途待补充';
 
 -- 定义: features/rift/migrations.py:18
 CREATE TABLE IF NOT EXISTS `rift` (
   `user_id` VARCHAR(191) NOT NULL COMMENT '玩家',
   `explore_count` BIGINT NULL DEFAULT 0 COMMENT '累计探索次数',
-  PRIMARY KEY (`user_id`)
+  `rowid` BIGINT NOT NULL AUTO_INCREMENT INVISIBLE COMMENT '行序号（对应 SQLite 隐式 rowid：按插入先后递增，SELECT * 不返回）',
+  PRIMARY KEY (`user_id`),
+  UNIQUE KEY `uk_rowid` (`rowid`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='玩家秘境探索次数';
 
 -- 定义: infrastructure/database/migrations.py:39
@@ -798,7 +972,9 @@ CREATE TABLE IF NOT EXISTS `schema_migrations` (
   `checksum` TEXT NOT NULL COMMENT '[auto] checksum（NOT NULL）',
   `applied_at` TEXT NOT NULL COMMENT '[auto] applied_at（NOT NULL）',
   `duration_ms` BIGINT NOT NULL COMMENT '[auto] duration_ms（NOT NULL）',
-  PRIMARY KEY (`version`)
+  `rowid` BIGINT NOT NULL AUTO_INCREMENT INVISIBLE COMMENT '行序号（对应 SQLite 隐式 rowid：按插入先后递增，SELECT * 不返回）',
+  PRIMARY KEY (`version`),
+  UNIQUE KEY `uk_rowid` (`rowid`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='迁移版本记录';
 
 -- 定义: features/sect_fairyland/migrations.py:19
@@ -807,7 +983,9 @@ CREATE TABLE IF NOT EXISTS `sect_fairyland_claim_days` (
   `sect_id` VARCHAR(191) NOT NULL COMMENT '[auto] sect 标识',
   `claim_day` TEXT NOT NULL COMMENT '[auto] claim_day（NOT NULL）',
   `updated_at` DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) COMMENT '[auto] 最后更新时间',
-  PRIMARY KEY (`user_id`, `sect_id`)
+  `rowid` BIGINT NOT NULL AUTO_INCREMENT INVISIBLE COMMENT '行序号（对应 SQLite 隐式 rowid：按插入先后递增，SELECT * 不返回）',
+  PRIMARY KEY (`user_id`, `sect_id`),
+  UNIQUE KEY `uk_rowid` (`rowid`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='仙府领取天数';
 
 -- 定义: compatibility/legacy_sect_fairyland_claim.py:44
@@ -820,7 +998,9 @@ CREATE TABLE IF NOT EXISTS `sect_fairyland_claim_operations` (
   `minutes` BIGINT NOT NULL COMMENT '累计分钟',
   `detail_json` TEXT NOT NULL COMMENT '[auto] detail_json（NOT NULL）',
   `created_at` DATETIME(6) NULL DEFAULT CURRENT_TIMESTAMP(6) COMMENT '[auto] 创建时间',
-  PRIMARY KEY (`operation_id`)
+  `rowid` BIGINT NOT NULL AUTO_INCREMENT INVISIBLE COMMENT '行序号（对应 SQLite 隐式 rowid：按插入先后递增，SELECT * 不返回）',
+  PRIMARY KEY (`operation_id`),
+  UNIQUE KEY `uk_rowid` (`rowid`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='仙府领取回执';
 
 -- 定义: compatibility/legacy_spirit_vein_lifecycle.py:58
@@ -829,7 +1009,9 @@ CREATE TABLE IF NOT EXISTS `spirit_vein_lifecycle_operations` (
   `payload` LONGTEXT NOT NULL COMMENT '[auto] 请求快照（JSON）',
   `result_json` LONGTEXT NOT NULL COMMENT '[auto] 业务结果快照（JSON）',
   `created_at` TEXT NOT NULL COMMENT '[auto] 创建时间',
-  PRIMARY KEY (`operation_id`)
+  `rowid` BIGINT NOT NULL AUTO_INCREMENT INVISIBLE COMMENT '行序号（对应 SQLite 隐式 rowid：按插入先后递增，SELECT * 不返回）',
+  PRIMARY KEY (`operation_id`),
+  UNIQUE KEY `uk_rowid` (`rowid`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='灵脉事件生命周期回执';
 
 -- 定义: compatibility/legacy_demon_attack_settlement.py:88
@@ -907,14 +1089,18 @@ CREATE TABLE IF NOT EXISTS `statistics` (
   `虚神界闭关祝福时长` BIGINT NULL DEFAULT 0 COMMENT '[auto] 虚神界闭关祝福时长',
   `虚神界闭关次数` BIGINT NULL DEFAULT 0 COMMENT '[auto] 虚神界闭关次数',
   `前尘往事次数` BIGINT NULL DEFAULT 0 COMMENT '[auto] 前尘往事次数',
-  PRIMARY KEY (`user_id`)
+  `rowid` BIGINT NOT NULL AUTO_INCREMENT INVISIBLE COMMENT '行序号（对应 SQLite 隐式 rowid：按插入先后递增，SELECT * 不返回）',
+  PRIMARY KEY (`user_id`),
+  UNIQUE KEY `uk_rowid` (`rowid`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='玩家统计宽表（中文列名）';
 
 -- 定义: features/buff/migrations.py:52
 CREATE TABLE IF NOT EXISTS `status` (
   `user_id` VARCHAR(191) NOT NULL COMMENT '[auto] 玩家 QQ 号',
   `two_exp_protect` DECIMAL(65,0) NULL COMMENT '[auto] two_exp_protect',
-  PRIMARY KEY (`user_id`)
+  `rowid` BIGINT NOT NULL AUTO_INCREMENT INVISIBLE COMMENT '行序号（对应 SQLite 隐式 rowid：按插入先后递增，SELECT * 不返回）',
+  PRIMARY KEY (`user_id`),
+  UNIQUE KEY `uk_rowid` (`rowid`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='玩家状态标记';
 
 -- 定义: compatibility/legacy_task_transactions.py:405
@@ -923,7 +1109,9 @@ CREATE TABLE IF NOT EXISTS `task_progress_event_operations` (
   `payload` LONGTEXT NOT NULL COMMENT '[auto] 请求快照（JSON）',
   `result_json` LONGTEXT NOT NULL COMMENT '[auto] 业务结果快照（JSON）',
   `created_at` DATETIME(6) NULL DEFAULT CURRENT_TIMESTAMP(6) COMMENT '[auto] 创建时间',
-  PRIMARY KEY (`operation_id`)
+  `rowid` BIGINT NOT NULL AUTO_INCREMENT INVISIBLE COMMENT '行序号（对应 SQLite 隐式 rowid：按插入先后递增，SELECT * 不返回）',
+  PRIMARY KEY (`operation_id`),
+  UNIQUE KEY `uk_rowid` (`rowid`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='任务进度事件回执';
 
 -- 定义: features/tasks/migrations.py:89
@@ -937,7 +1125,9 @@ CREATE TABLE IF NOT EXISTS `task_reward_claim_player_operations` (
   `result_json` LONGTEXT NOT NULL COMMENT '[auto] 业务结果快照（JSON）',
   `created_at` DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) COMMENT '[auto] 创建时间',
   `updated_at` DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) COMMENT '[auto] 最后更新时间',
-  PRIMARY KEY (`operation_id`)
+  `rowid` BIGINT NOT NULL AUTO_INCREMENT INVISIBLE COMMENT '行序号（对应 SQLite 隐式 rowid：按插入先后递增，SELECT * 不返回）',
+  PRIMARY KEY (`operation_id`),
+  UNIQUE KEY `uk_rowid` (`rowid`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='任务奖励领取 player 侧回执';
 
 -- 定义: features/tasks/migrations.py:96
@@ -948,7 +1138,9 @@ CREATE TABLE IF NOT EXISTS `task_reward_claim_reservations` (
   `task_key` VARCHAR(153) NOT NULL COMMENT '[auto] task_key（NOT NULL）',
   `operation_id` VARCHAR(153) NOT NULL COMMENT '[auto] 操作幂等键，重复提交返回同一回执',
   `created_at` DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) COMMENT '[auto] 创建时间',
+  `rowid` BIGINT NOT NULL AUTO_INCREMENT INVISIBLE COMMENT '行序号（对应 SQLite 隐式 rowid：按插入先后递增，SELECT * 不返回）',
   PRIMARY KEY (`user_id`, `cycle`, `period`, `task_key`),
+  UNIQUE KEY `uk_rowid` (`rowid`),
   UNIQUE KEY `uk_operation_id_cycle_task_key` (`operation_id`, `cycle`, `task_key`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='任务奖励领取预留';
 
@@ -957,7 +1149,9 @@ CREATE TABLE IF NOT EXISTS `team_cd` (
   `user_id` VARCHAR(191) NOT NULL COMMENT '玩家',
   `join_cd_until` VARCHAR(32) NULL DEFAULT ('') COMMENT '入队冷却截止时间',
   `had_first_join` BIGINT NULL DEFAULT 0 COMMENT '是否已加入过队伍（首次免冷却，推断）',
-  PRIMARY KEY (`user_id`)
+  `rowid` BIGINT NOT NULL AUTO_INCREMENT INVISIBLE COMMENT '行序号（对应 SQLite 隐式 rowid：按插入先后递增，SELECT * 不返回）',
+  PRIMARY KEY (`user_id`),
+  UNIQUE KEY `uk_rowid` (`rowid`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='玩家入队冷却';
 
 -- 定义: compatibility/legacy_dungeon_team_transactions.py:82
@@ -972,7 +1166,9 @@ CREATE TABLE IF NOT EXISTS `teams` (
   `max_members` BIGINT NULL DEFAULT 4 COMMENT '最大人数',
   `description` TEXT NULL DEFAULT NULL COMMENT '描述',
   `version` BIGINT NOT NULL DEFAULT 0 COMMENT '乐观锁版本',
-  PRIMARY KEY (`user_id`)
+  `rowid` BIGINT NOT NULL AUTO_INCREMENT INVISIBLE COMMENT '行序号（对应 SQLite 隐式 rowid：按插入先后递增，SELECT * 不返回）',
+  PRIMARY KEY (`user_id`),
+  UNIQUE KEY `uk_rowid` (`rowid`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='秘境队伍投影';
 
 -- 定义: features/tianti/transaction_service.py:431
@@ -987,7 +1183,9 @@ CREATE TABLE IF NOT EXISTS `tianti_breakthrough_operations` (
   `new_hp` BIGINT NOT NULL COMMENT '突破后天梯血量',
   `success` BIGINT NOT NULL COMMENT '最终是否成功',
   `created_at` DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) COMMENT '创建时间',
-  PRIMARY KEY (`operation_id`)
+  `rowid` BIGINT NOT NULL AUTO_INCREMENT INVISIBLE COMMENT '行序号（对应 SQLite 隐式 rowid：按插入先后递增，SELECT * 不返回）',
+  PRIMARY KEY (`operation_id`),
+  UNIQUE KEY `uk_rowid` (`rowid`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='天梯突破回执';
 
 -- 定义: compatibility/legacy_sect_fairyland_claim.py:49
@@ -1003,7 +1201,9 @@ CREATE TABLE IF NOT EXISTS `tianti_info` (
   `opened_qiaoxue` TEXT NULL COMMENT '已开启窍穴（JSON）',
   `opened_qiaoxue_detail` TEXT NULL COMMENT '已开启窍穴明细（JSON）',
   `qiaoxue_stage_opened` TEXT NULL COMMENT '已开启的窍穴阶段（JSON）',
-  PRIMARY KEY (`user_id`)
+  `rowid` BIGINT NOT NULL AUTO_INCREMENT INVISIBLE COMMENT '行序号（对应 SQLite 隐式 rowid：按插入先后递增，SELECT * 不返回）',
+  PRIMARY KEY (`user_id`),
+  UNIQUE KEY `uk_rowid` (`rowid`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='玩家天梯信息';
 
 -- 定义: features/tianti/transaction_service.py:583
@@ -1017,7 +1217,9 @@ CREATE TABLE IF NOT EXISTS `tianti_qiaoxue_operations` (
   `opened_count` BIGINT NOT NULL COMMENT '开启后已开启窍穴数',
   `unlock_limit` BIGINT NOT NULL COMMENT '当前解锁上限',
   `created_at` DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) COMMENT '创建时间',
-  PRIMARY KEY (`operation_id`)
+  `rowid` BIGINT NOT NULL AUTO_INCREMENT INVISIBLE COMMENT '行序号（对应 SQLite 隐式 rowid：按插入先后递增，SELECT * 不返回）',
+  PRIMARY KEY (`operation_id`),
+  UNIQUE KEY `uk_rowid` (`rowid`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='天梯窍穴回执';
 
 -- 定义: features/tianti/transaction_service.py:162
@@ -1028,7 +1230,9 @@ CREATE TABLE IF NOT EXISTS `tianti_settlement_operations` (
   `result_status` TEXT NOT NULL COMMENT '结算明细中的 status',
   `detail_json` TEXT NOT NULL COMMENT '结算明细 JSON',
   `created_at` DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) COMMENT '创建时间',
-  PRIMARY KEY (`operation_id`)
+  `rowid` BIGINT NOT NULL AUTO_INCREMENT INVISIBLE COMMENT '行序号（对应 SQLite 隐式 rowid：按插入先后递增，SELECT * 不返回）',
+  PRIMARY KEY (`operation_id`),
+  UNIQUE KEY `uk_rowid` (`rowid`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='天梯收益结算回执';
 
 -- 定义: features/title/repository.py:169
@@ -1036,13 +1240,17 @@ CREATE TABLE IF NOT EXISTS `title` (
   `user_id` VARCHAR(191) NOT NULL COMMENT '[auto] 玩家 QQ 号',
   `unlocked` TEXT NULL COMMENT '已解锁称号 JSON',
   `equipped` TEXT NULL COMMENT '[auto] equipped',
-  PRIMARY KEY (`user_id`)
+  `rowid` BIGINT NOT NULL AUTO_INCREMENT INVISIBLE COMMENT '行序号（对应 SQLite 隐式 rowid：按插入先后递增，SELECT * 不返回）',
+  PRIMARY KEY (`user_id`),
+  UNIQUE KEY `uk_rowid` (`rowid`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='玩家称号';
 
 -- 定义: features/title/migrations.py:5
 CREATE TABLE IF NOT EXISTS `title_feature_migrations` (
   `version` VARCHAR(191) NOT NULL COMMENT '[auto] version（主键）',
-  PRIMARY KEY (`version`)
+  `rowid` BIGINT NOT NULL AUTO_INCREMENT INVISIBLE COMMENT '行序号（对应 SQLite 隐式 rowid：按插入先后递增，SELECT * 不返回）',
+  PRIMARY KEY (`version`),
+  UNIQUE KEY `uk_rowid` (`rowid`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='title 领域迁移版本';
 
 -- 定义: features/title/repository.py:176
@@ -1052,7 +1260,9 @@ CREATE TABLE IF NOT EXISTS `title_transaction_operations` (
   `result_status` TEXT NOT NULL COMMENT '[auto] 状态机当前状态',
   `title_id` TEXT NOT NULL COMMENT '[auto] title 标识',
   `created_at` DATETIME(6) NULL DEFAULT CURRENT_TIMESTAMP(6) COMMENT '[auto] 创建时间',
-  PRIMARY KEY (`operation_id`)
+  `rowid` BIGINT NOT NULL AUTO_INCREMENT INVISIBLE COMMENT '行序号（对应 SQLite 隐式 rowid：按插入先后递增，SELECT * 不返回）',
+  PRIMARY KEY (`operation_id`),
+  UNIQUE KEY `uk_rowid` (`rowid`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='称号变更回执';
 
 -- 定义: features/tower/transaction_service.py:120
@@ -1062,7 +1272,9 @@ CREATE TABLE IF NOT EXISTS `tower` (
   `max_floor` VARCHAR(32) NULL DEFAULT 0 COMMENT '历史最高层',
   `score` DECIMAL(65,0) NULL DEFAULT 0 COMMENT '爬塔积分',
   `weekly_purchases` TEXT NULL DEFAULT NULL COMMENT '本周购买记录 JSON',
-  PRIMARY KEY (`user_id`)
+  `rowid` BIGINT NOT NULL AUTO_INCREMENT INVISIBLE COMMENT '行序号（对应 SQLite 隐式 rowid：按插入先后递增，SELECT * 不返回）',
+  PRIMARY KEY (`user_id`),
+  UNIQUE KEY `uk_rowid` (`rowid`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='玩家爬塔进度与积分';
 
 -- 定义: features/tower/transaction_service.py:129
@@ -1073,7 +1285,9 @@ CREATE TABLE IF NOT EXISTS `tower_state_operations` (
   `period_key` TEXT NOT NULL COMMENT '[auto] period_key（NOT NULL）',
   `snapshot` TEXT NOT NULL COMMENT '[auto] 状态快照（JSON）',
   `created_at` DATETIME(6) NULL DEFAULT CURRENT_TIMESTAMP(6) COMMENT '[auto] 创建时间',
-  PRIMARY KEY (`operation_id`)
+  `rowid` BIGINT NOT NULL AUTO_INCREMENT INVISIBLE COMMENT '行序号（对应 SQLite 隐式 rowid：按插入先后递增，SELECT * 不返回）',
+  PRIMARY KEY (`operation_id`),
+  UNIQUE KEY `uk_rowid` (`rowid`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='爬塔状态变更快照回执';
 
 -- 定义: features/training/transaction_service.py:150
@@ -1086,7 +1300,9 @@ CREATE TABLE IF NOT EXISTS `training` (
   `max_progress` VARCHAR(32) NULL DEFAULT 0 COMMENT '最大进度',
   `last_event` VARCHAR(32) NULL DEFAULT ('') COMMENT '最近事件',
   `weekly_purchases` TEXT NULL DEFAULT NULL COMMENT '每周购买记录 JSON',
-  PRIMARY KEY (`user_id`)
+  `rowid` BIGINT NOT NULL AUTO_INCREMENT INVISIBLE COMMENT '行序号（对应 SQLite 隐式 rowid：按插入先后递增，SELECT * 不返回）',
+  PRIMARY KEY (`user_id`),
+  UNIQUE KEY `uk_rowid` (`rowid`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='天梯修炼状态';
 
 -- 定义: features/training/transaction_service.py:160
@@ -1097,7 +1313,9 @@ CREATE TABLE IF NOT EXISTS `training_state_operations` (
   `period_key` TEXT NOT NULL COMMENT '[auto] period_key（NOT NULL）',
   `snapshot` TEXT NOT NULL COMMENT '[auto] 状态快照（JSON）',
   `created_at` DATETIME(6) NULL DEFAULT CURRENT_TIMESTAMP(6) COMMENT '[auto] 创建时间',
-  PRIMARY KEY (`operation_id`)
+  `rowid` BIGINT NOT NULL AUTO_INCREMENT INVISIBLE COMMENT '行序号（对应 SQLite 隐式 rowid：按插入先后递增，SELECT * 不返回）',
+  PRIMARY KEY (`operation_id`),
+  UNIQUE KEY `uk_rowid` (`rowid`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='修炼状态变更回执';
 
 -- 定义: features/dufang/migrations.py:69
@@ -1112,7 +1330,9 @@ CREATE TABLE IF NOT EXISTS `unseal_data` (
   `received_profit` BIGINT NULL COMMENT '从他人分享收到的盈利',
   `received_loss` BIGINT NULL COMMENT '从他人分享收到的亏损',
   `last_update` TEXT NULL COMMENT '最后更新时间',
-  PRIMARY KEY (`user_id`)
+  `rowid` BIGINT NOT NULL AUTO_INCREMENT INVISIBLE COMMENT '行序号（对应 SQLite 隐式 rowid：按插入先后递增，SELECT * 不返回）',
+  PRIMARY KEY (`user_id`),
+  UNIQUE KEY `uk_rowid` (`rowid`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='玩家解封（开箱）统计';
 
 -- 定义: features/boss/transaction_service.py:1278
@@ -1125,7 +1345,9 @@ CREATE TABLE IF NOT EXISTS `world_boss_daily_limit_reset_operations` (
   `status` VARCHAR(32) NOT NULL DEFAULT 'running' COMMENT '批处理状态',
   `created_at` TEXT NOT NULL COMMENT '创建时间',
   `updated_at` TEXT NOT NULL COMMENT '更新时间',
-  PRIMARY KEY (`business_date`)
+  `rowid` BIGINT NOT NULL AUTO_INCREMENT INVISIBLE COMMENT '行序号（对应 SQLite 隐式 rowid：按插入先后递增，SELECT * 不返回）',
+  PRIMARY KEY (`business_date`),
+  UNIQUE KEY `uk_rowid` (`rowid`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='每日限额重置批处理回执';
 
 -- 定义: features/boss/transaction_service.py:1285
@@ -1137,7 +1359,9 @@ CREATE TABLE IF NOT EXISTS `world_boss_daily_limit_reset_targets` (
   `previous_stone` DECIMAL(65,0) NULL COMMENT '重置前 `boss.boss_stone`',
   `previous_battle_count` BIGINT NULL COMMENT '重置前 `boss.boss_battle_count`',
   `updated_at` TEXT NOT NULL COMMENT '更新时间',
-  PRIMARY KEY (`business_date`, `user_id`)
+  `rowid` BIGINT NOT NULL AUTO_INCREMENT INVISIBLE COMMENT '行序号（对应 SQLite 隐式 rowid：按插入先后递增，SELECT * 不返回）',
+  PRIMARY KEY (`business_date`, `user_id`),
+  UNIQUE KEY `uk_rowid` (`rowid`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='每日限额重置目标明细';
 
 -- 定义: observed:sqlite-startup:0
@@ -1146,7 +1370,9 @@ CREATE TABLE IF NOT EXISTS `world_boss_full_refresh_operations` (
   `payload` LONGTEXT NOT NULL COMMENT '[auto] 请求快照（JSON）',
   `result_json` LONGTEXT NOT NULL COMMENT '[auto] 业务结果快照（JSON）',
   `created_at` DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) COMMENT '[auto] 创建时间',
-  PRIMARY KEY (`operation_id`)
+  `rowid` BIGINT NOT NULL AUTO_INCREMENT INVISIBLE COMMENT '行序号（对应 SQLite 隐式 rowid：按插入先后递增，SELECT * 不返回）',
+  PRIMARY KEY (`operation_id`),
+  UNIQUE KEY `uk_rowid` (`rowid`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='世界 BOSS 全量刷新回执';
 
 -- 定义: features/boss/transaction_service.py:709
@@ -1155,7 +1381,9 @@ CREATE TABLE IF NOT EXISTS `world_boss_manual_spawn_operations` (
   `payload` LONGTEXT NOT NULL COMMENT '[auto] 请求快照（JSON）',
   `result_json` LONGTEXT NOT NULL COMMENT '[auto] 业务结果快照（JSON）',
   `created_at` DATETIME(6) NULL DEFAULT CURRENT_TIMESTAMP(6) COMMENT '[auto] 创建时间',
-  PRIMARY KEY (`operation_id`)
+  `rowid` BIGINT NOT NULL AUTO_INCREMENT INVISIBLE COMMENT '行序号（对应 SQLite 隐式 rowid：按插入先后递增，SELECT * 不返回）',
+  PRIMARY KEY (`operation_id`),
+  UNIQUE KEY `uk_rowid` (`rowid`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='手动刷新 BOSS 回执';
 
 -- 定义: features/boss/presentation/old_boss_info.py:41
@@ -1164,7 +1392,9 @@ CREATE TABLE IF NOT EXISTS `world_boss_state` (
   `bosses` TEXT NOT NULL COMMENT 'BOSS 列表 JSON（`old_boss_info.py` 中 `GLOBAL_BOSS_KEY` 对应数据）',
   `updated_at` TEXT NOT NULL COMMENT '更新时间',
   `revision` BIGINT NOT NULL DEFAULT 0 COMMENT '乐观锁版本号',
-  PRIMARY KEY (`state_key`)
+  `rowid` BIGINT NOT NULL AUTO_INCREMENT INVISIBLE COMMENT '行序号（对应 SQLite 隐式 rowid：按插入先后递增，SELECT * 不返回）',
+  PRIMARY KEY (`state_key`),
+  UNIQUE KEY `uk_rowid` (`rowid`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='世界 BOSS 全局状态快照';
 
 -- 定义: compatibility/legacy_demon_event_lifecycle.py:51
@@ -1183,7 +1413,9 @@ CREATE TABLE IF NOT EXISTS `world_event_state` (
   `started_at` TEXT NULL COMMENT '开始时间',
   `ends_at` TEXT NULL COMMENT '结束时间',
   `last_result` TEXT NULL COMMENT '最近一次结算结果 JSON',
-  PRIMARY KEY (`user_id`)
+  `rowid` BIGINT NOT NULL AUTO_INCREMENT INVISIBLE COMMENT '行序号（对应 SQLite 隐式 rowid：按插入先后递增，SELECT * 不返回）',
+  PRIMARY KEY (`user_id`),
+  UNIQUE KEY `uk_rowid` (`rowid`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='玩家世界事件状态';
 
 -- 定义: compatibility/legacy_base_xiangyuan.py:84
@@ -1192,7 +1424,9 @@ CREATE TABLE IF NOT EXISTS `xiangyuan_limit` (
   `send_count` BIGINT NOT NULL DEFAULT 0 COMMENT '[auto] 计数',
   `receive_count` BIGINT NOT NULL DEFAULT 0 COMMENT '[auto] 计数',
   `last_reset_date` VARCHAR(32) NOT NULL DEFAULT ('') COMMENT '[auto] last_reset_date（NOT NULL）',
-  PRIMARY KEY (`user_id`)
+  `rowid` BIGINT NOT NULL AUTO_INCREMENT INVISIBLE COMMENT '行序号（对应 SQLite 隐式 rowid：按插入先后递增，SELECT * 不返回）',
+  PRIMARY KEY (`user_id`),
+  UNIQUE KEY `uk_rowid` (`rowid`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='仙缘每日发送/领取次数';
 
 -- 定义: compatibility/legacy_task_transactions.py:393
@@ -1204,5 +1438,7 @@ CREATE TABLE IF NOT EXISTS `xiuxian_tasks` (
   `weekly_period` TEXT NULL COMMENT '每周任务周期键',
   `weekly_progress` TEXT NULL COMMENT '每周任务进度 JSON',
   `weekly_claimed` TEXT NULL COMMENT '每周已领取记录 JSON',
-  PRIMARY KEY (`user_id`)
+  `rowid` BIGINT NOT NULL AUTO_INCREMENT INVISIBLE COMMENT '行序号（对应 SQLite 隐式 rowid：按插入先后递增，SELECT * 不返回）',
+  PRIMARY KEY (`user_id`),
+  UNIQUE KEY `uk_rowid` (`rowid`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='修仙任务进度';
