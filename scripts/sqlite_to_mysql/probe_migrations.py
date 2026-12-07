@@ -47,7 +47,7 @@ def remember_statements() -> None:
     original = mysql_uow.MySQLUnitOfWork.execute
 
     def execute(self, sql, params=()):
-        LAST_SQL.append(" ".join(str(sql).split())[:260])
+        LAST_SQL.append(" ".join(str(sql).split())[:4000])
         del LAST_SQL[:-1]
         return original(self, sql, params)
 

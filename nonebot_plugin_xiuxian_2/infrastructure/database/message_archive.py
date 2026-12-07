@@ -96,6 +96,11 @@ def migrate_legacy_message_db(
     target = target.resolve(strict=False)
     if legacy == target or not legacy.exists():
         return None
+    if db_backend.get_active_database_backend() == "mysql":
+        raise MessageDatabaseMigrationConflict(
+            "发现旧版 message.db；MySQL 模式不能把它复制到 SQLite 目标库。"
+            "请先用隔离副本完成消息库导入与对账，再启动服务。"
+        )
 
     with _migration_file_lock(target):
         for stale in target.parent.glob(f".{target.name}.*.migrating"):

@@ -1084,11 +1084,13 @@ def build_lifecycle(context: RuntimeContext | None = None) -> tuple[Lifecycle, R
                     apply_attached_player_accessory_presets,
                 )
                 from .infrastructure.database.attached_uow import AttachedDatabaseUnitOfWork
+                from .infrastructure.database import backend as db_backend
 
                 player_database = context.database.path("player_db")
-                player_database.parent.mkdir(parents=True, exist_ok=True)
-                if not player_database.exists():
-                    player_database.touch()
+                if db_backend.get_active_database_backend() == "sqlite":
+                    player_database.parent.mkdir(parents=True, exist_ok=True)
+                    if not player_database.exists():
+                        player_database.touch()
                 with AttachedDatabaseUnitOfWork(
                     spec.path,
                     attachments={"player_data": player_database},

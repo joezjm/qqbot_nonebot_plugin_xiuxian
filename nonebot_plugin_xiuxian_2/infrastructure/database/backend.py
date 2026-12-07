@@ -99,7 +99,7 @@ def get_database_backend() -> str:
 
 def get_active_database_backend() -> str:
     _ensure_backend_initialized()
-    return _DIALECT.name
+    return get_database_backend()
 
 
 def initialize_backend(force: bool = False) -> str:
@@ -121,6 +121,21 @@ def _ensure_backend_initialized():
 
 
 def database_exists(database: str | Path) -> bool:
+    if get_active_database_backend() == "mysql":
+        from .mysql_settings import read_settings, schema_for
+        from .mysql_uow import get_pool
+
+        schema, _ = schema_for(database)
+        cnx = get_pool(read_settings()).get_connection()
+        try:
+            cursor = cnx.cursor()
+            try:
+                cursor.execute("SELECT 1 FROM information_schema.schemata WHERE schema_name = %s", (schema,))
+                return cursor.fetchone() is not None
+            finally:
+                cursor.close()
+        finally:
+            cnx.close()
     return Path(database).exists()
 
 
@@ -372,7 +387,10 @@ class SQLiteConnection:
 
 
 def connect(database: str | Path, *args, **kwargs) -> SQLiteConnection:
-    _ensure_backend_initialized()
+    if get_active_database_backend() == "mysql":
+        from .mysql_connection import MySQLConnection
+
+        return MySQLConnection(database, *args, **kwargs)
     db_path = Path(database)
     db_path.parent.mkdir(parents=True, exist_ok=True)
     raw = sqlite3.connect(db_path, *args, **kwargs)
@@ -386,7 +404,10 @@ def connect(database: str | Path, *args, **kwargs) -> SQLiteConnection:
 
 
 def connect_readonly(database: str | Path, *args, **kwargs) -> SQLiteConnection:
-    _ensure_backend_initialized()
+    if get_active_database_backend() == "mysql":
+        from .mysql_connection import MySQLConnection
+
+        return MySQLConnection(database, *args, read_only=True, **kwargs)
     db_path = Path(database)
     uri = f"{db_path.resolve().as_uri()}?mode=ro"
     kwargs.pop("uri", None)

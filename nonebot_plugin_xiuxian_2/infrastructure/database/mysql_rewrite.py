@@ -43,14 +43,21 @@ _INSERT_OR_RE = re.compile(r"^\s*INSERT\s+OR\s+(?P<action>IGNORE|REPLACE|ABORT|F
 _ON_CONFLICT_RE = re.compile(r"\bON\s+CONFLICT(?P<target>\s*\([^)]*\))?\s+DO\s+(?P<kind>NOTHING\b|UPDATE\s+SET\b)", re.IGNORECASE)
 _RETURNING_RE = re.compile(r"\bRETURNING\b", re.IGNORECASE)
 _INSERT_INTO_RE = re.compile(r"^(\s*INSERT\s+)INTO\b", re.IGNORECASE)
-_EXCLUDED_RE = re.compile(r"\bexcluded\s*\.\s*(`?)([A-Za-z_]\w*)\1\b(?!\s*\()", re.IGNORECASE)
+_EXCLUDED_RE = re.compile(
+    r'\bexcluded\s*\.\s*(?P<name>`[^`]+`|"[^"]+"|\[[^\]]+\]|[A-Za-z_\u4e00-\u9fa5][\w\u4e00-\u9fa5]*)(?!\s*\()',
+    re.IGNORECASE,
+)
 
 _SUM = "xiuxian_int_sum"
 _SORT_KEYS = {"xiuxian_int_sort_key", "xiuxian_int_sort_key_compact"}
 _RANK_DECIMAL = "DECIMAL(65,0)"
-_SQLITE_ONLY = {"unixepoch", "json_each", "json_tree"}
+_SQLITE_ONLY = {"unixepoch", "json_tree"}
+_JSON_CALLS = {"json_extract", "json_type"}
 # Every function rewrite_functions() has to look at.
-_KNOWN_CALLS = set(ARGUMENTS) | set(RENAMED) | _SORT_KEYS | {_SUM, "julianday", "datetime"} | _SQLITE_ONLY
+_KNOWN_CALLS = set(ARGUMENTS) | set(RENAMED) | _SORT_KEYS | {_SUM, "julianday", "datetime", "group_concat", "max", "min"} | _SQLITE_ONLY | _JSON_CALLS
+_JSON_EACH_RE = re.compile(r"(?<![\w$.])json_each\s*\(", re.IGNORECASE)
+_JSON_ALIAS_RE = re.compile(r"\s+(?:AS\s+)?(?P<alias>[A-Za-z_]\w*)\b", re.IGNORECASE)
+_ROWID_ALIASES = {"xiuxian_impart": "id", "user_xiuxian": "id", "sects": "sect_id", "buffinfo": "id"}
 
 
 def _close_paren(text: str, start: int) -> int:
@@ -94,8 +101,40 @@ def _top_level_commas(inner: str) -> list[int]:
     return positions
 
 
+def _sqlite_json_type(expression: str) -> str:
+    """SQLite's type words for a MySQL JSON value, including booleans."""
+    kind = f"JSON_TYPE({expression})"
+    return (
+        f"(CASE {kind} WHEN 'STRING' THEN 'text' WHEN 'BOOLEAN' THEN "
+        f"JSON_UNQUOTE({expression}) WHEN 'DOUBLE' THEN 'real' "
+        f"WHEN 'DECIMAL' THEN 'real' ELSE LOWER({kind}) END)"
+    )
+
+
 def _rewrite_call(name: str, arity: int, inner: str) -> str:
     lowered = name.lower()
+    if lowered in _JSON_CALLS:
+        parts = _split_top_level(inner, masked(inner))
+        if len(parts) not in ({1, 2} if lowered == "json_type" else {2}):
+            raise UnsupportedSql(f"{name}() has unsupported argument count")
+        arguments = [inner[begin:end].strip() for begin, end in parts]
+        extracted = f"JSON_EXTRACT({arguments[0]}, {arguments[1]})" if len(arguments) == 2 else arguments[0]
+        if lowered == "json_type":
+            return _sqlite_json_type(extracted)
+        # SQLite json_extract unwraps strings and yields SQL NULL for JSON null.
+        return f"(CASE WHEN JSON_TYPE({extracted}) = 'NULL' THEN NULL ELSE JSON_UNQUOTE({extracted}) END)"
+    if lowered in {"max", "min"}:
+        if arity > 1:
+            return f"{'GREATEST' if lowered == 'max' else 'LEAST'}({inner})"
+        return f"{lowered.upper()}({inner})"
+    if lowered == "group_concat":
+        parts = _split_top_level(inner, masked(inner))
+        if len(parts) == 2:
+            value, separator = (inner[start:end].strip() for start, end in parts)
+            return f"GROUP_CONCAT({value} SEPARATOR {separator})"
+        if len(parts) == 1:
+            return "GROUP_CONCAT(" + inner + ")"
+        raise UnsupportedSql("group_concat() expects one or two arguments")
     if lowered in ARGUMENTS:
         if arity not in ARGUMENTS[lowered]:
             raise UnsupportedSql(f"{name} with {arity} arguments has no MySQL counterpart")
@@ -189,6 +228,83 @@ def _split_top_level(inner: str, mask: str) -> list[tuple[int, int]]:
     return [(bounds[i] + (1 if i else 0), bounds[i + 1]) for i in range(len(bounds) - 1)]
 
 
+def rewrite_json_each(sql: str) -> str:
+    """Expand SQLite's array-valued json_each() to MySQL JSON_TABLE().
+
+    Only the array form used by the application's migrations and repositories is
+    supported. A path argument selects an array under a document; callers that
+    inspect the key, value or type use SQLite's zero-based key and unquoted
+    scalar values, not JSON_TABLE's one-based ordinality and JSON-encoded value.
+    """
+    text = str(sql)
+    aliases: set[str] = set()
+    while True:
+        mask = masked(text)
+        match = _JSON_EACH_RE.search(mask)
+        if match is None:
+            break
+        end = _close_paren(mask, match.end() - 1)
+        arguments = text[match.end():end]
+        spans = _split_top_level(arguments, mask[match.end():end])
+        if len(spans) not in {1, 2}:
+            raise UnsupportedSql("json_each() expects an array and optional path")
+        source = arguments[spans[0][0]:spans[0][1]].strip()
+        if len(spans) == 2:
+            path = arguments[spans[1][0]:spans[1][1]].strip()
+            source = f"JSON_EXTRACT({source}, {path})"
+        replacement = (
+            f"JSON_TABLE({source}, '$[*]' COLUMNS (xiuxian_ordinal FOR ORDINALITY, "
+            "xiuxian_value JSON PATH '$'))"
+        )
+        following = _JSON_ALIAS_RE.match(mask[end + 1:])
+        if following and following.group("alias").upper() not in {"WHERE", "JOIN", "ON", "ORDER", "GROUP", "LIMIT", "ELSE"}:
+            aliases.add(following.group("alias"))
+        else:
+            # MySQL requires an alias even for a JSON_TABLE in a scalar subquery.
+            replacement += " AS xiuxian_items"
+        text = text[:match.start()] + replacement + text[end + 1:]
+    for alias in aliases:
+        attr = re.compile(rf"\b{re.escape(alias)}\.(?P<name>key|type|value)\b", re.IGNORECASE)
+        changes = {
+            "key": f"({alias}.xiuxian_ordinal - 1)",
+            "value": f"JSON_UNQUOTE({alias}.xiuxian_value)",
+            "type": _sqlite_json_type(f"{alias}.xiuxian_value"),
+        }
+        text = "".join(
+            attr.sub(lambda m: changes[m.group("name").lower()], part) if code else part
+            for code, part in sql_segments(text)
+        )
+    return text
+
+
+def rewrite_rowid(sql: str) -> str:
+    """SQLite INTEGER PRIMARY KEY aliases rowid; MySQL keeps the actual key.
+
+    Tables without such an alias have an invisible physical rowid in the MySQL
+    DDL. Only rewrite a statement that addresses a single known alias table;
+    mixed-table SQL needs explicit qualification instead of a guessed identity.
+    """
+    tables = re.findall(
+        r'\b(?:FROM|JOIN|UPDATE|INTO)\s+(?:(?:["`]?\w+["`]?)\.)?["`]?([\w]+)',
+        sql, re.IGNORECASE,
+    )
+    names = {table.lower() for table in tables}
+    if names == {"sects", "first_sects"} and re.match(r"^\s*WITH\s+first_sects\s+AS\b", sql, re.IGNORECASE):
+        # The sect directory uses a CTE named first_sects to select the row
+        # with the smallest identity, then joins that CTE back to sects.
+        identity = _ROWID_ALIASES["sects"]
+    elif len(names) == 1:
+        identity = _ROWID_ALIASES.get(next(iter(names)))
+    else:
+        return sql
+    if not identity:
+        return sql
+    result = []
+    for code, segment in sql_segments(sql):
+        result.append(re.sub(r"\browid\b", identity, segment, flags=re.IGNORECASE) if code else segment)
+    return "".join(result)
+
+
 def rewrite_functions(sql: str) -> str:
     """Rename SQLite function calls to their MySQL counterparts."""
     text = str(sql)
@@ -196,9 +312,17 @@ def rewrite_functions(sql: str) -> str:
         mask = masked(text)
         match = None
         for candidate in _CALL_START_RE.finditer(mask):
-            if candidate.group(1).lower() in _KNOWN_CALLS:
-                match = candidate
-                break
+            name = candidate.group(1)
+            # Native MySQL JSON calls generated here must not be rewritten twice.
+            if name.lower() not in _KNOWN_CALLS or name in {"JSON_EXTRACT", "JSON_TYPE"}:
+                continue
+            if name in {"GROUP_CONCAT", "MAX", "MIN"}:
+                close = _close_paren(mask, candidate.end() - 1)
+                if not _top_level_commas(mask[candidate.end():close]):
+                    # Already translated, or a one-argument aggregate.
+                    continue
+            match = candidate
+            break
         if match is None:
             break
         open_index = match.end() - 1
@@ -299,7 +423,9 @@ def rewrite_insert(sql: str) -> tuple[str, bool]:
         text = verb + text[match.end():]
     if _code_only(text, _RETURNING_RE) is not None:
         raise UnsupportedSql("INSERT ... RETURNING is SQLite-only; use LAST_INSERT_ID()")
-    conflict = _code_only(text, _ON_CONFLICT_RE)
+    # The target may be quoted: ``ON CONFLICT("user_id")`` spans several SQL
+    # segments, so scanning one code segment at a time misses the entire clause.
+    conflict = _ON_CONFLICT_RE.search(masked(text))
     if conflict is None:
         return text, normalize
     body = text.rstrip()
@@ -310,16 +436,62 @@ def rewrite_insert(sql: str) -> tuple[str, bool]:
         bounds = [0] + _top_level_commas(assignments) + [len(assignments)]
         for index in range(len(bounds) - 1):
             begin = bounds[index] + (1 if index else 0)
-            converted.append(_EXCLUDED_RE.sub(r"VALUES(\2)", assignments[begin:bounds[index + 1]].strip()))
+            converted.append(_EXCLUDED_RE.sub(
+                lambda found: "VALUES(" + (
+                    '"' + found.group("name")[1:-1] + '"' if found.group("name").startswith("[")
+                    else found.group("name")
+                ) + ")",
+                assignments[begin:bounds[index + 1]].strip(),
+            ))
         return text[:conflict.start()].rstrip() + " ON DUPLICATE KEY UPDATE " + ", ".join(converted) + trailing, True
     head = text[:conflict.start()].rstrip()
     head = _INSERT_INTO_RE.sub(r"\1IGNORE INTO", head, count=1)
     return head + trailing, False
 
 
+_DERIVED_START_RE = re.compile(r"\bFROM\s*\(\s*SELECT\b", re.IGNORECASE)
+_DERIVED_ALIAS_RE = re.compile(r"\s+(?:AS\s+)?(?P<alias>[A-Za-z_]\w*)\b", re.IGNORECASE)
+_DERIVED_FOLLOW = {"WHERE", "GROUP", "ORDER", "HAVING", "LIMIT", "JOIN", "LEFT", "RIGHT", "ON", "UNION"}
+
+
+def rewrite_derived_tables(sql: str) -> str:
+    """MySQL requires a name after every FROM (SELECT ...); SQLite does not."""
+    text = sql
+    number = 0
+    while True:
+        mask = masked(text)
+        changed = False
+        for match in _DERIVED_START_RE.finditer(mask):
+            opening = mask.index("(", match.start(), match.end())
+            close = _close_paren(mask, opening)
+            following = _DERIVED_ALIAS_RE.match(mask[close + 1:])
+            if following and following.group("alias").upper() not in _DERIVED_FOLLOW:
+                continue
+            number += 1
+            text = text[:close + 1] + f" AS xiuxian_derived_{number}" + text[close + 1:]
+            changed = True
+            break
+        if not changed:
+            return text
+
+
+def rewrite_is_parameter(sql: str) -> str:
+    """SQLite's ``column IS ?`` is a NULL-safe equality comparison."""
+    result = []
+    for code, segment in sql_segments(sql):
+        if code:
+            segment = re.sub(r"\bIS\s+\?", "<=> ?", segment, flags=re.IGNORECASE)
+        result.append(segment)
+    return "".join(result)
+
+
 def rewrite(sql: str) -> tuple[str, bool]:
+    sql = rewrite_rowid(sql)
+    sql = rewrite_is_parameter(sql)
+    sql = rewrite_json_each(sql)
     sql = rewrite_functions(sql)
     sql = rewrite_casts(sql)
+    sql = rewrite_derived_tables(sql)
     return rewrite_insert(sql)
 
 
@@ -328,6 +500,8 @@ __all__ = [
     "UnsupportedSql",
     "rewrite",
     "rewrite_casts",
+    "rewrite_json_each",
+    "rewrite_rowid",
     "rewrite_functions",
     "rewrite_insert",
 ]

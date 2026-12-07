@@ -183,13 +183,14 @@ STONE_TRAINING_WRITE_OWNER = WriteConnectionOwner()
 
 
 def _mysql_backend_active() -> bool:
-    """True when the process is configured to run on MySQL."""
-    try:
-        from . import backend as _db_backend
+    """True when the process is configured to run on MySQL.
 
-        return _db_backend.get_active_database_backend() == "mysql"
-    except Exception:  # noqa: BLE001 - selection must never break construction
-        return False
+    Invalid backend names and initialization errors must surface, rather than
+    silently sending a MySQL deployment's writes to a SQLite file.
+    """
+    from . import backend as _db_backend
+
+    return _db_backend.get_active_database_backend() == "mysql"
 
 
 class DatabaseUnitOfWork:

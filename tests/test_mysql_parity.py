@@ -182,6 +182,49 @@ class ParityTests(_MySQLEnv):
         rows = self.assert_same("SELECT 'CAST(1 AS TEXT)' AS text, k AS label FROM t WHERE k = ?", ("bob",), reset=False)
         self.assertEqual(rows, [["CAST(1 AS TEXT)", "bob"]])
 
+    def test_rowid_primary_key_alias_for_sect_directory(self) -> None:
+        from nonebot_plugin_xiuxian_2.infrastructure.database.mysql_rewrite import rewrite
+
+        query = (
+            "WITH first_sects AS (SELECT MIN(rowid) AS first_rowid FROM sects GROUP BY sect_id) "
+            "SELECT s.sect_id FROM first_sects f JOIN sects s ON s.rowid=f.first_rowid"
+        )
+        converted, _ = rewrite(query)
+        self.assertIn("MIN(sect_id)", converted)
+        self.assertIn("s.sect_id=f.first_rowid", converted)
+        self.assertEqual(converted, rewrite(converted)[0])
+        self.assertEqual(rewrite("SELECT MIN(rowid) FROM BuffInfo")[0], "SELECT MIN(id) FROM BuffInfo")
+
+    def test_json_scalars_array_expansion_and_null_safe_binding(self) -> None:
+        payload = '{"users":["alice",2],"flag":true,"missing":null}'
+        for backend, database in (("sqlite", self.sqlite_db), ("mysql", self.db_a)):
+            self._on(backend)
+            with DatabaseUnitOfWork(database) as uow:
+                uow.execute("UPDATE t SET note=? WHERE k=?", (payload, "alice"))
+        self._on("mysql")
+        self.assert_same(
+            "SELECT json_type(note,'$.users') AS a, json_type(note,'$.users[0]') AS b, "
+            "json_type(note,'$.flag') AS c, json_extract(note,'$.users[0]') AS d, "
+            "json_extract(note,'$.missing') AS e FROM t WHERE k=?",
+            ("alice",), reset=False,
+        )
+        rows = self.assert_same(
+            "SELECT (SELECT group_concat(j.key || ':' || j.type || ':' || CAST(j.value AS TEXT), ',') "
+            "FROM json_each(note,'$.users') j) AS members FROM t WHERE k=?",
+            ("alice",), reset=False,
+        )
+        self.assertEqual(rows, [["0:text:alice,1:integer:2"]])
+        rows = self.assert_same("SELECT k FROM t WHERE note IS ? ORDER BY k", (None,), reset=False)
+        self.assertEqual(rows, [["bob"], ["carol"]])
+        # Invalid JSON is excluded before the array-valued function is called.
+        rows = self.assert_same(
+            "SELECT COUNT(*) AS n FROM t JOIN json_each("
+            "CASE WHEN json_valid(t.note) AND json_type(t.note,'$.users')='array' "
+            "THEN json_extract(t.note,'$.users') ELSE '[]' END) j",
+            reset=False,
+        )
+        self.assertEqual(rows, [["2"]])
+
     def test_non_integer_is_refused_on_both(self) -> None:
         self._on("sqlite")
         with DatabaseUnitOfWork(self.sqlite_db) as uow:
@@ -290,6 +333,20 @@ class ParityTests(_MySQLEnv):
             ("dave", 7), reset=False,
         )
         self.assertEqual(self.state()["dave"][0], "7")
+
+    def test_upsert_excluded_quoted_or_unicode_column(self) -> None:
+        rows = self.assert_same(
+            'INSERT INTO t (k, n) VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET n = EXCLUDED."n"',
+            ("alice", 9),
+        )
+        self.assertEqual(self.state()["alice"][2], "9")
+        from nonebot_plugin_xiuxian_2.infrastructure.database.mysql_rewrite import rewrite
+        converted, _ = rewrite(
+            'INSERT INTO "statistics" ("user_id", "思恋流沙使用") VALUES (?, ?) '
+            'ON CONFLICT("user_id") DO UPDATE SET "思恋流沙使用"=EXCLUDED."思恋流沙使用"'
+        )
+        self.assertIn('VALUES("思恋流沙使用")', converted)
+        self.assertNotIn('EXCLUDED.', converted)
 
     def test_on_conflict_do_update_keeps_existing_values(self) -> None:
         self.assert_same(

@@ -186,6 +186,59 @@ class SignInOnMySQLTests(unittest.TestCase):
             row = OperationLedger().get(uow, operation_id, action)
         return None if row is None else {"status": row.status, "has_result": bool(row.result_json)}
 
+    # -- legacy connection + read-only entry points -----------------------
+
+    def test_legacy_connections_and_read_only_query_use_mysql_only(self) -> None:
+        from nonebot_plugin_xiuxian_2.infrastructure.database.readonly import ReadOnlyQuery
+
+        self.assertFalse(self.database.exists())
+        self.assertTrue(db_backend.database_exists(self.database))
+        with db_backend.connect(self.database) as connection:
+            self.assertTrue(connection.table_exists("user_xiuxian"))
+            self.assertIn("stone", connection.column_names("user_xiuxian"))
+            result = connection.execute("SELECT stone FROM user_xiuxian WHERE user_id=?", (f"{PREFIX}u1",))
+            self.assertEqual(as_int_like(result.fetchone()["stone"]), 1_000_000)
+            self.assertEqual(result.description[0][0], "stone")
+            self.assertEqual(result.rowcount, -1)
+        reader = ReadOnlyQuery(self.database)
+        self.assertEqual(as_int_like(reader.one("SELECT stone FROM user_xiuxian WHERE user_id=?",
+                                                  (f"{PREFIX}u1",))["stone"]), 1_000_000)
+        self.assertFalse(self.database.exists(), "MySQL connection must not open a SQLite game database")
+        with self.assertRaises(RuntimeError):
+            with db_backend.connect_readonly(self.database) as connection:
+                with self.assertRaises(Exception):
+                    connection.execute("UPDATE user_xiuxian SET stone=0 WHERE user_id=?", (f"{PREFIX}u1",))
+        self.assertEqual(self._user(f"{PREFIX}u1")["stone"], 1_000_000)
+
+    def test_historical_message_file_is_not_silently_migrated_into_sqlite(self) -> None:
+        from nonebot_plugin_xiuxian_2.infrastructure.database.message_archive import (
+            MessageDatabaseMigrationConflict, migrate_legacy_message_db,
+        )
+
+        source = Path(self.directory.name) / "old-message.db"
+        target = Path(self.directory.name) / "message.db"
+        source.write_bytes(b"historical message database")
+        with self.assertRaises(MessageDatabaseMigrationConflict):
+            migrate_legacy_message_db(source, target)
+        self.assertEqual(source.read_bytes(), b"historical message database")
+        self.assertFalse(target.exists())
+
+    def test_legacy_connection_transaction_rolls_back_on_error(self) -> None:
+        user = f"{PREFIX}u1"
+        conn = db_backend.connect(self.database)
+        try:
+            conn.execute("UPDATE user_xiuxian SET stone = stone - ? WHERE user_id=?", (300_000, user))
+            self.assertEqual(as_int_like(conn.execute("SELECT stone FROM user_xiuxian WHERE user_id=?",
+                                                       (user,)).fetchone()[0]), 700_000)
+            conn.rollback()
+            self.assertEqual(self._user(user)["stone"], 1_000_000)
+            conn.execute("UPDATE user_xiuxian SET stone = stone - ? WHERE user_id=?", (200_000, user))
+            conn.commit()
+            self.assertEqual(self._user(user)["stone"], 800_000)
+        finally:
+            conn.close()
+        self.assertFalse(self.database.exists())
+
     # -- sign-in -----------------------------------------------------------
 
     def test_claim_settles_stone_receipts_ledger_and_audit(self) -> None:

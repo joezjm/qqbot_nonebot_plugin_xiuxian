@@ -183,8 +183,12 @@ def _wrap(cursor, rowcount: int | None = None, rows: list | None = None):
             return False
 
     proxy = _Cursor()
-    if rowcount is not None:
-        proxy.rowcount = rowcount
+    # The legacy connection may return a pooled session immediately after a
+    # SELECT. Keep cursor metadata on the result proxy, not on a closed driver
+    # cursor (many game reads use cursor.description to map columns).
+    proxy.description = getattr(cursor, "description", None)
+    proxy.lastrowid = getattr(cursor, "lastrowid", 0)
+    proxy.rowcount = cursor.rowcount if rowcount is None else rowcount
     return proxy
 
 
