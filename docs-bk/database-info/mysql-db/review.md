@@ -14,9 +14,9 @@
 | legacy_activity | 4 |
 
 - 表总数：**604**
-- 字段总数：**3655**
+- 字段总数：**3688**
 - 注释来自人工文档：**2228**
-- 注释由规则生成 `[auto]`：**1427**
+- 注释由规则生成 `[auto]`：**1460**
 - 注释缺失 `[TODO]`：**0**
 - 索引：**128**
 - 触发器：启动时实际创建 **1** 个，已移植 **1** 个，未移植 **0** 个（源码中另有 2 处 CREATE TRIGGER，启动不创建）
@@ -88,7 +88,7 @@ MySQL InnoDB 无主键会生成隐藏聚簇索引，且原 `rowid` 语义丢失�
   - `trade_data.auction_history`
   - `player_data.player_pet`
   - `player_data.player_pet_item`
-- 补充的列：**104**
+- 补充的列：**137**
   - `game_data.closing_settlement_operations.exp_time`
   - `game_data.closing_settlement_operations.effects_event_id`
   - `game_data.closing_settlement_operations.occurred_at`
@@ -193,6 +193,39 @@ MySQL InnoDB 无主键会生成隐藏聚簇索引，且原 `rowid` 语义丢失�
   - `impart_data.xiuxian_impart_duplicate_archive.__xiuxian_archive_migration`
   - `impart_data.xiuxian_impart_duplicate_archive.__xiuxian_archive_created_at`
   - `impart_data.xiuxian_impart_duplicate_archive.__xiuxian_archive_restored_at`
+  - `player_data.mix_elixir_info.收取时间`
+  - `player_data.mix_elixir_info.收取等级`
+  - `player_data.mix_elixir_info.灵田数量`
+  - `player_data.mix_elixir_info.药材速度`
+  - `player_data.mix_elixir_info.灵田傀儡`
+  - `player_data.mix_elixir_info.丹药控火`
+  - `player_data.mix_elixir_info.丹药耐药性`
+  - `player_data.mix_elixir_info.炼丹记录`
+  - `player_data.mix_elixir_info.炼丹经验`
+  - `player_data.natal_treasure.form`
+  - `player_data.natal_treasure.name`
+  - `player_data.natal_treasure.level`
+  - `player_data.natal_treasure.exp`
+  - `player_data.natal_treasure.max_exp`
+  - `player_data.natal_treasure.effect1_type`
+  - `player_data.natal_treasure.effect1_base_value`
+  - `player_data.natal_treasure.effect1_level`
+  - `player_data.natal_treasure.effect2_type`
+  - `player_data.natal_treasure.effect2_base_value`
+  - `player_data.natal_treasure.effect2_level`
+  - `player_data.natal_treasure.effect3_type`
+  - `player_data.natal_treasure.effect3_base_value`
+  - `player_data.natal_treasure.effect3_level`
+  - `player_data.natal_treasure.fate_revive_count`
+  - `player_data.natal_treasure.immortal_revive_count`
+  - `player_data.natal_treasure.invincible_gain_count`
+  - `player_data.natal_treasure.nirvana_revive_count`
+  - `player_data.natal_treasure.soul_return_revive_count`
+  - `player_data.natal_treasure.charge_status`
+  - `player_data.natal_treasure.soul_summon_count`
+  - `player_data.natal_treasure.enlightenment_count`
+  - `player_data.mentor.mentor_cd_until`
+  - `player_data.mentor.apprentice_cd_until`
 
 ## 3. 被重复定义的表（已合并）
 

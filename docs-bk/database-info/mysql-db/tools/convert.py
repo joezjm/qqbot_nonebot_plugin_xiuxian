@@ -605,6 +605,11 @@ def mysql_type(column: Column, indexed: bool) -> str:
     if base in {"BOOLEAN", "BOOL"}:
         return "TINYINT(1)"
     if base in TEXT_TYPES or not base:
+        if column.name.lower() == "settlement" and not column.primary_key and not indexed:
+            # Map exploration and mission settlement contain complete JSON
+            # snapshots, not status words. Even an empty default must not make
+            # these columns VARCHAR(32): a real snapshot is often kilobytes.
+            return "LONGTEXT"
         if not column.primary_key and not indexed and default_target_type(column):
             return default_target_type(column)
         if not column.primary_key and not indexed and is_overflow_column(column.name):
@@ -726,6 +731,10 @@ def render_table(table: Table, indexed_columns: set[str], doc_columns: dict[str,
             column.not_null = True
 
         pieces = [qi(column.name), type_sql]
+        if table.name == "xianshi_watchlist" and column.name == "goods_name":
+            # SQLite's goods_name COLLATE NOCASE also applies to its composite
+            # primary key: a case variant must conflict, not occupy a new slot.
+            pieces.append("COLLATE utf8mb4_0900_as_ci")
         if column.autoincrement:
             pieces.append("NOT NULL")
             pieces.append("AUTO_INCREMENT")
@@ -1255,6 +1264,37 @@ def build() -> dict[str, Any]:
     ):
         observed_indexes.append({"name": name, "schema": "player_data", "table": "player_pet_item",
                                  "columns": list(columns), "unique": unique, "file": "features/pet/storage.py", "lineno": 376})
+
+    # These fields are created on first access via ALTER TABLE, not by a
+    # versioned start-up migration. MySQL cannot run DDL inside the request's
+    # transaction; preinstall the exact shapes expected by those callers.
+    runtime_fields = {
+        "mix_elixir_info": {name: "TEXT" for name in (
+            "收取时间", "收取等级", "灵田数量", "药材速度", "灵田傀儡", "丹药控火",
+            "丹药耐药性", "炼丹记录", "炼丹经验",
+        )},  # BlessedSpotService.MIX_DEFAULTS
+        "natal_treasure": {
+            "form": "INTEGER", "name": "TEXT", "level": "INTEGER",
+            "exp": "INTEGER", "max_exp": "INTEGER",
+            **{f"effect{slot}_{kind}": data_type
+               for slot in range(1, 4)
+               for kind, data_type in (("type", "INTEGER"), ("base_value", "REAL"), ("level", "INTEGER"))},
+            **{name: "INTEGER" for name in (
+                "fate_revive_count", "immortal_revive_count", "invincible_gain_count",
+                "nirvana_revive_count", "soul_return_revive_count", "charge_status",
+            )},
+            "soul_summon_count": "TEXT", "enlightenment_count": "TEXT",
+        },  # natal_data._ensure_record + NatalTrainingService.train
+        "mentor": {"mentor_cd_until": "TEXT", "apprentice_cd_until": "TEXT"},
+    }
+    for table_name, fields in runtime_fields.items():
+        table = find_table("player_data", table_name)
+        if table is None:
+            raise ValueError(f"player_data.{table_name} must be extracted before adding runtime fields")
+        for name, data_type in fields.items():
+            if name not in table.columns:
+                table.add_column(Column(name=name, type_sql=data_type, origin="runtime:first-access"))
+                observed_columns.append(f"player_data.{table_name}.{name}")
 
     # Pass 4: documentation comments.
     for (schema, name), table in merged.items():

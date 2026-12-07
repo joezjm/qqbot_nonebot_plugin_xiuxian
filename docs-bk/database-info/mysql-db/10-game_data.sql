@@ -5743,7 +5743,7 @@ CREATE TABLE IF NOT EXISTS `xianshi_watch_operations` (
 -- 定义: features/trade/migrations.py:211
 CREATE TABLE IF NOT EXISTS `xianshi_watchlist` (
   `user_id` VARCHAR(191) NOT NULL COMMENT '玩家 QQ',
-  `goods_name` VARCHAR(191) NOT NULL COMMENT '关注的物品名称（不区分大小写）',
+  `goods_name` VARCHAR(191) COLLATE utf8mb4_0900_as_ci NOT NULL COMMENT '关注的物品名称（不区分大小写）',
   `created_at` TEXT NOT NULL COMMENT '关注时间（应用层写入）',
   `rowid` BIGINT NOT NULL AUTO_INCREMENT INVISIBLE COMMENT '行序号（对应 SQLite 隐式 rowid：按插入先后递增，SELECT * 不返回）',
   PRIMARY KEY (`user_id`, `goods_name`),
