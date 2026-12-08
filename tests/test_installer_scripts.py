@@ -173,18 +173,27 @@ class InstallerScriptTests(unittest.TestCase):
             (home / "start.sh").write_text(script, encoding="utf-8")
             return home
 
-        launcher_env = {**os.environ, "XIUXIAN_STOP_TIMEOUT": "3", "XIUXIAN_TEST_REAL_PYTHON": sys.executable}
+        # Foreground mode: the launcher execs the Bot, so the launched process *is*
+        # the Bot and poll()/wait() on it describe the Bot itself.  (In background
+        # mode the launcher returns after starting the Bot and is not the Bot.)
+        launcher_env = {**os.environ, "XIUXIAN_STOP_TIMEOUT": "3", "XIUXIAN_TEST_REAL_PYTHON": sys.executable,
+                        "XIUXIAN_FOREGROUND": "1"}
 
-        def run(home: Path, *args: str) -> subprocess.CompletedProcess:
+        def run(home: Path, *args: str, foreground: bool = True) -> subprocess.CompletedProcess:
+            env = dict(launcher_env)
+            if not foreground:
+                env.pop("XIUXIAN_FOREGROUND", None)
             return subprocess.run(
-                ["bash", str(home / "start.sh"), *args], cwd="/", capture_output=True, text=True,
-                env=launcher_env,
+                ["bash", str(home / "start.sh"), *args], cwd="/", capture_output=True, text=True, env=env,
             )
 
-        def launch(home: Path) -> subprocess.Popen:
+        def launch(home: Path, *, foreground: bool = True) -> subprocess.Popen:
+            env = dict(launcher_env)
+            if not foreground:
+                env.pop("XIUXIAN_FOREGROUND", None)
             process = subprocess.Popen(
                 ["bash", str(home / "start.sh")], cwd="/", start_new_session=True,
-                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=launcher_env,
+                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=env,
             )
 
             def kill_group() -> None:
@@ -217,6 +226,16 @@ class InstallerScriptTests(unittest.TestCase):
             self.assertIn("正在运行", run(home, "status").stdout)
             self.assertIsNone(process.poll(), "a refused duplicate start must leave the Bot alone")
             self.assertFalse((home / "stopped").exists())
+
+            # restart runs in background mode: the launcher returns and the Bot keeps running
+            restarted = run(home, "restart", foreground=False)
+            self.assertEqual(0, restarted.returncode, restarted.stdout + restarted.stderr)
+            process.wait(timeout=30)
+            self.assertEqual(0, process.returncode)
+            self.assertTrue((home / "stopped").exists(), "restart must let the old Bot shut down on TERM")
+            self.assertIn("已停止", restarted.stdout)
+            self.assertIn("已在后台启动", restarted.stdout)
+            self.assertIn("正在运行", run(home, "status").stdout)
             # The watchdog moves buffered output into the day file within about a second.
             day_log = home / "log" / f"bot-{time.strftime('%Y-%m-%d')}.log"
             for _ in range(50):
@@ -225,18 +244,10 @@ class InstallerScriptTests(unittest.TestCase):
                 time.sleep(0.1)
             self.assertTrue(day_log.is_file(), "a background start writes the day log")
             self.assertIn("启动 Bot", day_log.read_text(encoding="utf-8"))
-
-            restarted = run(home, "restart")
-            self.assertEqual(0, restarted.returncode, restarted.stdout + restarted.stderr)
-            process.wait(timeout=30)
-            self.assertEqual(0, process.returncode)
-            self.assertTrue((home / "stopped").exists(), "restart must let the old Bot shut down on TERM")
-            self.assertIn("已停止", restarted.stdout)
-            self.assertIn("已在后台启动", restarted.stdout)
-            self.assertIn("正在运行", run(home, "status").stdout)
             self.assertEqual(0, run(home, "stop").returncode)
             # A Bot stopped during the startup check is a clean stop, not a reported crash.
-            stopped_early = launch(home)
+            # Background mode: the launcher is still in its startup check when stop arrives.
+            stopped_early = launch(home, foreground=False)
             self.assertEqual(0, run(home, "stop").returncode)
             stopped_early.wait(timeout=30)
             self.assertEqual(0, stopped_early.returncode)

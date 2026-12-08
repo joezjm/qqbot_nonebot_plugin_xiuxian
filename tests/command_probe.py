@@ -18,6 +18,7 @@ import os
 from pathlib import Path
 import shutil
 import sqlite3
+import re
 import sys
 import time
 import traceback
@@ -114,8 +115,20 @@ class ImmediateTrainingWait:
             raise AssertionError(f"unexpected training delay: {seconds}")
 
 
-def install_boundary(root: Path) -> None:
+def install_boundary(root: Path, *, allowed_sockets: tuple[str, ...] = (),
+               allowed_writes: tuple[Path, ...] = ()) -> None:
+    """Deny everything outside the fixture, optionally one MySQL unix socket.
+
+    ``allowed_sockets`` names the only ``socket.connect`` targets permitted,
+    given as the path of a AF_UNIX socket (see ``prepare(mysql_socket=...)``).
+    ``allowed_writes`` are directories outside the fixture that a harness may write
+    to (its own reports and ledgers); nothing else outside is writable.
+    """
+    import os
+
     root = root.resolve()
+    allowed = {str(Path(path).resolve()) for path in allowed_sockets}
+    writable = tuple(Path(path).resolve() for path in allowed_writes)
     sys.dont_write_bytecode = True
 
     def audit(event, args):
@@ -125,6 +138,13 @@ def install_boundary(root: Path) -> None:
                 denials.append(message)
             raise ProbeBlocked(message)
 
+        if event in {"socket.connect", "socket.connect_ex"} and allowed:
+            address = args[1]
+            # AF_UNIX addresses arrive as str or bytes depending on the connector.
+            if isinstance(address, bytes):
+                address = os.fsdecode(address)
+            if isinstance(address, str) and str(Path(address).resolve()) in allowed:
+                return
         if event in {"socket.connect", "socket.connect_ex", "socket.bind", "subprocess.Popen", "os.system", "os.exec", "os.fork"}:
             deny(f"offline boundary: {event}")
         target = None
@@ -153,16 +173,113 @@ def install_boundary(root: Path) -> None:
                 target = Path(os.readlink(f"/proc/self/fd/{dir_fd}")) / target
             if event == "os.rename" and not Path(args[1]).resolve().is_relative_to(root.parent):
                 deny("offline boundary: rename outside fixture")
+        if target is not None and any(target.resolve().is_relative_to(folder) for folder in writable):
+            return
         if target is not None and not target.resolve().is_relative_to(root.parent):
             deny(f"offline boundary: {event} outside fixture: {target}")
 
     sys.addaudithook(audit)
 
 
+
+# The only accounts the probe may grant resources to.  Resource grants are never
+# written as a table-wide statement: every grant names these accounts in WHERE,
+# so no real player row can be touched on any backend.
+SEED_PLAYERS = (("900001", "诊断道友"), ("900002", "诊断对手"), ("900003", "诊断管理"))
+SEED_GRANT_SQL = ("UPDATE user_xiuxian SET stone=1000000, exp=100000, hp=1000, mp=1000, atk=100, "
+                  "user_stamina=100 WHERE user_id = ?")
+
+
+def seed_fixture_players(game) -> None:
+    """Create and equip the fixture players; scoped to SEED_PLAYERS by construction."""
+    for uid, name in SEED_PLAYERS:
+        if not game_exists(game, uid):
+            game.create_user(uid, "金", "天灵根", 1000, "2026-11-11 00:00:00", name)
+    cursor = game.conn.cursor()
+    for uid, _name in SEED_PLAYERS:
+        cursor.execute(SEED_GRANT_SQL, (uid,))
+    game.conn.commit()
+
+
+def game_exists(game, uid: str) -> bool:
+    row = game.conn.cursor().execute("SELECT 1 FROM user_xiuxian WHERE user_id = ?", (uid,)).fetchone()
+    return row is not None
+
+
+class UnscopedWriteRefused(ProbeBlocked):
+    """A statement would have changed rows the probe is not allowed to touch."""
+
+
+def refuse_unscoped_grant(sql: str, player_tables: frozenset[str] = frozenset()) -> None:
+    """Refuse writes that are not confined to named rows, before they reach the database.
+
+    Rules for ``UPDATE`` / ``DELETE``:
+
+    * no ``WHERE`` clause means the whole table changes and is never allowed
+      (the fixture seed used to hand every player a million stones this way);
+    * the ``WHERE`` clause must filter on at least one key by equality or
+      ``IN``: a column ending in ``id`` (``user_id``, ``operation_id``, ``id``,
+      ``rowid`` ...).  ``WHERE 1 = 1``, ``WHERE status = 'x'`` and bulk
+      date-range rewrites do not qualify.
+
+    ``player_tables`` narrows nothing on its own any more; it is kept so callers
+    can pass the set of tables holding a ``user_id`` column for reporting.
+    """
+    if not re.match(r"(?is)^\s*(UPDATE|DELETE)\b", sql):
+        return
+    table = re.match(r"(?is)^\s*(?:UPDATE|DELETE\s+FROM)\s+`?(\w+)`?", sql)
+    name = table.group(1).lower() if table else ""
+    if not re.search(r"(?is)\bWHERE\b", sql):
+        raise UnscopedWriteRefused(f"unscoped write refused on {name or 'unknown table'}: {sql.strip()[:80]}")
+    where = sql[re.search(r"(?is)\bWHERE\b", sql).end():]
+    if not re.search(r"(?is)\b`?(\w*id|rowid)`?\s*(=|\bIN\b)", where):
+        raise UnscopedWriteRefused(
+            f"write on {name} is not confined to a key: {sql.strip()[:80]}")
+def install_write_guard(player_tables: frozenset[str] = frozenset()) -> None:
+    """Route every unit-of-work statement through ``refuse_unscoped_grant``.
+
+    Installed once; later calls only narrow the set of player tables.
+    """
+    from nonebot_plugin_xiuxian_2.infrastructure.database import mysql_uow
+
+    unit = mysql_uow.MySQLUnitOfWork
+    tables = dict(current=player_tables)
+
+    def guarded(original):
+        def execute(self, sql, params=None):
+            refuse_unscoped_grant(sql, tables["current"])
+            return original(self, sql, params)
+        return execute
+
+    if not getattr(unit.execute, "_probe_guarded", False):
+        unit.execute = guarded(unit.execute)
+        unit.executemany = guarded(unit.executemany)
+        unit.execute._probe_guarded = tables  # type: ignore[attr-defined]
+    else:
+        unit.execute._probe_guarded["current"] = player_tables  # type: ignore[attr-defined]
+
 async def prepare(*, seed: bool = True, minimal_map: bool = False,
-                  skip_training_wait: bool = True):
+                  skip_training_wait: bool = True, mysql_socket: str | None = None,
+                  mysql_user: str = "root"):
+    """Bring the plugin up in this process against the fixture database.
+
+    ``mysql_socket`` runs the same probe against a MySQL server instead. The
+    seed step is then refused: it grants resources to every player row, which is
+    only acceptable in a throwaway fixture, never in a shared database.
+    The caller installs ``install_write_guard`` *after* this returns: touching
+    the plugin's database module any earlier imports the package before NoneBot
+    loads it as a plugin, and its feature commands silently never register.
+    """
     import nonebot
 
+    if mysql_socket:
+        os.environ["XIUXIAN_DB_BACKEND"] = "mysql"
+        os.environ["XIUXIAN_MYSQL_SOCKET"] = str(mysql_socket)
+        os.environ["XIUXIAN_MYSQL_USER"] = str(mysql_user)
+        os.environ.pop("XIUXIAN_MYSQL_PASSWORD", None)
+        os.environ.pop("XIUXIAN_MYSQL_CONFIG", None)
+        if seed:
+            raise ValueError("seed=True is refused on MySQL: it overwrites every player row")
     if minimal_map:
         # Avoid loading every historical plugin when only a real map matcher is under test.
         import nonebot_plugin_xiuxian_2
@@ -207,10 +324,7 @@ async def prepare(*, seed: bool = True, minimal_map: bool = False,
         with DatabaseUnitOfWork(context.paths.message_db) as uow:
             apply_message_store_schema(uow)
         if seed:
-            for uid, name in (("900001", "诊断道友"), ("900002", "诊断对手"), ("900003", "诊断管理")):
-                game.create_user(uid, "金", "天灵根", 1000, "2026-11-11 00:00:00", name)
-            game.conn.execute("UPDATE user_xiuxian SET stone=1000000, exp=100000, hp=1000, mp=1000, atk=100, user_stamina=100")
-            game.conn.commit()
+            seed_fixture_players(game)
         return context, (game, player, trade, impart)
 
     from nonebot_plugin_xiuxian_2.plugin import install_driver_hooks, startup
@@ -228,10 +342,7 @@ async def prepare(*, seed: bool = True, minimal_map: bool = False,
 
     register_migrated_matchers(driver, closure["holder"])
     if seed:
-        for uid, name in (("900001", "诊断道友"), ("900002", "诊断对手"), ("900003", "诊断管理")):
-            game.create_user(uid, "金", "天灵根", 1000, "2026-11-11 00:00:00", name)
-        game.conn.execute("UPDATE user_xiuxian SET stone=1000000, exp=100000, hp=1000, mp=1000, atk=100, user_stamina=100")
-        game.conn.commit()
+        seed_fixture_players(game)
     from nonebot_plugin_xiuxian_2.features.pet import storage as pet_system
 
     pet_system._ensure_pet_storage()
@@ -479,7 +590,11 @@ async def run_case(
                         await asyncio.wait_for(check_and_run_matcher(entry["matcher"], bot, event, state, stack, {}), timeout=timeout)
                     except StopPropagation:
                         pass
-                pending = asyncio.all_tasks() - prior_tasks
+                # The registration batcher is a long-lived worker: it never finishes
+                # by design and must not be counted as a stuck dependency (or be
+                # cancelled mid-queue) just because this case created it.
+                pending = {task for task in asyncio.all_tasks() - prior_tasks
+                           if not task.get_name().startswith("xiuxian-registration-batcher")}
                 if pending:
                     _, unfinished = await asyncio.wait(pending, timeout=0.5)
                     if unfinished:
