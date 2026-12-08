@@ -70,6 +70,13 @@ class InstallerScriptTests(unittest.TestCase):
         self.assertIn("run_update \"$@\"\n  # Do not fall through into the install option parser with the update's own flags.\n  exit $?", source)
         self.assertIn("with_validation_lock \"$0\" update --locked \"$@\"", source)
         self.assertIn("backup-update-$stamp", source)
+        # The update backup holds only what Git cannot: configuration, data and the
+        # deployment's commit. Source code is not copied any more.
+        self.assertIn("local -a config_files=(.env .env.dev runtime.env)", source)
+        self.assertIn("> \"$dest/deployment.txt\"", source)
+        self.assertIn("rev-parse HEAD", source)
+        self.assertNotIn('"$dest/src-plugins"', source)
+        self.assertIn("MySQL 中的数据不在备份范围内", source)
         # quotepath=off keeps non-ASCII resource paths real instead of octal-escaped.
         self.assertIn("git -C \"$repo\" -c core.quotepath=off ls-files -- nonebot_plugin_xiuxian_2 > \"$dest/tracked.txt\"", source)
         self.assertIn("m nonebot_plugin_xiuxian_2 migrate --data-dir \"$XIUXIAN_DATA_DIR\" --dry-run", source)
@@ -83,6 +90,10 @@ class InstallerScriptTests(unittest.TestCase):
         # (table count includes xiuxian_schema_migrations) and re-imported on update.
         self.assertIn("90-indexes 91-core-runtime 95-triggers; do", source)
         self.assertIn("[[ $table_count == 602 ]]", source)
+        # The launcher is regenerated on update too, never only on install.
+        self.assertEqual(1, source.count("write_start_script() {"))
+        self.assertEqual(2, len(re.findall(r"^  write_start_script$|^write_start_script$", source, re.M)))
+        self.assertIn('chmod 700 "$local_dir/start.sh"', source)
         self.assertIn('"${cli[@]}" < "$repo/docs-bk/database-info/mysql-db/91-core-runtime.sql"', source)
         self.assertIn('/tmp/nonebot-project-validation.lock', source)
         self.assertIn('git -C "$repo" ls-files --cached -z', source)

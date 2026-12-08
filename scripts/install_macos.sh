@@ -10,10 +10,12 @@ usage() {
 更新选项:
   --yes                   不询问确认（非交互时自动视为确认）
   --apply-migrations      同步后执行待处理迁移并运行健康检查
-更新流程是固定的：确认 Bot 已停止 -> 持互斥锁 -> 冷备代码/配置/数据并校验
--> 按受 Git 跟踪的文件同步插件源码（含未提交改动）-> 同步依赖 -> 编译与逐文件比对
+更新流程是固定的：确认 Bot 已停止 -> 持互斥锁 -> 冷备配置/数据并校验
+-> 按受 Git 跟踪的文件同步插件源码（含未提交改动）-> 同步依赖 -> 编译与逐文件比对 -> 刷新启动脚本
 -> 补全核心结构（仅加法，幂等）-> 预览待执行迁移 -> 清理较早的升级备份，只保留最近 3 个。
 不启动 Bot；已删除的源码文件被移入备份而非删除。
+备份只含 bin/ 里 Git 管不到的内容：配置文件、data/xiuxian、被移走的旧源码，以及上次部署的提交号
+和未提交改动清单。源码不复制；MySQL 中的数据不在备份范围内，需要单独用 mysqldump 备份。
 
 无参数时通过 mysql_config 检测本机默认 Unix socket，以 root 账号连接，
 从服务器读取数据目录；不会自动启动 MySQL。目标五库不存在时创建；
@@ -36,6 +38,128 @@ EOF
 }
 
 fail() { printf '安装中止: %s\n' "$*" >&2; exit 1; }
+
+# The launcher is regenerated on install and on every update, so a deployment picks up
+# launcher fixes (stop/restart/status) together with the plugin code.
+write_start_script() {
+cat > "$local_dir/start.sh" <<'EOF'
+#!/usr/bin/env bash
+# Local launcher: start (default) | stop [--force] | restart [--force] | status
+set -euo pipefail
+cd "$(dirname "$0")"
+local_dir=$(pwd -P)
+stop_timeout=${XIUXIAN_STOP_TIMEOUT:-30}
+
+fail() { printf '启动失败: %s\n' "$*" >&2; exit 1; }
+usage() {
+  cat <<'USAGE'
+用法: bash start.sh [start]            启动（已在运行时拒绝重复启动）
+      bash start.sh stop [--force]     停止本部署的 Bot（先 TERM，超时后需 --force 才 KILL）
+      bash start.sh restart [--force]  安全重启：先停止，退出后再启动
+      bash start.sh status             查看本部署的 Bot 是否在运行
+USAGE
+}
+
+# Only Bots whose working directory is this deployment; other projects' Bots are never touched.
+bot_pids() {
+  local pid cwd
+  for pid in $(pgrep -f 'venv/bin/python ([.]/)?bot[.]py' || true); do
+    cwd=$(lsof -a -p "$pid" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p')
+    if [[ $cwd == "$local_dir" ]]; then printf '%s\n' "$pid"; fi
+  done
+}
+
+describe() { printf '%s\n' "$1" | sed '$!s/$/ /' | tr -d '\n'; }
+
+stop_bots() {
+  local force=$1 pids i
+  pids=$(bot_pids)
+  if [[ -z $pids ]]; then
+    printf '本部署的 Bot 未在运行。\n'
+    return 0
+  fi
+  printf '正在停止本部署的 Bot (PID %s)，等待其正常退出...\n' "$(describe "$pids")"
+  kill -TERM $pids
+  for ((i = 0; i < stop_timeout; i++)); do
+    pids=$(bot_pids)
+    [[ -n $pids ]] || break
+    sleep 1
+  done
+  pids=$(bot_pids)
+  if [[ -n $pids ]]; then
+    (( force )) || fail "Bot 在 ${stop_timeout} 秒内未退出 (PID $(describe "$pids"))，未强制终止。确认没有正在结算的任务后可执行: bash start.sh stop --force"
+    printf '强制终止 (KILL) PID %s\n' "$(describe "$pids")"
+    kill -KILL $pids
+    for ((i = 0; i < 10; i++)); do
+      pids=$(bot_pids)
+      [[ -n $pids ]] || break
+      sleep 1
+    done
+    pids=$(bot_pids)
+    [[ -z $pids ]] || fail "无法终止 PID $(describe "$pids")"
+  fi
+  printf '本部署的 Bot 已停止。\n'
+}
+
+# Fail with the owner instead of a bind traceback when a configured port is taken.
+# Probing by bind is instant; lsof (slow on macOS) runs only for a taken port.
+check_ports() {
+  local bot_port port taken pids
+  bot_port=$(sed -n 's/^PORT *= *\([0-9]\{1,\}\).*$/\1/p' .env.dev | head -n 1)
+  for port in "$bot_port" $web_port; do
+    [[ -n $port ]] || continue
+    taken=$(./venv/bin/python - "$port" <<'PY'
+import socket, sys
+with socket.socket() as sock:
+    sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    try:
+        sock.bind(("0.0.0.0", int(sys.argv[1])))
+    except OSError:
+        print("1")
+PY
+)
+    [[ $taken == 1 ]] || continue
+    pids=$( { lsof -nP -iTCP:"$port" -sTCP:LISTEN -t 2>/dev/null || true; } | sort -u | tr '\n' ' ')
+    fail "端口 $port 已被其他程序占用${pids:+ (PID ${pids% })}；请先停止它，或修改 .env.dev / runtime.env 中的端口"
+  done
+}
+
+load_runtime() {
+  unset XIUXIAN_MYSQL_HOST XIUXIAN_MYSQL_PORT XIUXIAN_MYSQL_PASSWORD XIUXIAN_MYSQL_CONFIG
+  set -a
+  source ./runtime.env
+  set +a
+  if [[ ${XIUXIAN_WEB_STATUS:-} == true && -n ${XIUXIAN_WEB_PORT:-} ]]; then web_port=$XIUXIAN_WEB_PORT; fi
+}
+
+action=start force=0
+for arg in "$@"; do
+  case "$arg" in
+    start|stop|restart|status) action=$arg ;;
+    --force|-f) force=1 ;;
+    -h|--help) usage; exit 0 ;;
+    *) usage; fail "未知参数: $arg" ;;
+  esac
+done
+if [[ $action == status ]]; then
+  pids=$(bot_pids)
+  if [[ -n $pids ]]; then printf '本部署的 Bot 正在运行 (PID %s)。\n' "$(describe "$pids")"; else printf '本部署的 Bot 未在运行。\n'; fi
+  exit 0
+fi
+if [[ $action != start ]]; then stop_bots "$force"; fi
+if [[ $action == stop ]]; then exit 0; fi
+pids=$(bot_pids)
+if [[ -n $pids ]]; then
+  fail "本部署的 Bot 已在运行 (PID $(describe "$pids"))，不重复启动。重启请用: bash start.sh restart"
+fi
+web_port=''
+load_runtime
+check_ports
+exec ./venv/bin/python ./bot.py
+EOF
+  chmod 700 "$local_dir/start.sh"
+}
+
 
 # A Python parent owns the validation lock while the script runs; macOS ships no flock(1).
 with_validation_lock() {
@@ -87,28 +211,34 @@ run_update() {
   local dirty
   dirty=$(git -C "$repo" status --porcelain -- nonebot_plugin_xiuxian_2 docker requirements.lock | wc -l | tr -d ' ')
   if (( assume_yes == 0 )) && [[ -t 0 ]]; then
-    printf '将把工作区源码同步到 bin/（%s 个源码文件有未提交改动），并先冷备代码、配置和数据。继续? [y/N] ' "$dirty"
+    printf '将把工作区源码同步到 bin/（%s 个源码文件有未提交改动），并先冷备配置和数据。继续? [y/N] ' "$dirty"
     local reply
     read -r reply
     [[ $reply == y || $reply == Y ]] || fail '已取消更新'
   fi
 
-  # 1. Cold backup of code, configuration and data; verified before anything changes.
+  # 1. Cold backup of configuration and data; verified before anything changes.
+  #    Source code is not copied: Git holds it. What Git does not hold is written
+  #    instead: the commit the deployment came from and which files were uncommitted.
   umask 077
   local stamp dest name
   stamp=$(date +%Y%m%d-%H%M%S)
   dest="$local_dir/backup-update-$stamp"
-  mkdir -p "$dest/config" "$dest/src-plugins" "$dest/data" "$dest/stale"
-  for name in bot.py pyproject.toml .env .env.dev runtime.env start.sh; do
+  mkdir -p "$dest/config" "$dest/data" "$dest/stale"
+  local -a config_files=(.env .env.dev runtime.env)
+  for name in "${config_files[@]}"; do
     if [[ -f $local_dir/$name ]]; then cp -p "$local_dir/$name" "$dest/config/$name"; fi
   done
-  cp -R "$local_dir/src/plugins/nonebot_plugin_xiuxian_2/." "$dest/src-plugins/"
+  {
+    printf 'commit=%s\n' "$(git -C "$repo" rev-parse HEAD 2>/dev/null || printf 'unknown')"
+    printf 'uncommitted=%s\n' "$dirty"
+    git -C "$repo" -c core.quotepath=off status --porcelain -- nonebot_plugin_xiuxian_2 docker requirements.lock
+  } > "$dest/deployment.txt"
   if [[ -d $local_dir/data/xiuxian ]]; then
     cp -R "$local_dir/data/xiuxian" "$dest/data/xiuxian"
     diff -r "$local_dir/data/xiuxian" "$dest/data/xiuxian" >/dev/null || fail '数据冷备校验失败'
   fi
-  diff -r -x __pycache__ "$local_dir/src/plugins/nonebot_plugin_xiuxian_2" "$dest/src-plugins" >/dev/null || fail '代码冷备校验失败'
-  for name in bot.py pyproject.toml .env .env.dev runtime.env start.sh; do
+  for name in "${config_files[@]}"; do
     if [[ -f $local_dir/$name ]]; then
       cmp -s "$local_dir/$name" "$dest/config/$name" || fail "配置冷备校验失败: $name"
     fi
@@ -171,6 +301,9 @@ run_update() {
     "${cli[@]}" < "$repo/docs-bk/database-info/mysql-db/91-core-runtime.sql"
   ) || fail '核心结构补全失败（只做加法，未修改已有表）；备份在 '"$dest"'，请先排查再启动'
   printf '核心结构已核对/补全（91-core-runtime.sql，幂等）。\n'
+
+  # 4c. Refresh the launcher so stop/restart/status fixes reach existing deployments.
+  write_start_script
 
   # 5. Show pending migrations; apply them only when asked.
   (
@@ -380,121 +513,7 @@ fi
   if [[ -n $option_file ]]; then printf 'XIUXIAN_MYSQL_CONFIG=%q\n' "$option_file"; fi
   printf 'XIUXIAN_WEB_STATUS=true\nXIUXIAN_WEB_PORT=%s\nXIUXIAN_AUTO_INSTALL_DEPENDENCIES=false\nXIUXIAN_AUTO_DOWNLOAD_RESOURCES=false\nXIUXIAN_STARTUP_DATABASE_MAINTENANCE=false\n' "$web_port"
 } > "$local_dir/runtime.env"
-cat > "$local_dir/start.sh" <<'EOF'
-#!/usr/bin/env bash
-# Local launcher: start (default) | stop [--force] | restart [--force] | status
-set -euo pipefail
-cd "$(dirname "$0")"
-local_dir=$(pwd -P)
-stop_timeout=${XIUXIAN_STOP_TIMEOUT:-30}
-
-fail() { printf '启动失败: %s\n' "$*" >&2; exit 1; }
-usage() {
-  cat <<'USAGE'
-用法: bash start.sh [start]            启动（已在运行时拒绝重复启动）
-      bash start.sh stop [--force]     停止本部署的 Bot（先 TERM，超时后需 --force 才 KILL）
-      bash start.sh restart [--force]  安全重启：先停止，退出后再启动
-      bash start.sh status             查看本部署的 Bot 是否在运行
-USAGE
-}
-
-# Only Bots whose working directory is this deployment; other projects' Bots are never touched.
-bot_pids() {
-  local pid cwd
-  for pid in $(pgrep -f 'venv/bin/python ([.]/)?bot[.]py' || true); do
-    cwd=$(lsof -a -p "$pid" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p')
-    if [[ $cwd == "$local_dir" ]]; then printf '%s\n' "$pid"; fi
-  done
-}
-
-describe() { printf '%s\n' "$1" | sed '$!s/$/ /' | tr -d '\n'; }
-
-stop_bots() {
-  local force=$1 pids i
-  pids=$(bot_pids)
-  if [[ -z $pids ]]; then
-    printf '本部署的 Bot 未在运行。\n'
-    return 0
-  fi
-  printf '正在停止本部署的 Bot (PID %s)，等待其正常退出...\n' "$(describe "$pids")"
-  kill -TERM $pids
-  for ((i = 0; i < stop_timeout; i++)); do
-    pids=$(bot_pids)
-    [[ -n $pids ]] || break
-    sleep 1
-  done
-  pids=$(bot_pids)
-  if [[ -n $pids ]]; then
-    (( force )) || fail "Bot 在 ${stop_timeout} 秒内未退出 (PID $(describe "$pids"))，未强制终止。确认没有正在结算的任务后可执行: bash start.sh stop --force"
-    printf '强制终止 (KILL) PID %s\n' "$(describe "$pids")"
-    kill -KILL $pids
-    for ((i = 0; i < 10; i++)); do
-      pids=$(bot_pids)
-      [[ -n $pids ]] || break
-      sleep 1
-    done
-    pids=$(bot_pids)
-    [[ -z $pids ]] || fail "无法终止 PID $(describe "$pids")"
-  fi
-  printf '本部署的 Bot 已停止。\n'
-}
-
-# Fail with the owner instead of a bind traceback when a configured port is taken.
-# Probing by bind is instant; lsof (slow on macOS) runs only for a taken port.
-check_ports() {
-  local bot_port port taken pids
-  bot_port=$(sed -n 's/^PORT *= *\([0-9]\{1,\}\).*$/\1/p' .env.dev | head -n 1)
-  for port in "$bot_port" $web_port; do
-    [[ -n $port ]] || continue
-    taken=$(./venv/bin/python - "$port" <<'PY'
-import socket, sys
-with socket.socket() as sock:
-    sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-    try:
-        sock.bind(("0.0.0.0", int(sys.argv[1])))
-    except OSError:
-        print("1")
-PY
-)
-    [[ $taken == 1 ]] || continue
-    pids=$( { lsof -nP -iTCP:"$port" -sTCP:LISTEN -t 2>/dev/null || true; } | sort -u | tr '\n' ' ')
-    fail "端口 $port 已被其他程序占用${pids:+ (PID ${pids% })}；请先停止它，或修改 .env.dev / runtime.env 中的端口"
-  done
-}
-
-load_runtime() {
-  unset XIUXIAN_MYSQL_HOST XIUXIAN_MYSQL_PORT XIUXIAN_MYSQL_PASSWORD XIUXIAN_MYSQL_CONFIG
-  set -a
-  source ./runtime.env
-  set +a
-  if [[ ${XIUXIAN_WEB_STATUS:-} == true && -n ${XIUXIAN_WEB_PORT:-} ]]; then web_port=$XIUXIAN_WEB_PORT; fi
-}
-
-action=start force=0
-for arg in "$@"; do
-  case "$arg" in
-    start|stop|restart|status) action=$arg ;;
-    --force|-f) force=1 ;;
-    -h|--help) usage; exit 0 ;;
-    *) usage; fail "未知参数: $arg" ;;
-  esac
-done
-if [[ $action == status ]]; then
-  pids=$(bot_pids)
-  if [[ -n $pids ]]; then printf '本部署的 Bot 正在运行 (PID %s)。\n' "$(describe "$pids")"; else printf '本部署的 Bot 未在运行。\n'; fi
-  exit 0
-fi
-if [[ $action != start ]]; then stop_bots "$force"; fi
-if [[ $action == stop ]]; then exit 0; fi
-pids=$(bot_pids)
-if [[ -n $pids ]]; then
-  fail "本部署的 Bot 已在运行 (PID $(describe "$pids"))，不重复启动。重启请用: bash start.sh restart"
-fi
-web_port=''
-load_runtime
-check_ports
-exec ./venv/bin/python ./bot.py
-EOF
+write_start_script
 chmod 600 "$local_dir/.env" "$local_dir/.env.dev" "$local_dir/runtime.env"
 chmod 700 "$local_dir/start.sh"
 
