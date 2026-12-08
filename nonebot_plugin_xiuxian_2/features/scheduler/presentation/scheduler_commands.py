@@ -4,6 +4,7 @@ import os
 from nonebot import require
 from nonebot.log import logger
 from ....bootstrap.legacy import register_legacy_startup
+from ....infrastructure.database import backend as db_backend
 
 from ....infrastructure.database.game_storage import (
     XiuxianDateManage,
@@ -534,6 +535,15 @@ async def reset_data_by_time_job():
 )
 async def backup_database_files():
     """定时备份数据库"""
+    if db_backend.get_active_database_backend() == "mysql":
+        # Copying database files is SQLite-only; on MySQL the backup feature reports
+        # "unsupported" by design.  That is not a job failure, so the job skips quietly
+        # instead of raising an error every four hours.  MySQL data must be dumped with
+        # mysqldump outside the plugin.
+        logger.opt(colors=True).info(
+            "<yellow>[定时任务跳过]</yellow> 数据库备份: MySQL 后端不支持数据库文件备份，请使用 mysqldump"
+        )
+        return
     try:
         logger.opt(colors=True).info("<cyan>[定时任务开始]</cyan> <green>数据库备份</green>")
         success, message = await asyncio.to_thread(UpdateManager().backup_db_files)
