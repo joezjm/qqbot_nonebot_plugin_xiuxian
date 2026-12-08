@@ -329,9 +329,9 @@ CREATE TABLE IF NOT EXISTS `dongfu_status` (
   `planting` BIGINT NULL DEFAULT 0 COMMENT '是否种植中（0/1，推断）',
   `plant_seed_id` BIGINT NULL DEFAULT 0 COMMENT '当前种植的种子 ID',
   `plant_start` VARCHAR(32) NULL DEFAULT ('') COMMENT '种植开始时间',
-  `harvest_settlement` VARCHAR(32) NULL DEFAULT ('') COMMENT '收获结算 JSON',
+  `harvest_settlement` LONGTEXT NULL DEFAULT ('') COMMENT '收获结算 JSON',
   `plant_finish` VARCHAR(32) NULL DEFAULT ('') COMMENT '预计成熟时间',
-  `plant_slots` VARCHAR(32) NULL DEFAULT ('') COMMENT '多地块种植状态 JSON',
+  `plant_slots` LONGTEXT NULL DEFAULT ('') COMMENT '多地块种植状态 JSON',
   `plot_count` BIGINT NULL DEFAULT 3 COMMENT '地块数',
   `intrude_date` VARCHAR(32) NULL DEFAULT ('') COMMENT '最近被入侵日期',
   `intrude_count` BIGINT NULL DEFAULT 0 COMMENT '当日被入侵次数',
@@ -426,7 +426,7 @@ CREATE TABLE IF NOT EXISTS `dungeon_session_operations` (
 -- 定义: compatibility/legacy_dungeon_team_transactions.py:155
 CREATE TABLE IF NOT EXISTS `dungeon_team_exit_operations` (
   `operation_id` VARCHAR(191) NOT NULL COMMENT '[auto] 操作幂等键，重复提交返回同一回执',
-  `payload` VARCHAR(32) NOT NULL DEFAULT ('') COMMENT '[auto] 请求快照（JSON）',
+  `payload` LONGTEXT NOT NULL DEFAULT ('') COMMENT '[auto] 请求快照（JSON）',
   `result_json` LONGTEXT NOT NULL DEFAULT ('{}') COMMENT '[auto] 业务结果快照（JSON）',
   `created_at` DATETIME(6) NULL DEFAULT CURRENT_TIMESTAMP(6) COMMENT '[auto] 创建时间',
   `rowid` BIGINT NOT NULL AUTO_INCREMENT INVISIBLE COMMENT '行序号（对应 SQLite 隐式 rowid：按插入先后递增，SELECT * 不返回）',
@@ -467,7 +467,7 @@ CREATE TABLE IF NOT EXISTS `dungeon_team_members` (
 -- 定义: compatibility/legacy_dungeon_team_transactions.py:99
 CREATE TABLE IF NOT EXISTS `dungeon_team_operations` (
   `operation_id` VARCHAR(191) NOT NULL COMMENT '幂等键',
-  `payload` VARCHAR(32) NOT NULL DEFAULT ('') COMMENT '请求快照',
+  `payload` LONGTEXT NOT NULL DEFAULT ('') COMMENT '请求快照',
   `result_status` VARCHAR(32) NOT NULL DEFAULT ('') COMMENT '回执状态',
   `team_id` VARCHAR(32) NOT NULL DEFAULT ('') COMMENT '目标队伍',
   `result_json` LONGTEXT NOT NULL DEFAULT ('{}') COMMENT '结果 JSON',
@@ -567,7 +567,7 @@ CREATE TABLE IF NOT EXISTS `map_combat_plan_operations` (
 -- 定义: compatibility/legacy_map_transactions.py:1172
 CREATE TABLE IF NOT EXISTS `map_combat_settlement` (
   `user_id` VARCHAR(191) NOT NULL COMMENT '玩家 QQ 号',
-  `snapshot` VARCHAR(32) NOT NULL DEFAULT ('') COMMENT '战斗快照 JSON',
+  `snapshot` LONGTEXT NOT NULL DEFAULT ('') COMMENT '战斗快照 JSON',
   `rowid` BIGINT NOT NULL AUTO_INCREMENT INVISIBLE COMMENT '行序号（对应 SQLite 隐式 rowid：按插入先后递增，SELECT * 不返回）',
   PRIMARY KEY (`user_id`),
   UNIQUE KEY `uk_rowid` (`rowid`)
@@ -645,7 +645,7 @@ CREATE TABLE IF NOT EXISTS `map_interactive_actions` (
   `action_type` TEXT NOT NULL COMMENT '动作类型（如采集；推断）',
   `status` TEXT NOT NULL COMMENT '`active` / `expired` / 结算状态',
   `state_json` TEXT NOT NULL COMMENT '动作状态 JSON',
-  `settlement_json` VARCHAR(32) NOT NULL DEFAULT ('') COMMENT '结算结果 JSON，未结算为空',
+  `settlement_json` LONGTEXT NOT NULL DEFAULT ('') COMMENT '结算结果 JSON，未结算为空',
   `ready_at` TEXT NOT NULL COMMENT '可结算时间',
   `expires_at` DECIMAL(65,0) NOT NULL COMMENT '过期时间',
   `cooldown_seconds` BIGINT NOT NULL COMMENT '结算后的冷却秒数',

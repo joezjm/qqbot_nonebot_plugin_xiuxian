@@ -193,7 +193,7 @@ CREATE TABLE IF NOT EXISTS `activity_claim_all_operations` (
   `operation_id` VARCHAR(191) NOT NULL COMMENT '幂等键',
   `user_id` TEXT NOT NULL COMMENT '玩家',
   `status` TEXT NOT NULL COMMENT '整体状态',
-  `result_json` VARCHAR(32) NOT NULL DEFAULT ('') COMMENT '汇总结果',
+  `result_json` LONGTEXT NOT NULL DEFAULT ('') COMMENT '汇总结果',
   `created_at` DATETIME(6) NULL DEFAULT CURRENT_TIMESTAMP(6) COMMENT '创建时间',
   `updated_at` DATETIME(6) NULL DEFAULT CURRENT_TIMESTAMP(6) COMMENT '更新时间',
   `rowid` BIGINT NOT NULL AUTO_INCREMENT INVISIBLE COMMENT '行序号（对应 SQLite 隐式 rowid：按插入先后递增，SELECT * 不返回）',
@@ -1090,7 +1090,7 @@ CREATE TABLE IF NOT EXISTS `admin_stone_batch_progress` (
 -- 定义: features/training/transaction_service.py:600
 CREATE TABLE IF NOT EXISTS `admin_training_reset_operations` (
   `operation_id` VARCHAR(191) NOT NULL COMMENT '[auto] 操作幂等键，重复提交返回同一回执',
-  `payload` VARCHAR(32) NOT NULL DEFAULT ('') COMMENT '[auto] 请求快照（JSON）',
+  `payload` LONGTEXT NOT NULL DEFAULT ('') COMMENT '[auto] 请求快照（JSON）',
   `reset_date` VARCHAR(32) NOT NULL DEFAULT ('') COMMENT '[auto] reset_date（NOT NULL）',
   `total` BIGINT NOT NULL DEFAULT 0 COMMENT '[auto] total（NOT NULL）',
   `completed` BIGINT NOT NULL DEFAULT 0 COMMENT '[auto] completed（NOT NULL）',
@@ -1937,7 +1937,7 @@ CREATE TABLE IF NOT EXISTS `direct_breakthrough_operations` (
   `to_level` TEXT NOT NULL COMMENT '突破前后境界',
   `exp_loss` BIGINT NOT NULL COMMENT '失败损失修为',
   `created_at` DATETIME(6) NULL DEFAULT CURRENT_TIMESTAMP(6) COMMENT '写入时间',
-  `payload` VARCHAR(32) NOT NULL DEFAULT ('') COMMENT '请求快照',
+  `payload` LONGTEXT NOT NULL DEFAULT ('') COMMENT '请求快照',
   `rowid` BIGINT NOT NULL AUTO_INCREMENT INVISIBLE COMMENT '行序号（对应 SQLite 隐式 rowid：按插入先后递增，SELECT * 不返回）',
   PRIMARY KEY (`operation_id`),
   UNIQUE KEY `uk_rowid` (`rowid`)
@@ -2433,7 +2433,7 @@ CREATE TABLE IF NOT EXISTS `equipment_operations` (
   `goods_id` BIGINT NOT NULL COMMENT '装备物品 ID',
   `action` TEXT NOT NULL COMMENT '`equip` / `unequip`',
   `previous_id` BIGINT NOT NULL DEFAULT 0 COMMENT '该槽位原来的装备物品 ID，0 表示空',
-  `payload` VARCHAR(32) NOT NULL DEFAULT ('') COMMENT '请求摘要 JSON',
+  `payload` LONGTEXT NOT NULL DEFAULT ('') COMMENT '请求摘要 JSON',
   `created_at` DATETIME(6) NULL DEFAULT CURRENT_TIMESTAMP(6) COMMENT '创建时间',
   `rowid` BIGINT NOT NULL AUTO_INCREMENT INVISIBLE COMMENT '行序号（对应 SQLite 隐式 rowid：按插入先后递增，SELECT * 不返回）',
   PRIMARY KEY (`operation_id`),
@@ -3776,7 +3776,7 @@ CREATE TABLE IF NOT EXISTS `past_life_reset_operations` (
   `mode` VARCHAR(32) NOT NULL DEFAULT 'single' COMMENT 'single / batch',
   `user_id` VARCHAR(32) NOT NULL DEFAULT ('') COMMENT '单人模式的目标',
   `clear_history` BIGINT NOT NULL DEFAULT 0 COMMENT '是否清除历史回执',
-  `payload` VARCHAR(32) NOT NULL DEFAULT ('') COMMENT '请求快照',
+  `payload` LONGTEXT NOT NULL DEFAULT ('') COMMENT '请求快照',
   `status` VARCHAR(32) NOT NULL DEFAULT 'completed' COMMENT '整体状态',
   `total` BIGINT NOT NULL DEFAULT 0 COMMENT '目标总数、已处理、已应用、冲突、缺失计数',
   `processed` BIGINT NOT NULL DEFAULT 0 COMMENT '目标总数、已处理、已应用、冲突、缺失计数',
@@ -5081,7 +5081,7 @@ CREATE TABLE IF NOT EXISTS `training_completion_operations` (
 CREATE TABLE IF NOT EXISTS `training_event_operations` (
   `operation_id` VARCHAR(191) NOT NULL COMMENT '[auto] 操作幂等键，重复提交返回同一回执',
   `payload` LONGTEXT NOT NULL COMMENT '[auto] 请求快照（JSON）',
-  `result_json` VARCHAR(32) NOT NULL DEFAULT ('') COMMENT '[auto] 业务结果快照（JSON）',
+  `result_json` LONGTEXT NOT NULL DEFAULT ('') COMMENT '[auto] 业务结果快照（JSON）',
   `created_at` DATETIME(6) NULL DEFAULT CURRENT_TIMESTAMP(6) COMMENT '[auto] 创建时间',
   `rowid` BIGINT NOT NULL AUTO_INCREMENT INVISIBLE COMMENT '行序号（对应 SQLite 隐式 rowid：按插入先后递增，SELECT * 不返回）',
   PRIMARY KEY (`operation_id`),
@@ -5110,7 +5110,7 @@ CREATE TABLE IF NOT EXISTS `training_feature_migrations` (
 -- 定义: features/training/transaction_service.py:465
 CREATE TABLE IF NOT EXISTS `training_purchase_operations` (
   `operation_id` VARCHAR(191) NOT NULL COMMENT '[auto] 操作幂等键，重复提交返回同一回执',
-  `payload` VARCHAR(32) NOT NULL DEFAULT ('') COMMENT '[auto] 请求快照（JSON）',
+  `payload` LONGTEXT NOT NULL DEFAULT ('') COMMENT '[auto] 请求快照（JSON）',
   `quantity` BIGINT NOT NULL DEFAULT 0 COMMENT '[auto] quantity（NOT NULL）',
   `cost` BIGINT NOT NULL DEFAULT 0 COMMENT '[auto] cost（NOT NULL）',
   `points` DECIMAL(65,0) NOT NULL DEFAULT 0 COMMENT '[auto] points（NOT NULL）',

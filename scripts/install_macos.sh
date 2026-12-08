@@ -553,7 +553,10 @@ if [[ -n $option_file ]]; then
 else
   mysql_cli=(mysql --no-defaults)
 fi
-mysql_cli+=(--protocol=socket "--socket=$socket" "--user=$user" --batch --skip-column-names)
+mysql_cli+=(--protocol=socket "--socket=$socket" "--user=$user" --batch --skip-column-names
+            --default-character-set=utf8mb4)
+# 91-core-runtime.sql guards some repairs on Chinese column names; with the
+# client's default charset those lookups never match and the repairs are skipped.
 
 # A Python parent owns the lock while this script runs; macOS does not ship flock(1).
 if [[ ${XIUXIAN_MAC_INSTALL_LOCKED:-} != 1 ]]; then

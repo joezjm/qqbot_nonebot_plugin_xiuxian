@@ -85,6 +85,99 @@ SET @ddl = IF(
   'DO 0');
 PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
 
+-- 类型修正（只对仍不正确的列执行）：目标是 longtext 且保持原有可空性。
+-- 已部署的库曾把这些列建成 varchar(32)，而源码写入的是整份 JSON 快照，严格模式下报 1406 Data too long。
+
+-- 9 张操作回执表的 payload / result_json 被生成成 varchar(32)，而同类列都是 LONGTEXT。
+-- 回执要写入整份请求/结果快照，严格模式下报 1406 Data too long，直接突破等主线指令因此失败。
+USE `game_data`;
+SET @ddl = IF(
+  COALESCE((SELECT CONCAT(DATA_TYPE, '/', IS_NULLABLE) FROM information_schema.columns
+    WHERE table_schema = DATABASE() AND table_name = 'admin_training_reset_operations' AND column_name = 'payload'), 'missing')
+    <> 'longtext/NO',
+  'ALTER TABLE `admin_training_reset_operations` MODIFY COLUMN `payload` LONGTEXT NOT NULL COMMENT ''请求/结果快照（JSON）''', 'DO 0');
+PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+SET @ddl = IF(
+  COALESCE((SELECT CONCAT(DATA_TYPE, '/', IS_NULLABLE) FROM information_schema.columns
+    WHERE table_schema = DATABASE() AND table_name = 'direct_breakthrough_operations' AND column_name = 'payload'), 'missing')
+    <> 'longtext/NO',
+  'ALTER TABLE `direct_breakthrough_operations` MODIFY COLUMN `payload` LONGTEXT NOT NULL COMMENT ''请求/结果快照（JSON）''', 'DO 0');
+PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+SET @ddl = IF(
+  COALESCE((SELECT CONCAT(DATA_TYPE, '/', IS_NULLABLE) FROM information_schema.columns
+    WHERE table_schema = DATABASE() AND table_name = 'equipment_operations' AND column_name = 'payload'), 'missing')
+    <> 'longtext/NO',
+  'ALTER TABLE `equipment_operations` MODIFY COLUMN `payload` LONGTEXT NOT NULL COMMENT ''请求/结果快照（JSON）''', 'DO 0');
+PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+SET @ddl = IF(
+  COALESCE((SELECT CONCAT(DATA_TYPE, '/', IS_NULLABLE) FROM information_schema.columns
+    WHERE table_schema = DATABASE() AND table_name = 'past_life_reset_operations' AND column_name = 'payload'), 'missing')
+    <> 'longtext/NO',
+  'ALTER TABLE `past_life_reset_operations` MODIFY COLUMN `payload` LONGTEXT NOT NULL COMMENT ''请求/结果快照（JSON）''', 'DO 0');
+PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+SET @ddl = IF(
+  COALESCE((SELECT CONCAT(DATA_TYPE, '/', IS_NULLABLE) FROM information_schema.columns
+    WHERE table_schema = DATABASE() AND table_name = 'training_purchase_operations' AND column_name = 'payload'), 'missing')
+    <> 'longtext/NO',
+  'ALTER TABLE `training_purchase_operations` MODIFY COLUMN `payload` LONGTEXT NOT NULL COMMENT ''请求/结果快照（JSON）''', 'DO 0');
+PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+SET @ddl = IF(
+  COALESCE((SELECT CONCAT(DATA_TYPE, '/', IS_NULLABLE) FROM information_schema.columns
+    WHERE table_schema = DATABASE() AND table_name = 'activity_claim_all_operations' AND column_name = 'result_json'), 'missing')
+    <> 'longtext/NO',
+  'ALTER TABLE `activity_claim_all_operations` MODIFY COLUMN `result_json` LONGTEXT NOT NULL COMMENT ''请求/结果快照（JSON）''', 'DO 0');
+PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+SET @ddl = IF(
+  COALESCE((SELECT CONCAT(DATA_TYPE, '/', IS_NULLABLE) FROM information_schema.columns
+    WHERE table_schema = DATABASE() AND table_name = 'training_event_operations' AND column_name = 'result_json'), 'missing')
+    <> 'longtext/NO',
+  'ALTER TABLE `training_event_operations` MODIFY COLUMN `result_json` LONGTEXT NOT NULL COMMENT ''请求/结果快照（JSON）''', 'DO 0');
+PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+-- player_data 里同样过窄的操作回执列。
+USE `player_data`;
+SET @ddl = IF(
+  COALESCE((SELECT CONCAT(DATA_TYPE, '/', IS_NULLABLE) FROM information_schema.columns
+    WHERE table_schema = DATABASE() AND table_name = 'dungeon_team_exit_operations' AND column_name = 'payload'), 'missing')
+    <> 'longtext/NO',
+  'ALTER TABLE `dungeon_team_exit_operations` MODIFY COLUMN `payload` LONGTEXT NOT NULL COMMENT ''请求/结果快照（JSON）''', 'DO 0');
+PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+SET @ddl = IF(
+  COALESCE((SELECT CONCAT(DATA_TYPE, '/', IS_NULLABLE) FROM information_schema.columns
+    WHERE table_schema = DATABASE() AND table_name = 'dungeon_team_operations' AND column_name = 'payload'), 'missing')
+    <> 'longtext/NO',
+  'ALTER TABLE `dungeon_team_operations` MODIFY COLUMN `payload` LONGTEXT NOT NULL COMMENT ''请求/结果快照（JSON）''', 'DO 0');
+PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+-- 洞府/地图状态表里存 JSON 状态的列同样只有 varchar(32)，状态稍大即被截断。
+USE `player_data`;
+SET @ddl = IF(
+  COALESCE((SELECT CONCAT(DATA_TYPE, '/', IS_NULLABLE) FROM information_schema.columns
+    WHERE table_schema = DATABASE() AND table_name = 'dongfu_status' AND column_name = 'harvest_settlement'), 'missing')
+    <> 'longtext/YES',
+  'ALTER TABLE `dongfu_status` MODIFY COLUMN `harvest_settlement` LONGTEXT NULL COMMENT ''JSON 状态''', 'DO 0');
+PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+SET @ddl = IF(
+  COALESCE((SELECT CONCAT(DATA_TYPE, '/', IS_NULLABLE) FROM information_schema.columns
+    WHERE table_schema = DATABASE() AND table_name = 'dongfu_status' AND column_name = 'plant_slots'), 'missing')
+    <> 'longtext/YES',
+  'ALTER TABLE `dongfu_status` MODIFY COLUMN `plant_slots` LONGTEXT NULL COMMENT ''JSON 状态''', 'DO 0');
+PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+SET @ddl = IF(
+  COALESCE((SELECT CONCAT(DATA_TYPE, '/', IS_NULLABLE) FROM information_schema.columns
+    WHERE table_schema = DATABASE() AND table_name = 'map_combat_settlement' AND column_name = 'snapshot'), 'missing')
+    <> 'longtext/NO',
+  'ALTER TABLE `map_combat_settlement` MODIFY COLUMN `snapshot` LONGTEXT NOT NULL COMMENT ''JSON 状态''', 'DO 0');
+PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+SET @ddl = IF(
+  COALESCE((SELECT CONCAT(DATA_TYPE, '/', IS_NULLABLE) FROM information_schema.columns
+    WHERE table_schema = DATABASE() AND table_name = 'map_interactive_actions' AND column_name = 'settlement_json'), 'missing')
+    <> 'longtext/NO',
+  'ALTER TABLE `map_interactive_actions` MODIFY COLUMN `settlement_json` LONGTEXT NOT NULL COMMENT ''JSON 状态''', 'DO 0');
+PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+USE `game_data`;
+
 -- 来源: game_migrations.py:_ensure_core_indexes（热点索引，仅影响性能）
 -- 表存在且索引不存在时才建；user_cd.create_time 为 TEXT，需前缀长度。
 SET @ddl = IF(
@@ -139,4 +232,14 @@ SET @ddl = IF(
     WHERE table_schema = DATABASE() AND table_name = 'buffinfo'
       AND index_name = 'idx_buffinfo_user_id') = 0,
   'CREATE INDEX `idx_buffinfo_user_id` ON `buffinfo` (`user_id`)', 'DO 0');
+PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+-- 运行期加列的兜底（由端到端测试的被拒绝语句生成，scripts/e2e/propose_schema_repair.py）：
+-- 源码在结算时按需 ALTER TABLE ... ADD COLUMN，静态生成器看不到这些列名；
+-- MySQL 上运行期不允许改结构，缺列会让整条指令失败。仅在列不存在时执行。
+USE `player_data`;
+SET @ddl = IF(
+  (SELECT COUNT(*) FROM information_schema.columns
+    WHERE table_schema = DATABASE() AND table_name = 'statistics' AND column_name = '渡劫次数') = 0,
+  'ALTER TABLE `statistics` ADD COLUMN `渡劫次数` INTEGER DEFAULT 0', 'DO 0');
 PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
