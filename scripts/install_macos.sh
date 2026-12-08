@@ -250,13 +250,34 @@ run_update() {
   # quotepath=off: Git would otherwise print non-ASCII paths octal-escaped and
   # quoted, which are not real paths (Chinese resource folders would never sync).
   git -C "$repo" -c core.quotepath=off ls-files -- nonebot_plugin_xiuxian_2 > "$dest/tracked.txt"
-  while IFS= read -r rel; do
-    sub=${rel#nonebot_plugin_xiuxian_2/}
-    if [[ ! -f $source_root/$sub ]]; then continue; fi
-    mkdir -p "$(dirname "$target_root/$sub")"
-    cp -p "$source_root/$sub" "$target_root/$sub"
-    synced=$((synced + 1))
-  done < "$dest/tracked.txt"
+  # One pass decides what to copy: a file whose bytes already match is left alone,
+  # so an update that changes little copies little. Same result as cp -p for the
+  # rest (mode and mtime kept), without one process per file.
+  local report copied
+  report=$("$local_dir/venv/bin/python" - "$source_root" "$target_root" "$dest/tracked.txt" <<'PY'
+import shutil, sys
+from pathlib import Path
+
+source, target, listing = Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3]
+prefix = "nonebot_plugin_xiuxian_2/"
+synced = copied = 0
+for raw in Path(listing).read_text(encoding="utf-8").splitlines():
+    if not raw.startswith(prefix):
+        continue
+    src = source / raw[len(prefix):]
+    if not src.is_file():
+        continue
+    dst = target / raw[len(prefix):]
+    synced += 1
+    if dst.is_file() and src.read_bytes() == dst.read_bytes():
+        continue
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(src, dst)
+    copied += 1
+print(synced, copied)
+PY
+  ) || fail '源码同步失败'
+  read -r synced copied <<< "$report"
   # Tracked list was read from git; the removal below moves, never deletes.
   (cd "$target_root" && find . -name '*.py' -not -path '*/__pycache__/*' | sed 's#^\./##' | sort) > "$dest/installed.txt"
   sed 's#^nonebot_plugin_xiuxian_2/##' "$dest/tracked.txt" | sort > "$dest/wanted.txt"
@@ -272,14 +293,25 @@ run_update() {
     -r "$repo/requirements.lock" websockets > "$dest/dependencies.log" 2>&1 \
     || fail "依赖同步失败，见 $dest/dependencies.log"
 
-  # 4. Verify the deployed copy before handing it back.
+  # 4. Verify the deployed copy before handing it back. Every tracked file is
+  #    compared byte for byte with its source, exactly as the former per-file
+  #    cmp loop did; one process lists the files that differ.
   "$local_dir/venv/bin/python" -m compileall -q "$target_root" >/dev/null || fail '更新后的插件源码编译失败'
-  local mismatch=0
-  while IFS= read -r rel; do
-    sub=${rel#nonebot_plugin_xiuxian_2/}
-    cmp -s "$source_root/$sub" "$target_root/$sub" || mismatch=$((mismatch + 1))
-  done < "$dest/tracked.txt"
-  (( mismatch == 0 )) || fail "有 $mismatch 个文件同步后与源码不一致"
+  "$local_dir/venv/bin/python" - "$source_root" "$target_root" "$dest/tracked.txt" > "$dest/mismatched.txt" <<'PY'
+import sys
+from pathlib import Path
+
+source, target, listing = Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3]
+prefix = "nonebot_plugin_xiuxian_2/"
+for raw in Path(listing).read_text(encoding="utf-8").splitlines():
+    if raw.startswith(prefix) and (source / raw[len(prefix):]).is_file():
+        src, dst = source / raw[len(prefix):], target / raw[len(prefix):]
+        if not dst.is_file() or src.read_bytes() != dst.read_bytes():
+            print(raw)
+PY
+  local mismatch
+  mismatch=$(grep -c '' "$dest/mismatched.txt" || true)
+  (( mismatch == 0 )) || fail "有 $mismatch 个文件同步后与源码不一致（清单见 $dest/mismatched.txt）"
   cmp -s "$repo/docker/bot.py" "$local_dir/bot.py" || fail '启动入口 bot.py 同步后不一致'
 
   # 4b. Core objects the plugin expects at startup (docs-bk/.../91-core-runtime.sql).
@@ -318,7 +350,7 @@ run_update() {
     fi
   ) || fail "代码已更新但迁移检查失败；备份在 ${dest}，请先排查再启动"
 
-  printf '更新完成: 同步 %s 个文件, 移走 %s 个已删除的源码文件, 备份 %s\n' "$synced" "$stale" "$dest"
+  printf '更新完成: 核对 %s 个文件, 复制 %s 个有变化的文件, 移走 %s 个已删除的源码文件, 备份 %s\n' "$synced" "$copied" "$stale" "$dest"
 
   # 6. Keep only the three newest update backups, this one included. Runs after
   # success only, so a failed update never removes anything. Only directories

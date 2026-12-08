@@ -70,6 +70,13 @@ class InstallerScriptTests(unittest.TestCase):
         self.assertIn("run_update \"$@\"\n  # Do not fall through into the install option parser with the update's own flags.\n  exit $?", source)
         self.assertIn("with_validation_lock \"$0\" update --locked \"$@\"", source)
         self.assertIn("backup-update-$stamp", source)
+        # Update copies only files whose bytes differ and verifies every tracked file
+        # byte for byte in one pass (same guarantee as the former cmp loop).
+        self.assertIn("if dst.is_file() and src.read_bytes() == dst.read_bytes():", source)
+        self.assertIn('if not dst.is_file() or src.read_bytes() != dst.read_bytes():', source)
+        self.assertIn('> "$dest/mismatched.txt" <<\'PY\'', source)
+        self.assertIn('(( mismatch == 0 )) || fail "有 $mismatch 个文件同步后与源码不一致', source)
+        self.assertNotIn('cmp -s "$source_root/$sub" "$target_root/$sub"', source)
         # The update backup holds only what Git cannot: configuration, data and the
         # deployment's commit. Source code is not copied any more.
         self.assertIn("local -a config_files=(.env .env.dev runtime.env)", source)
