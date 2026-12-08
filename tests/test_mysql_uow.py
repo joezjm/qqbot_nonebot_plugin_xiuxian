@@ -160,6 +160,72 @@ class MySQLWithoutSQLiteFilesTests(_MySQLEnv):
 
 
 @unittest.skipUnless(SUPPORTED, "needs XIUXIAN_TEST_MYSQL_SOCKET or XIUXIAN_TEST_MYSQL_HOST")
+class MySQLSessionCursorTests(_MySQLEnv):
+    """Read repositories hand ``uow.connection`` to presenters that call ``cursor()``.
+
+    On SQLite that object is a ``sqlite3.Connection``. The admin message panel and
+    the log page failed on MySQL with ``'_Session' object has no attribute
+    'cursor'`` because the session only offered commit/rollback.
+    """
+
+    def _create(self, database=None) -> None:
+        apply_ddl(database or self.db_a, [
+            "CREATE TABLE messages("
+            "id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,"
+            "adapter VARCHAR(32) NOT NULL,scene VARCHAR(32) NOT NULL,"
+            "group_id VARCHAR(64),group_name VARCHAR(255),user_id VARCHAR(64),bot_id VARCHAR(64),"
+            "username VARCHAR(255),nickname VARCHAR(255),avatar TEXT,"
+            "content TEXT,direction VARCHAR(16) NOT NULL,"
+            "message_id VARCHAR(128),reference_id VARCHAR(128),reply_used_count INT DEFAULT 0,"
+            "created_at DATETIME NOT NULL)",
+            "CREATE TABLE user_nicknames("
+            "user_id VARCHAR(64) PRIMARY KEY,username VARCHAR(255) NOT NULL)",
+        ])
+
+    def test_presenter_cursor_runs_in_the_unit_with_the_sqlite_dialect(self) -> None:
+        from nonebot_plugin_xiuxian_2.features.logs.history_repository import MessageHistoryRepository
+
+        self._create()
+        with DatabaseUnitOfWork(self.db_a) as uow:
+            for index, (group, name) in enumerate((("g1", "Alice"), ("g2", "Bob"))):
+                uow.execute(
+                    "INSERT INTO messages(adapter,scene,group_id,group_name,user_id,username,"
+                    "content,direction,created_at) VALUES(?,?,?,?,?,?,?,?,?)",
+                    ("QQ", "group", group, f"Group {group}", f"u{index}", name,
+                     f"hello {index}", "recv", "2026-12-08 10:00:00"),
+                )
+            uow.execute(
+                "INSERT INTO user_nicknames(user_id,username) VALUES(?,?)", ("u0", "Alice Nick")
+            )
+
+        seen = {}
+
+        def presenter(rows, conn):
+            conn.row_factory = None
+            cur = conn.cursor()
+            cur.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='user_nicknames'")
+            seen["nicknames_table"] = cur.fetchone() is not None
+            cur.execute("SELECT user_id FROM user_nicknames WHERE user_id = ?", ("u0",))
+            seen["nickname_row"] = cur.fetchone()
+            return rows
+
+        result = MessageHistoryRepository(self.db_a).sessions(presenter=presenter)
+
+        self.assertTrue(result["success"], result)
+        self.assertEqual(["g2", "g1"], [row["target_id"] for row in result["rows"]])
+        self.assertTrue(seen["nicknames_table"])
+        self.assertEqual(seen["nickname_row"]["user_id"], "u0")
+
+    def test_session_cursor_refuses_statements_after_the_unit_closes(self) -> None:
+        self._create()
+        with DatabaseUnitOfWork(self.db_a, read_only=True) as uow:
+            cursor = uow.connection.cursor()
+            self.assertIsNotNone(cursor.execute("SELECT COUNT(*) AS c FROM messages").fetchone())
+        with self.assertRaises(RuntimeError):
+            cursor.execute("SELECT 1")
+
+
+@unittest.skipUnless(SUPPORTED, "needs XIUXIAN_TEST_MYSQL_SOCKET or XIUXIAN_TEST_MYSQL_HOST")
 class MySQLMainQualifierTests(_MySQLEnv):
     """SQLite's ``main``/``temp`` qualifiers are the current schema on MySQL too.
 

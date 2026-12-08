@@ -236,11 +236,45 @@ class _Fetched:
         return False
 
 
-class _Session:
-    """The object exposed as ``uow.connection``: commit/rollback on the transaction."""
+class _SessionCursor:
+    """SQLite-style cursor over an open unit of work.
 
-    def __init__(self, cnx) -> None:
+    Statements go through ``MySQLUnitOfWork.execute`` so the SQLite dialect
+    (``?`` parameters, ``sqlite_master``, ``INSERT OR ...``) is rewritten the
+    same way it is for ``uow.execute``; a raw driver cursor would not be.
+    """
+
+    def __init__(self, unit) -> None:
+        self._unit = unit
+        self._result = None
+
+    def execute(self, sql: str, params: Any = ()) -> "_SessionCursor":
+        self._result = self._unit.execute(sql, params)
+        return self
+
+    def executemany(self, sql: str, params: Any) -> "_SessionCursor":
+        self._result = self._unit.executemany(sql, params)
+        return self
+
+    def __getattr__(self, item):
+        return getattr(self._result, item)
+
+
+class _Session:
+    """The object exposed as ``uow.connection``: commit/rollback on the transaction.
+
+    Presenters of read repositories receive this object in place of the
+    ``sqlite3.Connection`` they would get on SQLite, so it also offers
+    ``cursor()``; the rows it returns are ``sqlite3.Row``-like already.
+    """
+
+    def __init__(self, cnx, unit=None) -> None:
         self.cnx = cnx
+        self._unit = unit
+        self.row_factory = None
+
+    def cursor(self) -> _SessionCursor:
+        return _SessionCursor(self._unit)
 
     def commit(self) -> None:
         self.cnx.commit()
@@ -528,7 +562,7 @@ class MySQLUnitOfWork:
             raise
         except Exception as exc:  # noqa: BLE001 - driver failure or exhausted pool
             raise MySQLOperationalError(str(exc), ER_LOCK_WAIT_TIMEOUT) from exc
-        self.connection = _Session(cnx)
+        self.connection = _Session(cnx, self)
         try:
             if self.read_only or self.query_only:
                 self._use_or_fail(cnx, self.schema)
