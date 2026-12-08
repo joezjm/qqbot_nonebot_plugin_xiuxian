@@ -160,8 +160,11 @@ class InstallerScriptTests(unittest.TestCase):
                 # must reach a real interpreter; only ``python ./bot.py`` is the fake Bot.
                 'if [[ ${1:-} == - ]]; then exec "$XIUXIAN_TEST_REAL_PYTHON" "$@"; fi\n'
                 f"{trap}\n"
-                "trap 'kill $!' EXIT\n"
-                "sleep 300 &\n"
+            "trap 'kill $!' EXIT\n"
+            # Lines written well after startup must still reach the day file: the
+            # watchdog may not rename or delete the file the Bot is appending to.
+            "( sleep 2; echo late-line-from-bot ) &\n"
+            "sleep 300 &\n"
                 "echo $! > ./bot.pid\n"
                 "wait\n",
                 encoding="utf-8",
@@ -244,6 +247,11 @@ class InstallerScriptTests(unittest.TestCase):
                 time.sleep(0.1)
             self.assertTrue(day_log.is_file(), "a background start writes the day log")
             self.assertIn("启动 Bot", day_log.read_text(encoding="utf-8"))
+            for _ in range(100):
+                if "late-line-from-bot" in day_log.read_text(encoding="utf-8"):
+                    break
+                time.sleep(0.1)
+            self.assertIn("late-line-from-bot", day_log.read_text(encoding="utf-8"))
             self.assertEqual(0, run(home, "stop").returncode)
             # A Bot stopped during the startup check is a clean stop, not a reported crash.
             # Background mode: the launcher is still in its startup check when stop arrives.

@@ -76,14 +76,18 @@ log_keep=${XIUXIAN_LOG_KEEP:-5}
 file_size() { wc -c < "$1" 2>/dev/null | tr -d ' '; }
 day_file() { printf '%s/bot-%s.log' "$log_dir" "$(date +%F)"; }
 
-# Moves buffered lines into today's file. rename-then-append keeps every line, even
-# one written by the Bot between the two steps.
+# Appends the not-yet-copied bytes of the buffer into today's file. The Bot holds the
+# buffer inode open in append mode, so it must never be renamed or deleted here:
+# the Bot would keep writing into the unlinked inode and its lines would be lost.
+# Tracking the flushed size avoids both that and any rename/truncate race.
+buffer_flushed=0
 flush_log() {
-  local moving=$buffer_file.moving
-  if [[ ! -s $buffer_file ]]; then return 0; fi
-  mv -f "$buffer_file" "$moving"
-  cat "$moving" >> "$(day_file)"
-  rm -f "$moving"
+  local size
+  size=$(file_size "$buffer_file")
+  if (( size < buffer_flushed )); then buffer_flushed=0; fi
+  (( size > buffer_flushed )) || return 0
+  tail -c +"$((buffer_flushed + 1))" "$buffer_file" >> "$(day_file)"
+  buffer_flushed=$size
 }
 
 rotate_log() {
