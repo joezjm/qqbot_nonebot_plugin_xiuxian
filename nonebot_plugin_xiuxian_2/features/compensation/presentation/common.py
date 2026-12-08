@@ -1,6 +1,7 @@
 import string
 from types import SimpleNamespace
 from pathlib import Path
+from datetime import timezone
 from datetime import datetime, timedelta
 from typing import Dict, List, Any, Union
 
@@ -382,6 +383,17 @@ def create_item_message(item_list: List[Dict[str, Any]]) -> List[str]:
     return msg
 
 
+def _as_clock_zone(value: datetime) -> datetime:
+    """Bring a stored time into the clock's zone before comparing.
+
+    Times written by ``parse_duration`` are UTC instants formatted without their
+    zone; the clock (``runtime_clock.now()``) is zone-aware.  Python refuses to
+    compare the two, which made every redeem code or gift with a finite validity
+    crash when a player tried to claim it.
+    """
+    return value if value.tzinfo is not None else value.replace(tzinfo=timezone.utc)
+
+
 def is_expired(item_info: Dict[str, Any]) -> bool:
     expire_time = item_info.get("expire_time")
 
@@ -394,7 +406,7 @@ def is_expired(item_info: Dict[str, Any]) -> bool:
     if isinstance(expire_time, str):
         expire_time = datetime.strptime(expire_time, "%Y-%m-%d %H:%M:%S")
 
-    return runtime_clock.now() > expire_time
+    return runtime_clock.now() > _as_clock_zone(expire_time)
 
 
 def is_not_started(item_info: Dict[str, Any]) -> bool:
@@ -406,7 +418,7 @@ def is_not_started(item_info: Dict[str, Any]) -> bool:
     if isinstance(start_time, str):
         start_time = datetime.strptime(start_time, "%Y-%m-%d %H:%M:%S")
 
-    return runtime_clock.now() < start_time
+    return runtime_clock.now() < _as_clock_zone(start_time)
 
 
 def has_claimed(user_id: str, item_id: str, config: Dict[str, Any]) -> bool:

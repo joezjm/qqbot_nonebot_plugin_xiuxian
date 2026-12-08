@@ -68,6 +68,25 @@ class BaseDirectBreakthroughRepositoryTests(unittest.TestCase):
                          ("筑基境中期", 10000, 5000, 10000, 1000, 30000, 0))
         self.assertEqual(str(row["level_up_cd"]), self.occurred_at.isoformat(sep=" "))
 
+    def test_pseudo_root_breakthrough_succeeds_with_zero_power(self) -> None:
+        result = self.repository.apply(
+            "pseudo-1", "user-1", "success", "筑基境初期", "筑基境中期",
+            10000, 5000, 10000, 5, root_rate=0, level_spend=2.0,
+            occurred_at=self.occurred_at,
+        )
+        self.assertTrue(result.applied, "伪灵根的倍率为 0，是合法灵根，必须可以突破")
+        row = self.row()
+        self.assertEqual(("筑基境中期", 10000, 0), tuple(row[key] for key in ("level", "exp", "power")))
+
+    def test_negative_root_rate_is_still_rejected(self) -> None:
+        result = self.repository.apply(
+            "negative-1", "user-1", "success", "筑基境初期", "筑基境中期",
+            10000, 5000, 10000, 5, root_rate=-0.5, level_spend=2.0,
+        )
+        self.assertFalse(result.applied)
+        self.assertEqual("invalid", result.status)
+        self.assertEqual(("筑基境初期", 10000, 10000), tuple(self.row()[key] for key in ("level", "exp", "power")))
+
     def test_duplicate_operation_is_not_applied_twice(self) -> None:
         args = (
             "failure-repeat", "user-1", "failure", "筑基境初期", "筑基境初期",

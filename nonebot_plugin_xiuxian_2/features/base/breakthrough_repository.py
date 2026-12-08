@@ -201,7 +201,10 @@ class BaseDirectBreakthroughSqlRepository:
             return self._result("invalid", user_id, outcome)
         if not math.isfinite(root_rate) or not math.isfinite(level_spend):
             return self._result("invalid", user_id, outcome)
-        if outcome == "success" and (not target_level or root_rate <= 0 or level_spend <= 0):
+        if outcome == "success" and (not target_level or root_rate < 0 or level_spend <= 0):
+            # root_rate 0 is the configured rate of 伪灵根, a legitimate root: such a
+            # player breaks through with zero power.  It used to be rejected as an
+            # invalid request, which locked the player out with a misleading message.
             return self._result("invalid", user_id, outcome)
 
         payload = json.dumps(

@@ -146,11 +146,18 @@ class ClosingEnterSqlRepository:
             "SELECT COALESCE(type,0) AS type FROM user_cd WHERE user_id=? ORDER BY rowid LIMIT 1",
             (user_id,),
         )
-        if user is None or cd is None:
+        if user is None:
             return ClosingEnterResult("user_missing")
+        if cd is None:
+            # A player's activity row is created lazily by ``get_user_cd`` the first
+            # time any code asks for it.  The legacy handler asked before entering;
+            # this repository asks directly, so a freshly registered player without
+            # a row was refused as "user_missing" and could never start closing.
+            # No row means idle: create it and continue.
+            uow.execute("INSERT INTO user_cd(user_id) VALUES(?)", (user_id,))
         if str(user["root_type"] or "") == "伪灵根":
             return ClosingEnterResult("ineligible")
-        if int(cd["type"] or 0) != 0:
+        if cd is not None and int(cd["type"] or 0) != 0:
             return ClosingEnterResult("busy")
 
         changed = uow.execute(

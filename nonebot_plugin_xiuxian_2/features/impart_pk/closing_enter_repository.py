@@ -28,8 +28,10 @@ class ImpartClosingEnterSqlRepository:
             if old is not None: return ImpartClosingEnterResult('duplicate',*json.loads(old['result_json'])) if str(old['payload'])==payload else ImpartClosingEnterResult('operation_conflict')
             if not statistics_columns_ready(uow, IMPART_STATISTICS_FIELDS): return ImpartClosingEnterResult('schema_missing')
             user=uow.query_one('SELECT root_type FROM user_xiuxian WHERE user_id=?',(user_id,)); cd=uow.query_one('SELECT COALESCE(type,0) AS type FROM user_cd WHERE user_id=?',(user_id,))
-            if user is None or cd is None: return ImpartClosingEnterResult('user_missing')
+            if user is None: return ImpartClosingEnterResult('user_missing')
+            # No activity row yet means idle (rows are created lazily by get_user_cd).
+            if cd is None: uow.execute('INSERT INTO user_cd(user_id) VALUES(?)',(user_id,))
             if str(user['root_type'] or '')=='伪灵根': return ImpartClosingEnterResult('ineligible')
-            if int(cd['type'] or 0)!=0: return ImpartClosingEnterResult('busy')
+            if cd is not None and int(cd['type'] or 0)!=0: return ImpartClosingEnterResult('busy')
             if uow.execute('UPDATE user_cd SET type=4,create_time=?,scheduled_time=NULL WHERE user_id=? AND COALESCE(type,0)=0',(started_at,user_id)).rowcount!=1: return ImpartClosingEnterResult('state_changed')
             entry_count=increment_statistics_verified(uow,user_id,'虚神界闭关次数'); saved=[started_at,entry_count]; uow.execute('INSERT INTO impart_closing_enter_operations(operation_id,payload,result_json) VALUES(?,?,?)',(operation_id,payload,json.dumps(saved,separators=(',',':')))); return ImpartClosingEnterResult('applied',*saved)
