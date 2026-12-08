@@ -53,11 +53,103 @@ stop_timeout=${XIUXIAN_STOP_TIMEOUT:-30}
 fail() { printf '启动失败: %s\n' "$*" >&2; exit 1; }
 usage() {
   cat <<'USAGE'
-用法: bash start.sh [start]            启动（已在运行时拒绝重复启动）
+用法: bash start.sh [start]            后台启动（已在运行时拒绝重复启动），日志写入 ./log/bot-<日期>.log
       bash start.sh stop [--force]     停止本部署的 Bot（先 TERM，超时后需 --force 才 KILL）
       bash start.sh restart [--force]  安全重启：先停止，退出后再启动
       bash start.sh status             查看本部署的 Bot 是否在运行
+环境变量: XIUXIAN_FOREGROUND=1   前台运行（调试用，日志只输出到终端）
+          XIUXIAN_LOG_MAX_MB=20 单个日志文件上限（MB），超过后滚动为 bot-<日期>.1.log ... bot-<日期>.N.log
+          XIUXIAN_LOG_KEEP=5    日志保留天数（每天最多保留同样份数的滚动文件）
+          XIUXIAN_STOP_TIMEOUT=30
 USAGE
+}
+
+# ---- 运行日志：bin/log/bot-<日期>.log，按天切分，单文件超限再按大小滚动 ----
+# The Bot writes to a small buffer file; a watchdog moves buffered lines into the
+# current day's file, so a long-running Bot still switches files at midnight.
+log_dir=$local_dir/log
+buffer_file=$log_dir/.bot-buffer.log
+log_max_bytes=$(( ${XIUXIAN_LOG_MAX_MB:-20} * 1048576 ))
+log_keep=${XIUXIAN_LOG_KEEP:-5}
+(( log_keep >= 1 )) || fail "XIUXIAN_LOG_KEEP 必须大于等于 1"
+
+file_size() { wc -c < "$1" 2>/dev/null | tr -d ' '; }
+day_file() { printf '%s/bot-%s.log' "$log_dir" "$(date +%F)"; }
+
+# Moves buffered lines into today's file. rename-then-append keeps every line, even
+# one written by the Bot between the two steps.
+flush_log() {
+  local moving=$buffer_file.moving
+  if [[ ! -s $buffer_file ]]; then return 0; fi
+  mv -f "$buffer_file" "$moving"
+  cat "$moving" >> "$(day_file)"
+  rm -f "$moving"
+}
+
+rotate_log() {
+  local file i
+  file=$(day_file)
+  [[ -f $file && $(file_size "$file") -gt $log_max_bytes ]] || return 0
+  for ((i = log_keep - 1; i >= 1; i--)); do
+    if [[ -f $file.$i ]]; then mv -f "$file.$i" "$file.$((i + 1))"; fi
+  done
+  mv -f "$file" "$file.1"
+}
+
+# Deletes day files older than XIUXIAN_LOG_KEEP days.
+prune_log() {
+  local cutoff name
+  cutoff=$(date -v-"$log_keep"d +%F)
+  for name in "$log_dir"/bot-????-??-??.log*; do
+    if [[ -e $name && ${name##*/bot-} < "$cutoff" ]]; then rm -f "$name"; fi
+  done
+  return 0
+}
+
+# Internal: follows one Bot process and keeps the log files split by day and size.
+watch_log() {
+  local bot_pid=$1
+  while kill -0 "$bot_pid" 2>/dev/null; do
+    flush_log
+    rotate_log
+    prune_log
+    sleep 1
+  done
+  flush_log
+}
+
+start_bot() {
+  local pid i
+  mkdir -p "$log_dir"
+  if [[ ${XIUXIAN_FOREGROUND:-} == 1 ]]; then
+    exec ./venv/bin/python ./bot.py
+  fi
+  printf '[%s] 启动 Bot，日志按天切分，单文件上限 %s MB，保留 %s 天\n' "$(date '+%F %T')" "$((log_max_bytes / 1048576))" "$log_keep" >> "$(day_file)"
+  (
+    cd "$local_dir"
+    export PYTHONUNBUFFERED=1
+    : > "$buffer_file"
+    nohup ./venv/bin/python ./bot.py >> "$buffer_file" 2>&1 < /dev/null &
+    printf '%s\n' "$!" > "$log_dir/bot.pid"
+  )
+  pid=$(< "$log_dir/bot.pid")
+  # A watchdog splits the log files; it exits by itself once the Bot is gone.
+  nohup bash "$local_dir/start.sh" __watch "$pid" > /dev/null 2>&1 < /dev/null &
+  for ((i = 0; i < 5; i++)); do
+    sleep 1
+    if ! kill -0 "$pid" 2>/dev/null; then
+      # Stopped on purpose by "stop"/"restart" during the startup check, not a crash.
+      if grep -qx "$pid" "$log_dir/stopped.pid" 2>/dev/null; then
+        printf '本部署的 Bot 已被停止 (PID %s)。\n' "$pid"
+        exit 0
+      fi
+      flush_log
+      printf '本部署的 Bot 启动后随即退出，日志末尾:\n' >&2
+      tail -n 30 "$(day_file)" >&2
+      exit 1
+    fi
+  done
+  printf '本部署的 Bot 已在后台启动 (PID %s)。\n日志: %s\n查看: tail -f %s\n停止: bash start.sh stop\n' "$pid" "$(day_file)" "$(day_file)"
 }
 
 # Only Bots whose working directory is this deployment; other projects' Bots are never touched.
@@ -79,6 +171,8 @@ stop_bots() {
     return 0
   fi
   printf '正在停止本部署的 Bot (PID %s)，等待其正常退出...\n' "$(describe "$pids")"
+  mkdir -p "$log_dir"
+  printf '%s\n' $pids > "$log_dir/stopped.pid"
   kill -TERM $pids
   for ((i = 0; i < stop_timeout; i++)); do
     pids=$(bot_pids)
@@ -138,9 +232,14 @@ for arg in "$@"; do
     start|stop|restart|status) action=$arg ;;
     --force|-f) force=1 ;;
     -h|--help) usage; exit 0 ;;
+    __watch) action=__watch; break ;;
     *) usage; fail "未知参数: $arg" ;;
   esac
 done
+if [[ $action == __watch ]]; then
+  watch_log "${2:-}"
+  exit 0
+fi
 if [[ $action == status ]]; then
   pids=$(bot_pids)
   if [[ -n $pids ]]; then printf '本部署的 Bot 正在运行 (PID %s)。\n' "$(describe "$pids")"; else printf '本部署的 Bot 未在运行。\n'; fi
@@ -155,7 +254,7 @@ fi
 web_port=''
 load_runtime
 check_ports
-exec ./venv/bin/python ./bot.py
+start_bot
 EOF
   chmod 700 "$local_dir/start.sh"
 }

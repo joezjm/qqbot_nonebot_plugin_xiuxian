@@ -217,6 +217,14 @@ class InstallerScriptTests(unittest.TestCase):
             self.assertIn("正在运行", run(home, "status").stdout)
             self.assertIsNone(process.poll(), "a refused duplicate start must leave the Bot alone")
             self.assertFalse((home / "stopped").exists())
+            # The watchdog moves buffered output into the day file within about a second.
+            day_log = home / "log" / f"bot-{time.strftime('%Y-%m-%d')}.log"
+            for _ in range(50):
+                if day_log.is_file() and "启动 Bot" in day_log.read_text(encoding="utf-8"):
+                    break
+                time.sleep(0.1)
+            self.assertTrue(day_log.is_file(), "a background start writes the day log")
+            self.assertIn("启动 Bot", day_log.read_text(encoding="utf-8"))
 
             restarted = run(home, "restart")
             self.assertEqual(0, restarted.returncode, restarted.stdout + restarted.stderr)
@@ -224,9 +232,14 @@ class InstallerScriptTests(unittest.TestCase):
             self.assertEqual(0, process.returncode)
             self.assertTrue((home / "stopped").exists(), "restart must let the old Bot shut down on TERM")
             self.assertIn("已停止", restarted.stdout)
-            self.assertIn("未在运行", run(home, "status").stdout)
-            launch(home)
+            self.assertIn("已在后台启动", restarted.stdout)
+            self.assertIn("正在运行", run(home, "status").stdout)
             self.assertEqual(0, run(home, "stop").returncode)
+            # A Bot stopped during the startup check is a clean stop, not a reported crash.
+            stopped_early = launch(home)
+            self.assertEqual(0, run(home, "stop").returncode)
+            stopped_early.wait(timeout=30)
+            self.assertEqual(0, stopped_early.returncode)
 
             # Another deployment's Bot must not be stopped by this one.
             other = deploy(root, "other", graceful)
