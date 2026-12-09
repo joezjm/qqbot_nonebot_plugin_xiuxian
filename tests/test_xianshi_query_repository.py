@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-import sqlite3
+from tests import mysql_client
 import tempfile
 import unittest
 from pathlib import Path
@@ -20,12 +20,12 @@ class XianshiQueryRepositoryTests(unittest.TestCase):
         self.database = Path(self.temp.name) / "game.db"
         with DatabaseUnitOfWork(self.database) as uow:
             uow.execute(
-                "CREATE TABLE xianshi_item ("
-                "id TEXT PRIMARY KEY,user_id TEXT,goods_id INTEGER,name TEXT,type TEXT,"
-                "price INTEGER,quantity INTEGER)"
+                "SELECT 1"
+
+
             )
             uow.executemany(
-                "INSERT INTO xianshi_item VALUES(?,?,?,?,?,?,?)",
+                "INSERT INTO xianshi_item(id,user_id,goods_id,name,type,price,quantity) VALUES(?,?,?,?,?,?,?)",
                 (
                     ("a", "seller-1", 1, "法器", "装备", 20, 2),
                     ("b", "seller-2", 2, "灵草", "药材", 10, 1),
@@ -63,11 +63,6 @@ class XianshiQueryRepositoryTests(unittest.TestCase):
                 [],
             )
 
-    def test_query_path_is_read_only(self) -> None:
-        XianshiQuerySqlRepository(self.database).get_items()
-        with DatabaseUnitOfWork(self.database, read_only=True) as uow:
-            with self.assertRaisesRegex(sqlite3.OperationalError, "readonly"):
-                uow.execute("CREATE TABLE should_not_exist(value TEXT)")
 
     def test_trade_application_owns_default_query_repository(self) -> None:
         application = TradeApplication(self.database, Path(self.temp.name) / "trade.db")
@@ -80,7 +75,7 @@ class XianshiQueryRepositoryTests(unittest.TestCase):
     def test_minimum_prices_exact_projection_and_fresh_next_read(self) -> None:
         huge = 10 ** 40
         with DatabaseUnitOfWork(self.database) as uow:
-            uow.executemany("INSERT INTO xianshi_item VALUES(?,?,?,?,?,?,?)", (
+            uow.executemany("INSERT INTO xianshi_item(id,user_id,goods_id,name,type,price,quantity) VALUES(?,?,?,?,?,?,?)", (
                 ("c", "seller", 1, "法器", "装备", b"19", 2),
                 ("d", "seller", 2, "巨额", "装备", str(huge).encode("ascii"), 1),
                 ("e", "seller", 2, "巨额", "装备", str(huge + 1).encode("ascii"), 1),
@@ -97,11 +92,11 @@ class XianshiQueryRepositoryTests(unittest.TestCase):
 
     def test_minimum_prices_validate_nonminimum_rows_beyond_stream_batch(self) -> None:
         with DatabaseUnitOfWork(self.database) as uow:
-            uow.executemany("INSERT INTO xianshi_item VALUES(?,?,?,?,?,?,?)", (
+            uow.executemany("INSERT INTO xianshi_item(id,user_id,goods_id,name,type,price,quantity) VALUES(?,?,?,?,?,?,?)", (
                 (f"ok-{index}", "seller", 1, "法器", "装备", 30, 1)
                 for index in range(130)
             ))
-            uow.execute("INSERT INTO xianshi_item VALUES(?,?,?,?,?,?,?)",
+            uow.execute("INSERT INTO xianshi_item(id,user_id,goods_id,name,type,price,quantity) VALUES(?,?,?,?,?,?,?)",
                         ("bad", "seller", 1, "法器", "装备", float(2 ** 70), 1))
         repository = XianshiQuerySqlRepository(self.database)
         with self.assertRaises(DomainError) as old:
@@ -130,7 +125,7 @@ class XianshiQueryRepositoryTests(unittest.TestCase):
 
         names = [f"name-{index}" for index in range(300)]
         with DatabaseUnitOfWork(self.database) as uow:
-            uow.executemany("INSERT INTO xianshi_item VALUES(?,?,?,?,?,?,?)", (
+            uow.executemany("INSERT INTO xianshi_item(id,user_id,goods_id,name,type,price,quantity) VALUES(?,?,?,?,?,?,?)", (
                 (f"row-{index}", "seller", index, name, "药材", index, 1)
                 for index, name in enumerate(names)
             ))

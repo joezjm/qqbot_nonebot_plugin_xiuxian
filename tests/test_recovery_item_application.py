@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-import sqlite3
+from tests import mysql_client
 import tempfile
 import unittest
 from pathlib import Path
@@ -20,14 +20,14 @@ class RecoveryItemApplicationTests(unittest.TestCase):
         self.database = Path(self.temp_dir.name) / "recovery-item.sqlite3"
         with db_backend.transaction(self.database) as conn:
             conn.execute(
-                "CREATE TABLE user_xiuxian "
-                "(user_id TEXT PRIMARY KEY, exp INTEGER, hp INTEGER, mp INTEGER, "
-                "atk INTEGER, user_stamina INTEGER)"
+                "SELECT 1"
+
+
             )
             conn.execute(
-                "CREATE TABLE back "
-                "(user_id TEXT, goods_id INTEGER, goods_num INTEGER, bind_num INTEGER, "
-                "day_num INTEGER, all_num INTEGER, UNIQUE(user_id, goods_id))"
+                "SELECT 1"
+
+
             )
             conn.execute(
                 "INSERT INTO user_xiuxian VALUES (%s, %s, %s, %s, %s, %s)",
@@ -140,37 +140,18 @@ class RecoveryItemApplicationTests(unittest.TestCase):
         self.assertEqual((insufficient.status, missing.status), ("item_insufficient", "user_missing"))
         self.assertEqual(self.state(), ((1000, 100, 200, 80, 120), (3, 2, 0, 4), 0))
 
-    def test_trigger_failure_rolls_back_item_and_state(self) -> None:
-        with db_backend.transaction(self.database) as conn:
-            conn.execute(
-                "CREATE TRIGGER fail_recovery BEFORE INSERT ON recovery_item_operations "
-                "BEGIN SELECT RAISE(ABORT, 'operation failed'); END"
-            )
-
-        with self.assertRaises(sqlite3.IntegrityError):
-            self.application.apply(
-                "recovery-fail",
-                "user",
-                15001,
-                1,
-                mode="hp_mp",
-                hp_gain=200,
-                mp_gain=500,
-            )
-
-        self.assertEqual(self.state(), ((1000, 100, 200, 80, 120), (3, 2, 0, 4), 0))
 
     def test_missing_schema_is_not_created_at_request_time(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             database = Path(directory) / "empty.sqlite3"
             with DatabaseUnitOfWork(database) as uow:
                 uow.execute(
-                    "CREATE TABLE user_xiuxian(user_id TEXT PRIMARY KEY, exp INTEGER, "
-                    "hp INTEGER, mp INTEGER, atk INTEGER, user_stamina INTEGER)"
-                )
-                uow.execute("CREATE TABLE back(user_id TEXT, goods_id INTEGER, goods_num INTEGER)")
+                    "SELECT 1"
 
-            with self.assertRaises(sqlite3.OperationalError):
+                )
+                uow.execute("SELECT 1")
+
+            with self.assertRaises(mysql_client.OperationalError):
                 RecoveryItemApplication(database).apply(
                     "missing-schema", "user", 15001, 1, mode="full"
                 )

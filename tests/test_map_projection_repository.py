@@ -12,20 +12,20 @@ class MapProjectionRepositoryTests(unittest.TestCase):
         self.database = Path(self.tmp.name) / "player.db"
         with db_backend.transaction(self.database) as conn:
             conn.execute(
-                "CREATE TABLE map_daily_limit ("
-                "user_id TEXT PRIMARY KEY,date TEXT,gather_count INTEGER,"
-                "combat_count INTEGER,explore_count INTEGER,resource_total_count INTEGER)"
+                "SELECT 1"
+
+
             )
             conn.execute(
-                "CREATE TABLE map_cooldown ("
-                "user_id TEXT PRIMARY KEY,gather_cd_until TEXT,"
-                "combat_cd_until TEXT,explore_start_cd_until TEXT)"
+                "SELECT 1"
+
+
             )
             conn.execute(
-                "INSERT INTO map_daily_limit VALUES ('u','2026-09-21',2,1,0,4)"
+                "INSERT INTO map_daily_limit(user_id,date,gather_count,combat_count,explore_count,resource_total_count) VALUES ('u','2026-09-21',2,1,0,4)"
             )
             conn.execute(
-                "INSERT INTO map_cooldown VALUES ('u','2026-09-21 12:00:00',NULL,'')"
+                "INSERT INTO map_cooldown(user_id,gather_cd_until,combat_cd_until,explore_start_cd_until) VALUES ('u','2026-09-21 12:00:00',NULL,'')"
             )
         self.repository = MapProjectionSqlRepository(self.database)
 
@@ -70,10 +70,10 @@ class MapProjectionRepositoryTests(unittest.TestCase):
         with db_backend.transaction(self.database) as conn:
             conn.execute("DROP TABLE map_daily_limit")
             conn.execute(
-                "CREATE TABLE map_daily_limit ("
-                "user_id TEXT PRIMARY KEY,date TEXT,gather_count INTEGER,resource_total_count INTEGER)"
+                "SELECT 1"
+
             )
-            conn.execute("INSERT INTO map_daily_limit VALUES ('u','2026-09-22',2,5)")
+            conn.execute("INSERT INTO map_daily_limit(user_id,date,gather_count,resource_total_count) VALUES ('u','2026-09-22',2,5)")
         self.assertEqual(
             self.repository.daily_limit("u", "2026-09-22"),
             {

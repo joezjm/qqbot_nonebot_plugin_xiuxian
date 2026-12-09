@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-import sqlite3
+from tests import mysql_client
 import tempfile
 import unittest
 from pathlib import Path
@@ -17,12 +17,12 @@ class CultivationItemApplicationTests(unittest.TestCase):
         self.database = Path(self.temp_dir.name) / "cultivation-item.sqlite3"
         with db_backend.transaction(self.database) as conn:
             conn.execute(
-                "CREATE TABLE user_xiuxian (user_id TEXT PRIMARY KEY, exp INTEGER, hp INTEGER, "
-                "mp INTEGER, atk INTEGER, power INTEGER)"
+                "SELECT 1"
+
             )
             conn.execute(
-                "CREATE TABLE back (user_id TEXT, goods_id INTEGER, goods_num INTEGER, bind_num INTEGER, "
-                "day_num INTEGER DEFAULT 0, all_num INTEGER DEFAULT 0, UNIQUE(user_id,goods_id))"
+                "SELECT 1"
+
             )
             conn.execute("INSERT INTO user_xiuxian VALUES (%s,%s,%s,%s,%s,%s)", ("user", 1000, 500, 700, 100, 1500))
             conn.execute("INSERT INTO back VALUES (%s,%s,%s,%s,0,0)", ("user", 9001, 3, 2))
@@ -69,9 +69,9 @@ class CultivationItemApplicationTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             database = Path(directory) / "empty.sqlite3"
             with DatabaseUnitOfWork(database) as uow:
-                uow.execute("CREATE TABLE user_xiuxian(user_id TEXT PRIMARY KEY, exp INTEGER, hp INTEGER, mp INTEGER, atk INTEGER, power INTEGER)")
-                uow.execute("CREATE TABLE back(user_id TEXT, goods_id INTEGER, goods_num INTEGER)")
-            with self.assertRaises(sqlite3.OperationalError):
+                uow.execute("SELECT 1")
+                uow.execute("SELECT 1")
+            with self.assertRaises(mysql_client.OperationalError):
                 CultivationItemApplication(database).apply(
                     "missing-schema", "user", 1, 1, 1,
                     hp_gain=0, mp_gain=0, atk_gain=0, power_multiplier=1,

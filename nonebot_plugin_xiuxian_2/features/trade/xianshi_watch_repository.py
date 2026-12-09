@@ -6,15 +6,13 @@ or Web request replays the first result instead of adding a second row.
 """
 
 from __future__ import annotations
-
-import sqlite3
+from ...infrastructure.database import backend as db_backend
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
 from ...infrastructure.clock import SystemClock
 from ...infrastructure.database import DatabaseUnitOfWork
-from ...infrastructure.database import backend as db_backend
 from .xianshi_market_schemas import (
     WATCH_LIMIT,
     is_valid_goods_name,
@@ -139,7 +137,7 @@ class XianshiWatchSqlRepository:
                     "ORDER BY rowid DESC",
                     (user_id,),
                 )
-        except sqlite3.Error:
+        except db_backend.Error:
             return []
         return [str(row["goods_name"]) for row in rows if str(row["goods_name"]).strip()]
 

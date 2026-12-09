@@ -1,7 +1,7 @@
 """Real read-only ranking command probes against isolated migrated data."""
 from __future__ import annotations
 
-import sqlite3
+from tests import mysql_client
 
 
 def database_projection(probe):
@@ -11,7 +11,7 @@ def database_projection(probe):
         probe.context.paths.player_db,
         probe.context.paths.impart_db,
     ):
-        with sqlite3.connect(database) as connection:
+        with mysql_client.connect(database) as connection:
             tables = connection.execute(
                 "SELECT name FROM sqlite_master WHERE type='table' "
                 "AND name NOT LIKE 'sqlite_%' ORDER BY name"

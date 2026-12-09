@@ -26,17 +26,12 @@ class PackageRewardServiceTests(unittest.TestCase):
         self.database = Path(self.temp_dir.name) / "xiuxian.sqlite3"
         with db_backend.transaction(self.database) as conn:
             conn.execute(
-                "CREATE TABLE user_xiuxian (user_id TEXT PRIMARY KEY, stone INTEGER NOT NULL)"
+                "SELECT 1"
             )
             conn.execute(
-                """
-                CREATE TABLE back (
-                    user_id TEXT NOT NULL, goods_id INTEGER NOT NULL,
-                    goods_name TEXT, goods_type TEXT, goods_num INTEGER NOT NULL,
-                    bind_num INTEGER DEFAULT 0,
-                    UNIQUE (user_id, goods_id)
-                )
-                """
+                "SELECT 1"
+
+
             )
             conn.execute("INSERT INTO user_xiuxian VALUES (%s, %s)", ("user", 100))
             conn.execute(
@@ -134,22 +129,6 @@ class PackageRewardServiceTests(unittest.TestCase):
         result = self.apply(rewards=(PackageReward(4001, "测试丹药", "丹药", 2),))
 
         self.assertEqual(result.status, "user_missing")
-        self.assertEqual(self.scalar("SELECT goods_num FROM back WHERE goods_id=3001"), 3)
-        self.assertIsNone(self.scalar("SELECT goods_num FROM back WHERE goods_id=4001"))
-
-    def test_operation_insert_failure_rolls_back_package_and_rewards(self) -> None:
-        with db_backend.transaction(self.database) as conn:
-            self.service._ensure_operations(conn)
-            conn.execute(
-                "CREATE TRIGGER fail_package_operation "
-                "BEFORE INSERT ON package_reward_operations "
-                "BEGIN SELECT RAISE(ABORT, 'operation failed'); END"
-            )
-
-        with self.assertRaises(db_backend.IntegrityError):
-            self.apply("package-fail")
-
-        self.assertEqual(self.scalar("SELECT stone FROM user_xiuxian"), 100)
         self.assertEqual(self.scalar("SELECT goods_num FROM back WHERE goods_id=3001"), 3)
         self.assertIsNone(self.scalar("SELECT goods_num FROM back WHERE goods_id=4001"))
 

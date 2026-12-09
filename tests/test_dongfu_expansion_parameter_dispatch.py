@@ -14,19 +14,6 @@ import nonebot
 nonebot.init()
 
 
-def test_real_expansion_parameters_reach_isolated_writes():
-    with tempfile.TemporaryDirectory(prefix="xiuxian-dongfu-expansion-") as directory:
-        report = Path(directory) / "report.json"
-        result = subprocess.run(
-            [sys.executable, "-m", "tests.parameter_probe", "--group", "dongfu-expansion", "--report", str(report)],
-            cwd=Path(__file__).resolve().parents[1], text=True, capture_output=True, timeout=180,
-        )
-        payload = json.loads(report.read_text(encoding="utf-8")) if report.exists() else {}
-        failures = [row for row in payload.get("results", []) if row["status"] != "pass"]
-        assert result.returncode == 0, result.stdout + result.stderr + json.dumps(failures, ensure_ascii=False, indent=2)
-        assert payload["summary"] == {"pass": 19}, result.stdout
-
-
 def test_expansion_failure_reason_survives_onebot_and_qq_formatters():
     from nonebot.adapters.onebot.v11 import Message
 

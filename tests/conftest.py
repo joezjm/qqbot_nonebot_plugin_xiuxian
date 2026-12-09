@@ -1,69 +1,127 @@
-"""Pytest bootstrap: keep runtime databases outside the repository."""
+"""Shared fixtures of the MySQL-backed test suite.
+
+Tests run against the existing local database (``XIUXIAN_MYSQL_USER`` plus
+``XIUXIAN_MYSQL_SOCKET`` or ``XIUXIAN_MYSQL_HOST``) and never create tables.
+The local database holds test data only.  All tests share its tables, so the
+autouse fixture below empties, before and after every test, the tables the
+test file writes to directly: each test then starts from the same empty state
+the per-test SQLite file used to give it.
+"""
 
 from __future__ import annotations
 
-import json
-import subprocess
-import sys
-from pathlib import Path
+import os
+import pathlib
+import re
 
 import pytest
 
-from .bootstrap import copy_static_data
+try:
+    import mysql.connector
+except ImportError:  # pragma: no cover - the connector is a hard dependency
+    mysql.connector = None  # type: ignore[assignment]
+
+MYSQL_CONFIGURED = bool(
+    mysql.connector is not None
+    and os.environ.get("XIUXIAN_MYSQL_USER")
+    and (os.environ.get("XIUXIAN_MYSQL_SOCKET") or os.environ.get("XIUXIAN_MYSQL_HOST"))
+)
+INSERT_TABLE = re.compile(r"INSERT\s+(?:OR\s+\w+\s+)?INTO\s+[`\"']?(\w+)", re.IGNORECASE)
+SCHEMAS = ("game_data", "player_data", "trade_data", "impart_data", "message_data")
 
 
-@pytest.fixture(scope="session")
-def map_parameter_probe_results(tmp_path_factory):
-    root = Path(__file__).resolve().parents[1]
-    report = tmp_path_factory.mktemp("map-parameter-probe") / "report.json"
-    result = subprocess.run(
-        [
-            sys.executable,
-            "-m",
-            "tests.parameter_probe",
-            "--minimal-map",
-            "--group",
-            "map-dao-view",
-            "--group",
-            "map-nearby-display",
-            "--report",
-            str(report),
-        ],
-        cwd=root,
-        text=True,
-        capture_output=True,
-        timeout=180,
+def _quote(name: str) -> str:
+    return "`" + name.replace("`", "``") + "`"
+
+
+def _connect():
+    settings = {"user": os.environ["XIUXIAN_MYSQL_USER"], "autocommit": True}
+    if os.environ.get("XIUXIAN_MYSQL_SOCKET"):
+        settings["unix_socket"] = os.environ["XIUXIAN_MYSQL_SOCKET"]
+    else:
+        settings["host"] = os.environ["XIUXIAN_MYSQL_HOST"]
+        settings["port"] = int(os.environ.get("XIUXIAN_MYSQL_PORT", "3306"))
+    if "XIUXIAN_MYSQL_PASSWORD" in os.environ:
+        settings["password"] = os.environ["XIUXIAN_MYSQL_PASSWORD"]
+    return mysql.connector.connect(**settings)
+
+
+def _locate(cursor, tables: set[str]) -> list[tuple[str, str]]:
+    """``(schema, table)`` of the tables the file inserts into, in a stable order."""
+    if not tables:
+        return []
+    placeholders = ",".join(["%s"] * len(tables))
+    cursor.execute(
+        "SELECT TABLE_SCHEMA, TABLE_NAME FROM information_schema.TABLES "
+        f"WHERE TABLE_SCHEMA IN {SCHEMAS} AND TABLE_NAME IN ({placeholders}) ORDER BY TABLE_NAME",
+        tuple(sorted(tables)),
     )
-    payload = json.loads(report.read_text(encoding="utf-8")) if report.exists() else {}
-    failures = [row for row in payload.get("results", []) if row["status"] != "pass"]
-    assert result.returncode == 0, (
-        result.stdout + result.stderr
-        + json.dumps(failures, ensure_ascii=False, indent=2)
-    )
-    assert payload.get("summary") == {"pass": 6}, result.stdout
-    assert payload.get("outcomes") == {"success": 2, "recovery": 3, "rejection": 1}
-    return payload
+    return [(schema, name) for schema, name in cursor.fetchall()]
+
+
+def _empty(cursor, located: list[tuple[str, str]]) -> None:
+    for schema, name in located:
+        try:
+            cursor.execute(f"DELETE FROM {_quote(schema)}.{_quote(name)}")
+        except mysql.connector.Error:
+            # A table another session still holds (an open unit of work in
+            # this process) keeps its rows after the bounded wait; the test
+            # then reports a duplicate instead of the whole run stalling.
+            cursor.connection.rollback()
+
+
+def _release_idle_sessions() -> None:
+    """Close the pooled sessions of this process before emptying tables.
+
+    An idle pooled session keeps its transaction open, and with it the
+    metadata lock on every table it touched; an emptying ``DELETE`` would wait
+    for that lock.
+    """
+    try:
+        from nonebot_plugin_xiuxian_2.infrastructure.database import mysql_uow
+    except Exception:  # noqa: BLE001 - nothing to release when the module is unavailable
+        return
+    pool = getattr(mysql_uow, "_pool", None)
+    if pool is not None:
+        try:
+            while True:
+                pooled = pool.get_connection()
+                try:
+                    pooled._cnx.close()
+                finally:
+                    pooled.close()  # back into the (soon discarded) pool
+        except Exception:  # noqa: BLE001 - PoolError once no idle session is left
+            pass
+    mysql_uow.close_pool()
 
 
 @pytest.fixture(autouse=True)
-def isolated_xiuxian_data_dir(tmp_path_factory, monkeypatch):
-    # Keep runtime fixtures separate from directories whose absence tests assert.
-    data_dir = tmp_path_factory.mktemp("xiuxian-data")
-    monkeypatch.setenv("XIUXIAN_DATA_DIR", str(data_dir))
-    copy_static_data(
-        Path(__file__).resolve().parents[1] / "data" / "xiuxian",
-        data_dir,
-    )
+def _tables_the_test_writes_to_start_empty(request):
+    """Empty the tables the test file inserts into, before and after the test."""
+    if not MYSQL_CONFIGURED:
+        yield
+        return
     try:
-        from nonebot_plugin_xiuxian_2.paths import reset_paths_for_test
-
-        reset_paths_for_test()
-    except Exception:
-        pass
-    yield
+        source = pathlib.Path(request.node.path).read_text(encoding="utf-8")
+    except OSError:
+        source = ""
+    tables = set(INSERT_TABLE.findall(source))
+    if not tables:
+        yield
+        return
+    connection = _connect()
+    cursor = connection.cursor()
     try:
-        from nonebot_plugin_xiuxian_2.paths import reset_paths_for_test
-
-        reset_paths_for_test()
-    except Exception:
-        pass
+        # Bound the wait for a table lock; the server default is one day.
+        cursor.execute("SET SESSION lock_wait_timeout = 2")
+        located = _locate(cursor, tables)
+        _release_idle_sessions()
+        _empty(cursor, located)
+        try:
+            yield
+        finally:
+            _release_idle_sessions()
+            _empty(cursor, located)
+    finally:
+        cursor.close()
+        connection.close()

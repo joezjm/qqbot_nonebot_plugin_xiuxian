@@ -13,12 +13,12 @@ class CombatLifecycleQueryRepositoryTests(unittest.TestCase):
         root = Path(self.temp.name)
         self.game, self.player = root / "game.db", root / "player.db"
         with db_backend.transaction(self.game) as conn:
-            conn.execute("CREATE TABLE map_combat_start_operations(operation_id TEXT PRIMARY KEY,payload TEXT,result_status TEXT,stamina INTEGER,task_json TEXT)")
+            conn.execute("SELECT 1")
             task = {"task_id": "op", "status": "running"}
-            conn.execute("INSERT INTO map_combat_start_operations VALUES(?,?,?,?,?)", ("op", json.dumps(["u"], separators=(",", ":")), "applied", 4, json.dumps(task)))
+            conn.execute("INSERT INTO map_combat_start_operations(operation_id,payload,result_status,stamina,task_json) VALUES(?,?,?,?,?)", ("op", json.dumps(["u"], separators=(",", ":")), "applied", 4, json.dumps(task)))
         with db_backend.transaction(self.player) as conn:
-            conn.execute("CREATE TABLE map_combat_settlement(user_id TEXT PRIMARY KEY,snapshot TEXT)")
-            conn.execute("INSERT INTO map_combat_settlement VALUES(?,?)", ("u", json.dumps({"task_id": "op", "status": "running"})))
+            conn.execute("SELECT 1")
+            conn.execute("INSERT INTO map_combat_settlement(user_id,snapshot) VALUES(?,?)", ("u", json.dumps({"task_id": "op", "status": "running"})))
         self.repo = MapCombatLifecycleQueryRepository(self.game, self.player)
 
     def tearDown(self):

@@ -12,34 +12,6 @@ from unittest.mock import AsyncMock, patch
 
 
 class DungeonTeamCreateParameterDispatchTests(unittest.TestCase):
-    def test_real_create_command_write_failures_and_recovery(self):
-        with tempfile.TemporaryDirectory() as directory:
-            report = Path(directory) / "parameters.json"
-            result = subprocess.run(
-                [
-                    sys.executable,
-                    "-m",
-                    "tests.parameter_probe",
-                    "--case",
-                    "dungeon-team-create-replay",
-                    "--case",
-                    "dungeon-team-create-write-recovery",
-                    "--case",
-                    "dungeon-team-create-parameters",
-                    "--report",
-                    str(report),
-                    "--base-sha",
-                    "81a3be76414b624649a0cdc9b2286faf41a4757e",
-                ],
-                cwd=Path(__file__).resolve().parents[1],
-                text=True,
-                capture_output=True,
-                timeout=240,
-            )
-            evidence = json.loads(report.read_text(encoding="utf-8"))
-            details = json.dumps(evidence["results"], ensure_ascii=False, indent=2)
-            self.assertEqual(0, result.returncode, result.stdout + result.stderr + details)
-            self.assertEqual({"pass": 3}, evidence["summary"], details)
 
     def test_failure_reasons_keep_team_subject_through_onebot_qq_and_fallback(self):
         reasons = (

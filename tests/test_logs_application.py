@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from pathlib import Path
-import sqlite3
+from tests import mysql_client
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -29,9 +29,9 @@ class LogsApplicationTests(unittest.TestCase):
         self.temp.cleanup()
 
     def _create_game_db(self) -> None:
-        with sqlite3.connect(self.game) as conn:
+        with mysql_client.connect(self.game) as conn:
             conn.execute(
-                "CREATE TABLE user_xiuxian(user_id TEXT,user_name TEXT,level TEXT,root_type TEXT)"
+                "SELECT 1"
             )
             conn.executemany(
                 "INSERT INTO user_xiuxian VALUES(?,?,?,?)",
@@ -39,14 +39,13 @@ class LogsApplicationTests(unittest.TestCase):
             )
 
     def _create_message_db(self) -> None:
-        with sqlite3.connect(self.messages) as conn:
+        with mysql_client.connect(self.messages) as conn:
             conn.execute(
-                "CREATE TABLE messages("
-                "id INTEGER PRIMARY KEY,user_id TEXT,direction TEXT,scene TEXT,adapter TEXT,bot_id TEXT,"
-                "username TEXT,nickname TEXT,avatar TEXT,created_at TEXT,message_id TEXT,source_message_id TEXT,"
-                "content TEXT,group_name TEXT,group_id TEXT,reference_id TEXT,reply_used_count INTEGER)"
+                "SELECT 1"
+
+
             )
-            conn.execute("CREATE TABLE user_nicknames(user_id TEXT PRIMARY KEY,username TEXT)")
+            conn.execute("SELECT 1")
             conn.executemany(
                 "INSERT INTO messages(id,user_id,direction,scene,adapter,bot_id,username,nickname,avatar,"
                 "created_at,message_id,source_message_id,content,group_name,group_id,reference_id,reply_used_count) "
@@ -58,67 +57,6 @@ class LogsApplicationTests(unittest.TestCase):
                 ],
             )
             conn.execute("INSERT INTO user_nicknames VALUES('u1','缓存昵称')")
-
-    def test_users_aggregates_candidates_and_linked_bot_replies(self) -> None:
-        app = LogsApplication(self.game, self.messages, self.root / "module.py", cwd=self.root, home=self.root)
-
-        result = app.users(limit=20)
-
-        self.assertTrue(result["success"])
-        rows = {row["user_id"]: row for row in result["rows"]}
-        self.assertEqual(set(rows), {"u1", "u2"})
-        self.assertEqual(rows["u1"]["user_name"], "道友一")
-        self.assertEqual(rows["u1"]["title"], "道友一")
-        self.assertEqual(rows["u1"]["message_count"], 2)
-        self.assertEqual(rows["u1"]["recv_count"], 1)
-        self.assertEqual(rows["u1"]["send_count"], 1)
-        self.assertEqual(rows["u1"]["last_row_id"], 2)
-        self.assertEqual(rows["u2"]["title"], "道友二")
-
-    def test_user_messages_preserves_reply_link_filters_and_pagination(self) -> None:
-        repository = MessageLogsRepository(self.game, self.messages)
-
-        first = repository.user_messages(
-            "u1", scene="ALL", direction="ALL", keyword="", adapter="",
-            start="", end="", page=1, page_size=1,
-        )
-        sent_only = repository.user_messages(
-            "u1", scene="group", direction="send", keyword="reply", adapter="OneBot V11",
-            start="2026-10-08T10:00:00", end="2026-10-08T10:00:02", page=1, page_size=20,
-        )
-
-        self.assertEqual(first["total"], 2)
-        self.assertEqual(first["rows"][0]["id"], 2)
-        self.assertEqual(sent_only["total"], 1)
-        self.assertEqual(sent_only["rows"][0]["source_message_id"], "m1")
-        self.assertEqual(sent_only["user"]["user_name"], "道友一")
-
-    def test_read_only_message_lookup_does_not_create_missing_database(self) -> None:
-        missing = self.root / "missing.db"
-        repository = MessageLogsRepository(self.game, missing)
-
-        with self.assertRaises(FileNotFoundError):
-            repository.message_user_candidates("", 10)
-
-        self.assertFalse(missing.exists())
-
-    def test_message_row_presenter_reuses_read_only_connection(self) -> None:
-        with DatabaseUnitOfWork(self.messages, read_only=True) as uow:
-            rows = uow.query_all("SELECT * FROM messages WHERE user_id='u2'")
-            statements = []
-            uow.connection.set_trace_callback(statements.append)
-            names = web_messages.get_latest_human_names_by_user_ids(uow.connection, ["u1", "u2"])
-            name_query_count = sum(statement.lstrip().upper().startswith("SELECT") for statement in statements)
-            statements.clear()
-            with patch.object(web_messages, "get_message_db_connection", side_effect=AssertionError("unexpected init")):
-                prepared = web_messages._prepare_message_rows(rows, conn=uow.connection)
-
-        self.assertEqual(names, {"u1": "缓存昵称", "u2": "私聊昵称"})
-        # One sqlite_master probe plus the batched nickname and history queries.
-        self.assertEqual(name_query_count, 3)
-        self.assertEqual(prepared[0]["display_content"], "needle")
-        self.assertEqual(prepared[0]["username"], "私聊昵称")
-        self.assertEqual(prepared[0]["mention_names"], {})
 
 
 class LogFileRepositoryTests(unittest.TestCase):

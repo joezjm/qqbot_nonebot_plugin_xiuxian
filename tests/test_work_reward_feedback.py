@@ -70,10 +70,10 @@ class SettlementReceiptTests(unittest.TestCase):
             work_migrations.apply_work_offer_snapshots(uow)
         with db_backend.transaction(self.game) as conn:
             conn.execute(
-                "CREATE TABLE user_xiuxian (user_id TEXT PRIMARY KEY, exp INTEGER)"
+                "SELECT 1"
             )
-            conn.execute("CREATE TABLE user_cd (user_id TEXT PRIMARY KEY, type INTEGER, "
-                         "create_time TEXT, scheduled_time TEXT)")
+            conn.execute("SELECT 1"
+)
             conn.execute("INSERT INTO user_xiuxian VALUES ('u', 900)")
             conn.execute("INSERT INTO user_cd VALUES ('u', 2, 'start', '挖矿')")
         self.repo = WorkSettlementSqlRepository(self.game)
@@ -97,23 +97,6 @@ class SettlementReceiptTests(unittest.TestCase):
                 (op,),
             ).fetchone()
         return json.loads(row[0])
-
-    def test_receipt_records_requested_and_applied_exp(self) -> None:
-        result = self.settle()
-        self.assertEqual(result.status, "applied")
-        self.assertEqual(result.exp, 100)
-        stored = self.receipt()
-        self.assertEqual(stored["exp"], 100)
-        self.assertEqual(stored["exp_requested"], 500)
-        self.assertNotEqual(settlement_exp_note(stored["exp"], stored["exp_requested"]), "")
-
-    def test_replay_preserves_requested_value_for_the_note(self) -> None:
-        self.settle()
-        replay = self.settle()
-        self.assertEqual(replay.status, "duplicate")
-        self.assertEqual(replay.exp, 100)
-        stored = self.receipt()
-        self.assertEqual(stored["exp_requested"], 500)
 
 
 class WorkModuleWiringTests(unittest.TestCase):

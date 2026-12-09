@@ -12,8 +12,8 @@ from pathlib import Path
 from typing import Any, Iterable
 import re
 
+from .mysql_settings import read_settings
 from .mysql_uow import MySQLUnitOfWork
-
 
 _READ_SQL = re.compile(r"^\s*(?:SELECT|PRAGMA|EXPLAIN|SHOW)\b", re.IGNORECASE)
 _SCHEMA_SQL = re.compile(r"^\s*(?:CREATE\s+(?:TABLE|INDEX|TRIGGER)|ALTER\s+TABLE|DROP\s+TRIGGER)\b", re.IGNORECASE)
@@ -84,6 +84,7 @@ class MySQLConnection:
         self._timeout = timeout
         self._unit: MySQLUnitOfWork | None = None
         self._failed = False
+        self._failure: BaseException | None = None
         self._dirty = False
         self._closed = False
 
@@ -111,9 +112,27 @@ class MySQLConnection:
             raise RuntimeError("MySQL connection is closed")
         return MySQLCursor(self)
 
+    def _poisoned(self) -> RuntimeError:
+        detail = f": {self._failure!r}" if self._failure is not None else ""
+        return RuntimeError(
+            "MySQL transaction failed; rollback before further statements" + detail
+        )
+
+    def _record_failure(self, exc: BaseException) -> None:
+        # Without pending writes there is nothing partial to commit, so the
+        # failed transaction is rolled back at once. Module-level legacy
+        # managers keep one connection for the life of the bot: a single failed
+        # statement must not turn every later read into a poisoned-connection
+        # error that hides the real cause.
+        if self._dirty:
+            self._failed = True
+            self._failure = exc
+        else:
+            self.rollback()
+
     def _execute(self, sql: str, params: Any = None):
         if self._failed:
-            raise RuntimeError("MySQL transaction failed; rollback before further statements")
+            raise self._poisoned()
         try:
             unit = self._active()
             result = unit.execute(sql, () if params is None else params)
@@ -128,17 +147,20 @@ class MySQLConnection:
             elif not _READ_SQL.match(sql) and not _SCHEMA_SQL.match(sql):
                 self._dirty = True
             return result
-        except BaseException:
-            self._failed = True
+        except BaseException as exc:
+            self._record_failure(exc)
             raise
 
     def _executemany(self, sql: str, params: Iterable[Any]):
         if self._failed:
-            raise RuntimeError("MySQL transaction failed; rollback before further statements")
+            raise self._poisoned()
         try:
-            return self._active().executemany(sql, params)
-        except BaseException:
-            self._failed = True
+            result = self._active().executemany(sql, params)
+            if not _READ_SQL.match(sql) and not _SCHEMA_SQL.match(sql):
+                self._dirty = True
+            return result
+        except BaseException as exc:
+            self._record_failure(exc)
             raise
 
     def execute(self, sql: str, params: Any = None) -> MySQLCursor:
@@ -150,7 +172,10 @@ class MySQLConnection:
     def commit(self) -> None:
         if self._failed:
             self.rollback()
-            raise RuntimeError("MySQL transaction failed; partial changes were rolled back")
+            detail = f": {self._failure!r}" if self._failure is not None else ""
+            raise RuntimeError(
+                "MySQL transaction failed; partial changes were rolled back" + detail
+            )
         unit = self._unit
         if unit is None:
             return
@@ -176,6 +201,16 @@ class MySQLConnection:
         self._closed = True
         if unit is not None:
             unit.__exit__(RuntimeError, RuntimeError("connection closed"), None)
+
+    def __del__(self) -> None:
+        # A connection that did a write holds a pooled session until commit or
+        # close. Callers that forget both (module-level managers, scripts,
+        # tests) must not keep the session forever: release it once this
+        # object becomes unreachable.
+        try:
+            self.close()
+        except Exception:  # noqa: BLE001 - nothing useful to do during cleanup
+            pass
 
     def table_exists(self, table_name: str) -> bool:
         return bool(self.execute(

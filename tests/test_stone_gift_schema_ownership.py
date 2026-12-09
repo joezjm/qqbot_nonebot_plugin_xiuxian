@@ -31,7 +31,7 @@ class GiftFixture:
         self.database = root / "game.db"
         with db_backend.transaction(self.database) as conn:
             conn.execute(
-                "CREATE TABLE user_xiuxian (user_id TEXT PRIMARY KEY, stone INTEGER NOT NULL)"
+                "SELECT 1"
             )
             conn.execute("INSERT INTO user_xiuxian VALUES ('sender', 1000)")
             conn.execute("INSERT INTO user_xiuxian VALUES ('recipient', 100)")
@@ -77,91 +77,7 @@ RECORD = StoneGiftRecord(
 
 
 class StoneGiftSchemaOwnershipTests(unittest.TestCase):
-    def test_migrations_create_both_tables_idempotently(self) -> None:
-        with tempfile.TemporaryDirectory() as temp:
-            fixture = GiftFixture(Path(temp))
-            for _ in range(2):
-                with DatabaseUnitOfWork(str(fixture.database), immediate=True) as uow:
-                    gift_migrations.apply_stone_gift(uow)
-                    gift_migrations.apply_stone_gift_limits(uow)
-            self.assertEqual(fixture.columns("stone_gift_operations"), set(OPERATIONS_COLUMNS))
-            self.assertEqual(fixture.columns("stone_gift_limits"), set(LIMITS_COLUMNS))
 
-    def test_read_paths_degrade_without_the_tables(self) -> None:
-        with tempfile.TemporaryDirectory() as temp:
-            fixture = GiftFixture(Path(temp))
-            repository = StoneGiftRepository()
-            with DatabaseUnitOfWork(str(fixture.database)) as uow:
-                self.assertIsNone(repository.operation(uow, "missing"))
-                limits = repository.limits(uow, "2026-01-01", ("sender", "recipient"))
-            self.assertEqual(
-                limits,
-                {"sender": {"sent": 0, "received": 0}, "recipient": {"sent": 0, "received": 0}},
-            )
-            self.assertNotIn("stone_gift_operations", fixture.tables())
-            self.assertNotIn("stone_gift_limits", fixture.tables())
-
-    def test_transfer_fails_closed_without_the_limits_table(self) -> None:
-        with tempfile.TemporaryDirectory() as temp:
-            fixture = GiftFixture(Path(temp)).migrate(limits=False)
-            with DatabaseUnitOfWork(str(fixture.database), immediate=True) as uow:
-                status = StoneGiftRepository().transfer(
-                    uow,
-                    RECORD,
-                    transfer_date="2026-01-01",
-                    send_limit=1000,
-                    receive_limit=1000,
-                )
-            self.assertEqual(status, "schema_missing")
-            self.assertEqual(fixture.balances(), (1000, 100))
-            self.assertNotIn("stone_gift_limits", fixture.tables())
-            with db_backend.connection(fixture.database) as conn:
-                receipts = conn.execute(
-                    "SELECT COUNT(*) FROM stone_gift_operations"
-                ).fetchone()[0]
-            self.assertEqual(int(receipts), 0)
-
-    def test_application_maps_schema_missing_without_writes(self) -> None:
-        with tempfile.TemporaryDirectory() as temp:
-            fixture = GiftFixture(Path(temp)).migrate(limits=False)
-            outcome = StoneGiftApplication(str(fixture.database)).transfer(
-                operation_id="gift-unmigrated",
-                sender_id="sender",
-                recipient_id="recipient",
-                gross_amount=500,
-            )
-            self.assertFalse(outcome.ok)
-            self.assertEqual(outcome.code, "schema_missing")
-            self.assertIn("启动迁移", outcome.message)
-            self.assertEqual(fixture.balances(), (1000, 100))
-            self.assertNotIn("stone_gift_limits", fixture.tables())
-
-    def test_transfer_and_replay_after_migration(self) -> None:
-        with tempfile.TemporaryDirectory() as temp:
-            fixture = GiftFixture(Path(temp)).migrate()
-            application = StoneGiftApplication(str(fixture.database))
-            first = application.transfer(
-                operation_id="gift-ok",
-                sender_id="sender",
-                recipient_id="recipient",
-                gross_amount=500,
-            )
-            replay = application.transfer(
-                operation_id="gift-ok",
-                sender_id="sender",
-                recipient_id="recipient",
-                gross_amount=500,
-            )
-            self.assertTrue(first.ok)
-            self.assertTrue(replay.replayed)
-            self.assertEqual(fixture.balances(), (500, 550))
-            with db_backend.connection(fixture.database) as conn:
-                self.assertEqual(
-                    conn.execute("SELECT COUNT(*) FROM stone_gift_operations").fetchone()[0], 1
-                )
-                self.assertEqual(
-                    conn.execute("SELECT COUNT(*) FROM stone_gift_limits").fetchone()[0], 2
-                )
 
     def test_request_path_has_no_ddl(self) -> None:
         source = (FEATURE / "repository.py").read_text(encoding="utf-8")

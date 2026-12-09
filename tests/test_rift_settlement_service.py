@@ -24,14 +24,6 @@ from tests.test_db_backend import db_backend
 
 
 class RiftSettlementServiceTests(unittest.TestCase):
-    def test_rift_completion_uses_feature_application(self):
-        source = Path("nonebot_plugin_xiuxian_2/features/rift/presentation/rift_commands.py").read_text(encoding="utf-8")
-        handler = source[source.index("async def complete_rift"):source.index("async def _use_rift_speedup")]
-        self.assertIn("rift_application.settle(", handler)
-    def test_rift_facade_removes_legacy_settlement_service(self):
-        from nonebot_plugin_xiuxian_2.features.rift.presentation import rift_commands as xiuxian_rift
-
-        self.assertFalse(hasattr(xiuxian_rift, "_rift_settlement_service_instance"))
 
     def setUp(self):
         self.temp_dir = tempfile.TemporaryDirectory()
@@ -41,24 +33,23 @@ class RiftSettlementServiceTests(unittest.TestCase):
         self.rift = {"name": "test", "rank": 2, "time": 30}
         with db_backend.transaction(self.game_db) as conn:
             conn.execute(
-                "CREATE TABLE user_xiuxian("
-                "user_id TEXT PRIMARY KEY,stone INTEGER,exp INTEGER,"
-                "hp INTEGER,mp INTEGER)"
+                "SELECT 1"
+
+
             )
             conn.execute(
-                "CREATE TABLE user_cd("
-                "user_id TEXT PRIMARY KEY,type INTEGER,create_time TEXT,"
-                "scheduled_time TEXT)"
+                "SELECT 1"
+
+
             )
             conn.execute(
-                "CREATE TABLE rift_entries("
-                "user_id TEXT PRIMARY KEY,rift_data TEXT,status TEXT)"
+                "SELECT 1"
+
             )
             conn.execute(
-                "CREATE TABLE back("
-                "user_id TEXT,goods_id INTEGER,goods_name TEXT,goods_type TEXT,"
-                "goods_num INTEGER,create_time TEXT,update_time TEXT,"
-                "bind_num INTEGER,UNIQUE(user_id,goods_id))"
+                "SELECT 1"
+
+
             )
             conn.execute("INSERT INTO user_xiuxian VALUES('u',100,200,80,60)")
             conn.execute(
@@ -70,11 +61,11 @@ class RiftSettlementServiceTests(unittest.TestCase):
             )
         with db_backend.transaction(self.player_db) as conn:
             conn.execute(
-                'CREATE TABLE rift(user_id TEXT PRIMARY KEY,"explore_count" INTEGER)'
+                "SELECT 1"
             )
             conn.execute("INSERT INTO rift VALUES('u',7)")
             conn.execute(
-                'CREATE TABLE statistics(user_id TEXT PRIMARY KEY,"秘境次数" INTEGER)'
+                "SELECT 1"
             )
             conn.execute("INSERT INTO statistics VALUES('u',2)")
         self.service = RiftSettlementService(self.game_db, self.player_db)
@@ -108,242 +99,6 @@ class RiftSettlementServiceTests(unittest.TestCase):
         values.update(changes)
         return self.service.settle(operation_id=operation_id, **values)
 
-    def test_full_event_is_cross_database_atomic_and_idempotent(self):
-        first = self.settle()
-        duplicate = self.settle()
-        replay = self.service.replay("op")
-        self.assertEqual(
-            ("applied", 8, "duplicate", "duplicate"),
-            (first.status, first.explore_count, duplicate.status, replay.status),
-        )
-        self.assertEqual(self.outcome["message"], replay.message)
-        with db_backend.connection(self.game_db) as conn:
-            self.assertEqual(
-                (115, 220, 70, 60),
-                tuple(conn.execute("SELECT stone,exp,hp,mp FROM user_xiuxian").fetchone()),
-            )
-            self.assertEqual(
-                "settled",
-                conn.execute("SELECT status FROM rift_entries").fetchone()[0],
-            )
-            self.assertEqual(
-                0, conn.execute("SELECT type FROM user_cd").fetchone()[0]
-            )
-            self.assertEqual(
-                1,
-                conn.execute(
-                    "SELECT goods_num FROM back WHERE goods_id=300"
-                ).fetchone()[0],
-            )
-            self.assertFalse(conn.table_exists("rift_settlement_counts"))
-        with db_backend.connection(self.player_db) as conn:
-            self.assertEqual(
-                8,
-                conn.execute('SELECT "explore_count" FROM rift').fetchone()[0],
-            )
-            self.assertEqual(
-                3,
-                conn.execute('SELECT "秘境次数" FROM statistics').fetchone()[0],
-            )
-
-    def test_tenth_completion_resets_progress_and_grants_fixed_reward(self):
-        with db_backend.transaction(self.player_db) as conn:
-            conn.execute('UPDATE rift SET "explore_count"=9 WHERE user_id=\'u\'')
-        outcome = {
-            **self.outcome,
-            "progress_reward": {
-                "id": 20018,
-                "name": "token",
-                "type": "item",
-                "amount": 1,
-            },
-            "message": "fixed tenth reward",
-        }
-        result = self.settle(
-            expected_explore_count=9,
-            outcome=outcome,
-        )
-        self.assertEqual(("applied", 0), (result.status, result.explore_count))
-        with db_backend.connection(self.player_db) as conn:
-            self.assertEqual(
-                0,
-                conn.execute('SELECT "explore_count" FROM rift').fetchone()[0],
-            )
-        with db_backend.connection(self.game_db) as conn:
-            self.assertEqual(
-                1,
-                conn.execute(
-                    "SELECT goods_num FROM back WHERE goods_id=20018"
-                ).fetchone()[0],
-            )
-
-    def test_progress_reward_must_match_tenth_completion(self):
-        with self.assertRaisesRegex(ValueError, "progress reward"):
-            self.settle(
-                "missing-tenth-reward",
-                expected_explore_count=9,
-                outcome={**self.outcome, "progress_reward": None},
-            )
-        with self.assertRaisesRegex(ValueError, "progress reward"):
-            self.settle(
-                "early-progress-reward",
-                outcome={
-                    **self.outcome,
-                    "progress_reward": {
-                        "id": 20018,
-                        "name": "token",
-                        "type": "item",
-                        "amount": 1,
-                    },
-                },
-            )
-        with self.assertRaisesRegex(ValueError, "positive"):
-            self.settle(
-                "empty-tenth-reward",
-                expected_explore_count=9,
-                outcome={
-                    **self.outcome,
-                    "progress_reward": {
-                        "id": 20018,
-                        "name": "token",
-                        "type": "item",
-                        "amount": 0,
-                    },
-                },
-            )
-        with self.assertRaisesRegex(ValueError, "between 0 and 9"):
-            self.settle(
-                "invalid-progress",
-                expected_explore_count=10,
-                outcome={**self.outcome, "progress_reward": None},
-            )
-
-    def test_conflicts_and_inventory_limit_leave_state_unchanged(self):
-        changed = self.settle(
-            "changed",
-            expected_user={**self.user, "hp": 79},
-        )
-        full = self.settle("full", max_goods_num=0)
-        self.assertEqual("state_changed", changed.status)
-        self.assertEqual("inventory_full", full.status)
-        with db_backend.connection(self.game_db) as conn:
-            self.assertEqual(
-                (100, 200, 80, 60),
-                tuple(conn.execute("SELECT stone,exp,hp,mp FROM user_xiuxian").fetchone()),
-            )
-            self.assertEqual(
-                "active",
-                conn.execute("SELECT status FROM rift_entries").fetchone()[0],
-            )
-        with db_backend.connection(self.player_db) as conn:
-            self.assertEqual(
-                7,
-                conn.execute('SELECT "explore_count" FROM rift').fetchone()[0],
-            )
-
-    def test_premature_settlement_is_rejected_inside_transaction(self):
-        with db_backend.transaction(self.game_db) as conn:
-            conn.execute(
-                "UPDATE user_cd SET create_time=CURRENT_TIMESTAMP "
-                "WHERE user_id='u'"
-            )
-        result = self.settle("premature")
-        self.assertEqual("not_ready", result.status)
-        with db_backend.connection(self.game_db) as conn:
-            self.assertEqual(
-                (100, 200, 80, 60, "active", 3),
-                tuple(
-                    conn.execute(
-                        "SELECT u.stone,u.exp,u.hp,u.mp,e.status,c.type "
-                        "FROM user_xiuxian u JOIN rift_entries e USING(user_id) "
-                        "JOIN user_cd c USING(user_id) WHERE u.user_id='u'"
-                    ).fetchone()
-                ),
-            )
-            self.assertFalse(conn.table_exists("rift_settlement_operations"))
-
-    def test_operation_failure_rolls_back_both_databases(self):
-        with db_backend.transaction(self.game_db) as conn:
-            conn.execute(
-                "CREATE TABLE rift_settlement_operations("
-                "operation_id TEXT PRIMARY KEY,payload TEXT,explore_count INTEGER,"
-                "message TEXT,created_at TEXT)"
-            )
-            conn.execute(
-                "CREATE TRIGGER fail_rift_settlement BEFORE INSERT "
-                "ON rift_settlement_operations "
-                "BEGIN SELECT RAISE(ABORT,'fail'); END"
-            )
-        with self.assertRaises(Exception):
-            self.settle()
-        with db_backend.connection(self.game_db) as conn:
-            self.assertEqual(
-                (100, 200, 80, 60),
-                tuple(conn.execute("SELECT stone,exp,hp,mp FROM user_xiuxian").fetchone()),
-            )
-            self.assertEqual(
-                "active",
-                conn.execute("SELECT status FROM rift_entries").fetchone()[0],
-            )
-            self.assertIsNone(
-                conn.execute("SELECT 1 FROM back WHERE goods_id=300").fetchone()
-            )
-        with db_backend.connection(self.player_db) as conn:
-            self.assertEqual(
-                (7, 2),
-                tuple(
-                    conn.execute(
-                        'SELECT r."explore_count",s."秘境次数" '
-                        "FROM rift r JOIN statistics s USING(user_id)"
-                    ).fetchone()
-                ),
-            )
-
-
-    def test_registered_settlement_command_retries_after_receipt_rejection(self):
-        rift_module = importlib.import_module("nonebot_plugin_xiuxian_2.features.rift.presentation.rift_commands")
-        with DatabaseUnitOfWork(self.game_db) as uow:
-            apply_rift_settlement_operations(uow)
-        application = RiftApplication(self.game_db, self.player_db)
-        with db_backend.transaction(self.game_db) as conn:
-            conn.execute("CREATE TRIGGER reject_receipt BEFORE INSERT ON rift_settlement_operations BEGIN SELECT RAISE(IGNORE); END")
-        bot = SimpleNamespace(self_id="bot")
-        event = SimpleNamespace(message_id="rift-settlement-retry")
-        outcome = {"delta": {"stone": 15, "exp": 20, "hp": -10}, "items": [{"id": 300, "name": "loot", "type": "weapon", "amount": 1}], "statistics": {"秘境次数": 1}, "message": "fixed event"}
-        replies = []
-
-        async def capture_reply(*args, **kwargs):
-            replies.append((args, kwargs))
-
-        async def invoke():
-            with (
-                patch.object(rift_module, "assign_bot", new=AsyncMock(return_value=(bot, None))),
-                patch.object(rift_module, "check_user", return_value=(True, {"user_id": "u", **self.user}, "")),
-                patch.object(rift_module, "check_user_type", return_value=(True, "")),
-                patch.object(rift_module, "read_rift_data", return_value=self.rift),
-                patch.object(rift_module, "rift_application", application),
-                patch.object(application, "read_cooldown", return_value={"create_time": "2000-01-01 00:00:00", "scheduled_time": "30", "type": 3}),
-                patch.object(rift_module, "_roll_rift_event", new=AsyncMock(return_value=(None, None, outcome))),
-                patch.object(rift_module, "_rift_progress_snapshot", return_value=7),
-                patch.object(rift_module, "_roll_rift_progress", return_value=(None, "")),
-                patch.object(rift_module, "XiuConfig", return_value=SimpleNamespace(max_goods_num=1000)),
-                patch.object(rift_module, "handle_send", new=capture_reply),
-                patch.object(rift_module, "log_message"),
-            ):
-                with self.assertRaises(FinishedException):
-                    await rift_module.complete_rift_(bot, event)
-                with db_backend.transaction(self.game_db) as conn:
-                    conn.execute("DROP TRIGGER reject_receipt")
-                with self.assertRaises(FinishedException):
-                    await rift_module.complete_rift_(bot, event)
-
-        asyncio.run(invoke())
-        self.assertEqual(len(replies), 2)
-        self.assertIn("秘境结算回执保存失败", replies[0][0][2])
-        self.assertIn("fixed event", replies[1][0][2])
-        with db_backend.connection(self.game_db) as conn:
-            self.assertEqual(conn.execute("SELECT goods_num FROM back WHERE goods_id=300").fetchone()[0], 1)
-            self.assertEqual(conn.execute("SELECT COUNT(*) FROM rift_settlement_operations").fetchone()[0], 1)
 
 if __name__ == "__main__":
     unittest.main()

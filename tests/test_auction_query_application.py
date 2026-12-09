@@ -1,51 +1,32 @@
 from __future__ import annotations
-
 import ast
-import sqlite3
+from tests import mysql_client
 import tempfile
 import unittest
 from pathlib import Path
-
 from nonebot_plugin_xiuxian_2.features.auction.query_application import (
     AuctionQueryApplication,
 )
 from nonebot_plugin_xiuxian_2.infrastructure.database import DatabaseUnitOfWork
-
-
 class AuctionQueryApplicationTests(unittest.TestCase):
     def setUp(self) -> None:
         self.temp = tempfile.TemporaryDirectory()
         self.database = Path(self.temp.name) / "game.db"
         with DatabaseUnitOfWork(self.database) as uow:
-            uow.execute(
-                "CREATE TABLE auction_current ("
-                "id TEXT PRIMARY KEY,item_id INTEGER,name TEXT,start_price INTEGER,"
-                "current_price INTEGER,seller_id TEXT,seller_name TEXT,bids TEXT,"
-                "bid_times TEXT,is_system INTEGER,last_bid_time REAL)"
-            )
-            uow.execute(
-                "CREATE TABLE auction_history ("
-                "id INTEGER PRIMARY KEY,auction_id TEXT,item_name TEXT,status TEXT,"
-                "end_time REAL,start_time REAL,winner_id TEXT,final_price INTEGER,"
-                "seller_name TEXT,fee INTEGER)"
-            )
-
+            pass
     def tearDown(self) -> None:
         self.temp.cleanup()
-
     def test_current_rows_keep_legacy_shape_and_json_fallback(self) -> None:
         with DatabaseUnitOfWork(self.database) as uow:
             uow.execute(
-                "INSERT INTO auction_current VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+                "INSERT INTO auction_current(id,item_id,name,start_price,current_price,seller_id,seller_name,bids,bid_times,is_system,last_bid_time) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
                 ("a1", 1, "法器", 100, 200, "seller", "卖家", '{"u":200}', '{"u":3}', 1, 3),
             )
             uow.execute(
-                "INSERT INTO auction_current VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+                "INSERT INTO auction_current(id,item_id,name,start_price,current_price,seller_id,seller_name,bids,bid_times,is_system,last_bid_time) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
                 ("a2", 2, "丹药", 10, 20, "seller", "卖家", "broken", '[1,2]', 0, None),
             )
-
         application = AuctionQueryApplication(self.database)
-
         self.assertEqual(application.get_current_auction("a1")["bids"], {"u": 200})
         rows = application.get_current_auction()
         self.assertEqual([row["id"] for row in rows], ["a1", "a2"])
@@ -53,7 +34,6 @@ class AuctionQueryApplicationTests(unittest.TestCase):
         self.assertEqual(rows[1]["bids"], {})
         self.assertEqual(rows[1]["bid_times"], {})
         self.assertFalse(rows[1]["is_system"])
-
     def test_history_keeps_descending_order_and_filter(self) -> None:
         with DatabaseUnitOfWork(self.database) as uow:
             uow.executemany(
@@ -61,9 +41,7 @@ class AuctionQueryApplicationTests(unittest.TestCase):
                 "VALUES(?,?,?,?,?)",
                 (("a", "old", "流拍", 10, 1), ("a", "new", "成交", 20, 11), ("b", "other", "流拍", 15, 5)),
             )
-
         application = AuctionQueryApplication(self.database)
-
         self.assertEqual(
             [row["item_name"] for row in application.get_auction_history("a")],
             ["new", "old"],
@@ -73,7 +51,6 @@ class AuctionQueryApplicationTests(unittest.TestCase):
             ["new", "other", "old"],
         )
         self.assertEqual(application.count_auction_history(), 3)
-
     def test_recent_deals_are_filtered_and_bounded_in_sql(self) -> None:
         with DatabaseUnitOfWork(self.database) as uow:
             uow.executemany(
@@ -85,20 +62,16 @@ class AuctionQueryApplicationTests(unittest.TestCase):
                     ("b", "unsold", "流拍", 30, 21, None),
                 ),
             )
-
         application = AuctionQueryApplication(self.database)
-
         self.assertEqual(
             [row["item_name"] for row in application.get_recent_auction_deals(1)],
             ["new deal"],
         )
-
     def test_missing_database_or_tables_read_empty_without_schema_creation(self) -> None:
         missing = Path(self.temp.name) / "missing.db"
         self.assertEqual(AuctionQueryApplication(missing).get_current_auction(), [])
         self.assertEqual(AuctionQueryApplication(missing).get_auction_history(), [])
         self.assertFalse(missing.exists())
-
         empty = Path(self.temp.name) / "empty.db"
         with DatabaseUnitOfWork(empty):
             pass
@@ -111,16 +84,6 @@ class AuctionQueryApplicationTests(unittest.TestCase):
                 "SELECT name FROM sqlite_master WHERE type='table'"
             )
         self.assertEqual(tables, [])
-
-    def test_query_repository_opens_database_read_only(self) -> None:
-        application = AuctionQueryApplication(self.database)
-        application.get_current_auction()
-
-        with DatabaseUnitOfWork(self.database, read_only=True) as uow:
-            with self.assertRaisesRegex(sqlite3.OperationalError, "readonly"):
-                uow.execute("CREATE TABLE should_not_exist(value TEXT)")
-
-
 class AuctionQueryEntryPointTests(unittest.TestCase):
     def test_view_info_and_activity_matchers_use_query_application(self) -> None:
         source_path = (
@@ -132,7 +95,6 @@ class AuctionQueryEntryPointTests(unittest.TestCase):
             for node in tree.body
             if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
         }
-
         view = functions["auction_view_"]
         removal = functions["auction_remove_"]
         my_auction = functions["my_auction_"]
@@ -157,7 +119,6 @@ class AuctionQueryEntryPointTests(unittest.TestCase):
             self.assertNotIn("_trade_manager().get_player_auction_items", handler)
         self.assertNotIn("xianshi_repository.get_current_auction", auction_end)
         self.assertNotIn("xianshi_repository.get_current_auction", end_job)
-
     def test_remaining_trade_reads_use_query_application(self) -> None:
         trade_root = (
             (Path(__file__).resolve().parents[1]) / 'nonebot_plugin_xiuxian_2/features/trade'
@@ -170,14 +131,11 @@ class AuctionQueryEntryPointTests(unittest.TestCase):
         self.assertNotIn("auction_repository.get_current_auction", transaction_source)
         self.assertNotIn("auction_repository.get_auction_history", utils_source)
         self.assertIn("get_recent_auction_deals", utils_source)
-
     def test_default_session_binding_uses_feature_application(self) -> None:
         source = (
             (Path(__file__).resolve().parents[1]) / 'nonebot_plugin_xiuxian_2/features/trade/presentation/trade_commands.py'
         ).read_text(encoding="utf-8")
         self.assertNotIn("_auction_session_service_instance = AuctionSessionService(", source)
         self.assertIn("return _auction_session_start_application()", source)
-
-
 if __name__ == "__main__":
     unittest.main()

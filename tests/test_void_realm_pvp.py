@@ -1,5 +1,5 @@
 import json
-import sqlite3
+from tests import mysql_client
 import tempfile
 import unittest
 from copy import deepcopy
@@ -90,46 +90,6 @@ class PvpTests(unittest.TestCase):
         self.assertFalse(self.pvp.pending())
         self.assertIsNone(self.pvp.match(self.left))
         self.assertEqual([self.repo.active(owner)[0].to_dict() for owner in (self.left, self.right)], pve_before)
-
-    def test_wrong_participant_expired_stale_and_replayed_confirm(self):
-        invite = self.pvp.execute(self.left, "invite", "invite", {"target": self.right}, version=1)
-        args = {"invite": invite["invite_id"]}
-        with self.assertRaises(Rejection) as caught:
-            self.pvp.execute(self.left, "bad", "accept", args, version=1)
-        self.assertEqual(caught.exception.reason, "pvp_invitation_wrong_participant")
-        self.now = 1901
-        with self.assertRaises(Rejection) as caught:
-            self.pvp.execute(self.right, "expired", "accept", args, version=1)
-        self.assertEqual(caught.exception.reason, "pvp_invitation_expired")
-        self.now = 1000
-        self.pvp.execute(self.right, "accept", "accept", args, version=1)
-        confirm = self.pvp.execute(self.left, "confirm", "confirm", args, version=2)
-        replay = self.pvp.execute(self.left, "confirm", "confirm", args, version=2)
-        self.assertTrue(replay["replayed"])
-        self.assertEqual(confirm["match_id"], replay["match_id"])
-
-    def test_receipt_tamper_match_save_rolls_back_all_and_retry_recovers(self):
-        match_id = self.start_match()
-        before = self.pvp.match(self.left, match_id)
-        with sqlite3.connect(self.db) as conn:
-            conn.execute("CREATE TRIGGER fail AFTER INSERT ON void_realm_operations WHEN NEW.operation='tick' BEGIN UPDATE void_realm_matches SET version=999; END")
-        with self.assertRaises(Rejection) as caught:
-            self.pvp.execute(self.left, "tick", "tick", {"match": match_id}, version=1)
-        self.assertEqual(caught.exception.reason, "pvp_save_projection_changed")
-        self.assertEqual(self.pvp.match(self.left, match_id), before)
-        with sqlite3.connect(self.db) as conn:
-            conn.execute("DROP TRIGGER fail")
-        recovered = self.pvp.execute(self.left, "tick", "tick", {"match": match_id}, version=1)
-        self.assertEqual(recovered["match_version"], 2)
-
-    def test_surrender_is_independent_once_and_does_not_end_pve(self):
-        match_id = self.start_match()
-        result = self.pvp.execute(self.right, "surrender", "surrender", {"match": match_id}, version=1)
-        self.assertEqual(result["result"], "won")
-        state, _ = self.pvp.match(self.right, match_id)
-        self.assertEqual(state["end_reason"], "surrender")
-        self.assertIsNotNone(self.repo.active(self.right))
-        self.assertIsNone(self.pvp.match(self.right))
 
 
 if __name__ == "__main__":

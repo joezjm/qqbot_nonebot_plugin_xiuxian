@@ -1,8 +1,8 @@
 from __future__ import annotations
+from ...infrastructure.database import backend as db_backend
 
 from collections.abc import Iterable
 from pathlib import Path
-import sqlite3
 from datetime import tzinfo
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -532,7 +532,7 @@ class TradeApplication(LegacyApplication):
         except GuishiMatchFailure as exc:
             try:
                 self.guishi_immediate_match_repository.finish(str(order_id), exc)
-            except (sqlite3.Error, OSError, DomainError) as persistence_error:
+            except (db_backend.Error, OSError, DomainError) as persistence_error:
                 raise exc from persistence_error
             return GuishiImmediateMatchResult("pending", tuple(exc.matches), exc)
         self.guishi_immediate_match_repository.finish(str(order_id))

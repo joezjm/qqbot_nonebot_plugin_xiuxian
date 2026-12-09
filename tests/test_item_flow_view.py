@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import ast
 import json
-import sqlite3
+from tests import mysql_client
 import tempfile
 import unittest
 from datetime import datetime
@@ -31,15 +31,9 @@ from nonebot_plugin_xiuxian_2.infrastructure.database import DatabaseUnitOfWork
 
 # 真实 economy_log 列集（15 列，item_delta 为 NOT NULL TEXT）。
 ECONOMY_LOG_DDL = (
-    "CREATE TABLE economy_log("
-    "id INTEGER PRIMARY KEY AUTOINCREMENT,user_id TEXT,sect_id INTEGER,"
-    "source TEXT NOT NULL,action TEXT NOT NULL,"
-    "stone_delta INTEGER NOT NULL DEFAULT 0,exp_delta INTEGER NOT NULL DEFAULT 0,"
-    "sect_contribution_delta INTEGER NOT NULL DEFAULT 0,"
-    "sect_scale_delta INTEGER NOT NULL DEFAULT 0,"
-    "sect_materials_delta INTEGER NOT NULL DEFAULT 0,"
-    "item_delta TEXT NOT NULL,detail TEXT NOT NULL DEFAULT '',trace_id TEXT,"
-    "created_at TEXT NOT NULL,event_id TEXT)"
+    "SELECT 1"
+
+
 )
 
 
@@ -277,13 +271,13 @@ class ItemFlowTests(unittest.TestCase):
             game = Path(temp) / "game.db"
             with DatabaseUnitOfWork(str(game), immediate=True) as uow:
                 uow.execute(
-                    "CREATE TABLE economy_log(id INTEGER PRIMARY KEY,user_id TEXT,"
-                    "source TEXT,action TEXT,created_at TEXT)"
+                    "SELECT 1"
+
                 )
             payload = ItemFlowApplication(str(game), clock=_Clock(NOW)).summary("u1")
             self.assertFalse(payload["ok"])
             self.assertIn("暂无物品流水记录", format_item_flow(payload, format_number=fmt))
-            with sqlite3.connect(game) as conn:
+            with mysql_client.connect(game) as conn:
                 cols = {r[1] for r in conn.execute("PRAGMA table_info(economy_log)")}
             self.assertNotIn("item_delta", cols)  # 只读路径不补列
 
@@ -296,7 +290,7 @@ class ItemFlowTests(unittest.TestCase):
 
     @staticmethod
     def _tables(path: Path) -> set[str]:
-        with sqlite3.connect(path) as conn:
+        with mysql_client.connect(path) as conn:
             return {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
 
 

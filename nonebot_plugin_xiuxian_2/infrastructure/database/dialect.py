@@ -17,7 +17,7 @@ actually switched over (P1 onwards).
 
 Placeholder decision
 --------------------
-Both dialects bind **qmark** (``?``) parameters.
+The MySQL unit of work binds **qmark** (``?``) parameters.
 
 * The unit-of-work layer already writes 8,884 qmark placeholders, and every
   ``DatabaseUnitOfWork.execute`` call passes SQL straight to the driver.
@@ -39,7 +39,6 @@ from typing import Any, Iterator
 __all__ = [
     "Dialect",
     "MySQLDialect",
-    "SQLiteDialect",
     "available_dialects",
     "get_dialect",
 ]
@@ -171,73 +170,6 @@ class Dialect(abc.ABC):
         """Normalize one bound parameter for this engine."""
 
 
-class SQLiteDialect(Dialect):
-    """SQLite behaviour, byte-for-byte identical to the pre-refactor backend.
-
-    The PostgreSQL-shaped input rewrites (``btrim``, ``ILIKE``, ``NULLS LAST``,
-    ``FOR UPDATE SKIP LOCKED``, ``SET LOCAL``) exist because the historical SQL
-    was written for PostgreSQL and later ported down.  They are kept verbatim
-    so the refactor cannot change what SQLite executes.
-    """
-
-    name = "sqlite"
-
-    def quote_ident(self, name: str) -> str:
-        return '"' + str(name).replace('"', '""') + '"'
-
-    def qualify_ident(self, schema: str, name: str) -> str:
-        # SQLite has no schemas; attached databases are addressed separately.
-        return self.quote_ident(name)
-
-    def convert_sql(self, sql: str) -> str:
-        sql = str(sql or "")
-        if _SET_LOCAL_RE.fullmatch(sql):
-            return "SELECT 1"
-        return "".join(
-            self._convert_code(text) if is_code else text
-            for is_code, text in sql_segments(sql)
-        )
-
-    @staticmethod
-    def _convert_code(sql: str) -> str:
-        sql = _BTRIM_RE.sub("trim(", sql)
-        sql = _ILIKE_RE.sub("LIKE", sql)
-        sql = _NULLS_LAST_RE.sub("", sql)
-        sql = _SKIP_LOCKED_RE.sub("", sql)
-        return sql.replace("%s", "?")
-
-    def date_expression(self, value_sql: str) -> str:
-        return f"substr(CAST({value_sql} AS TEXT), 1, 10)"
-
-    def now_expression(self) -> str:
-        return "strftime('%Y-%m-%d %H:%M:%f','now')"
-
-    def begin_statement(self, *, immediate: bool) -> str:
-        return "BEGIN IMMEDIATE" if immediate else "BEGIN"
-
-    def table_names_query(self) -> tuple[str, tuple[Any, ...]]:
-        return (
-            "SELECT name FROM sqlite_master "
-            "WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name",
-            (),
-        )
-
-    def column_names_query(self, table: str) -> tuple[str, tuple[Any, ...]]:
-        return f"PRAGMA table_info({self.quote_ident(table)})", ()
-
-    def primary_key_query(self, table: str) -> tuple[str, tuple[Any, ...]]:
-        return f"PRAGMA table_info({self.quote_ident(table)})", ()
-
-    def adapt_param(self, value: Any) -> Any:
-        try:
-            from .number_binding import bind_sqlite_param
-        except ImportError:  # source-file loading has no package context
-            from pathlib import Path
-
-            bind_sqlite_param = _load_bind_sqlite_param(Path(__file__))
-        return bind_sqlite_param(value)
-
-
 class MySQLDialect(Dialect):
     """MySQL 8.0.36+ behaviour.
 
@@ -327,7 +259,6 @@ class MySQLDialect(Dialect):
 
 
 _DIALECTS = {
-    "sqlite": SQLiteDialect,
     "mysql": MySQLDialect,
 }
 
@@ -336,9 +267,9 @@ def available_dialects() -> tuple[str, ...]:
     return tuple(_DIALECTS)
 
 
-def get_dialect(name: str | None = "sqlite") -> Dialect:
-    """Return a dialect instance; unknown names raise ``ValueError``."""
-    key = str(name or "sqlite").strip().lower()
+def get_dialect(name: str | None = "mysql") -> Dialect:
+    """Return the MySQL dialect; any other name raises ``ValueError``."""
+    key = str(name or "mysql").strip().lower()
     try:
         factory = _DIALECTS[key]
     except KeyError as exc:
@@ -346,18 +277,3 @@ def get_dialect(name: str | None = "sqlite") -> Dialect:
             f"unknown database dialect: {name!r}; available: {', '.join(_DIALECTS)}"
         ) from exc
     return factory()
-
-
-def _load_bind_sqlite_param(module_path):
-    """Load ``number_binding`` without package context (source-file loading)."""
-    import importlib.util
-
-    binding_path = module_path.with_name("number_binding.py")
-    spec = importlib.util.spec_from_file_location(
-        "_xiuxian_numeric_bind_for_dialect", binding_path
-    )
-    if spec is None or spec.loader is None:
-        raise ImportError(f"cannot load numeric binding module: {binding_path}")
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module.bind_sqlite_param

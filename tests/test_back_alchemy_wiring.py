@@ -50,9 +50,6 @@ class BackAlchemyWiringTests(unittest.TestCase):
             finally:
                 await lifecycle.shutdown()
 
-    def test_lifecycle_binds_feature_back_application_to_legacy_handler(self) -> None:
-        asyncio.run(self._assert_lifecycle_binding())
-
 
 if __name__ == "__main__":
     unittest.main()

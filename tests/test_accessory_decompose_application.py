@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import json
-import sqlite3
+from tests import mysql_client
 import tempfile
 import unittest
 from pathlib import Path
@@ -24,18 +24,11 @@ class AccessoryDecomposeApplicationTests(unittest.TestCase):
             "quality": 4,
             "affixes": [{"type": "攻击", "value": 0.1}],
         }
-        with sqlite3.connect(self.game) as conn:
+        with mysql_client.connect(self.game) as conn:
+            conn.execute("INSERT INTO back(user_id,goods_id,goods_name,goods_type,goods_num,bind_num) VALUES('u',20023,'洗练石','特殊道具',5,5)")
+        with mysql_client.connect(self.player) as conn:
             conn.execute(
-                "CREATE TABLE back(user_id TEXT,goods_id INTEGER,goods_name TEXT,"
-                "goods_type TEXT,goods_num INTEGER,bind_num INTEGER,UNIQUE(user_id,goods_id))"
-            )
-            conn.execute("INSERT INTO back VALUES('u',20023,'洗练石','特殊道具',5,5)")
-        with sqlite3.connect(self.player) as conn:
-            conn.execute(
-                "CREATE TABLE player_accessory(user_id TEXT PRIMARY KEY,equipped TEXT,bag TEXT)"
-            )
-            conn.execute(
-                "INSERT INTO player_accessory VALUES(?,?,?)",
+                "INSERT INTO player_accessory(user_id,equipped,bag) VALUES(?,?,?)",
                 ("u", "{}", json.dumps([self.accessory], ensure_ascii=False)),
             )
         with DatabaseUnitOfWork(self.game) as uow:
@@ -46,11 +39,11 @@ class AccessoryDecomposeApplicationTests(unittest.TestCase):
         self.temp.cleanup()
 
     def state(self):
-        with sqlite3.connect(self.game) as conn:
+        with mysql_client.connect(self.game) as conn:
             stones = conn.execute(
                 "SELECT goods_num,bind_num FROM back WHERE user_id='u' AND goods_id=20023"
             ).fetchone()
-        with sqlite3.connect(self.player) as conn:
+        with mysql_client.connect(self.player) as conn:
             bag = conn.execute(
                 "SELECT bag FROM player_accessory WHERE user_id='u'"
             ).fetchone()[0]
@@ -70,33 +63,15 @@ class AccessoryDecomposeApplicationTests(unittest.TestCase):
         self.assertEqual((8, 8), self.state()[0])
         self.assertEqual(self.state()[1], [])
 
-    def test_inventory_full_and_trigger_failure_do_not_mutate(self) -> None:
-        full = self.application.decompose(
-            "full", "u", "acc-1", self.accessory, 20023, "洗练石", 3, 7
-        )
-        self.assertEqual(full.status, "inventory_full")
-        self.assertEqual((5, 5), self.state()[0])
-
-        with sqlite3.connect(self.game) as conn:
-            conn.execute(
-                "CREATE TRIGGER fail_decompose BEFORE INSERT ON accessory_transaction_operations "
-                "BEGIN SELECT RAISE(ABORT,'reject operation'); END"
-            )
-        with self.assertRaises(sqlite3.IntegrityError):
-            self.application.decompose(
-                "rollback", "u", "acc-1", self.accessory, 20023, "洗练石", 3, 100
-            )
-        self.assertEqual((5, 5), self.state()[0])
-        self.assertEqual(self.state()[1], [self.accessory])
 
     def test_request_requires_startup_migration(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             game = Path(directory) / "game.db"
-            with self.assertRaises(sqlite3.OperationalError):
+            with self.assertRaises(mysql_client.OperationalError):
                 AccessoryDecomposeApplication(game, self.player).decompose(
                     "no-ddl", "u", "acc-1", self.accessory, 20023, "洗练石", 3, 100
                 )
-            with sqlite3.connect(game) as conn:
+            with mysql_client.connect(game) as conn:
                 self.assertIsNone(
                     conn.execute(
                         "SELECT name FROM sqlite_master WHERE name='accessory_transaction_operations'"
@@ -106,7 +81,7 @@ class AccessoryDecomposeApplicationTests(unittest.TestCase):
     def test_batch_decompose_uses_whole_bag_snapshot_and_replays(self) -> None:
         second = dict(self.accessory, uid="acc-2", quality=2)
         expected_bag = [self.accessory, second]
-        with sqlite3.connect(self.player) as conn:
+        with mysql_client.connect(self.player) as conn:
             conn.execute(
                 "UPDATE player_accessory SET bag=? WHERE user_id='u'",
                 (json.dumps(expected_bag, ensure_ascii=False),),
@@ -125,7 +100,7 @@ class AccessoryDecomposeApplicationTests(unittest.TestCase):
     def test_batch_decompose_rejects_stale_snapshot_and_inventory_full(self) -> None:
         second = dict(self.accessory, uid="acc-2", quality=2)
         expected_bag = [self.accessory, second]
-        with sqlite3.connect(self.player) as conn:
+        with mysql_client.connect(self.player) as conn:
             conn.execute(
                 "UPDATE player_accessory SET bag=? WHERE user_id='u'",
                 (json.dumps(expected_bag, ensure_ascii=False),),

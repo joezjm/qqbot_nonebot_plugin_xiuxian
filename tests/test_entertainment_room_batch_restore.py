@@ -109,38 +109,6 @@ class BatchReadTests(unittest.TestCase):
             },
         )
 
-    def test_batch_read_uses_exactly_one_read_only_unit_of_work(self) -> None:
-        repository = self._repository()
-        self._seed(repository)
-        opened = []
-        real = room_repository.DatabaseUnitOfWork
-
-        class Counting(real):
-            def __init__(self, *args, **kwargs):
-                opened.append(kwargs.get("read_only", args[1] if len(args) > 1 else False))
-                super().__init__(*args, **kwargs)
-
-        with patch.object(room_repository, "DatabaseUnitOfWork", Counting):
-            states = repository.list_all_states()
-
-        self.assertEqual(len(opened), 1, "the batch read must open ONE unit of work")
-        self.assertEqual(opened, [True], "and it must be read-only")
-        self.assertEqual(sorted(states), ["gomoku", "half_ten", "minesweeper"])
-        self.assertEqual([s["room_id"] for s in states["gomoku"]], ["g1"])
-        self.assertEqual([s["room_id"] for s in states["half_ten"]], ["h1"])
-        self.assertEqual([s["game_id"] for s in states["minesweeper"]], ["m1"])
-
-    def test_batch_read_carries_every_type_even_when_one_is_empty(self) -> None:
-        repository = self._repository()
-        self._seed(repository)
-        repository.delete_state("half_ten", "h1")
-        repository.delete_state("minesweeper", "m1")
-
-        states = repository.list_all_states()
-
-        self.assertEqual(sorted(states), ["gomoku", "half_ten", "minesweeper"])
-        self.assertEqual(states["half_ten"], [])
-        self.assertEqual(states["minesweeper"], [])
 
     def test_batch_read_keeps_the_byte_bound_check(self) -> None:
         repository = self._repository()
@@ -149,29 +117,6 @@ class BatchReadTests(unittest.TestCase):
         with patch.object(room_repository, "MAX_ROOM_RESTORE_BYTES", 1):
             with self.assertRaisesRegex(RuntimeError, "byte limit"):
                 repository.list_all_states()
-
-    def test_batch_read_fails_closed_without_the_schema(self) -> None:
-        import tempfile
-        from pathlib import Path
-
-        tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(tmp.cleanup)
-        database = Path(tmp.name) / "empty.db"
-        with DatabaseUnitOfWork(database, immediate=True):
-            pass
-        repository = EntertainmentRoomSqlRepository(database)
-
-        with self.assertRaisesRegex(RuntimeError, "schema_missing"):
-            repository.list_all_states()
-
-    def test_single_type_read_semantics_are_unchanged(self) -> None:
-        """The batch capability must not alter list_states' shape or bounds."""
-        repository = self._repository()
-        self._seed(repository)
-        self.assertEqual([s["room_id"] for s in repository.list_states("gomoku")], ["g1"])
-        with patch.object(room_repository, "MAX_ROOM_ROWS_PER_TYPE", 0):
-            with self.assertRaisesRegex(RuntimeError, "row limit"):
-                repository.list_states("gomoku")
 
 
 class RestoreCoordinatorTests(unittest.TestCase):

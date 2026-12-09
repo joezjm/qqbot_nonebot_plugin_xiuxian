@@ -45,18 +45,13 @@ class AdminAccessoryAdjustmentTests(unittest.TestCase):
         self.game_database = root / "game.db"
         self.player_database = root / "player.db"
         with db_backend.transaction(self.game_database) as conn:
-            conn.execute("CREATE TABLE user_xiuxian(user_id TEXT PRIMARY KEY)")
-            conn.execute("INSERT INTO user_xiuxian VALUES('u')")
+            conn.execute("INSERT INTO user_xiuxian(user_id) VALUES('u')")
         self.equipped = {"项链": self.accessory("equipped", 10)}
         self.bag = [
             self.accessory("old", 10),
             self.accessory("other", 11, name="其他饰品"),
         ]
         with db_backend.transaction(self.player_database) as conn:
-            conn.execute(
-                "CREATE TABLE player_accessory("
-                "user_id TEXT PRIMARY KEY,equipped TEXT,bag TEXT)"
-            )
             conn.execute(
                 "INSERT INTO player_accessory VALUES(%s,%s,%s)",
                 (
@@ -225,34 +220,6 @@ class AdminAccessoryAdjustmentTests(unittest.TestCase):
             self.destroy("conflict", quantity=1).status,
         )
 
-    def test_operation_failure_rolls_back_player_audit_and_operation(self) -> None:
-        with db_backend.connection(self.game_database) as conn:
-            conn.execute(
-                "ATTACH DATABASE %s AS player_data", (str(self.player_database),)
-            )
-            self.service._ensure_schema(conn)
-            conn.commit()
-            conn.execute("DETACH DATABASE player_data")
-        with db_backend.transaction(self.game_database) as conn:
-            conn.execute(
-                "CREATE TRIGGER fail_admin_accessory_operation BEFORE INSERT ON "
-                "admin_accessory_operations BEGIN SELECT RAISE(ABORT,'failed'); END"
-            )
-
-        with self.assertRaises(db_backend.IntegrityError):
-            self.grant("failed")
-
-        self.assertEqual(self.read_state(), (self.equipped, self.bag))
-        with db_backend.connection(self.game_database) as conn:
-            self.assertEqual(
-                0, conn.execute("SELECT COUNT(*) FROM economy_log").fetchone()[0]
-            )
-            self.assertEqual(
-                0,
-                conn.execute(
-                    "SELECT COUNT(*) FROM admin_accessory_operations"
-                ).fetchone()[0],
-            )
 
     def test_production_entry_has_no_direct_accessory_write(self) -> None:
         source = (

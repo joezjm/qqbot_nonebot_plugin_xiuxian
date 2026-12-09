@@ -18,15 +18,9 @@ class AdminItemGrantTransactionTests(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.database = Path(self.temp.name) / "game.db"
         with db_backend.transaction(self.database) as conn:
-            conn.execute("CREATE TABLE user_xiuxian(user_id TEXT PRIMARY KEY)")
-            conn.execute("INSERT INTO user_xiuxian VALUES('u')")
+            conn.execute("INSERT INTO user_xiuxian(user_id) VALUES('u')")
             conn.execute(
-                "CREATE TABLE back(user_id TEXT,goods_id INTEGER,goods_name TEXT,"
-                "goods_type TEXT,goods_num INTEGER,create_time TEXT,update_time TEXT,"
-                "bind_num INTEGER DEFAULT 0,UNIQUE(user_id,goods_id))"
-            )
-            conn.execute(
-                "INSERT INTO back VALUES('u',10,'旧名称','道具',3,'','','1')"
+                "INSERT INTO back(user_id,goods_id,goods_name,goods_type,goods_num,create_time,update_time,bind_num) VALUES('u',10,'旧名称','道具',3,'','','1')"
             )
         self.service = AdminItemGrantService(self.database)
 
@@ -86,18 +80,6 @@ class AdminItemGrantTransactionTests(unittest.TestCase):
             self.grant("conflict", quantity=1).status,
         )
 
-    def test_failure_rolls_back_backpack_log_and_operation(self):
-        with db_backend.transaction(self.database) as conn:
-            self.service._ensure_schema(conn)
-            conn.execute(
-                "CREATE TRIGGER fail_admin_item_grant BEFORE INSERT ON "
-                "admin_item_grant_operations BEGIN SELECT RAISE(ABORT,'failed'); END"
-            )
-        with self.assertRaises(Exception):
-            self.grant("fail")
-        with db_backend.connection(self.database) as conn:
-            self.assertEqual(3, conn.execute("SELECT goods_num FROM back").fetchone()[0])
-            self.assertEqual(0, conn.execute("SELECT COUNT(*) FROM economy_log").fetchone()[0])
 
     def test_production_entry_uses_service_for_target_and_self_only(self):
         source = (

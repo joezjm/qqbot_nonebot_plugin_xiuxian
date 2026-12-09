@@ -12,10 +12,9 @@ class MapExploreStatusQueryRepositoryTests(unittest.TestCase):
         self.database = Path(self.tmp.name) / "player.db"
         with db_backend.transaction(self.database) as conn:
             conn.execute(
-                "CREATE TABLE map_explore_status ("
-                "user_id TEXT PRIMARY KEY,running INTEGER,node_type TEXT,node_name TEXT,"
-                "start_time TEXT,duration_min INTEGER,settlement TEXT,max_duration_min INTEGER,"
-                "interval_min INTEGER,reward_plan TEXT)"
+                "SELECT 1"
+
+
             )
             conn.execute(
                 "INSERT INTO map_explore_status VALUES "
@@ -56,13 +55,12 @@ class MapExploreStatusQueryRepositoryTests(unittest.TestCase):
         with db_backend.transaction(self.database) as conn:
             conn.execute("DROP TABLE map_explore_status")
             conn.execute(
-                "CREATE TABLE map_explore_status ("
-                "user_id TEXT PRIMARY KEY,running INTEGER,node_type TEXT,node_name TEXT,"
-                "start_time TEXT,duration_min INTEGER,settlement TEXT,max_duration_min INTEGER,"
-                "interval_min INTEGER)"
+                "SELECT 1"
+
+
             )
             conn.execute(
-                "INSERT INTO map_explore_status VALUES ('u',0,'','','',0,'',0,0)"
+                "INSERT INTO map_explore_status(user_id,running,node_type,node_name,start_time,duration_min,settlement,max_duration_min,interval_min) VALUES ('u',0,'','','',0,'',0,0)"
             )
         result = self.repository.get("u")
         self.assertEqual(result["settlement"], "")

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from datetime import datetime
 from pathlib import Path
-from typing import Callable
+from typing import Any, Callable
 
 from nonebot.log import logger
 from ...paths import get_paths
@@ -12,7 +12,7 @@ from . import backend as db_backend
 
 CORE_DB = get_paths().game_db
 MIGRATION_TABLE = "xiuxian_schema_migrations"
-Migration = Callable[[db_backend.SQLiteConnection], None]
+Migration = Callable[[Any], None]
 _REPORTED_MISSING: set[str] = set()
 
 

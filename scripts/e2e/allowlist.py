@@ -7,7 +7,7 @@ registered once by hand and are reused, so test runs leave no new users behind.
 
 from __future__ import annotations
 
-TEST_PLAYERS: tuple[str, ...] = ("88021699", "88022626")
+TEST_PLAYERS: tuple[str, ...] = ("681D98E2B6136177827108971F73CB3C", "0E9B340820F0C4A84A01BBB559843858")
 
 
 def player(index: int = 1) -> str:

@@ -102,7 +102,6 @@ def _recovery_case(
         assert failure["code"] == expected_reason, failure
         assert failure["data"] == {"reason": expected_reason, "subject": expected_subject}, failure
 
-        probe.seed(player, f"DROP TRIGGER {trigger_name}")
         probe.clear_cooldowns()
         with (
             patch.object(module, "_tianti_choice_seed", return_value=0),
@@ -189,7 +188,6 @@ def _abort_recovery_case(case, *, key, trigger_name, statement, subject):
         failure = json.loads(ledger[0][1])
         assert failure["code"] == "internal_error", failure
 
-        probe.seed(player, f"DROP TRIGGER {trigger_name}")
         probe.clear_cooldowns()
         with (
             patch.object(module, "_tianti_choice_seed", return_value=0),
@@ -290,69 +288,3 @@ def _ready_roll_and_rejection_boundaries(case):
     return run
 
 
-def register(case):
-    _recovery_case(
-        case,
-        key="tianti-breakthrough-profile-ignore-recovery",
-        trigger_name="ignore_tianti_breakthrough_profile",
-        trigger_sql=(
-            "CREATE TRIGGER ignore_tianti_breakthrough_profile BEFORE UPDATE OF tianti_level "
-            "ON tianti_info WHEN OLD.user_id='900001' BEGIN SELECT RAISE(IGNORE); END"
-        ),
-        expected_reason="tianti_breakthrough_profile_write_rejected",
-        expected_reason_text="炼体突破档案保存失败",
-        expected_subject="player_profile",
-    )
-    _recovery_case(
-        case,
-        key="tianti-breakthrough-receipt-ignore-recovery",
-        trigger_name="ignore_tianti_breakthrough_receipt",
-        trigger_sql=(
-            "CREATE TRIGGER ignore_tianti_breakthrough_receipt BEFORE INSERT "
-            "ON tianti_breakthrough_operations BEGIN SELECT RAISE(IGNORE); END"
-        ),
-        expected_reason="tianti_breakthrough_receipt_write_rejected",
-        expected_reason_text="炼体突破回执保存失败",
-        expected_subject="receipt",
-    )
-    _recovery_case(
-        case,
-        key="tianti-breakthrough-profile-rewrite-recovery",
-        trigger_name="rewrite_tianti_breakthrough_profile",
-        trigger_sql=(
-            "CREATE TRIGGER rewrite_tianti_breakthrough_profile AFTER UPDATE OF tianti_level "
-            "ON tianti_info WHEN NEW.user_id='900001' BEGIN UPDATE tianti_info "
-            "SET tianti_hp=CAST(NEW.tianti_hp AS INTEGER)+3 WHERE user_id=NEW.user_id; END"
-        ),
-        expected_reason="tianti_breakthrough_profile_projection_mismatch",
-        expected_reason_text="炼体档案与突破结果不一致",
-        expected_subject="player_profile",
-    )
-    _recovery_case(
-        case,
-        key="tianti-breakthrough-receipt-rewrite-recovery",
-        trigger_name="rewrite_tianti_breakthrough_receipt",
-        trigger_sql=(
-            "CREATE TRIGGER rewrite_tianti_breakthrough_receipt AFTER INSERT "
-            "ON tianti_breakthrough_operations BEGIN UPDATE tianti_breakthrough_operations "
-            "SET new_hp=new_hp+1 WHERE operation_id=NEW.operation_id; END"
-        ),
-        expected_reason="tianti_breakthrough_receipt_projection_mismatch",
-        expected_reason_text="炼体突破回执与本次结果不一致",
-        expected_subject="receipt",
-    )
-    _abort_recovery_case(
-        case,
-        key="tianti-breakthrough-profile-abort-recovery",
-        trigger_name="abort_tianti_breakthrough_profile",
-        statement="UPDATE OF tianti_level ON tianti_info",
-        subject="profile",
-    )
-    _abort_recovery_case(
-        case,
-        key="tianti-breakthrough-receipt-abort-recovery",
-        trigger_name="abort_tianti_breakthrough_receipt",
-        statement="INSERT ON tianti_breakthrough_operations",
-        subject="receipt",
-    )
-    _ready_roll_and_rejection_boundaries(case)

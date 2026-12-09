@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import sqlite3
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Callable
@@ -9,8 +8,8 @@ from ...infrastructure.database import DatabaseUnitOfWork, backend as db_backend
 from .schemas import LOG_SCENES
 
 
-MessagePresenter = Callable[[list[dict[str, Any]], sqlite3.Connection], list[dict[str, Any]]]
-SessionPresenter = Callable[[list[dict[str, Any]], sqlite3.Connection], list[dict[str, Any]]]
+MessagePresenter = Callable[[list[dict[str, Any]], Any], list[dict[str, Any]]]
+SessionPresenter = Callable[[list[dict[str, Any]], Any], list[dict[str, Any]]]
 _VALID_SCENES = LOG_SCENES
 
 
@@ -393,11 +392,11 @@ class MessageHistoryRepository:
         return str(value).strip().lower() not in ("0", "false", "no")
 
     @staticmethod
-    def _connection(uow: DatabaseUnitOfWork) -> sqlite3.Connection:
+    def _connection(uow: DatabaseUnitOfWork) -> Any:
         if uow.connection is None:
             raise RuntimeError("message history query requires an active UoW")
         if uow.query_one(
-            "SELECT 1 AS present FROM sqlite_master WHERE type='table' AND name=?",
+            "SELECT 1 AS present FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?",
             ("messages",),
         ) is None:
             raise RuntimeError("消息日志数据库缺少 messages 表")
@@ -406,7 +405,7 @@ class MessageHistoryRepository:
     @staticmethod
     def _present(
         rows: list[dict[str, Any]],
-        connection: sqlite3.Connection,
+        connection: Any,
         presenter: MessagePresenter | SessionPresenter | None,
     ) -> list[dict[str, Any]]:
         if presenter is None:

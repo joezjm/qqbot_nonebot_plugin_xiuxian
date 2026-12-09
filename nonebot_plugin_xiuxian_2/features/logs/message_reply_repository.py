@@ -1,6 +1,5 @@
 from __future__ import annotations
-
-import sqlite3
+from ...infrastructure.database import backend as db_backend
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any, Callable
@@ -123,7 +122,7 @@ class MessageReplyRepository:
                 if not self._messages_table_exists(uow):
                     return []
                 return uow.query_all(sql, params)
-        except (FileNotFoundError, sqlite3.OperationalError):
+        except (FileNotFoundError, db_backend.OperationalError):
             if not db_backend.database_exists(self.database):
                 return []
             raise
@@ -136,7 +135,7 @@ class MessageReplyRepository:
                 if not self._messages_table_exists(uow):
                     return None
                 return uow.query_one(sql, params)
-        except (FileNotFoundError, sqlite3.OperationalError):
+        except (FileNotFoundError, db_backend.OperationalError):
             if not db_backend.database_exists(self.database):
                 return None
             raise

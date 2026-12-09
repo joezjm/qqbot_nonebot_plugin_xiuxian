@@ -1,25 +1,20 @@
 import tempfile
 import unittest
 from pathlib import Path
-
 import nonebot
 nonebot.init()
-
 from nonebot_plugin_xiuxian_2.features.auction.application import AuctionBidApplication
 from nonebot_plugin_xiuxian_2.infrastructure.database import DatabaseUnitOfWork
 from nonebot_plugin_xiuxian_2.plugin import apply_platform_schema
 from nonebot_plugin_xiuxian_2.features.auction.migrations import apply_auction_bid_operations, apply_auction_settlement
 from nonebot_plugin_xiuxian_2.features.trade.trade_repository import TradeRepository
 from tests.test_db_backend import db_backend
-
-
 class AuctionApplicationBidTests(unittest.TestCase):
     def test_default_bid_uses_feature_repository_and_replays(self):
         with tempfile.TemporaryDirectory() as temp:
             database = Path(temp) / "game.db"
             with db_backend.transaction(database) as conn:
-                conn.execute("CREATE TABLE user_xiuxian(user_id TEXT PRIMARY KEY, stone INTEGER)")
-                conn.executemany("INSERT INTO user_xiuxian VALUES(?,?)", (("old", 50), ("u", 500)))
+                conn.executemany("INSERT INTO user_xiuxian(user_id,stone) VALUES(?,?)", (("old", 50), ("u", 500)))
             with DatabaseUnitOfWork(database) as uow:
                 apply_platform_schema(uow)
                 apply_auction_bid_operations(uow)

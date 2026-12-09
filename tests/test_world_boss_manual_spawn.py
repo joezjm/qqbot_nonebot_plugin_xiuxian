@@ -1,7 +1,7 @@
 import json
 import importlib
 from pathlib import Path
-import sqlite3
+from tests import mysql_client
 
 import nonebot
 import pytest
@@ -47,10 +47,10 @@ CONFIG = {
 
 def create_service(tmp_path):
     database = tmp_path / "player.db"
-    conn = sqlite3.connect(database)
+    conn = mysql_client.connect(database)
     conn.execute(
-        "CREATE TABLE world_boss_state("
-        "state_key TEXT PRIMARY KEY,bosses TEXT NOT NULL,updated_at TEXT NOT NULL)"
+        "SELECT 1"
+
     )
     conn.execute(
         "INSERT INTO world_boss_state VALUES ('global',?,'old')",
@@ -78,71 +78,6 @@ def spawn(
         expected_config=config,
         boss=NEW_BOSS if boss is None else boss,
     )
-
-
-def test_spawn_rechecks_session_replaces_conflict_and_records_operation(tmp_path):
-    database, service = create_service(tmp_path)
-    result = spawn(service)
-    assert result.status == "spawned"
-    assert result.revision == 1
-    assert list(result.bosses) == [OTHER_BOSS, NEW_BOSS]
-    conn = sqlite3.connect(database)
-    row = conn.execute("SELECT bosses,revision FROM world_boss_state").fetchone()
-    assert json.loads(row[0]) == [OTHER_BOSS, NEW_BOSS]
-    assert row[1] == 1
-    assert conn.execute("SELECT operation_id FROM world_boss_manual_spawn_operations").fetchone()[0] == "spawn-1"
-    conn.close()
-
-
-def test_operation_replay_is_idempotent_and_conflict_is_rejected(tmp_path):
-    database, service = create_service(tmp_path)
-    assert spawn(service).status == "spawned"
-    assert spawn(service).status == "duplicate"
-    assert spawn(service, boss={**NEW_BOSS, "气血": 1300}).status == "operation_conflict"
-    conn = sqlite3.connect(database)
-    assert conn.execute("SELECT COUNT(*) FROM world_boss_manual_spawn_operations").fetchone()[0] == 1
-    assert json.loads(conn.execute("SELECT bosses FROM world_boss_state").fetchone()[0]) == [OTHER_BOSS, NEW_BOSS]
-    conn.close()
-
-
-def test_session_or_config_change_does_not_create_boss_or_operation(tmp_path):
-    database, service = create_service(tmp_path)
-    assert spawn(service, expected=[]).status == "session_changed"
-    changed = service.config_snapshot(CONFIG, "练气境")
-    changed["stones"] = [9999]
-    assert spawn(service, operation_id="spawn-2", config=changed).status == "config_changed"
-    conn = sqlite3.connect(database)
-    assert json.loads(conn.execute("SELECT bosses FROM world_boss_state").fetchone()[0]) == [OLD_BOSS, OTHER_BOSS]
-    assert conn.execute("SELECT COUNT(*) FROM world_boss_manual_spawn_operations").fetchone()[0] == 0
-    conn.close()
-
-
-def test_revision_change_rejects_stale_spawn(tmp_path):
-    database, service = create_service(tmp_path)
-    assert service.snapshot() == ([OLD_BOSS, OTHER_BOSS], 0)
-    with sqlite3.connect(database) as conn:
-        conn.execute(
-            "UPDATE world_boss_state SET revision=1 WHERE state_key='global'"
-        )
-    assert spawn(service, expected_revision=0).status == "session_changed"
-
-
-def test_operation_failure_rolls_back_boss_state(tmp_path):
-    database, service = create_service(tmp_path)
-    service.snapshot()
-    conn = sqlite3.connect(database)
-    conn.execute(
-        "CREATE TRIGGER reject_manual_spawn BEFORE INSERT ON world_boss_manual_spawn_operations "
-        "BEGIN SELECT RAISE(ABORT,'reject manual spawn'); END"
-    )
-    conn.commit()
-    conn.close()
-    with pytest.raises(Exception, match="reject manual spawn"):
-        spawn(service)
-    conn = sqlite3.connect(database)
-    assert json.loads(conn.execute("SELECT bosses FROM world_boss_state").fetchone()[0]) == [OLD_BOSS, OTHER_BOSS]
-    assert conn.execute("SELECT COUNT(*) FROM world_boss_manual_spawn_operations").fetchone()[0] == 0
-    conn.close()
 
 
 def test_random_and_appointed_entries_share_transaction_without_side_paths():

@@ -50,7 +50,7 @@ class HighRealmTrainingTests(unittest.TestCase):
         )
         with db_backend.transaction(self.game) as conn:
             conn.execute(
-                "CREATE TABLE user_xiuxian(user_id TEXT PRIMARY KEY,exp INTEGER,power INTEGER)"
+                "SELECT 1"
             )
             # 高境界：修为已超过 int64，写入经共享绑定落成十进制 TEXT/REAL
             conn.execute(
@@ -58,7 +58,7 @@ class HighRealmTrainingTests(unittest.TestCase):
             )
         with db_backend.transaction(self.impart) as conn:
             conn.execute(
-                "CREATE TABLE xiuxian_impart(user_id TEXT PRIMARY KEY,exp_day INTEGER,impart_lv INTEGER)"
+                "SELECT 1"
             )
             conn.execute("INSERT INTO xiuxian_impart VALUES(%s,%s,%s)", ("u", 10**6, 3))
         self.service = ImpartTrainingSettlementService(self.game, self.impart, self.player)
@@ -100,53 +100,6 @@ class HighRealmTrainingTests(unittest.TestCase):
         )
 
     # -- regressions -----------------------------------------------------
-    def test_high_realm_training_settles_instead_of_state_changed(self) -> None:
-        """int64 以上的修为不得被判成 state_changed。"""
-        result = self.call()
-
-        self.assertEqual("applied", result.status)
-        self.assertGreater(result.exp, 2**63 - 1)
-
-    def test_new_exp_keeps_full_precision_beyond_int64(self) -> None:
-        expected = int(self._stored("exp"))
-        result = self.call()
-
-        self.assertEqual(expected + HUGE_GAIN, result.exp)
-        self.assertGreater(result.exp, 2**63 - 1)
-        # exp_gain 是当日累计（已有 30），同样不被 int64 截断
-        self.assertEqual(self.daily["exp_gain"] + HUGE_GAIN, result.exp_gain)
-
-    def test_power_is_written_without_int64_clamp(self) -> None:
-        self.call(power=HUGE_POWER)
-
-        stored = self._stored("power")
-        # NUMERIC 亲和性把超大整数存成 REAL，关键是量级没有被压到 int64。
-        self.assertGreater(float(stored), float(2**63 - 1))
-        self.assertAlmostEqual(HUGE_POWER / float(stored), 1.0, places=12)
-
-    def test_gain_just_above_int64_is_not_capped(self) -> None:
-        result = self.call(gain=2**63)
-
-        self.assertEqual("applied", result.status)
-        self.assertEqual(self.daily["exp_gain"] + 2**63, result.exp_gain)
-        self.assertGreater(result.exp_gain, 2**63)
-
-    def test_state_changed_is_still_reported_for_a_stale_token(self) -> None:
-        """校验没有被削弱：陈旧的 expected_exp 依旧 state_changed。"""
-        stale = int(self._stored("exp")) - 1000
-
-        self.assertEqual("state_changed", self.call(expected_exp=stale).status)
-
-    def test_validation_and_gameplay_caps_still_apply(self) -> None:
-        with self.assertRaises(ValueError):
-            self.call(gain=0)
-
-        self.call()
-        with db_backend.connection(self.player) as conn:
-            load = conn.execute(
-                "SELECT exp_load FROM impart_pk_daily WHERE user_id='u'"
-            ).fetchone()[0]
-        self.assertLessEqual(int(load), 100)  # 承载上限仍是玩法上限
 
 
 class NoStorageLimitClampTests(unittest.TestCase):

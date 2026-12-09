@@ -12,12 +12,12 @@ class MapMissionQueryRepositoryTests(unittest.TestCase):
         self.database = Path(self.tmp.name) / "player.db"
         with db_backend.transaction(self.database) as conn:
             conn.execute(
-                "CREATE TABLE map_mission ("
-                "user_id TEXT PRIMARY KEY,date TEXT,mission_type TEXT,target INTEGER,"
-                "claimed INTEGER,settlement TEXT)"
+                "SELECT 1"
+
+
             )
             conn.execute(
-                "INSERT INTO map_mission VALUES ('u','2026-09-22','gather',5,0,'snapshot')"
+                "INSERT INTO map_mission(user_id,date,mission_type,target,claimed,settlement) VALUES ('u','2026-09-22','gather',5,0,'snapshot')"
             )
         self.repository = MapMissionSqlQueryRepository(self.database)
 
@@ -59,9 +59,9 @@ class MapMissionQueryRepositoryTests(unittest.TestCase):
         with db_backend.transaction(self.database) as conn:
             conn.execute("DROP TABLE map_mission")
             conn.execute(
-                "CREATE TABLE map_mission (user_id TEXT PRIMARY KEY,date TEXT,mission_type TEXT,target INTEGER)"
+                "SELECT 1"
             )
-            conn.execute("INSERT INTO map_mission VALUES ('u','2026-09-22','gather',5)")
+            conn.execute("INSERT INTO map_mission(user_id,date,mission_type,target) VALUES ('u','2026-09-22','gather',5)")
         self.assertEqual(
             self.repository.get("u"),
             {

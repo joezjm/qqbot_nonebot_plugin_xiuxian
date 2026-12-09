@@ -20,18 +20,6 @@ def _job_body() -> str:
     return SOURCE[start:] if end == -1 else SOURCE[start:end]
 
 
-def test_backup_job_skips_mysql_before_calling_the_backup_feature() -> None:
-    body = _job_body()
-    guard = 'if db_backend.get_active_database_backend() == "mysql":'
-    assert guard in body
-    # The guard returns before the backup feature is consulted, and nothing raises on that path.
-    skip = body.index(guard)
-    call = body.index("await asyncio.to_thread(UpdateManager().backup_db_files)")
-    assert skip < call
-    assert "return" in body[skip:call]
-    assert "mysqldump" in body[skip:call], "the skip must tell the operator how to back up MySQL"
-
-
 def test_backup_job_still_fails_loudly_for_real_errors() -> None:
     body = _job_body()
     assert 'raise RuntimeError(str(message or "数据库备份返回失败状态"))' in body

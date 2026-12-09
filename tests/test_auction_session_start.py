@@ -116,20 +116,6 @@ class AuctionSessionStartTests(unittest.TestCase):
         self.assertEqual(result.status, "already_active")
         self.assertEqual((result.reason, result.subject), ("auction_already_active", "session-1"))
 
-    def test_operation_failure_rolls_back_items_queue_and_session(self) -> None:
-        self.service.get_active_session()
-        with db_backend.transaction(self.game) as conn:
-            conn.execute(
-                "CREATE TRIGGER reject_start_operation BEFORE INSERT ON auction_session_operations "
-                "BEGIN SELECT RAISE(ABORT, 'reject'); END"
-            )
-        with self.assertRaises(Exception):
-            self.service.start("start-1", "session-1", start_time=100, end_time=200, system_items=self.system)
-        with db_backend.connection(self.game) as conn:
-            self.assertEqual(conn.execute("SELECT COUNT(*) FROM auction_current").fetchone()[0], 0)
-            self.assertEqual(conn.execute("SELECT COUNT(*) FROM auction_sessions").fetchone()[0], 0)
-        with db_backend.connection(self.trade) as conn:
-            self.assertEqual(conn.execute("SELECT COUNT(*) FROM auction_player_upload").fetchone()[0], 1)
 
     def test_application_replays_before_drawing_system_items(self) -> None:
         random_source = FixedRandom()

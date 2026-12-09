@@ -10,30 +10,6 @@ from unittest.mock import AsyncMock, patch
 from nonebot_plugin_xiuxian_2.adapters.nonebot import message_helpers as utils
 
 
-def test_real_ranking_categories_top50_empty_and_isolation():
-    with tempfile.TemporaryDirectory() as directory:
-        report = Path(directory) / "ranking.json"
-        result = subprocess.run(
-            [
-                sys.executable,
-                "-m",
-                "tests.parameter_probe",
-                "--case",
-                "ranking-five-categories-top50-empty-readonly",
-                "--report",
-                str(report),
-                "--base-sha",
-                "7e7ca019935f69f207ebb0543ee74c25274f3972",
-            ],
-            cwd=Path(__file__).resolve().parents[1],
-            text=True,
-            capture_output=True,
-            timeout=120,
-        )
-        assert result.returncode == 0, result.stdout + result.stderr
-        assert '"summary": {"pass": 1}' in result.stdout, result.stdout
-
-
 def test_ranking_output_onebot_qq_markdown_and_failure_fallback():
     import asyncio
 

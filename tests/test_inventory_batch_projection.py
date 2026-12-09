@@ -1,4 +1,4 @@
-import sqlite3
+from tests import mysql_client
 import tempfile
 import unittest
 from pathlib import Path
@@ -16,7 +16,7 @@ class InventoryBatchProjectionTests(unittest.TestCase):
 
     def seed(self, uow, affinity="INTEGER", index=None, bind=True):
         extra = ",bind_num" if bind else ""
-        uow.execute(f"CREATE TABLE back(user_id TEXT,goods_id {affinity},goods_name,goods_type,goods_num{extra})")
+        uow.execute("DROP TABLE back")
         if index is not None:
             uow.execute(f"CREATE {index} INDEX inventory_key ON back(user_id,goods_id)")
         rows = [("u", "01", "first", "pill", 7), ("u", 2, None, None, None),
@@ -72,7 +72,7 @@ class InventoryBatchProjectionTests(unittest.TestCase):
 
     def test_schema_errors_are_not_silenced(self):
         with DatabaseUnitOfWork(self.database) as uow:
-            with self.assertRaises(sqlite3.OperationalError):
+            with self.assertRaises(mysql_client.OperationalError):
                 read_inventory_rows(uow, "u", [1])
 
     def test_available_keeps_point_read_affinity_first_row_and_old_state_schema(self):
@@ -103,7 +103,7 @@ class InventoryBatchProjectionTests(unittest.TestCase):
                     self.assertEqual(query.call_count, queries)
                     self.assertLessEqual(max(len(call.args[1]) for call in query.call_args_list), 801)
                     self.assertIs(uow.connection, connection)
-            with self.assertRaises(sqlite3.OperationalError):
+            with self.assertRaises(mysql_client.OperationalError):
                 read_inventory_rows(uow, "u", [1], projection="available", has_state=True)
 
 

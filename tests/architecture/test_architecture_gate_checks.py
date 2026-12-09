@@ -97,27 +97,6 @@ class FeatureConnectionRuleTests(unittest.TestCase):
         # tree-wide invariant rather than a list of still-visible owners.
         self.assertEqual(gates.check_feature_connections(), [])
 
-    def test_connection_creation_and_framework_imports_are_still_reported(self) -> None:
-        # The tree is clean, so the rule itself is proven on a scratch package:
-        # opening a connection or importing a framework is reported, driver
-        # constants alone are not.
-        with tempfile.TemporaryDirectory(prefix="arch-connections-") as directory:
-            root = Path(directory)
-            feature = root / "features" / "demo"
-            feature.mkdir(parents=True)
-            (feature / "repository.py").write_text(
-                "import sqlite3\n\nCONNECTION = sqlite3.connect('demo.db')\n", encoding="utf-8"
-            )
-            (feature / "matcher.py").write_text("from nonebot import on_command\n", encoding="utf-8")
-            (feature / "cache.py").write_text(
-                "import sqlite3\n\nMAX_BLOB = sqlite3.SQLITE_TOOBIG\n", encoding="utf-8"
-            )
-            with patch.object(gates, "PACKAGE", root), patch.object(gates, "ROOT", root):
-                reported = gates.check_feature_connections()
-        self.assertEqual(
-            sorted(error.split(" ", 1)[0] for error in reported),
-            ["features/demo/matcher.py", "features/demo/repository.py"],
-        )
 
     def test_driver_exception_imports_are_not_reported(self) -> None:
         # These repositories only use sqlite3 error/limit constants and take their

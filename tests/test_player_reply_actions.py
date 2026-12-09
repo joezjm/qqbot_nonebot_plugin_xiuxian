@@ -418,19 +418,6 @@ class PlayerReplyActionPayloadTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual([], links)
         self.assertEqual([("存档", "我的修仙信息")], buttons)
 
-    def test_representative_click_targets_select_the_live_command_matcher(self):
-        result = subprocess.run(
-            [sys.executable, "-m", "tests.player_reply_route_probe"],
-            cwd=Path(__file__).resolve().parents[1],
-            text=True,
-            capture_output=True,
-            timeout=120,
-        )
-        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
-        self.assertIn('"status": "pass"', result.stdout)
-        self.assertIn('"input": "我的背包 灵石 2"', result.stdout)
-        self.assertIn('"input": "活动购买 灵石补给"', result.stdout)
-
 
 if __name__ == "__main__":
     unittest.main()

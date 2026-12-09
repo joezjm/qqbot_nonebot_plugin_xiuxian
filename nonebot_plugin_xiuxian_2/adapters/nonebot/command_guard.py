@@ -26,8 +26,9 @@ Design is deliberately narrow:
 
 from __future__ import annotations
 
+from ...infrastructure.database import backend as db_backend
+
 import functools
-import sqlite3
 from uuid import uuid4
 from typing import Any, Awaitable, Callable
 
@@ -54,7 +55,7 @@ def _looks_busy(exc: BaseException) -> bool:
 
     if is_database_busy(exc):
         return True
-    if not isinstance(exc, sqlite3.OperationalError):
+    if not isinstance(exc, db_backend.OperationalError):
         return False
     text = str(exc).lower()
     return (

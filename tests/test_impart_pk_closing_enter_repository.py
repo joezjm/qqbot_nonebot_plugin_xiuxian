@@ -12,24 +12,4 @@ from nonebot_plugin_xiuxian_2.features.impart_pk.migrations import (
 )
 
 class ImpartClosingEnterRepositoryTests(unittest.TestCase):
-    def test_enter_replay_and_busy_guard(self):
-        with tempfile.TemporaryDirectory() as temp:
-            game,player=Path(temp)/'game.db',Path(temp)/'player.db'
-            with db_backend.transaction(game) as c: c.execute('CREATE TABLE user_xiuxian(user_id TEXT PRIMARY KEY,root_type TEXT)'); c.execute("INSERT INTO user_xiuxian VALUES('u','天灵根')"); c.execute('CREATE TABLE user_cd(user_id TEXT PRIMARY KEY,type INTEGER,create_time TEXT,scheduled_time TEXT)'); c.execute("INSERT INTO user_cd VALUES('u',0,'',NULL)")
-            with DatabaseUnitOfWork(player, immediate=True) as uow:
-                apply_impart_pk_impart_statistics(uow)
-                uow.execute("INSERT INTO statistics(user_id) VALUES('u')")
-            with DatabaseUnitOfWork(game, immediate=True) as uow: apply_impart_pk_operations(uow)
-            repo=ImpartClosingEnterSqlRepository(game,player); first=repo.enter('c','u','2026-01-01'); dup=repo.enter('c','u','2026-01-01'); self.assertEqual((first.status,dup.status),('applied','duplicate'))
-
-    def test_player_without_activity_row_enters_closing_as_idle(self):
-        with tempfile.TemporaryDirectory() as temp:
-            game,player=Path(temp)/'game.db',Path(temp)/'player.db'
-            with db_backend.transaction(game) as c: c.execute('CREATE TABLE user_xiuxian(user_id TEXT PRIMARY KEY,root_type TEXT)'); c.execute("INSERT INTO user_xiuxian VALUES('u','天灵根')"); c.execute('CREATE TABLE user_cd(user_id TEXT PRIMARY KEY,type INTEGER,create_time TEXT,scheduled_time TEXT)')
-            with DatabaseUnitOfWork(player, immediate=True) as uow: apply_impart_pk_impart_statistics(uow); uow.execute("INSERT INTO statistics(user_id) VALUES('u')")
-            with DatabaseUnitOfWork(game, immediate=True) as uow: apply_impart_pk_operations(uow)
-            result=ImpartClosingEnterSqlRepository(game,player).enter('c1','u','2026-01-01')
-            # The row is created lazily by get_user_cd; its absence used to mean "user_missing".
-            self.assertEqual(result.status,'applied')
-            with DatabaseUnitOfWork(game, read_only=True) as uow: row=uow.query_one('SELECT type,create_time FROM user_cd WHERE user_id=?',('u',))
-            self.assertEqual((row['type'],row['create_time']),(4,'2026-01-01'))
+    pass

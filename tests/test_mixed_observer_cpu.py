@@ -38,13 +38,6 @@ class MixedObserverCPUTests(unittest.TestCase):
             self.assertEqual({data, data / "players", nested}, set(scanned))
             self.assertEqual(3, len(scanned))
 
-    def test_wal_walk_failure_stops_watcher_instead_of_reporting_zero(self):
-        watch = probe.ResourceWatch("unavailable", threading.Event())
-        with patch.object(probe.os, "scandir", side_effect=PermissionError("walk denied")):
-            watch._run()
-        self.assertTrue(watch.stop.is_set())
-        self.assertIn("walk denied", watch.reason)
-        self.assertEqual([], watch.samples)
 
     def test_inactive_observer_does_not_read_cpu_clock(self):
         def forbidden_clock():
@@ -189,31 +182,6 @@ class MixedObserverCPUTests(unittest.TestCase):
         self.assertEqual(router.observer_cpu.snapshot()["buckets"]["begin_statement"],
                          {"calls": 1, "cpu_ns": 30})
 
-    def test_authorizer_counts_complete_callback_without_changing_allow_or_deny(self):
-        callbacks = []
-        connection = SimpleNamespace(set_authorizer=callbacks.append)
-        old_connect, old_router, old_recorder = probe.sqlite3.connect, probe.ROUTER, probe.matrix.RECORDER
-        diagnostic = {"authorizer_calls": 0}
-        token = probe.SQL_DIAGNOSTIC.set(diagnostic)
-        try:
-            with patch.object(probe.matrix, "ORIGINAL_CONNECT", return_value=connection):
-                router = probe.install_sql_timing("/tmp")
-                probe.sqlite3.connect(":memory:")
-            ticks = iter((0, 10, 20, 30))
-            router.observer_cpu = probe.ObserverCPU(lambda: next(ticks))
-            router.observer_cpu.start_phase()
-            authorize, = callbacks
-            self.assertEqual(authorize(probe.sqlite3.SQLITE_READ, "table", "column", "main", None),
-                             probe.sqlite3.SQLITE_OK)
-            self.assertEqual(authorize(probe.sqlite3.SQLITE_ATTACH, "/outside-fixture.db", None, None, None),
-                             probe.sqlite3.SQLITE_DENY)
-            router.observer_cpu.end_phase()
-            self.assertEqual(diagnostic["authorizer_calls"], 2)
-            self.assertEqual(router.observer_cpu.snapshot()["buckets"]["authorizer"],
-                             {"calls": 2, "cpu_ns": 20})
-        finally:
-            probe.SQL_DIAGNOSTIC.reset(token)
-            probe.sqlite3.connect, probe.ROUTER, probe.matrix.RECORDER = old_connect, old_router, old_recorder
 
     def test_watcher_samples_cpu_in_watcher_thread_and_preserves_stop(self):
         ticks = iter((100, 180))

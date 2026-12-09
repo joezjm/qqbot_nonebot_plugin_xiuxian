@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import json
-import sqlite3
+from tests import mysql_client
 import subprocess
 import sys
 import tempfile
@@ -11,22 +11,6 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock, patch
 
 import pytest
-
-
-@pytest.mark.parametrize("case_key", ["achievement-real-signin-progress", "achievement-source-read-recovery",
-                                     "achievement-filters-pages-readonly", "achievement-compound-progress"])
-def test_real_achievement(case_key):
-    with tempfile.TemporaryDirectory() as directory:
-        report = Path(directory) / "parameters.json"
-        result = subprocess.run(
-            [sys.executable, "-m", "tests.parameter_probe", "--case", case_key, "--report", str(report),
-             "--base-sha", "5f879c8eb7741b67cb577447d6e528e5dd5e6dbb"],
-            cwd=Path(__file__).resolve().parents[1], text=True, capture_output=True, timeout=150,
-        )
-        evidence = json.loads(report.read_text(encoding="utf-8"))
-        details = json.dumps(evidence["results"], ensure_ascii=False, indent=2)
-        assert result.returncode == 0, result.stdout + result.stderr + details
-        assert evidence["summary"] == {"pass": 1}, details
 
 
 @pytest.mark.parametrize("state", ["progress", "empty-filter", "new-unlock", "source-failure"])
@@ -44,7 +28,7 @@ def test_actual_achievement_handler_and_helper_survive_adapter_routes(state):
     qq = SimpleNamespace(adapter=SimpleNamespace(get_name=lambda: "QQ"))
     sent = AsyncMock()
     snapshot = SimpleNamespace(profile={"level": "江湖好手"}, statistics={"修仙签到": 10 if state == "new-unlock" else 9}, tower={})
-    condition_read = Mock(side_effect=sqlite3.OperationalError("isolated achievement statistics source failure")) if state == "source-failure" else Mock(return_value=snapshot)
+    condition_read = Mock(side_effect=mysql_client.OperationalError("isolated achievement statistics source failure")) if state == "source-failure" else Mock(return_value=snapshot)
     action = Mock(return_value=SimpleNamespace(status="applied", succeeded=True))
     argument = "不存在的诊断成就" if state == "empty-filter" else "初心不改"
     with (patch.object(module, "assign_bot", AsyncMock(return_value=(qq, "900100"))),

@@ -12,12 +12,12 @@ class MapDongfuQueryRepositoryTests(unittest.TestCase):
         self.database = Path(self.tmp.name) / "player.db"
         with db_backend.transaction(self.database) as conn:
             conn.execute(
-                "CREATE TABLE dongfu_status ("
-                "user_id TEXT PRIMARY KEY,built INTEGER,realm TEXT,heaven TEXT,"
-                "node_id TEXT,node_name TEXT,node_type TEXT)"
+                "SELECT 1"
+
+
             )
             conn.execute(
-                "INSERT INTO dongfu_status VALUES ('u',1,'凡界','一重天','n1','青山','山脉')"
+                "INSERT INTO dongfu_status(user_id,built,realm,heaven,node_id,node_name,node_type) VALUES ('u',1,'凡界','一重天','n1','青山','山脉')"
             )
         self.repository = MapDongfuSqlQueryRepository(self.database)
 

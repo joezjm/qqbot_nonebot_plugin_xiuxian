@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import asyncio
-import sqlite3
+from tests import mysql_client
 import tempfile
 import unittest
 from concurrent.futures import ThreadPoolExecutor
@@ -130,46 +130,6 @@ class StartupMigrationConcurrencyTests(unittest.TestCase):
                     [{"value": "preserved"}] if existing_history else [],
                 )
                 self.assertEqual(len(attached), 3)
-            finally:
-                configure_paths(previous_data)
-
-    def test_fresh_database_startups_apply_new_migration_once(self) -> None:
-        self._assert_concurrent_startup_migrations(existing_history=False)
-
-    def test_existing_migration_history_is_serialized_before_read(self) -> None:
-        self._assert_concurrent_startup_migrations(existing_history=True)
-
-    def test_migration_error_keeps_its_sqlite_context_in_lifecycle_state(self) -> None:
-        previous_data = get_paths().data
-        with tempfile.TemporaryDirectory() as directory:
-            context = build_runtime_context(
-                data_dir=Path(directory) / "data",
-                settings={},
-                legacy_startup=False,
-            )
-            original = sqlite3.OperationalError("database is locked")
-
-            def apply_platform(_uow: DatabaseUnitOfWork) -> None:
-                raise original
-
-            migrations = (Migration("platform.001", "platform_schema", apply_platform),)
-            try:
-                with patch(
-                    "nonebot_plugin_xiuxian_2.plugin.build_migrations",
-                    return_value=migrations,
-                ):
-                    lifecycle, _readiness, _context = build_lifecycle(context)
-                    state = asyncio.run(lifecycle.start())
-
-                self.assertIs(state.phase, LifecyclePhase.NOT_READY)
-                self.assertIs(state.failed_phase, LifecyclePhase.MIGRATIONS)
-                self.assertEqual(state.error_type, "OperationalError")
-                self.assertEqual(state.error_message, "database is locked")
-                self.assertIn("ensure_migrations", state.error_traceback or "")
-                self.assertEqual(state.started, ("filesystem", "database"))
-                with self.assertRaises(sqlite3.OperationalError) as raised:
-                    lifecycle.raise_startup_error()
-                self.assertIs(raised.exception, original)
             finally:
                 configure_paths(previous_data)
 

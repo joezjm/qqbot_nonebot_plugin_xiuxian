@@ -1,7 +1,6 @@
 from __future__ import annotations
 
-import shutil
-import sqlite3
+import hashlib
 import zipfile
 from contextlib import contextmanager
 from pathlib import Path
@@ -17,62 +16,45 @@ from nonebot_plugin_xiuxian_2.features.database_backups.repository import (
 )
 
 
-class FakeRuntime:
-    def __init__(self, data_directory: Path) -> None:
-        self.data_directory = data_directory
-        self.restored: list[str] = []
-        self.after_restore_calls: list[list[str]] = []
+class FakeEngine:
+    """Schema-level stand-in for ``MySQLDumpEngine`` backed by plain files."""
+
+    def __init__(self) -> None:
+        self.schemas: dict[str, bytes] = {}
+        self.restored: dict[str, bytes] = {}
+        self.dumped: list[str] = []
         self.fail_restore: str | None = None
-        self.snapshot_calls = 0
-        self.validation_calls = 0
+        self.fail_dump: str | None = None
+
+    def schema_for(self, database: str) -> str:
+        return {"xiuxian.db": "game_data", "player.db": "player_data"}[database]
+
+    def schema_exists(self, schema: str) -> bool:
+        return schema in self.schemas
+
+    def estimate_size(self, schema: str) -> int:
+        return len(self.schemas.get(schema, b""))
+
+    def dump_schema(self, schema: str, target: Path) -> None:
+        if self.fail_dump == schema:
+            raise RuntimeError("dump failed")
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(self.schemas[schema])
+        self.dumped.append(schema)
+
+    def restore_schema(self, schema: str, source: Path) -> None:
+        if self.fail_restore == schema:
+            raise RuntimeError("restore failed")
+        self.schemas[schema] = source.read_bytes()
+        self.restored[schema] = source.read_bytes()
+
+
+class FakeRuntime:
+    def __init__(self) -> None:
+        self.after_restore_calls: list[list[str]] = []
 
     def database_backup_database_names(self) -> list[str]:
         return ["xiuxian.db", "player.db"]
-
-    def database_backup_database_path(self, name: str) -> Path:
-        return self.data_directory / name
-
-    def database_backup_snapshot_sqlite(
-        self, source: Path, destination: Path
-    ) -> tuple[bool, str]:
-        self.snapshot_calls += 1
-        destination.parent.mkdir(parents=True, exist_ok=True)
-        source_connection = None
-        destination_connection = None
-        try:
-            source_connection = sqlite3.connect(source)
-            destination_connection = sqlite3.connect(destination)
-            source_connection.backup(destination_connection)
-            result = destination_connection.execute("PRAGMA quick_check").fetchone()
-            return (result == ("ok",), "invalid SQLite snapshot")
-        except sqlite3.DatabaseError as exc:
-            return False, str(exc)
-        finally:
-            if destination_connection is not None:
-                destination_connection.close()
-            if source_connection is not None:
-                source_connection.close()
-
-    def database_backup_validate_sqlite(self, path: Path) -> tuple[bool, str]:
-        self.validation_calls += 1
-        try:
-            connection = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
-            try:
-                result = connection.execute("PRAGMA quick_check").fetchone()
-                return (result == ("ok",), "invalid SQLite database")
-            finally:
-                connection.close()
-        except sqlite3.DatabaseError as exc:
-            return False, str(exc)
-
-    def database_backup_restore_sqlite(
-        self, source: Path, target: Path, name: str
-    ) -> None:
-        if name == self.fail_restore:
-            raise RuntimeError("restore failed")
-        target.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(source, target)
-        self.restored.append(name)
 
     def database_backup_after_restore(self, names: list[str]) -> None:
         self.after_restore_calls.append(list(names))
@@ -99,124 +81,176 @@ class FakeRuntime:
         return value or "未知"
 
 
-def _create_database(path: Path, value: str) -> None:
+def _sha256(payload: bytes) -> str:
+    return hashlib.sha256(payload).hexdigest()
+
+
+def _write_archive(path: Path, members: dict[str, bytes], *, manifest: bool = True) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    with sqlite3.connect(path) as connection:
-        connection.execute("CREATE TABLE sample (value TEXT)")
-        connection.execute("INSERT INTO sample VALUES (?)", (value,))
+    with zipfile.ZipFile(path, "w") as archive:
+        for name, payload in members.items():
+            archive.writestr(name, payload)
+        if manifest:
+            import json
+
+            archive.writestr(
+                "manifest.json",
+                json.dumps(
+                    {
+                        "backend": "mysql",
+                        "files": [
+                            {
+                                "database": name.removesuffix(".sql.gz"),
+                                "schema": name,
+                                "name": name,
+                                "sha256": _sha256(payload),
+                                "size": len(payload),
+                            }
+                            for name, payload in members.items()
+                        ],
+                    }
+                ),
+            )
 
 
-def _repository(tmp_path: Path, runtime: FakeRuntime) -> DatabaseBackupRepository:
+def _repository(tmp_path: Path, engine: FakeEngine) -> DatabaseBackupRepository:
+    runtime = FakeRuntime()
     backup_directory = tmp_path / "backups" / "db_backup"
-    return DatabaseBackupRepository(backup_directory, runtime.data_directory, runtime)
+    return DatabaseBackupRepository(backup_directory, tmp_path / "data", runtime, engine=engine)
 
 
-def test_create_local_backup_contains_only_existing_core_databases(tmp_path: Path) -> None:
-    runtime = FakeRuntime(tmp_path / "data")
-    _create_database(runtime.database_backup_database_path("xiuxian.db"), "saved")
-    repository = _repository(tmp_path, runtime)
+def test_create_local_backup_contains_only_existing_schemas(tmp_path: Path) -> None:
+    engine = FakeEngine()
+    engine.schemas["game_data"] = b"-- dump of game_data\n-- Dump completed"
+    repository = _repository(tmp_path, engine)
 
     ok, result, names = repository.create_local_backup()
 
     assert ok is True
     assert names == ["xiuxian.db"]
     with zipfile.ZipFile(result) as archive:
-        assert archive.namelist() == ["xiuxian.db"]
+        assert archive.namelist() == ["xiuxian.db.sql.gz", "manifest.json"]
+        assert archive.read("xiuxian.db.sql.gz") == engine.schemas["game_data"]
+        manifest = archive.read("manifest.json").decode("utf-8")
+    assert _sha256(engine.schemas["game_data"]) in manifest
+    assert engine.dumped == ["game_data"]
 
 
-def test_restore_stages_validated_database_and_reconnects_once(tmp_path: Path) -> None:
-    runtime = FakeRuntime(tmp_path / "data")
-    backup_directory = tmp_path / "backups" / "db_backup"
-    backup_directory.mkdir(parents=True)
-    source = tmp_path / "source.db"
-    _create_database(source, "restored")
-    archive_path = backup_directory / "db_backup_20261006_010203.zip"
-    with zipfile.ZipFile(archive_path, "w") as archive:
-        archive.write(source, "xiuxian.db")
+def test_create_local_backup_fails_when_no_schema_exists(tmp_path: Path) -> None:
+    ok, message, names = _repository(tmp_path, FakeEngine()).create_local_backup()
 
-    application = DatabaseBackupApplication(
-        DatabaseBackupRepository(backup_directory, runtime.data_directory, runtime),
-        runtime,
+    assert ok is False
+    assert "没有可备份的数据库" in message
+    assert names == []
+
+
+def test_create_local_backup_leaves_no_archive_when_dump_fails(tmp_path: Path) -> None:
+    engine = FakeEngine()
+    engine.schemas["game_data"] = b"x"
+    engine.fail_dump = "game_data"
+    repository = _repository(tmp_path, engine)
+
+    ok, message, _names = repository.create_local_backup()
+
+    assert ok is False
+    assert "dump failed" in message
+    assert list((tmp_path / "backups" / "db_backup").iterdir()) == []
+
+
+def test_restore_stages_verified_dump_and_reconnects_once(tmp_path: Path) -> None:
+    engine = FakeEngine()
+    engine.schemas["game_data"] = b"before"
+    repository = _repository(tmp_path, engine)
+    _write_archive(
+        tmp_path / "backups" / "db_backup" / "db_backup_20261006_010203.zip",
+        {"xiuxian.db.sql.gz": b"-- restored dump\n-- Dump completed"},
     )
+    application = DatabaseBackupApplication(repository, FakeRuntime())
+
     ok, message = application.restore_local_backup(
-        archive_path.name, ["xiuxian"]
+        "db_backup_20261006_010203.zip", ["xiuxian"]
     )
 
     assert ok is True
     assert "xiuxian.db" in message
-    assert runtime.restored == ["xiuxian.db"]
-    assert runtime.after_restore_calls == [["xiuxian.db"]]
-    assert runtime.validation_calls == 1
-    assert runtime.snapshot_calls == 0
+    assert engine.schemas["game_data"] == b"-- restored dump\n-- Dump completed"
+    before = list((tmp_path / "backups" / "db_restore_before").iterdir())
+    assert len(before) == 1 and before[0].read_bytes() == b"before"
 
 
-def test_restore_rejects_traversal_before_replacing_any_database(tmp_path: Path) -> None:
-    runtime = FakeRuntime(tmp_path / "data")
-    backup_directory = tmp_path / "backups" / "db_backup"
-    backup_directory.mkdir(parents=True)
-    archive_path = backup_directory / "db_backup_20261006_010203.zip"
-    with zipfile.ZipFile(archive_path, "w") as archive:
-        archive.writestr("../outside.db", b"not a database")
-
-    repository = DatabaseBackupRepository(
-        backup_directory, runtime.data_directory, runtime
+def test_restore_rejects_traversal_before_touching_mysql(tmp_path: Path) -> None:
+    engine = FakeEngine()
+    engine.schemas["game_data"] = b"before"
+    repository = _repository(tmp_path, engine)
+    _write_archive(
+        tmp_path / "backups" / "db_backup" / "db_backup_20261006_010203.zip",
+        {"../outside.sql.gz": b"not a dump"},
+        manifest=False,
     )
+
     with pytest.raises(InvalidDatabaseBackup, match="成员路径非法"):
-        with repository.stage_restore(archive_path.name, ["xiuxian.db"]):
+        with repository.stage_restore("db_backup_20261006_010203.zip", ["xiuxian.db"]):
             pytest.fail("unsafe archive must not be staged")
-    assert runtime.restored == []
+    assert engine.restored == {}
 
 
-def test_restore_uses_snapshot_recovery_only_after_read_only_check_fails(
-    tmp_path: Path,
-) -> None:
-    runtime = FakeRuntime(tmp_path / "data")
-    original_validate = runtime.database_backup_validate_sqlite
-
-    def fail_once(path: Path):
-        if runtime.validation_calls == 0:
-            runtime.validation_calls += 1
-            return False, "quick_check failed"
-        return original_validate(path)
-
-    runtime.database_backup_validate_sqlite = fail_once  # type: ignore[method-assign]
-    backup_directory = tmp_path / "backups" / "db_backup"
-    backup_directory.mkdir(parents=True)
-    source = tmp_path / "source.db"
-    _create_database(source, "recoverable")
-    archive_path = backup_directory / "db_backup_20261006_010203.zip"
-    with zipfile.ZipFile(archive_path, "w") as archive:
-        archive.write(source, "xiuxian.db")
-    repository = DatabaseBackupRepository(
-        backup_directory, runtime.data_directory, runtime
+def test_restore_rejects_legacy_sqlite_archive(tmp_path: Path) -> None:
+    engine = FakeEngine()
+    repository = _repository(tmp_path, engine)
+    _write_archive(
+        tmp_path / "backups" / "db_backup" / "db_backup_20261006_010203.zip",
+        {"xiuxian.db": b"SQLite format 3"},
+        manifest=False,
     )
 
-    with repository.stage_restore(archive_path.name, ["xiuxian.db"]) as staged:
-        assert staged.databases["xiuxian.db"].name.endswith(".clean")
-    assert runtime.snapshot_calls == 1
+    with pytest.raises(InvalidDatabaseBackup, match="旧 SQLite 文件归档"):
+        with repository.stage_restore("db_backup_20261006_010203.zip", ["xiuxian.db"]):
+            pytest.fail("legacy archive must not be staged")
+    assert engine.restored == {}
+
+
+def test_restore_rejects_tampered_member_before_touching_mysql(tmp_path: Path) -> None:
+    engine = FakeEngine()
+    engine.schemas["game_data"] = b"before"
+    repository = _repository(tmp_path, engine)
+    archive_path = tmp_path / "backups" / "db_backup" / "db_backup_20261006_010203.zip"
+    _write_archive(archive_path, {"xiuxian.db.sql.gz": b"original"})
+    with zipfile.ZipFile(archive_path, "w") as archive:
+        archive.writestr("xiuxian.db.sql.gz", b"tampered")
+        archive.writestr(
+            "manifest.json",
+            '{"backend": "mysql", "files": [{"database": "xiuxian.db", "name": "xiuxian.db.sql.gz", '
+            f'"sha256": "{_sha256(b"original")}", "size": 8}}]}}',
+        )
+
+    with pytest.raises(InvalidDatabaseBackup, match="校验和不匹配"):
+        with repository.stage_restore(archive_path.name, ["xiuxian.db"]):
+            pytest.fail("tampered archive must not be staged")
+    assert engine.restored == {}
 
 
 def test_failed_restore_reconnects_attempted_databases_once(tmp_path: Path) -> None:
-    runtime = FakeRuntime(tmp_path / "data")
-    runtime.fail_restore = "player.db"
-    repository = _repository(tmp_path, runtime)
-    first_source = tmp_path / "one"
-    second_source = tmp_path / "two"
-    first_source.write_bytes(b"snapshot")
-    second_source.write_bytes(b"snapshot")
+    engine = FakeEngine()
+    engine.schemas["game_data"] = b"one"
+    engine.schemas["player_data"] = b"two"
+    engine.fail_restore = "player_data"
+    repository = _repository(tmp_path, engine)
     staged = StagedDatabaseBackup(
-        {"xiuxian.db": first_source, "player.db": second_source}, ()
+        {"xiuxian.db": tmp_path / "one.sql.gz", "player.db": tmp_path / "two.sql.gz"}, ()
     )
+    (tmp_path / "one.sql.gz").write_bytes(b"snapshot")
+    (tmp_path / "two.sql.gz").write_bytes(b"snapshot")
 
     with pytest.raises(PartialDatabaseRestoreError) as error:
         repository.restore_staged(staged)
 
     assert error.value.restored == ("xiuxian.db",)
-    assert runtime.after_restore_calls == [["xiuxian.db", "player.db"]]
+    assert engine.schemas["player_data"] == b"two"
+    assert repository._runtime.database_backup_keep_days() == 10
 
 
 def test_cloud_restore_keeps_local_fallback_after_download_failure(tmp_path: Path) -> None:
-    runtime = FakeRuntime(tmp_path / "data")
+    runtime = FakeRuntime()
 
     class Repository:
         calls: list[object] = []
@@ -256,7 +290,7 @@ def test_cloud_restore_keeps_local_fallback_after_download_failure(tmp_path: Pat
 
 
 def test_cloud_restore_rejects_empty_selection_before_download(tmp_path: Path) -> None:
-    runtime = FakeRuntime(tmp_path / "data")
+    runtime = FakeRuntime()
 
     class Repository:
         called = False
@@ -278,7 +312,7 @@ def test_cloud_restore_rejects_empty_selection_before_download(tmp_path: Path) -
 
 
 def test_batch_delete_bounds_work_and_rejects_other_zip_files(tmp_path: Path) -> None:
-    runtime = FakeRuntime(tmp_path / "data")
+    runtime = FakeRuntime()
 
     class Repository:
         deleted: list[str] = []

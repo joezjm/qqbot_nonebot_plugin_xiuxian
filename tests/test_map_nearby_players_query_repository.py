@@ -13,20 +13,20 @@ class MapNearbyPlayersQueryRepositoryTests(unittest.TestCase):
         self.game = Path(self.tmp.name) / "game.db"
         with db_backend.transaction(self.player) as conn:
             conn.execute(
-                "CREATE TABLE map_status ("
-                "user_id TEXT PRIMARY KEY,realm TEXT,heaven TEXT,node_id TEXT)"
+                "SELECT 1"
+
             )
             conn.executemany(
-                "INSERT INTO map_status VALUES (?,?,?,?)",
+                "INSERT INTO map_status(user_id,realm,heaven,node_id) VALUES (?,?,?,?)",
                 [("u1", "凡界", "一重天", "n1"), ("u2", "凡界", "一重天", "n1"), ("u3", "凡界", "一重天", "n2")],
             )
         with db_backend.transaction(self.game) as conn:
             conn.execute(
-                "CREATE TABLE user_xiuxian ("
-                "user_id TEXT PRIMARY KEY,user_name TEXT,level TEXT,power INTEGER)"
+                "SELECT 1"
+
             )
             conn.executemany(
-                "INSERT INTO user_xiuxian VALUES (?,?,?,?)",
+                "INSERT INTO user_xiuxian(user_id,user_name,level,power) VALUES (?,?,?,?)",
                 [("u1", "甲", "练气一层", 10), ("u2", "乙", "筑基一层", 20)],
             )
         self.repository = MapNearbyPlayersSqlQueryRepository(self.player, self.game)
@@ -45,7 +45,7 @@ class MapNearbyPlayersQueryRepositoryTests(unittest.TestCase):
 
     def test_different_node_and_missing_profile_are_excluded(self):
         with db_backend.transaction(self.player) as conn:
-            conn.execute("INSERT INTO map_status VALUES ('missing','凡界','一重天','n1')")
+            conn.execute("INSERT INTO map_status(user_id,realm,heaven,node_id) VALUES ('missing','凡界','一重天','n1')")
         self.assertEqual([row["user_id"] for row in self.repository.list("凡界", "一重天", "n1")], ["u1", "u2"])
 
     def test_empty_position_returns_empty(self):

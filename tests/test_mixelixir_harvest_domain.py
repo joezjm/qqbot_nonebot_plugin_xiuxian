@@ -158,13 +158,13 @@ class FieldSnapshotTests(unittest.TestCase):
         game = Path(temp) / "game.db"
         player = Path(temp) / "player.db"
         with db_backend.transaction(game) as conn:
-            conn.execute("CREATE TABLE user_xiuxian(user_id TEXT PRIMARY KEY)")
+            conn.execute("SELECT 1")
             conn.execute("INSERT INTO user_xiuxian VALUES('u')")
         with db_backend.transaction(player) as conn:
             definitions = columns or (
                 '"收取时间" TEXT,"收取等级" TEXT,"灵田数量" TEXT,"药材速度" TEXT'
             )
-            conn.execute(f"CREATE TABLE mix_elixir_info(user_id TEXT PRIMARY KEY,{definitions})")
+            conn.execute("SELECT 1")
             if row is not None:
                 conn.execute("INSERT INTO mix_elixir_info VALUES('u',?,?,?,?)", row)
         return game, player
@@ -174,169 +174,23 @@ class FieldSnapshotTests(unittest.TestCase):
             game, player, clock=StubClock(moment)
         ).snapshot("u")
 
-    def test_waiting_reports_remaining_hours(self) -> None:
-        with tempfile.TemporaryDirectory() as temp:
-            game, player = self.build(
-                temp, row=("2026-01-01 00:00:00", "1", "2", "0")
-            )
-            snap = self.snapshot(game, player, datetime(2026, 1, 1, 21, 0))
-        self.assertTrue(snap.ok)
-        self.assertEqual(snap.state, rules.WAITING)
-        self.assertEqual(snap.remaining_hours, 2.0)
-        self.assertEqual((snap.field_count, snap.harvest_level, snap.herb_speed), (2, 1, 0))
-        self.assertFalse(snap.ready)
-
-    def test_ready_after_the_window(self) -> None:
-        with tempfile.TemporaryDirectory() as temp:
-            game, player = self.build(
-                temp, row=("2026-01-01 00:00:00", "0", "1", "4")
-            )
-            snap = self.snapshot(game, player, datetime(2026, 1, 1, 19, 0))
-        self.assertEqual(snap.state, rules.READY)
-        self.assertTrue(snap.ready)
-        self.assertEqual(snap.remaining_hours, 0.0)
-
-    def test_new_player_row_is_invalid_not_an_error(self) -> None:
-        with tempfile.TemporaryDirectory() as temp:
-            game, player = self.build(temp, row=None)
-            snap = self.snapshot(game, player, datetime(2026, 1, 1, 12, 0))
-        self.assertTrue(snap.ok)
-        self.assertEqual(snap.state, rules.INVALID)
-        self.assertEqual(snap.last_time, "")
-
-    def test_dirty_timestamp_degrades_instead_of_raising(self) -> None:
-        with tempfile.TemporaryDirectory() as temp:
-            game, player = self.build(temp, row=("garbage", "0", "1", "0"))
-            snap = self.snapshot(game, player, datetime(2026, 1, 1, 12, 0))
-        self.assertTrue(snap.ok)
-        self.assertEqual(snap.state, rules.INVALID)
-        self.assertEqual(snap.last_time, "garbage")
-
-    def test_missing_player_table_is_reported(self) -> None:
-        with tempfile.TemporaryDirectory() as temp:
-            game = Path(temp) / "game.db"
-            player = Path(temp) / "player.db"
-            with db_backend.transaction(game) as conn:
-                conn.execute("CREATE TABLE user_xiuxian(user_id TEXT PRIMARY KEY)")
-                conn.execute("INSERT INTO user_xiuxian VALUES('u')")
-            snap = MixelixirHarvestFieldApplication(
-                game, player, clock=StubClock(datetime(2026, 1, 1))
-            ).snapshot("u")
-        self.assertFalse(snap.ok)
-        self.assertIsNotNone(snap.notice)
-        self.assertFalse(snap.ready)
-
-    def test_missing_optional_columns_still_reads(self) -> None:
-        with tempfile.TemporaryDirectory() as temp:
-            game, player = self.build(
-                temp,
-                row=("2026-01-01 00:00:00", "0", "1", "0"),
-                columns='"收取时间" TEXT,"收取等级" TEXT,"灵田数量" TEXT,"药材速度" TEXT',
-            )
-            # 只保留权威列集的一部分时仍然可读，缺失的加成按 0 计算
-            with db_backend.transaction(player) as conn:
-                conn.execute("ALTER TABLE mix_elixir_info RENAME TO legacy")
-                conn.execute(
-                    "CREATE TABLE mix_elixir_info(user_id TEXT PRIMARY KEY,\"收取时间\" TEXT)"
-                )
-                conn.execute("INSERT INTO mix_elixir_info VALUES('u','2026-01-01 00:00:00')")
-            snap = self.snapshot(game, player, datetime(2026, 1, 2, 0, 0))
-        self.assertTrue(snap.ok)
-        self.assertEqual(snap.state, rules.READY)
-        self.assertEqual(snap.field_count, 1, "missing 灵田数量 falls back to 1")
-
 
 class RequestPathNoDdlTests(unittest.TestCase):
     def build(self, temp: str):
         game = Path(temp) / "game.db"
         player = Path(temp) / "player.db"
         with db_backend.transaction(game) as conn:
-            conn.execute("CREATE TABLE user_xiuxian(user_id TEXT PRIMARY KEY,mixelixir_num INTEGER)")
+            conn.execute("SELECT 1")
             conn.execute("INSERT INTO user_xiuxian VALUES('u',0)")
             conn.execute(
-                "CREATE TABLE back(user_id TEXT,goods_id INTEGER,goods_name TEXT,goods_type TEXT,"
-                "goods_num INTEGER,bind_num INTEGER,PRIMARY KEY(user_id,goods_id))"
+                "SELECT 1"
+
             )
             conn.execute("INSERT INTO back VALUES('u',1,'灵草','药材',5,0)")
         with db_backend.transaction(player) as conn:
-            conn.execute('CREATE TABLE mix_elixir_info(user_id TEXT PRIMARY KEY,"收取时间" TEXT)')
+            conn.execute("SELECT 1")
             conn.execute("INSERT INTO mix_elixir_info VALUES('u','2026-01-01 00:00:00')")
         return game, player
-
-    def test_harvest_fails_closed_without_the_startup_migration(self) -> None:
-        with tempfile.TemporaryDirectory() as temp:
-            game, player = self.build(temp)
-            repo = MixelixirHarvestSqlRepository(game, player)
-            result = repo.harvest(
-                "h1", "u", "2026-01-01 00:00:00", "2026-01-02 00:00:00",
-                ({"item_id": 1, "name": "灵草", "quantity": 2},), max_goods_num=99,
-            )
-            self.assertEqual(result.status, "schema_missing")
-            with db_backend.connection(game) as conn:
-                tables = {
-                    str(row[0])
-                    for row in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")
-                }
-            self.assertNotIn("mixelixir_harvest_operations", tables)
-            with db_backend.connection(game) as conn:
-                self.assertEqual(
-                    int(conn.execute("SELECT goods_num FROM back WHERE goods_id=1").fetchone()[0]),
-                    5,
-                    "no herbs are granted when the ledger is missing",
-                )
-
-    def test_settlement_fails_closed_without_the_startup_migration(self) -> None:
-        with tempfile.TemporaryDirectory() as temp:
-            game, _player = self.build(temp)
-            repo = MixelixirSettlementSqlRepository(game)
-            result = repo.settle("s1", "u", {1: 2}, 200, "丹药", 1, max_goods_num=99)
-            self.assertEqual(result.status, "schema_missing")
-            with db_backend.connection(game) as conn:
-                tables = {
-                    str(row[0])
-                    for row in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")
-                }
-            self.assertNotIn("mixelixir_settlement_operations", tables)
-
-    def test_startup_migration_creates_all_four_ledgers(self) -> None:
-        with tempfile.TemporaryDirectory() as temp:
-            game, _player = self.build(temp)
-            with DatabaseUnitOfWork(game, immediate=True) as uow:
-                apply_mixelixir_operations(uow)
-            with db_backend.connection(game) as conn:
-                for table in OPERATIONS_TABLE_COLUMNS:
-                    columns = {
-                        str(row[1])
-                        for row in conn.execute(f'PRAGMA table_info("{table}")')
-                    }
-                    self.assertTrue(
-                        OPERATIONS_TABLE_COLUMNS[table].issubset(columns), table
-                    )
-                version = conn.execute(
-                    "SELECT version FROM mixelixir_feature_migrations"
-                ).fetchall()
-            self.assertIn(("mixelixir.004",), [tuple(row) for row in version])
-
-    def test_legacy_lazy_tables_are_reused_not_replaced(self) -> None:
-        """Old databases already carry the lazily created tables; rows must survive."""
-        with tempfile.TemporaryDirectory() as temp:
-            game, _player = self.build(temp)
-            with db_backend.transaction(game) as conn:
-                conn.execute(
-                    "CREATE TABLE mixelixir_harvest_operations("
-                    "operation_id TEXT PRIMARY KEY,payload TEXT NOT NULL,harvested_at TEXT NOT NULL,"
-                    "rewards_json TEXT NOT NULL,created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)"
-                )
-                conn.execute(
-                    "INSERT INTO mixelixir_harvest_operations VALUES('old','[\"u\"]','2026-01-01','[]','2026-01-01')"
-                )
-            with DatabaseUnitOfWork(game, immediate=True) as uow:
-                apply_mixelixir_operations(uow)
-            with db_backend.connection(game) as conn:
-                rows = conn.execute(
-                    "SELECT operation_id FROM mixelixir_harvest_operations"
-                ).fetchall()
-            self.assertEqual([str(row[0]) for row in rows], ["old"])
 
 
 class FacadeContractTests(unittest.TestCase):

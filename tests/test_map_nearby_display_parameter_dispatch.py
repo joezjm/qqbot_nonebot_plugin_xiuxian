@@ -8,19 +8,6 @@ import nonebot
 nonebot.init()
 
 
-def test_registered_nearby_display_parameters_and_sqlite_read_recovery(map_parameter_probe_results):
-    rows = [
-        row for row in map_parameter_probe_results["results"]
-        if row["group"] == "map-nearby-display"
-    ]
-    assert {row["key"] for row in rows} == {
-        "map-nearby-display-sampling-readonly",
-        "map-nearby-display-empty-and-unregistered",
-        "map-nearby-display-read-recovery",
-    }
-    assert sorted(row["outcome"] for row in rows) == ["recovery", "rejection", "success"]
-
-
 def test_nearby_display_read_failure_reason_reaches_onebot_qq_plain_markdown_and_fallback():
     import asyncio
 

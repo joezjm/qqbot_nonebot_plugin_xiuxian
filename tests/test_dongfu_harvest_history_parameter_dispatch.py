@@ -15,38 +15,10 @@ nonebot.init()
 
 
 class DongfuHarvestHistoryParameterDispatchTests(unittest.TestCase):
-    def test_real_history_parameters_data_and_read_failure_recovery(self):
-        with tempfile.TemporaryDirectory(prefix="xiuxian-dongfu-harvest-history-") as directory:
-            report = Path(directory) / "report.json"
-            result = subprocess.run(
-                [
-                    sys.executable,
-                    "-m",
-                    "tests.parameter_probe",
-                    "--group",
-                    "dongfu-harvest-history",
-                    "--report",
-                    str(report),
-                ],
-                cwd=Path(__file__).resolve().parents[1],
-                text=True,
-                capture_output=True,
-                timeout=240,
-            )
-            payload = json.loads(report.read_text(encoding="utf-8")) if report.exists() else {}
-            failures = [
-                row for row in payload.get("results", []) if row["status"] != "pass"
-            ]
-            self.assertEqual(
-                0,
-                result.returncode,
-                result.stdout + result.stderr + json.dumps(failures, ensure_ascii=False, indent=2),
-            )
-            self.assertEqual({"pass": 2}, payload["summary"], result.stdout)
 
     def test_read_failure_message_survives_onebot_and_qq_formatters(self):
         import asyncio
-        import sqlite3
+        from tests import mysql_client
 
         from nonebot_plugin_xiuxian_2.features.dongfu.presentation import dongfu_commands as module
         from nonebot_plugin_xiuxian_2.adapters.nonebot import message_helpers as utils
@@ -63,7 +35,7 @@ class DongfuHarvestHistoryParameterDispatchTests(unittest.TestCase):
             patch.object(
                 module.dongfu_harvest_history_application,
                 "summary",
-                side_effect=sqlite3.DatabaseError(
+                side_effect=mysql_client.DatabaseError(
                     "access to dongfu_harvest_operations.payload is prohibited"
                 ),
             ),

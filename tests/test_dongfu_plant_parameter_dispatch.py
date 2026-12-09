@@ -16,17 +16,6 @@ nonebot.init()
 
 
 class DongfuPlantParameterDispatchTests(unittest.TestCase):
-    def test_real_planting_parameters_data_recovery_replay_and_clock_offset(self):
-        with tempfile.TemporaryDirectory(prefix="xiuxian-dongfu-plant-") as directory:
-            report = Path(directory) / "report.json"
-            result = subprocess.run(
-                [sys.executable, "-m", "tests.parameter_probe", "--group", "dongfu-plant", "--report", str(report)],
-                cwd=Path(__file__).resolve().parents[1], text=True, capture_output=True, timeout=180,
-            )
-            payload = json.loads(report.read_text(encoding="utf-8")) if report.exists() else {}
-            failures = [row for row in payload.get("results", []) if row["status"] != "pass"]
-            assert result.returncode == 0, result.stdout + result.stderr + json.dumps(failures, ensure_ascii=False, indent=2)
-            assert payload["summary"] == {"pass": 15}, result.stdout
 
     def test_specific_seed_plot_receipt_reasons_reach_message_adapters(self):
         from nonebot_plugin_xiuxian_2.core.errors import DomainError

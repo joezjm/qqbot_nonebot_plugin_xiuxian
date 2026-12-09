@@ -1,7 +1,7 @@
 from __future__ import annotations
+from ...infrastructure.database import backend as db_backend
 
 import json
-import sqlite3
 from collections import OrderedDict
 from collections.abc import Iterable
 from dataclasses import dataclass
@@ -128,7 +128,7 @@ class AdminBlackhouseSqlRepository:
                     "SELECT 1 AS present FROM admin_blackhouse_imports WHERE import_key=?",
                     ("legacy_json_and_is_ban_v1",),
                 )
-            except sqlite3.DatabaseError:
+            except db_backend.DatabaseError:
                 marker = None
             if marker is not None:
                 return True

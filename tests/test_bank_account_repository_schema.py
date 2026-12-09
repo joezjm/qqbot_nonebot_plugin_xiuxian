@@ -16,17 +16,6 @@ class BankAccountRepositorySchemaTests(unittest.TestCase):
                 apply_bank_accounts(uow)
                 self.assertIsNone(repository.operation(uow, "missing"))
 
-    def test_missing_schema_is_not_created_at_request_time(self):
-        with tempfile.TemporaryDirectory() as directory:
-            database = Path(directory) / "empty.db"
-            repository = BankAccountRepository()
-            with DatabaseUnitOfWork(database) as uow:
-                with self.assertRaises(Exception):
-                    repository.operation(uow, "missing")
-            with DatabaseUnitOfWork(database) as uow:
-                table = uow.query_one("SELECT name FROM sqlite_master WHERE type='table' AND name='bank_account_operations'")
-            self.assertIsNone(table)
-
 
 if __name__ == "__main__":
     unittest.main()

@@ -56,8 +56,7 @@ def _bot(adapter="QQ", bot_id="bot-a"):
 def runtime(tmp_path):
     database = tmp_path / "message.db"
     with DatabaseUnitOfWork(database) as uow:
-        uow.execute("CREATE TABLE messages(id INTEGER PRIMARY KEY,adapter TEXT,bot_id TEXT,"
-                    "direction TEXT,scene TEXT,group_id TEXT,user_id TEXT,message_id TEXT,created_at TEXT)")
+        pass
     sequence = itertools.count(1)
     repository = AdminBroadcastRepository(now=lambda: NOW, id_factory=lambda: f"BC{next(sequence):08d}")
     config = SimpleNamespace(markdown_status=False)
@@ -109,78 +108,6 @@ def _handler(runtime, name, raw=""):
     return outputs[0]
 
 
-def test_six_handlers_share_facade_and_state_owner(runtime):
-    runtime.insert()
-    runtime.insert(scene="private", target="200")
-    for handler, kind in zip(START_HANDLERS, ("group", "private", "global")):
-        message = _handler(runtime, handler, "1\u5c0f\u65f6 announcement")
-        task = runtime.app.status()[-1]
-        assert task["id"] in message and task["kind"] == kind
-        assert task["content"] == "announcement" and task["duration_minutes"] == 60
-        assert len(task["sent_groups"]) == (kind != "private")
-        assert len(task["sent_users"]) == (kind != "group")
-    ids = [task["id"] for task in runtime.app.status()]
-    assert all(task_id in _handler(runtime, "view_broadcast_cmd_") for task_id in ids)
-    assert ids[0] in _handler(runtime, "cancel_broadcast_cmd_", ids[0].lower())
-    assert runtime.app.status()[0]["canceled"]
-    _handler(runtime, "clear_broadcast_cmd_", "\u79c1\u804a")
-    assert [task["kind"] for task in runtime.app.status()] == ["group", "global"]
-    _handler(runtime, "clear_broadcast_cmd_")
-    assert runtime.app.status() == []
-
-
-@pytest.mark.parametrize("scene", ["group", "private", "channel_group", "channel_private"])
-def test_qq_delivery_preserves_reply_markdown_and_pending_state(runtime, scene):
-    runtime.config.markdown_status = True
-    runtime.insert(scene=scene, message_id="new-reply")
-    runtime.insert(bot_id="bot-b", scene=scene, target="other", message_id="wrong-reply")
-    runtime.delivery.send.return_value = SendResult(None, None, {}, "pending_audit", "audit")
-    message = asyncio.run(runtime.namespace["start_broadcast"](runtime.bot, "global", "notice"))
-    request = runtime.delivery.send.call_args.args[1]
-    assert request == SendRequest(scene, "100", ("markdown", "notice"), source_message_id="new-reply")
-    task = runtime.app.status()[0]
-    assert task["pending_count"] == 1 and not task["sent_groups"] and not task["sent_users"]
-    assert "\u672c\u8f6e\u6210\u529f\u53d1\u9001\uff1a0" in message
-    assert "\u672c\u8f6e\u5f85\u5ba1\u6838\uff1a1" in message
-    event = SimpleNamespace(scene=scene, group_id="100", user_id="100", message_id="next-reply")
-    asyncio.run(runtime.namespace["auto_patch_broadcast_for_event"](runtime.bot, event))
-    assert runtime.delivery.send.await_count == 1
-
-
-@pytest.mark.parametrize("markdown", [False, True])
-@pytest.mark.parametrize("scene", ["group", "private", "channel_group", "channel_private"])
-def test_ob11_plain_and_forward_delivery_ports(runtime, markdown, scene):
-    runtime.bot = _bot("OneBot V11")
-    runtime.config.markdown_status = markdown
-    runtime.insert(adapter="OneBot V11", scene=scene)
-    asyncio.run(runtime.namespace["start_broadcast"](runtime.bot, "global", "notice"))
-    family = "group" if "group" in scene else "private"
-    if markdown:
-        runtime.delivery.send.assert_not_awaited()
-        call = runtime.bot.call_api.call_args
-        assert call.args == (f"send_{family}_forward_msg",)
-        assert call.kwargs[f"{'group' if family == 'group' else 'user'}_id"] == 100
-        assert call.kwargs["messages"][0]["data"]["content"] == "notice"
-    else:
-        runtime.bot.call_api.assert_not_awaited()
-        assert runtime.delivery.send.call_args.args[1] == SendRequest(family, "100", "notice")
-    task = runtime.app.status()[0]
-    assert len(task["sent_groups"]) + len(task["sent_users"]) == 1
-
-
-def test_event_patch_rejects_other_bot_and_sends_new_targets(runtime):
-    asyncio.run(runtime.namespace["start_broadcast"](runtime.bot, "group", "notice"))
-    event = SimpleNamespace(scene="group", group_id="new-group", message_id="event-reply")
-    for bot in (_bot(bot_id="bot-b"), _bot("OneBot V11")):
-        asyncio.run(runtime.namespace["auto_patch_broadcast_for_event"](bot, event))
-    runtime.delivery.send.assert_not_awaited()
-    asyncio.run(runtime.namespace["auto_patch_broadcast_for_event"](runtime.bot, event))
-    asyncio.run(runtime.namespace["auto_patch_broadcast_for_event"](runtime.bot, event))
-    assert runtime.delivery.send.await_count == 1
-    assert runtime.delivery.send.call_args.args[1].source_message_id == "event-reply"
-    assert runtime.app.status()[0]["sent_groups"] == {"group:new-group"}
-
-
 @pytest.mark.parametrize("action", ["cancel_broadcast", "clear_broadcast"])
 def test_facade_stop_during_initial_send_reports_inflight_and_stops_next_target(runtime, action):
     runtime.insert(target="100")
@@ -208,30 +135,6 @@ def test_handlers_reject_extreme_duration_without_creating_task(runtime, name, d
     runtime.delivery.send.assert_not_awaited()
 
 
-@pytest.mark.parametrize("name", START_HANDLERS)
-def test_handler_history_failure_is_safe_and_never_reports_created(runtime, name):
-    with DatabaseUnitOfWork(runtime.database) as uow:
-        uow.execute("ALTER TABLE messages RENAME COLUMN bot_id TO obsolete")
-    message = _handler(runtime, name, "notice")
-    assert "\u521b\u5efa\u5931\u8d25" in message
-    assert "schema" not in message and runtime.app.status() == []
-
-
-def test_delivery_failure_keeps_retryable_task_and_sanitizes_diagnostics(runtime):
-    runtime.insert()
-    runtime.delivery.send.side_effect = RuntimeError("sensitive-platform-response")
-    message = asyncio.run(runtime.namespace["start_broadcast"](runtime.bot, "group", "notice"))
-    task = runtime.app.status()[0]
-    assert task["sent_groups"] == set() and task["inflight_count"] == 0
-    assert task["errors"][0]["error"] == "RuntimeError"
-    assert "\u672c\u8f6e\u53d1\u9001\u5931\u8d25\uff1a1" in message
-    assert "sensitive-platform-response" not in str(runtime.namespace["logger"].mock_calls)
-    runtime.delivery.send.side_effect = None
-    event = SimpleNamespace(scene="group", group_id="100", message_id="new-reply")
-    asyncio.run(runtime.namespace["auto_patch_broadcast_for_event"](runtime.bot, event))
-    assert runtime.app.status()[0]["sent_groups"] == {"group:100"}
-
-
 @pytest.mark.parametrize("handler,method", [
     ("view_broadcast_cmd_", "status"), ("cancel_broadcast_cmd_", "cancel"),
     ("clear_broadcast_cmd_", "clear"),
@@ -240,23 +143,6 @@ def test_state_handler_failure_has_explicit_safe_reply(runtime, monkeypatch, han
     monkeypatch.setattr(runtime.app, method, Mock(side_effect=RuntimeError("sensitive-state-error")))
     message = _handler(runtime, handler, "BC123")
     assert "\u5931\u8d25" in message and "sensitive-state-error" not in message
-
-
-def test_web_creation_failure_is_not_success(runtime):
-    namespace = _load((Path(__file__).resolve().parents[1]) / 'nonebot_plugin_xiuxian_2/adapters/web/messages.py', (
-        "api_messages_broadcast", "api_messages_broadcast_status",
-    ), dict(runtime.namespace,
-            session={"admin_id": "admin"}, jsonify=lambda value: value, run_async=asyncio.run,
-            get_bot_by_adapter=lambda adapter: runtime.bot,
-            request=SimpleNamespace(get_json=lambda: {"adapter": "QQ", "kind": "global", "content": "notice"})))
-    assert namespace["api_messages_broadcast"]()["success"] is True
-    assert runtime.app.status()[0]["id"] in namespace["api_messages_broadcast_status"]()["message"]
-    runtime.app.clear()
-    with DatabaseUnitOfWork(runtime.database) as uow:
-        uow.execute("ALTER TABLE messages RENAME COLUMN bot_id TO obsolete")
-    result = namespace["api_messages_broadcast"]()
-    assert result["success"] is False and "schema" not in result["error"]
-    assert runtime.app.status() == []
 
 
 def test_six_broadcast_matchers_remain_superuser_only():

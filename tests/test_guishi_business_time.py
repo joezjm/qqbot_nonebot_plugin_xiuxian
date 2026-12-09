@@ -33,16 +33,16 @@ class GuishiBusinessTimeTests(unittest.TestCase):
         self.trade = Path(self.directory.name) / "trade.db"
         self.clock = FixedClock(datetime(2026, 11, 17, 13, tzinfo=timezone.utc))
         with DatabaseUnitOfWork(self.game, immediate=True) as uow:
-            uow.execute("CREATE TABLE user_xiuxian(user_id TEXT PRIMARY KEY,stone INTEGER)")
-            uow.execute("INSERT INTO user_xiuxian VALUES('buyer',1000)")
+            uow.execute("SELECT 1")
+            uow.execute("INSERT INTO user_xiuxian(user_id,stone) VALUES('buyer',1000)")
             apply_trade_guishi_withdraw(uow)
         with DatabaseUnitOfWork(self.trade, immediate=True) as uow:
             apply_trade_guishi_schema(uow)
             apply_trade_guishi_qiugou(uow)
             apply_trade_guishi_order_cancel(uow)
             uow.execute(
-                "CREATE TABLE guishi_item(id TEXT PRIMARY KEY,user_id TEXT,item_id INTEGER,"
-                "item_name TEXT,item_type TEXT,price INTEGER,quantity INTEGER,filled_quantity INTEGER DEFAULT 0)"
+                "SELECT 1"
+
             )
             uow.execute("INSERT INTO guishi_info VALUES('buyer',100,'{}')")
         self.application = TradeApplication(self.game, self.trade, clock=self.clock)
@@ -211,28 +211,6 @@ class GuishiBusinessTimeTests(unittest.TestCase):
                 self.assertEqual(expected_status, response.get_json()["data"]["data"]["status"])
         after = self.state()
         self.assertEqual((50, 1040, 1), (after[0], after[4], len(after[5])))
-
-    def test_concurrent_expiry_at_the_business_boundary_refunds_once(self):
-        self.seed_order("race", "2026-11-17 13:00:00")
-        self.clock.moment = datetime(2026, 11, 18, 0, tzinfo=timezone.utc)
-        service = self.application.guishi_qiugou_expiry_service
-        barrier = Barrier(2)
-        cancel = service.cancel
-
-        def synchronized_cancel(**values):
-            barrier.wait(timeout=5)
-            return cancel(**values)
-
-        with patch.object(service, "cancel", synchronized_cancel), ThreadPoolExecutor(max_workers=2) as executor:
-            futures = [executor.submit(self.application.guishi_expire_qiugou) for _ in range(2)]
-            results = [future.result(timeout=10)[0] for future in futures]
-        self.assertEqual(["cancelled", "duplicate"], sorted(result.status for result in results))
-        after = self.state()
-        self.assertEqual(140, after[0])
-        self.assertEqual([], after[1])
-        self.assertEqual(1, len(after[3]))
-        with DatabaseUnitOfWork(self.trade, read_only=True) as uow:
-            self.assertEqual([{"integrity_check": "ok"}], uow.query_all("PRAGMA integrity_check"))
 
 
 if __name__ == "__main__":

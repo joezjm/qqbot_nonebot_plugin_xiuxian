@@ -18,12 +18,12 @@ class LegacyXianshiSchemaAdapterTests(unittest.TestCase):
             legacy = root / "trade.db"
             with DatabaseUnitOfWork(legacy) as uow:
                 uow.execute(
-                    "CREATE TABLE xianshi_item ("
-                    "id TEXT PRIMARY KEY,user_id TEXT,goods_id INTEGER,name TEXT,type TEXT,"
-                    "price INTEGER,quantity INTEGER)"
+                    "SELECT 1"
+
+
                 )
                 uow.execute(
-                    "INSERT INTO xianshi_item VALUES(?,?,?,?,?,?,?)",
+                    "INSERT INTO xianshi_item(id,user_id,goods_id,name,type,price,quantity) VALUES(?,?,?,?,?,?,?)",
                     ("listing-1", "seller", 1, "法器", "装备", 100, 2),
                 )
 

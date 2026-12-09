@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import json
-import sqlite3
+from tests import mysql_client
 import tempfile
 import unittest
 from pathlib import Path
@@ -23,25 +23,25 @@ class GuishiListingFillTests(unittest.TestCase):
         root = Path(self.temp_dir.name)
         self.game_database = root / "game.sqlite3"
         self.trade_database = root / "trade.sqlite3"
-        sqlite3.connect(self.game_database).close()
-        with sqlite3.connect(self.trade_database) as connection:
+        mysql_client.connect(self.game_database).close()
+        with mysql_client.connect(self.trade_database) as connection:
             connection.execute(
-                "CREATE TABLE guishi_item (id TEXT PRIMARY KEY,user_id TEXT,item_id INTEGER,"
-                "item_name TEXT,item_type TEXT,price INTEGER,quantity INTEGER,"
-                "filled_quantity INTEGER DEFAULT 0)"
+                "SELECT 1"
+
+
             )
             connection.execute(
-                "CREATE TABLE guishi_info (user_id TEXT PRIMARY KEY,stored_stone INTEGER,items TEXT)"
+                "SELECT 1"
             )
             connection.execute(
-                "CREATE TABLE guishi_order_create_operations (operation_id TEXT PRIMARY KEY,"
-                "payload TEXT NOT NULL,order_id TEXT NOT NULL,order_type TEXT NOT NULL,"
-                "amount INTEGER NOT NULL,created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)"
+                "SELECT 1"
+
+
             )
             connection.execute(
-                "CREATE TABLE guishi_match_operations (operation_id TEXT PRIMARY KEY,"
-                "payload TEXT NOT NULL,result TEXT NOT NULL,"
-                "created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)"
+                "SELECT 1"
+
+
             )
         self.repository = GuishiOrderMatchSqlRepository(self.trade_database)
 
@@ -61,7 +61,7 @@ class GuishiListingFillTests(unittest.TestCase):
         item_id: int = 1001,
         created_at: str | None = None,
     ) -> None:
-        with sqlite3.connect(self.trade_database) as connection:
+        with mysql_client.connect(self.trade_database) as connection:
             connection.execute(
                 "INSERT INTO guishi_item(id,user_id,item_id,item_name,item_type,price,"
                 "quantity,filled_quantity) VALUES(?,?,?,?,?,?,?,?)",
@@ -83,7 +83,7 @@ class GuishiListingFillTests(unittest.TestCase):
                 )
 
     def _account(self, user_id: str) -> tuple[int, dict[str, int]]:
-        with sqlite3.connect(self.trade_database) as connection:
+        with mysql_client.connect(self.trade_database) as connection:
             row = connection.execute(
                 "SELECT stored_stone,items FROM guishi_info WHERE user_id=?", (user_id,)
             ).fetchone()
@@ -92,7 +92,7 @@ class GuishiListingFillTests(unittest.TestCase):
         return int(row[0]), json.loads(row[1] or "{}")
 
     def _seed_stone(self, user_id: str, amount: int) -> None:
-        with sqlite3.connect(self.trade_database) as connection:
+        with mysql_client.connect(self.trade_database) as connection:
             connection.execute(
                 "INSERT INTO guishi_info(user_id,stored_stone,items) VALUES(?,?,'{}') "
                 "ON CONFLICT(user_id) DO UPDATE SET stored_stone=?",
@@ -100,7 +100,7 @@ class GuishiListingFillTests(unittest.TestCase):
             )
 
     def _rows(self) -> list[tuple[str, int, int]]:
-        with sqlite3.connect(self.trade_database) as connection:
+        with mysql_client.connect(self.trade_database) as connection:
             return [
                 (str(row[0]), int(row[1]), int(row[2]))
                 for row in connection.execute(
@@ -282,7 +282,7 @@ class GuishiListingFillTests(unittest.TestCase):
     def test_conflicting_real_receipt_is_not_reported_as_no_match(self) -> None:
         self._order("want", user_id="buyer", item_type="qiugou", price=20, quantity=2)
         self._order("stall", user_id="seller", item_type="baitan", price=20, quantity=2)
-        with sqlite3.connect(self.trade_database) as connection:
+        with mysql_client.connect(self.trade_database) as connection:
             connection.execute(
                 "INSERT INTO guishi_match_operations(operation_id,payload,result) VALUES(?,?,?)",
                 ("guishi-fill:stall:want", '["different", "pair"]', "{}"),

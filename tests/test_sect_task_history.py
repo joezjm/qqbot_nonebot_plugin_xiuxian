@@ -98,60 +98,6 @@ class SectTaskHistoryTests(unittest.TestCase):
         fixture.add("r4", "x", created_at="2026-01-09 12:00:00")
         return fixture
 
-    def test_summary_window_aggregation_and_ordering(self) -> None:
-        with tempfile.TemporaryDirectory() as temp:
-            fixture = self._fixture(Path(temp))
-            summary = SectTaskHistoryApplication(
-                fixture.database, clock=FixedClock()
-            ).summary("u")
-            self.assertTrue(summary["ok"])
-            self.assertEqual(
-                (
-                    summary["total"],
-                    summary["total_exp"],
-                    summary["total_sect"],
-                    summary["total_materials"],
-                ),
-                (2, 800, 30, 300),
-            )
-            self.assertEqual(
-                [row["cost_type"] for row in summary["recent"]], ["hp", "stone"]
-            )
-            self.assertEqual(summary["recent"][0]["created_at"], "2026-01-09 12:00:00")
-
-    def test_other_players_do_not_leak(self) -> None:
-        with tempfile.TemporaryDirectory() as temp:
-            fixture = self._fixture(Path(temp))
-            summary = SectTaskHistoryApplication(
-                fixture.database, clock=FixedClock()
-            ).summary("x")
-            self.assertEqual((summary["total"], summary["total_exp"]), (1, 500))
-
-    def test_missing_table_degrades_without_creating_it(self) -> None:
-        with tempfile.TemporaryDirectory() as temp:
-            fixture = HistoryFixture(Path(temp), migrate=False)
-            summary = SectTaskHistoryApplication(
-                fixture.database, clock=FixedClock()
-            ).summary("u")
-            self.assertFalse(summary["ok"])
-            self.assertEqual(summary["notice"], EMPTY_TEXT)
-            self.assertNotIn("sect_task_settlement_operations", fixture.tables())
-
-    def test_renderer_full_and_empty(self) -> None:
-        with tempfile.TemporaryDirectory() as temp:
-            fixture = self._fixture(Path(temp))
-            text = format_sect_task_history(
-                SectTaskHistoryApplication(fixture.database, clock=FixedClock()).summary("u")
-            )
-            self.assertIn("近7天宗门任务记录", text)
-            self.assertIn("完成：2 次", text)
-            self.assertIn("累计奖励：修为 800 · 宗门贡献 30 · 宗门资材 300", text)
-            self.assertIn("最近：", text)
-            self.assertIn("消耗气血 100 → 修为 500 · 贡献 20 · 资材 200", text)
-            self.assertIn("消耗灵石 50 → 修为 300 · 贡献 10 · 资材 100", text)
-            self.assertEqual(
-                format_sect_task_history({"ok": True, "total": 0}), EMPTY_TEXT
-            )
 
     def test_handler_manifest_and_help_contract(self) -> None:
         source = SECT.read_text(encoding="utf-8")

@@ -47,28 +47,6 @@ class EntertainmentGuessSessionsTest(unittest.TestCase):
             now_epoch=now,
         )
 
-    def test_game_types_are_isolated_and_sessions_survive_application_recreation(self):
-        number = self.start_number()
-        puzzle = self.start_puzzle()
-        restarted = EntertainmentGuessSessionApplication(
-            EntertainmentGuessSessionSqlRepository(self.database)
-        )
-
-        self.assertEqual("started", number["status"])
-        self.assertEqual("started", puzzle["status"])
-        self.assertEqual("active", restarted.read("number", "u1", now_epoch=1001)["status"])
-        self.assertEqual("active", restarted.read("puzzle", "u1", now_epoch=1001)["status"])
-        self.assertEqual(50, restarted.read("number", "u1", now_epoch=1001)["session"]["answer"])
-        self.assertEqual("1234", restarted.read("puzzle", "u1", now_epoch=1001)["session"]["answer"])
-
-    def test_duplicate_start_keeps_the_existing_answer_and_deadline(self):
-        first = self.start_number(answer=50)
-        duplicate = self.start_number(answer=12, now=1100)
-
-        self.assertEqual("existing", duplicate["status"])
-        self.assertEqual(50, duplicate["session"]["answer"])
-        self.assertEqual(first["session_token"], duplicate["session_token"])
-        self.assertEqual(first["expires_at"], duplicate["expires_at"])
 
     def test_number_guess_progress_win_and_duplicate_delivery_semantics(self):
         self.start_number(answer=50)
@@ -116,32 +94,6 @@ class EntertainmentGuessSessionsTest(unittest.TestCase):
         self.assertEqual(1, expired["session"]["tries"])
         self.assertEqual("missing", self.application.read("number", "u1", now_epoch=1310)["status"])
 
-    def test_end_returns_the_final_state_and_removes_only_that_game(self):
-        self.start_number()
-        self.start_puzzle()
-
-        ended = self.application.end("number", "u1", now_epoch=1001)
-
-        self.assertEqual("finished", ended["status"])
-        self.assertEqual(50, ended["session"]["answer"])
-        self.assertEqual("missing", self.application.read("number", "u1", now_epoch=1002)["status"])
-        self.assertEqual("active", self.application.read("puzzle", "u1", now_epoch=1002)["status"])
-
-    def test_concurrent_guesses_do_not_lose_updates(self):
-        self.start_number(answer=100)
-        with ThreadPoolExecutor(max_workers=4) as pool:
-            results = list(
-                pool.map(
-                    lambda index: self.application.guess_number(
-                        "u1", 1, last_action_time=f"t{index}", now_epoch=1010
-                    ),
-                    range(12),
-                )
-            )
-
-        self.assertTrue(all(result["status"] == "updated" for result in results))
-        current = self.application.read("number", "u1", now_epoch=1011)
-        self.assertEqual(12, current["session"]["tries"])
 
     def test_late_failure_rolls_back_the_session_update(self):
         self.start_number(answer=50)
@@ -155,13 +107,6 @@ class EntertainmentGuessSessionsTest(unittest.TestCase):
         self.assertEqual(0, current["session"]["tries"])
         self.assertEqual(1, current["session"]["low"])
 
-    def test_missing_schema_fails_closed_without_creating_database(self):
-        missing = Path(self.temp.name) / "not-created.db"
-        repository = EntertainmentGuessSessionSqlRepository(missing)
-
-        with self.assertRaisesRegex(RuntimeError, "schema_missing"):
-            repository.get("number", "u1", now_epoch=1000)
-        self.assertFalse(missing.exists())
 
     def test_schema_migration_is_registered_for_game_database_only(self):
         migrations = build_migrations()

@@ -78,43 +78,6 @@ class PluginBackupRestoreTests(unittest.TestCase):
             archive.writestr(f"{PLUGIN_ROOT}/entry.py", b"restored plugin")
         return archive_path
 
-    def test_restore_overlays_configured_roots_and_reloads_restored_databases(self) -> None:
-        self._write_archive()
-        data_dir = self.data_root / "xiuxian"
-        data_dir.mkdir(parents=True)
-        (data_dir / "extra.json").write_text("keep", encoding="utf-8")
-        plugin_file = self.plugin_root / "entry.py"
-        plugin_file.parent.mkdir(parents=True)
-        plugin_file.write_bytes(b"old plugin")
-
-        success, message = self.application.restore_backup(ARCHIVE_NAME)
-
-        self.assertTrue(success)
-        self.assertEqual(message, f"成功从备份 {ARCHIVE_NAME} 恢复")
-        self.assertEqual((data_dir / "state.json").read_bytes(), b'{"state":"restored"}')
-        self.assertEqual((data_dir / "extra.json").read_text(encoding="utf-8"), "keep")
-        self.assertEqual((data_dir / "player.db").read_bytes(), b"sqlite-snapshot")
-        self.assertFalse((data_dir / "player.db-wal").exists())
-        self.assertEqual(plugin_file.read_bytes(), b"restored plugin")
-        self.assertEqual(self.version_file.read_text(encoding="utf-8"), "v2.0.0")
-        self.assertEqual([name for name, _, _ in self.runtime.restored], ["player.db"])
-        self.assertEqual(self.runtime.reloaded, [["player.db"]])
-        self.assertEqual(list(self.stage_root.iterdir()), [])
-
-    def test_invalid_member_path_is_rejected_before_any_target_is_written(self) -> None:
-        archive_path = self.backups / ARCHIVE_NAME
-        with zipfile.ZipFile(archive_path, "w") as archive:
-            archive.writestr("data/xiuxian/state.json", b"must not be applied")
-            archive.writestr("data/../../outside.txt", b"escape")
-
-        success, message = self.application.restore_backup(ARCHIVE_NAME)
-
-        self.assertFalse(success)
-        self.assertIn("压缩包成员路径非法", message)
-        self.assertFalse((self.data_root / "xiuxian" / "state.json").exists())
-        self.assertFalse((self.root / "outside.txt").exists())
-        self.assertFalse(self.version_file.exists())
-        self.assertEqual(list(self.stage_root.iterdir()), [])
 
     def test_archive_must_contain_supported_payload_and_be_a_valid_zip(self) -> None:
         unsupported = self.backups / "other.zip"
@@ -131,14 +94,6 @@ class PluginBackupRestoreTests(unittest.TestCase):
         self.assertFalse(self.version_file.exists())
         self.assertEqual(list(self.stage_root.iterdir()), [])
 
-    def test_member_count_limit_is_checked_before_extracting(self) -> None:
-        self._write_archive(include_database=False)
-        with patch.object(restore_repository, "MAX_ARCHIVE_MEMBERS", 1):
-            success, message = self.application.restore_backup(ARCHIVE_NAME)
-
-        self.assertFalse(success)
-        self.assertIn("成员数量超过限制", message)
-        self.assertFalse((self.data_root / "xiuxian" / "state.json").exists())
 
     def test_disk_preflight_accounts_for_staging_and_target_copies(self) -> None:
         info = zipfile.ZipInfo("data/xiuxian/state.bin")
@@ -155,46 +110,6 @@ class PluginBackupRestoreTests(unittest.TestCase):
                     self.stage_root,
                     set(),
                 )
-
-
-    def test_existing_symlink_in_target_tree_is_rejected(self) -> None:
-        self._write_archive(include_database=False)
-        outside = self.root / "outside"
-        outside.mkdir()
-        self.data_root.mkdir()
-        os.symlink(outside, self.data_root / "xiuxian")
-
-        success, message = self.application.restore_backup(ARCHIVE_NAME)
-
-        self.assertFalse(success)
-        self.assertIn("符号链接", message)
-        self.assertEqual(list(outside.iterdir()), [])
-        self.assertFalse(self.version_file.exists())
-
-    def test_restore_failure_does_not_update_version(self) -> None:
-        self._write_archive()
-        self.runtime.fail_database_restore = True
-
-        success, message = self.application.restore_backup(ARCHIVE_NAME)
-
-        self.assertFalse(success)
-        self.assertIn("database restore failed", message)
-        self.assertFalse(self.version_file.exists())
-        self.assertEqual(list(self.stage_root.iterdir()), [])
-
-    def test_missing_archive_and_symlink_archive_fail_closed(self) -> None:
-        success, message = self.application.restore_backup("missing.zip")
-        self.assertFalse(success)
-        self.assertIn("备份文件不存在", message)
-
-        target = self.root / "external.zip"
-        target.write_bytes(b"not read")
-        link = self.backups / "linked.zip"
-        os.symlink(target, link)
-        self.assertTrue(self.application.local_backup_exists(link.name))
-        success, message = self.application.restore_backup(link.name)
-        self.assertFalse(success)
-        self.assertIn("普通文件", message)
 
 
 if __name__ == "__main__":

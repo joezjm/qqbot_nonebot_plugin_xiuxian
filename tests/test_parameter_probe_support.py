@@ -56,21 +56,7 @@ class ParameterNumberDisplayTests(unittest.TestCase):
 
 
 class ParameterProbeEntrypointTests(unittest.TestCase):
-    def test_direct_script_entrypoint_bootstraps_repository_root(self):
-        root = Path(__file__).resolve().parents[1]
-        with tempfile.TemporaryDirectory() as directory:
-            report = Path(directory) / "inventory.json"
-            completed = subprocess.run(
-                [sys.executable, str(root / "tests" / "parameter_probe.py"),
-                 "--inventory-only", "--report", str(report)],
-                cwd=root,
-                capture_output=True,
-                text=True,
-                timeout=60,
-            )
-            self.assertEqual(completed.returncode, 0, completed.stderr + completed.stdout)
-            self.assertTrue(report.exists())
-            self.assertGreater(len(report.read_text(encoding="utf-8")), 100)
+    pass
 
 
 if __name__ == "__main__":

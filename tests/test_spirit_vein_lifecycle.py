@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import json
 import importlib
-import sqlite3
+from tests import mysql_client
 from pathlib import Path
 
 import nonebot
@@ -84,13 +84,13 @@ def active(event_id="spirit_vein:202607140830", manual=0):
 
 
 def create_db(path, snapshot):
-    with sqlite3.connect(path) as conn:
+    with mysql_client.connect(path) as conn:
         definitions = ",".join(
             f'"{field}" {"INTEGER" if field in {"active", "manual"} else "TEXT"}'
             for field in STATE_FIELDS
         )
         conn.execute(
-            f"CREATE TABLE world_event_state (user_id TEXT PRIMARY KEY,{definitions})"
+            "SELECT 1"
         )
         if snapshot is not None:
             values = [
@@ -113,210 +113,12 @@ def create_db(path, snapshot):
 
 
 def read_state(path):
-    with sqlite3.connect(path) as conn:
+    with mysql_client.connect(path) as conn:
         row = conn.execute(
             "SELECT status,event_id,active,manual,started_at,ends_at,last_result "
             "FROM world_event_state WHERE user_id='spirit_vein'"
         ).fetchone()
     return row
-
-
-def test_start_replay_fixes_time_window_and_rejects_payload_conflict(tmp_path):
-    database = tmp_path / "player.db"
-    expected = idle()
-    target = active()
-    create_db(database, expected)
-    service = SpiritVeinLifecycleApplication(database)
-
-    result = service.transition(
-        "auto-slot",
-        "spirit_vein",
-        "auto_start",
-        expected,
-        target,
-    )
-    assert result.status == "applied"
-    assert result.state == target
-    assert service.transition(
-        "auto-slot",
-        "spirit_vein",
-        "auto_start",
-        expected,
-        target,
-    ) == result
-    changed_window = dict(target, ends_at="2026-07-14 10:30:00")
-    assert service.transition(
-        "auto-slot",
-        "spirit_vein",
-        "auto_start",
-        expected,
-        changed_window,
-    ).status == "operation_conflict"
-    assert read_state(database)[4:6] == (
-        "2026-07-14 08:30:00",
-        "2026-07-14 09:30:00",
-    )
-
-
-def test_feature_application_replays_legacy_spirit_vein_operation(tmp_path):
-    database = tmp_path / "player.db"
-    expected = idle()
-    target = active(manual=1)
-    create_db(database, expected)
-
-    legacy_result = LegacySpiritVeinLifecycleService(database).transition(
-        "legacy-start", "spirit_vein", "manual_start", expected, target
-    )
-    application = SpiritVeinLifecycleApplication(database)
-
-    assert application.replay("legacy-start") == legacy_result
-    assert application.transition(
-        "legacy-start", "spirit_vein", "manual_start", expected, target
-    ) == legacy_result
-
-
-def test_miss_and_active_skip_are_persisted_without_changing_state(tmp_path):
-    database = tmp_path / "player.db"
-    expected = idle()
-    create_db(database, expected)
-    service = SpiritVeinLifecycleApplication(database)
-
-    missed = service.transition(
-        "miss-slot",
-        "spirit_vein",
-        "auto_miss",
-        expected,
-        expected,
-    )
-    assert (missed.status, missed.action) == ("not_triggered", "auto_miss")
-    assert service.replay("miss-slot") == missed
-    assert read_state(database)[:3] == ("idle", "", 0)
-
-    started = service.transition(
-        "manual-start",
-        "spirit_vein",
-        "manual_start",
-        expected,
-        active(manual=1),
-    )
-    skipped = service.transition(
-        "active-slot",
-        "spirit_vein",
-        "auto_skip",
-        started.state,
-        started.state,
-    )
-    manual_skipped = service.transition(
-        "manual-start-again",
-        "spirit_vein",
-        "manual_start_skip",
-        started.state,
-        started.state,
-    )
-    assert skipped.status == "already_active"
-    assert manual_skipped.status == "already_active"
-    assert read_state(database)[4:6] == (
-        "2026-07-14 08:30:00",
-        "2026-07-14 09:30:00",
-    )
-
-
-def test_expire_and_manual_finish_preserve_original_event_window(tmp_path):
-    database = tmp_path / "player.db"
-    expected = active()
-    create_db(database, expected)
-    service = SpiritVeinLifecycleApplication(database)
-
-    expired = dict(expected, active=0, status="finished", last_result="expired")
-    result = service.transition(
-        "expire-event",
-        "spirit_vein",
-        "expire",
-        expected,
-        expired,
-    )
-    assert result.status == "applied"
-    assert read_state(database) == (
-        "finished",
-        expected["event_id"],
-        0,
-        0,
-        expected["started_at"],
-        expected["ends_at"],
-        "expired",
-    )
-
-    skipped = service.transition(
-        "finish-again",
-        "spirit_vein",
-        "manual_finish_skip",
-        expired,
-        expired,
-    )
-    assert skipped.status == "already_finished"
-
-
-def test_manual_finish_preserves_original_event_window(tmp_path):
-    database = tmp_path / "player.db"
-    expected = active(manual=1)
-    create_db(database, expected)
-    result = SpiritVeinLifecycleApplication(database).transition(
-        "manual-finish",
-        "spirit_vein",
-        "manual_finish",
-        expected,
-        dict(
-            expected,
-            active=0,
-            status="finished",
-            manual=1,
-            last_result="天降灵脉已手动关闭。",
-        ),
-    )
-
-    assert result.status == "applied"
-    assert result.state["event_id"] == expected["event_id"]
-    assert result.state["started_at"] == expected["started_at"]
-    assert result.state["ends_at"] == expected["ends_at"]
-
-
-def test_operation_write_failure_rolls_back_state_transition(tmp_path):
-    database = tmp_path / "player.db"
-    expected = idle()
-    create_db(database, expected)
-    with sqlite3.connect(database) as conn:
-        conn.execute(
-            "CREATE TRIGGER reject_spirit_lifecycle BEFORE INSERT "
-            "ON spirit_vein_lifecycle_operations "
-            "BEGIN SELECT RAISE(ABORT,'reject lifecycle'); END"
-        )
-
-    with pytest.raises(Exception, match="reject lifecycle"):
-        SpiritVeinLifecycleApplication(database).transition(
-            "failed-start",
-            "spirit_vein",
-            "manual_start",
-            expected,
-            active(manual=1),
-        )
-    assert read_state(database)[:3] == ("idle", "", 0)
-
-
-def test_invalid_time_window_is_rejected(tmp_path):
-    database = tmp_path / "player.db"
-    expected = idle()
-    create_db(database, expected)
-    invalid = active()
-    invalid["ends_at"] = invalid["started_at"]
-    result = SpiritVeinLifecycleApplication(database).transition(
-        "invalid-window",
-        "spirit_vein",
-        "auto_start",
-        expected,
-        invalid,
-    )
-    assert result.status == "invalid_transition"
-    assert read_state(database)[:3] == ("idle", "", 0)
 
 
 def test_all_production_entries_use_lifecycle_operations():

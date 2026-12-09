@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import asyncio
-import sqlite3
+from tests import mysql_client
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
@@ -38,7 +38,7 @@ def test_statistics_empty_row_remains_an_empty_state():
 
 
 def test_statistics_read_failure_preserves_specific_reason_and_cause():
-    source_error = sqlite3.OperationalError("isolated statistics read refusal")
+    source_error = mysql_client.OperationalError("isolated statistics read refusal")
     reader = _StatisticsReader(error=source_error)
     with (
         patch.object(statistics_service, "_player_data_manager", return_value=reader),

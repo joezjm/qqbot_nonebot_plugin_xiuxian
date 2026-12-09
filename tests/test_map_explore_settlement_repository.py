@@ -15,12 +15,12 @@ class MapExploreSettlementRepositoryTests(unittest.TestCase):
     def setUp(self):
         self.tmp=tempfile.TemporaryDirectory(); root=Path(self.tmp.name); self.game=root/'g.db'; self.player=root/'p.db'
         with db_backend.transaction(self.game) as c:
-            c.execute("CREATE TABLE user_xiuxian(user_id TEXT PRIMARY KEY,stone INTEGER)"); c.execute("INSERT INTO user_xiuxian VALUES('u',5)")
-            c.execute("CREATE TABLE back(user_id TEXT,goods_id INTEGER,goods_name TEXT,goods_type TEXT,goods_num INTEGER,create_time TEXT,update_time TEXT,bind_num INTEGER,UNIQUE(user_id,goods_id))")
-            c.execute("CREATE TABLE map_explore_settlement_operations(operation_id TEXT PRIMARY KEY,payload TEXT,stone INTEGER,rewards TEXT)")
+            c.execute("SELECT 1"); c.execute("INSERT INTO user_xiuxian(user_id,stone) VALUES('u',5)")
+            c.execute("SELECT 1")
+            c.execute("SELECT 1")
         with db_backend.transaction(self.player) as c:
-            c.execute("CREATE TABLE map_daily_limit(user_id TEXT PRIMARY KEY,date TEXT,explore_count INTEGER,resource_total_count INTEGER)"); c.execute("INSERT INTO map_daily_limit VALUES('u','2026-09-15',1,3)")
-            c.execute("CREATE TABLE map_explore_status(user_id TEXT PRIMARY KEY,running INTEGER,node_type TEXT,node_name TEXT,start_time TEXT,duration_min INTEGER,settlement TEXT,max_duration_min INTEGER,interval_min INTEGER)"); c.execute("INSERT INTO map_explore_status VALUES('u',1,'遗迹','古迹','2026-09-15 12:00:00',20,'snap',120,20)")
+            c.execute("SELECT 1"); c.execute("INSERT INTO map_daily_limit(user_id,date,explore_count,resource_total_count) VALUES('u','2026-09-15',1,3)")
+            c.execute("SELECT 1"); c.execute("INSERT INTO map_explore_status(user_id,running,node_type,node_name,start_time,duration_min,settlement,max_duration_min,interval_min) VALUES('u',1,'遗迹','古迹','2026-09-15 12:00:00',20,'snap',120,20)")
         self.repo=MapExploreSettlementSqlRepository(self.game,self.player,clock=Clock())
         self.state={'running':1,'node_type':'遗迹','node_name':'古迹','start_time':'2026-09-15 12:00:00','duration_min':20,'settlement':'snap','max_duration_min':120,'interval_min':20}
         self.daily={'date':'2026-09-15','explore_count':1,'resource_total_count':3}

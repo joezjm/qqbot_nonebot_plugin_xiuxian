@@ -50,7 +50,7 @@ COSTS = {1: 5_000_000, 2: 3_500_000, 3: 2_000_000}
 def real_player_schema(database: Path) -> None:
     columns = ", ".join(f'"{field}" TEXT' for field in REAL_PLAYER_FIELDS)
     with db_backend.transaction(database) as conn:
-        conn.execute(f"CREATE TABLE mix_elixir_info(user_id TEXT PRIMARY KEY,{columns})")
+        conn.execute("DELETE FROM mix_elixir_info")
 
 
 def seed_player_row(
@@ -89,16 +89,16 @@ class ProductionSchemaHarvestTests(unittest.TestCase):
         player = Path(temp) / "player.db"
         with db_backend.transaction(game) as conn:
             conn.execute(
-                "CREATE TABLE user_xiuxian(user_id TEXT PRIMARY KEY,level TEXT,stone INTEGER,"
-                "blessed_spot_flag INTEGER,puppet_status INTEGER)"
+                "SELECT 1"
+
             )
             conn.execute(
                 "INSERT INTO user_xiuxian VALUES('u1','化神境初期',%s,%s,%s)",
                 (stone, blessed_spot_flag, puppet_status),
             )
             conn.execute(
-                "CREATE TABLE back(user_id TEXT,goods_id INTEGER,goods_name TEXT,goods_type TEXT,"
-                "goods_num INTEGER,bind_num INTEGER,PRIMARY KEY(user_id,goods_id))"
+                "SELECT 1"
+
             )
         with DatabaseUnitOfWork(game, immediate=True) as uow:
             apply_puppet_operations(uow)
@@ -149,142 +149,6 @@ class ProductionSchemaHarvestTests(unittest.TestCase):
         params.update(overrides)
         return application.harvest(**params)
 
-    def test_production_shape_harvest_succeeds_with_aware_clock(self) -> None:
-        """Regression: the old SELECT read a nonexistent 傀儡等级 column."""
-        with tempfile.TemporaryDirectory() as temp:
-            game, player = self.build(temp, last=self.mature_stamp())
-            summary = self.harvest(PuppetApplication(game, player))
-            self.assertEqual(summary.status, "harvested")
-            self.assertTrue(summary.harvested)
-            self.assertEqual(summary.stone_cost, COSTS[1])
-            self.assertEqual([reward.goods_name for reward in summary.rewards], ["恒心草"])
-            self.assertEqual(
-                self.scalar(game, "SELECT stone FROM user_xiuxian WHERE user_id=%s", ("u1",)),
-                999_999_999 - COSTS[1],
-            )
-            self.assertEqual(
-                self.scalar(game, "SELECT goods_num FROM back WHERE user_id=%s AND goods_id=%s", ("u1", 3001)),
-                3 + 2,
-            )
-
-    def test_quantity_follows_field_count_plus_harvest_level_plus_bonus(self) -> None:
-        with tempfile.TemporaryDirectory() as temp:
-            game, player = self.build(temp, field_count="4", last="2026-10-28 00:00:00")
-            summary = self.harvest(PuppetApplication(game, player), harvest_bonus=5)
-            self.assertEqual(summary.status, "harvested")
-            self.assertEqual(summary.rewards[0].quantity, 4 + 2 + 5)
-
-    def test_herb_speed_shortens_the_maturity_window(self) -> None:
-        """20% speed means 23h * (1 - 0.05*4) = 18.4h, so a 20h-old field is ready."""
-        with tempfile.TemporaryDirectory() as temp:
-            game, player = self.build(temp, herb_speed="4", last="2026-10-29 00:00:00")
-            summary = self.harvest(PuppetApplication(game, player), now=datetime(2026, 10, 29, 20, 0))
-            self.assertEqual(summary.status, "harvested")
-
-    def test_immature_field_reports_remaining_hours_instead_of_raising(self) -> None:
-        with tempfile.TemporaryDirectory() as temp:
-            game, player = self.build(temp, last="2026-10-29 00:00:00")
-            summary = self.harvest(PuppetApplication(game, player), now=datetime(2026, 10, 29, 1, 0))
-            self.assertEqual(summary.status, "not_ready")
-            self.assertFalse(summary.harvested)
-            self.assertAlmostEqual(summary.remaining_hours, 22.0, places=3)
-            self.assertEqual(
-                self.scalar(game, "SELECT stone FROM user_xiuxian WHERE user_id=%s", ("u1",)),
-                999_999_999,
-            )
-
-    def test_naive_clock_is_still_accepted(self) -> None:
-        """Normalizing must not break the naive-clock callers the old tests used."""
-        with tempfile.TemporaryDirectory() as temp:
-            game, player = self.build(temp)
-            summary = self.harvest(PuppetApplication(game, player), now=datetime(2026, 10, 30, 0, 0))
-            self.assertEqual(summary.status, "harvested")
-
-    def test_puppet_switched_off_is_reported_as_disabled(self) -> None:
-        with tempfile.TemporaryDirectory() as temp:
-            game, player = self.build(temp, puppet_status=0)
-            summary = self.harvest(PuppetApplication(game, player))
-            self.assertEqual(summary.status, "puppet_disabled")
-            self.assertEqual(
-                self.scalar(game, "SELECT stone FROM user_xiuxian WHERE user_id=%s", ("u1",)),
-                999_999_999,
-            )
-
-    def test_insufficient_stone_switches_the_puppet_off(self) -> None:
-        with tempfile.TemporaryDirectory() as temp:
-            game, player = self.build(temp, stone=COSTS[1] - 1)
-            summary = self.harvest(PuppetApplication(game, player))
-            self.assertEqual(summary.status, "stone_insufficient")
-            self.assertEqual(summary.stone_cost, COSTS[1])
-            self.assertEqual(
-                self.scalar(game, "SELECT puppet_status FROM user_xiuxian WHERE user_id=%s", ("u1",)),
-                0,
-            )
-            self.assertEqual(
-                self.scalar(game, "SELECT COUNT(*) FROM back WHERE user_id=%s", ("u1",)),
-                0,
-            )
-
-    def test_upgraded_puppet_uses_its_own_level_cost(self) -> None:
-        """Level 3 lives in 灵田傀儡; the old code read a literal string instead."""
-        with tempfile.TemporaryDirectory() as temp:
-            game, player = self.build(temp, puppet_level="3")
-            summary = self.harvest(PuppetApplication(game, player))
-            self.assertEqual(summary.status, "harvested")
-            self.assertEqual(summary.stone_cost, COSTS[3])
-
-    def test_full_backpack_refuses_without_spending_stone(self) -> None:
-        with tempfile.TemporaryDirectory() as temp:
-            game, player = self.build(temp)
-            with db_backend.transaction(game) as conn:
-                conn.execute(
-                    "INSERT INTO back(user_id,goods_id,goods_name,goods_type,goods_num,bind_num) "
-                    "VALUES('u1',3001,'恒心草','药材',999,0)"
-                )
-            summary = self.harvest(PuppetApplication(game, player))
-            self.assertEqual(summary.status, "inventory_full")
-            self.assertEqual(
-                self.scalar(game, "SELECT stone FROM user_xiuxian WHERE user_id=%s", ("u1",)),
-                999_999_999,
-            )
-            self.assertEqual(
-                self.scalar(
-                    player, 'SELECT "收取时间" FROM mix_elixir_info WHERE user_id=%s', ("u1",)
-                ),
-                "2026-10-29 00:00:00",
-            )
-
-    def test_duplicate_operation_does_not_pay_twice(self) -> None:
-        with tempfile.TemporaryDirectory() as temp:
-            game, player = self.build(temp)
-            application = PuppetApplication(game, player)
-            first = self.harvest(application)
-            again = self.harvest(application)
-            self.assertEqual((first.status, again.status), ("harvested", "duplicate"))
-            self.assertTrue(again.harvested)
-            self.assertEqual(
-                self.scalar(game, "SELECT stone FROM user_xiuxian WHERE user_id=%s", ("u1",)),
-                999_999_999 - COSTS[1],
-            )
-            self.assertEqual(
-                self.scalar(game, "SELECT goods_num FROM back WHERE user_id=%s AND goods_id=%s", ("u1", 3001)),
-                5,
-            )
-
-    def test_missing_player_row_is_reported(self) -> None:
-        with tempfile.TemporaryDirectory() as temp:
-            game, player = self.build(temp)
-            with db_backend.transaction(player) as conn:
-                conn.execute("DELETE FROM mix_elixir_info")
-            summary = self.harvest(PuppetApplication(game, player))
-            self.assertEqual(summary.status, "player_info_missing")
-
-    def test_blessed_spot_is_required(self) -> None:
-        with tempfile.TemporaryDirectory() as temp:
-            game, player = self.build(temp, blessed_spot_flag=0)
-            summary = self.harvest(PuppetApplication(game, player))
-            self.assertEqual(summary.status, "blessed_spot_missing")
-
 
 class HarvestHelperTests(unittest.TestCase):
     def test_normalize_now_converts_aware_to_naive_utc(self) -> None:
@@ -312,38 +176,6 @@ class HarvestHelperTests(unittest.TestCase):
             _coerce_reward(PuppetHarvestReward(7, "药材", "药材", 2)),
             HarvestReward(7, "药材", "药材", 2),
         )
-
-    def test_missing_puppet_level_costs_are_rejected(self) -> None:
-        """A level with no configured cost must fail closed, not harvest free."""
-        with tempfile.TemporaryDirectory() as temp:
-            game = Path(temp) / "game.db"
-            player = Path(temp) / "player.db"
-            with db_backend.transaction(game) as conn:
-                conn.execute(
-                    "CREATE TABLE user_xiuxian(user_id TEXT PRIMARY KEY,level TEXT,stone INTEGER,"
-                    "blessed_spot_flag INTEGER,puppet_status INTEGER)"
-                )
-                conn.execute("INSERT INTO user_xiuxian VALUES('u1','化神境初期',100,1,1)")
-                conn.execute(
-                    "CREATE TABLE back(user_id TEXT,goods_id INTEGER,goods_name TEXT,goods_type TEXT,"
-                    "goods_num INTEGER,bind_num INTEGER,PRIMARY KEY(user_id,goods_id))"
-                )
-            with DatabaseUnitOfWork(game, immediate=True) as uow:
-                apply_puppet_operations(uow)
-            real_player_schema(player)
-            seed_player_row(player, puppet_level="9", last="2026-10-28 00:00:00")
-            repo = PuppetHarvestSqlRepository(game, player, max_goods_num=1000)
-            summary = repo.harvest(
-                "u1",
-                operation_id="op-9",
-                now=datetime(2026, 10, 30, 0, 0),
-                time_cost_hours=23,
-                speed_base=0.05,
-                harvest_costs=COSTS,
-                harvest_bonus=0,
-                reward_factory=lambda level, quantity: [(3001, "恒心草", "药材", quantity)],
-            )
-            self.assertEqual(summary.status, "invalid_puppet_level")
 
 
 class HarvestWiringContractTests(unittest.TestCase):

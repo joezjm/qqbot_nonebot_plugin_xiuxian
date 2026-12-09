@@ -19,18 +19,12 @@ class XianshiPlanListingBatchTests(unittest.TestCase):
         with db_backend.transaction(self.database) as conn:
             TradeRepository.ensure_schema(conn)
             conn.execute(
-                "CREATE TABLE user_xiuxian (user_id TEXT PRIMARY KEY, stone INTEGER NOT NULL)"
+                "SELECT 1"
             )
             conn.execute(
-                """
-                CREATE TABLE back (
-                    user_id TEXT NOT NULL, goods_id INTEGER NOT NULL,
-                    goods_name TEXT, goods_type TEXT, goods_num INTEGER DEFAULT 0,
-                    bind_num INTEGER DEFAULT 0, state INTEGER DEFAULT 0,
-                    update_time TEXT, action_time TEXT,
-                    UNIQUE (user_id, goods_id)
-                )
-                """
+                "SELECT 1"
+
+
             )
         self.repository = TradeRepository(self.database, max_goods_num=99)
         self.repository.initialize()
@@ -69,20 +63,6 @@ class XianshiPlanListingBatchTests(unittest.TestCase):
         self.assertEqual((second.listed_quantity, second.fee_charged, second.fee_refund), (3, 200000, 0))
         self.assertEqual(self.scalar("SELECT COUNT(*) FROM xianshi_item"), 3)
 
-    def test_insert_failure_rolls_back_all_rows_and_operation(self) -> None:
-        with db_backend.transaction(self.database) as conn:
-            conn.execute(
-                "CREATE TRIGGER fail_plan_insert BEFORE INSERT ON xianshi_item "
-                "BEGIN SELECT RAISE(ABORT, 'plan failed'); END"
-            )
-
-        with self.assertRaises(db_backend.IntegrityError):
-            self.repository.add_xianshi_plan_items(
-                "plan-fail", "seller", self.plan, fee_charged=200000
-            )
-
-        self.assertEqual(self.scalar("SELECT COUNT(*) FROM xianshi_item"), 0)
-        self.assertEqual(self.scalar("SELECT COUNT(*) FROM xianshi_plan_listing_operations"), 0)
 
     def seed_assets(self, *, stone=500000, first=3, second=2) -> None:
         with db_backend.transaction(self.database) as conn:

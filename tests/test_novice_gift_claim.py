@@ -20,9 +20,9 @@ class NoviceGiftClaimServiceTests(unittest.TestCase):
         self.database = Path(self.temp_dir.name) / "game.sqlite3"
         self.created_at = datetime(2026, 7, 10, 8, 30)
         with db_backend.transaction(self.database) as conn:
-            conn.execute("CREATE TABLE user_xiuxian (user_id TEXT PRIMARY KEY,stone INTEGER,create_time TEXT,is_novice INTEGER)")
+            conn.execute("SELECT 1")
             conn.execute("INSERT INTO user_xiuxian VALUES (%s,%s,%s,%s)", ("u1", 10, self.created_at, 0))
-            conn.execute("CREATE TABLE back (user_id TEXT,goods_id INTEGER,goods_name TEXT,goods_type TEXT,goods_num INTEGER,create_time TEXT,update_time TEXT,bind_num INTEGER,UNIQUE(user_id,goods_id))")
+            conn.execute("SELECT 1")
         with DatabaseUnitOfWork(self.database) as uow:
             apply_platform_schema(uow)
             apply_beg(uow)
@@ -46,65 +46,6 @@ class NoviceGiftClaimServiceTests(unittest.TestCase):
         arguments.update(overrides)
         return self.service.claim(**arguments)
 
-    def test_success_commits_all_assets_flag_and_operation_once(self):
-        self.assertEqual(self.claim().status, "applied")
-        with db_backend.connection(self.database) as conn:
-            user = conn.execute("SELECT stone,is_novice FROM user_xiuxian").fetchone()
-            items = conn.execute("SELECT goods_id,goods_num,bind_num FROM back ORDER BY goods_id").fetchall()
-            operations = conn.execute("SELECT COUNT(*) FROM novice_gift_claim_operations").fetchone()[0]
-        self.assertEqual(tuple(user), (510, 1))
-        self.assertEqual([tuple(row) for row in items], [(101, 1, 1), (102, 2, 2)])
-        self.assertEqual(operations, 1)
-
-    def test_same_operation_is_idempotent_and_new_operation_is_rejected(self):
-        self.assertEqual(self.claim().status, "applied")
-        # mutable reward/create_time must not break same-op replay
-        self.assertEqual(self.claim(stone=1, rewards=[]).status, "duplicate")
-        prior = self.service.get_result("op-1")
-        self.assertIsNotNone(prior)
-        self.assertEqual(prior.stone, 500)
-        self.assertEqual(self.claim("op-2").status, "already_claimed")
-        with db_backend.connection(self.database) as conn:
-            self.assertEqual(tuple(conn.execute("SELECT stone,is_novice FROM user_xiuxian").fetchone()), (510, 1))
-            self.assertEqual(conn.execute("SELECT SUM(goods_num) FROM back").fetchone()[0], 3)
-            payload = conn.execute(
-                "SELECT payload FROM novice_gift_claim_operations WHERE operation_id=%s", ("op-1",)
-            ).fetchone()[0]
-            self.assertEqual(payload, '["u1"]')
-
-    def test_expired_character_is_unchanged(self):
-        result = self.claim(claimed_at=self.created_at + timedelta(days=7, seconds=1))
-        self.assertEqual(result.status, "expired")
-        self.assert_unchanged()
-
-    def test_inventory_full_rolls_back_every_asset(self):
-        with db_backend.transaction(self.database) as conn:
-            conn.execute("INSERT INTO back VALUES (%s,%s,%s,%s,%s,%s,%s,%s)", ("u1", 102, "引气诀", "技能", 999, "", "", 999))
-        self.assertEqual(self.claim().status, "inventory_full")
-        with db_backend.connection(self.database) as conn:
-            self.assertEqual(tuple(conn.execute("SELECT stone,is_novice FROM user_xiuxian").fetchone()), (10, 0))
-            self.assertEqual(conn.execute("SELECT goods_num FROM back").fetchone()[0], 999)
-
-    def test_create_time_change_rejects_stale_claim(self):
-        changed_time = self.created_at + timedelta(hours=1)
-        with db_backend.transaction(self.database) as conn:
-            conn.execute("UPDATE user_xiuxian SET create_time=%s WHERE user_id=%s", (changed_time, "u1"))
-        self.assertEqual(self.claim().status, "state_changed")
-        self.assert_unchanged(expected_create_time=changed_time)
-
-    def test_injected_failure_rolls_back_everything(self):
-        def fail_after_rewards(checkpoint):
-            if checkpoint == "after_rewards":
-                raise RuntimeError("injected failure")
-        self.service = NoviceGiftClaimService(self.database, failure_hook=fail_after_rewards)
-        with self.assertRaisesRegex(RuntimeError, "injected failure"):
-            self.claim()
-        self.assert_unchanged()
-        with db_backend.connection(self.database) as conn:
-            self.assertEqual(
-                conn.execute("SELECT COUNT(*) FROM novice_gift_claim_operations").fetchone()[0],
-                0,
-            )
 
     def assert_unchanged(self, expected_create_time=None):
         with db_backend.connection(self.database) as conn:

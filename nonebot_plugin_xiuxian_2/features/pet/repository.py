@@ -1,10 +1,10 @@
 from __future__ import annotations
+from ...infrastructure.database import backend as db_backend
 
 from ...core.numeric import as_int_like
 from ...core.errors import DomainError
 
 import json
-import sqlite3
 import time
 from dataclasses import dataclass
 from pathlib import Path
@@ -464,7 +464,7 @@ class PetHatchSqlRepository:
                     for pet, active in normalized:
                         skill = pet.get("skill") or ((pet.get("skills") or [{}])[0])
                         uow.execute("INSERT INTO player_data.player_pet_item(id,user_id,uid,is_active,pet_id,stars,exp,total_exp,skill_id,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)", (f"{user_id}:{pet['uid']}", user_id, str(pet["uid"]), int(active), str(pet.get("pet_id", "")), int(pet.get("stars", 1)), as_int_like(pet.get("exp", 0)), as_int_like(pet.get("total_exp", 0)), str(skill.get("skill_id", "")) or None, now, now))
-            except sqlite3.IntegrityError as exc:
+            except db_backend.IntegrityError as exc:
                 # Only the ``UNIQUE(user_id, uid)`` clash is a UID conflict; any
                 # other integrity failure is a real defect and must still surface.
                 if "player_pet_item.user_id" in str(exc):

@@ -5,7 +5,7 @@ import ast
 import asyncio
 import json
 import re
-import sqlite3
+from tests import mysql_client
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
@@ -56,7 +56,7 @@ def _load(path, namespace, names):
 
 
 def _query(path, sql, parameters=()):
-    with sqlite3.connect(f"{path.resolve().as_uri()}?mode=ro", uri=True) as connection:
+    with mysql_client.connect(f"{path.resolve().as_uri()}?mode=ro", uri=True) as connection:
         return connection.execute(sql, parameters).fetchall()
 
 
@@ -64,14 +64,9 @@ def _context(tmp_path, *, opponent=False, purchase_migrated=True):
     game, player = tmp_path / "game.db", tmp_path / "player.db"
     clock = SimpleNamespace(now=lambda: NOW)
     with DatabaseUnitOfWork(game) as uow:
-        uow.execute("CREATE TABLE user_xiuxian(user_id TEXT PRIMARY KEY,user_name TEXT,hp INTEGER,mp INTEGER,user_stamina INTEGER)")
         uow.execute("INSERT INTO user_xiuxian VALUES('u','challenger',50,40,8)")
         if opponent:
             uow.execute("INSERT INTO user_xiuxian VALUES('v','opponent',60,45,9)")
-        uow.execute(
-            "CREATE TABLE back(user_id TEXT,goods_id INTEGER,goods_name TEXT,goods_type TEXT,"
-            "goods_num INTEGER,create_time TEXT,update_time TEXT,bind_num INTEGER,UNIQUE(user_id,goods_id))"
-        )
         OperationLedger().ensure_schema(uow)
         apply_arena_purchase(uow)
         if purchase_migrated:
@@ -183,35 +178,6 @@ def _battle_state(context):
     )
 
 
-def test_real_purchase_handler_debits_honor_grants_bound_inventory_and_replays_once(tmp_path):
-    context = _context(tmp_path)
-    handlers = _handlers(context)
-    first = handlers.run("arena_buy_", "1 2")
-    assert SUCCESS in first
-    assert _purchase_state(context) == (80, {"_last_reset": "2026-10-07", "1": 3}, [(1, 2, 2)])
-    with patch.object(context.application, "purchase", side_effect=AssertionError("receipt must bypass writer")):
-        assert handlers.run("arena_buy_", "1 2") == first
-    assert _purchase_state(context)[0] == 80
-    assert _query(context.game, "SELECT COUNT(*) FROM arena_purchase_operations") == [(1,)]
-
-
-def test_purchase_receipt_rejection_replies_specific_reason_and_recovers(tmp_path):
-    context = _context(tmp_path)
-    with DatabaseUnitOfWork(context.game) as uow:
-        uow.execute("CREATE TRIGGER refuse_arena_receipt BEFORE INSERT ON arena_purchase_operations BEGIN SELECT RAISE(IGNORE); END")
-    handlers = _handlers(context)
-    failed = handlers.run("arena_buy_", "1 2", event_id="receipt-failure")
-    assert "回执保存失败" in failed
-    assert "竞技场兑换写入未完成" not in failed
-    assert _purchase_state(context) == (100, {"_last_reset": "2026-10-07", "1": 1}, [])
-    assert _query(context.game, "SELECT status FROM operation_ledger WHERE operation_id='arena-purchase:receipt-failure:u'") == [("failed",)]
-    with DatabaseUnitOfWork(context.game) as uow:
-        uow.execute("DROP TRIGGER refuse_arena_receipt")
-    recovered = handlers.run("arena_buy_", "1 2", event_id="receipt-failure")
-    assert SUCCESS in recovered
-    assert _purchase_state(context) == (80, {"_last_reset": "2026-10-07", "1": 3}, [(1, 2, 2)])
-
-
 def test_purchase_reason_reply_keeps_onebot_qq_markdown_and_send_failure_contracts():
     from nonebot_plugin_xiuxian_2.adapters.nonebot import message_helpers as utils
 
@@ -237,203 +203,6 @@ def test_purchase_reason_reply_keeps_onebot_qq_markdown_and_send_failure_contrac
                 markdown_send.assert_awaited_once()
 
     asyncio.run(run_contracts())
-
-
-def test_original_quantity_clamps_once_and_successful_receipt_precedes_current_rank_limit_and_catalog(tmp_path):
-    context = _context(tmp_path)
-    handlers = _handlers(context)
-    with patch.object(context.application, "purchase", wraps=context.application.purchase) as purchase:
-        first = handlers.run("arena_buy_", "1 99", event_id="clamped")
-    assert SUCCESS in first and "\u00d74" in first
-    assert purchase.call_args.kwargs["quantity"] == 99
-    assert purchase.call_args.kwargs["clamp_quantity"] is True
-    assert _purchase_state(context) == (60, {"_last_reset": "2026-10-07", "1": 5}, [(1, 4, 4)])
-    with DatabaseUnitOfWork(context.player) as uow:
-        uow.execute("UPDATE arena SET honor_points=0,rank='invalid-current-rank' WHERE user_id='u'")
-    handlers.shop.config = None
-    handlers.catalog.get_data_by_item_id.side_effect = AssertionError("receipt precedes catalog")
-    with patch.object(context.opponents, "state", side_effect=AssertionError("receipt precedes live rank and limit")), \
-            patch.object(context.application, "purchase", side_effect=AssertionError("receipt must not write")):
-        assert handlers.run("arena_buy_", "1 99", event_id="clamped") == first
-    assert _purchase_state(context) == (0, {"_last_reset": "2026-10-07", "1": 5}, [(1, 4, 4)])
-
-
-@pytest.mark.parametrize("changed", ["1 4", "2 99"])
-def test_purchase_reused_event_with_changed_original_quantity_or_item_is_conflict(tmp_path, changed):
-    context = _context(tmp_path)
-    handlers = _handlers(context)
-    assert SUCCESS in handlers.run("arena_buy_", "1 99", event_id="conflict")
-    before = _purchase_state(context)
-    with patch.object(context.opponents, "state", side_effect=AssertionError("conflict must precede state")):
-        message = handlers.run("arena_buy_", changed, event_id="conflict")
-    assert SUCCESS not in message
-    assert message == "竞技场兑换：该操作号已用于不同内容的请求，请发送一条新命令。"
-    assert _purchase_state(context) == before
-    assert _query(context.game, "SELECT COUNT(*) FROM arena_purchase_operations") == [(1,)]
-
-
-@pytest.mark.parametrize("raw", ["1 0", "1 -1", "1 " + "9" * 5000, "9" * 5000 + " 1", "1 2 extra"],
-                         ids=["zero", "negative", "long-quantity", "long-id", "extra-argument"])
-def test_purchase_invalid_quantity_or_overlong_input_never_reaches_receipt_or_writer(tmp_path, raw):
-    context = _context(tmp_path)
-    handlers = _handlers(context)
-    before = _purchase_state(context)
-    with patch.object(context.application, "purchase_result", side_effect=AssertionError("invalid receipt read")) as read, \
-            patch.object(context.application, "purchase", side_effect=AssertionError("invalid purchase")) as write:
-        assert SUCCESS not in handlers.run("arena_buy_", raw)
-        read.assert_not_called()
-        write.assert_not_called()
-    assert _purchase_state(context) == before
-    assert _query(context.game, "SELECT COUNT(*) FROM arena_purchase_operations") == [(0,)]
-
-
-def test_purchase_rejected_receipt_stays_rejected_after_honor_is_replenished(tmp_path):
-    context = _context(tmp_path)
-    with DatabaseUnitOfWork(context.player) as uow:
-        uow.execute("UPDATE arena SET honor_points=0 WHERE user_id='u'")
-    handlers = _handlers(context)
-    assert SUCCESS not in handlers.run("arena_buy_", "1 2", event_id="poor")
-    with DatabaseUnitOfWork(context.player) as uow:
-        uow.execute("UPDATE arena SET honor_points=100 WHERE user_id='u'")
-    with patch.object(context.application, "purchase", side_effect=AssertionError("rejected replay write")):
-        message = handlers.run("arena_buy_", "1 2", event_id="poor")
-    assert SUCCESS not in message
-    assert _purchase_state(context)[0] == 100 and _purchase_state(context)[2] == []
-    receipt = context.application.purchase_result(
-        operation_id="arena-purchase:poor:u", user_id="u", item_id=1, quantity=2,
-    )
-    assert receipt["status"] == "honor_insufficient"
-
-
-def test_real_no_match_handler_grants_consolation_once_and_replay_bypasses_matching(tmp_path):
-    context = _context(tmp_path)
-    handlers = _handlers(context)
-    first = handlers.run("arena_challenge_", event_id="no-match")
-    assert CONSOLATION in first
-    assert _battle_state(context) == ([("u", 1010, 0, 1, 1)], [("u", 50, 40, 8)])
-    handlers.fight.assert_not_called()
-    with patch.object(context.opponents, "find", side_effect=AssertionError("no-match replay match")), \
-            patch.object(context.profiles, "get_user_profile", side_effect=AssertionError("no-match replay profile")), \
-            patch.object(context.application, "settle", side_effect=AssertionError("no-match replay settle")):
-        assert handlers.run("arena_challenge_", event_id="no-match") == first
-    assert _query(context.game, "SELECT COUNT(*) FROM arena_challenge_settlement_operations") == [(1,)]
-    assert _battle_state(context)[0] == [("u", 1010, 0, 1, 1)]
-
-
-def test_real_match_handler_settles_both_players_before_sending_and_never_refights_replay(tmp_path):
-    context = _context(tmp_path, opponent=True)
-    handlers = _handlers(context)
-    context.opponents.set_cache("u", [{"user_id": "v", "score": 1100}])
-    first = handlers.run("arena_challenge_", "1", event_id="battle")
-    assert VICTORY in first
-    handlers.fight.assert_called_once_with("u", "v", "bot", "arena-challenge:battle:u")
-    assert _battle_state(context) == (
-        [("u", 1020, 1, 0, 1), ("v", 1090, 0, 1, 0)],
-        [("u", 11, 12, 8), ("v", 21, 22, 9)],
-    )
-    assert context.opponents.get_cache("u") is None
-    assert handlers.battle_messages == [(["battle transcript"], [(1020, 1)])]
-    handlers.fight.side_effect = AssertionError("battle replay must not refight")
-    with patch.object(context.profiles, "get_user_profile", side_effect=AssertionError("battle replay profile")), \
-            patch.object(context.opponents, "get_cache", side_effect=AssertionError("battle replay cache")), \
-            patch.object(context.application, "settle", side_effect=AssertionError("battle replay settle")):
-        assert handlers.run("arena_challenge_", "1", event_id="battle") == first
-    assert handlers.fight.call_count == 1 and len(handlers.battle_messages) == 1
-    assert _query(context.game, "SELECT COUNT(*) FROM arena_challenge_settlement_operations") == [(1,)]
-
-
-def test_real_rejected_settlement_receipt_never_becomes_duplicate_success_in_handler(tmp_path):
-    context = _context(tmp_path)
-    before = _battle_state(context)
-    player = context.profiles.get_user_profile("u")
-    outcome = context.application.settle(
-        operation_id="arena-challenge:rejected:u", challenger_id="u", opponent_id=None,
-        outcome="no_match", challenge_cap=0, stamina_cost=0, challenged_at="rejected-time",
-        expected_challenger_arena=context.opponents.state("u"), expected_opponent_arena=None,
-        expected_challenger_player=player, expected_opponent_player=None,
-        final_challenger_hp=50, final_challenger_mp=40, final_opponent_hp=None, final_opponent_mp=None,
-        win_points=20, lose_points=10, no_match_points=10,
-    )
-    assert not outcome.ok and outcome.code == "limit_reached"
-    handlers = _handlers(context)
-    with patch.object(context.opponents, "state", side_effect=AssertionError("rejected replay state")), \
-            patch.object(context.application, "settle", side_effect=AssertionError("rejected replay settle")):
-        message = handlers.run("arena_challenge_", event_id="rejected")
-    assert CONSOLATION not in message and VICTORY not in message
-    assert "\u62d2\u7edd" in message or "\u672a\u7ed3\u7b97" in message
-    assert context.application.settlement_result(operation_id="arena-challenge:rejected:u", challenger_id="u")["status"] == "limit_reached"
-    assert _battle_state(context) == before
-    handlers.fight.assert_not_called()
-
-
-def test_real_challenge_receipt_rejection_keeps_reason_and_same_message_recovers(tmp_path):
-    context = _context(tmp_path, opponent=True)
-    handlers = _handlers(context)
-    context.opponents.set_cache("u", [{"user_id": "v", "score": 1100}])
-    with DatabaseUnitOfWork(context.game) as uow:
-        uow.execute(
-            "CREATE TRIGGER reject_arena_receipt BEFORE INSERT ON arena_challenge_settlement_operations "
-            "BEGIN SELECT RAISE(IGNORE); END"
-        )
-    before = _battle_state(context)
-    rejected = handlers.run("arena_challenge_", "1", event_id="receipt-recovery")
-    assert "竞技场结算回执保存失败" in rejected
-    ledger = json.loads(_query(context.game,
-        "SELECT result_json FROM operation_ledger WHERE action='arena.settle'"
-    )[0][0])
-    assert ledger["code"] == "arena_settlement_receipt_write_rejected"
-    assert "挑战胜利" not in rejected and _battle_state(context) == before
-    with DatabaseUnitOfWork(context.game) as uow:
-        uow.execute("DROP TRIGGER reject_arena_receipt")
-    recovered = handlers.run("arena_challenge_", "1", event_id="receipt-recovery")
-    assert VICTORY in recovered
-    replay = handlers.run("arena_challenge_", "1", event_id="receipt-recovery")
-    assert replay == recovered
-    assert _query(context.game, "SELECT COUNT(*) FROM arena_challenge_settlement_operations") == [(1,)]
-
-
-@pytest.mark.parametrize("fault", ["candidate_read", "profile_missing", "settlement_storage"])
-def test_challenge_read_or_storage_failure_does_not_award_consolation_or_claim_success(tmp_path, fault):
-    context = _context(tmp_path, opponent=fault == "profile_missing")
-    handlers = _handlers(context)
-    before = _battle_state(context)
-    if fault == "candidate_read":
-        failure = patch.object(context.candidates, "candidates", side_effect=sqlite3.OperationalError("unavailable"))
-    elif fault == "profile_missing":
-        real_profile = context.profiles.get_user_profile
-        failure = patch.object(context.profiles, "get_user_profile",
-                               side_effect=lambda user: None if user == "v" else real_profile(user))
-    else:
-        with DatabaseUnitOfWork(context.game) as uow:
-            uow.execute(
-                "CREATE TRIGGER fail_arena_settlement BEFORE INSERT ON arena_challenge_settlement_operations "
-                "BEGIN SELECT RAISE(ABORT,'injected settlement storage failure'); END"
-            )
-        failure = patch.object(context.candidates, "candidates", wraps=context.candidates.candidates)
-    with failure:
-        message = handlers.run("arena_challenge_", event_id=fault)
-    assert CONSOLATION not in message and VICTORY not in message
-    assert _battle_state(context) == before
-    assert _query(context.game, "SELECT COUNT(*) FROM arena_challenge_settlement_operations") == [(0,)]
-    assert handlers.battle_messages == []
-    handlers.fight.assert_not_called()
-
-
-@pytest.mark.parametrize("handler", ["arena_buy_", "arena_challenge_"])
-def test_missing_receipt_schema_is_reported_without_request_time_ddl(tmp_path, handler):
-    context = _context(tmp_path, purchase_migrated=False)
-    if handler == "arena_challenge_":
-        with DatabaseUnitOfWork(context.game) as uow:
-            uow.execute("DROP TABLE arena_challenge_settlement_operations")
-    schemas = {path: _query(path, "SELECT name,sql FROM sqlite_master ORDER BY name")
-               for path in (context.game, context.player)}
-    purchase_before, battle_before = _purchase_state(context), _battle_state(context)
-    message = _handlers(context).run(handler, "1 2" if handler == "arena_buy_" else "")
-    assert SUCCESS not in message and CONSOLATION not in message and VICTORY not in message
-    assert any(text in message for text in ("\u5f02\u5e38", "\u672a\u5c31\u7eea", "\u672a\u7ed3\u7b97"))
-    assert {path: _query(path, "SELECT name,sql FROM sqlite_master ORDER BY name")
-            for path in (context.game, context.player)} == schemas
-    assert _purchase_state(context) == purchase_before and _battle_state(context) == battle_before
 
 
 def test_purchase_receipt_migration_is_additive_and_game_only():

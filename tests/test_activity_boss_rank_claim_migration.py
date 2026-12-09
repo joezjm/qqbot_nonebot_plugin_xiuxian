@@ -20,32 +20,20 @@ class ActivityBossRankClaimMigrationTests(unittest.TestCase):
         activity_dir.mkdir()
         self.legacy = activity_dir / "activity.db"
         with db_backend.transaction(self.legacy) as conn:
-            conn.execute(
-                "CREATE TABLE activity_boss_reward_claim_operations(operation_id TEXT PRIMARY KEY,"
-                "payload TEXT,result_json TEXT,created_at TEXT)"
-            )
-            conn.execute(
-                "CREATE TABLE activity_boss_milestone_claim(activity_key TEXT,user_id TEXT,"
-                "milestone_key TEXT,create_time TEXT,PRIMARY KEY(activity_key,user_id,milestone_key))"
-            )
-            conn.execute(
-                "CREATE TABLE activity_boss_rank_claim(activity_key TEXT,user_id TEXT,"
-                "tier_key TEXT,create_time TEXT,PRIMARY KEY(activity_key,user_id,tier_key))"
-            )
-            conn.execute("INSERT INTO activity_boss_reward_claim_operations VALUES(?,?,?,?)", (
+            conn.execute("INSERT INTO activity_boss_reward_claim_operations(operation_id,payload,result_json,created_at) VALUES(?,?,?,?)", (
                 "old-milestone",
                 json.dumps(["u", "a", [["m1", "进度奖", "stone"]]], separators=(",", ":")),
                 json.dumps({"names": ["进度奖"], "rank": 0}, separators=(",", ":")),
                 "2026-02-03T04:05:06",
             ))
-            conn.execute("INSERT INTO activity_boss_reward_claim_operations VALUES(?,?,?,?)", (
+            conn.execute("INSERT INTO activity_boss_reward_claim_operations(operation_id,payload,result_json,created_at) VALUES(?,?,?,?)", (
                 "old-rank",
                 json.dumps(["u", "a", 1, "1-1", "灵石x80"], separators=(",", ":")),
                 json.dumps({"names": ["第一名"], "rank": 1}, separators=(",", ":")),
                 "2026-02-03T04:05:07",
             ))
-            conn.execute("INSERT INTO activity_boss_rank_claim VALUES('a','u','1-1','old')")
-            conn.execute("INSERT INTO activity_boss_rank_claim VALUES('a','u','2-5','old')")
+            conn.execute("INSERT INTO activity_boss_rank_claim(activity_key,user_id,tier_key,create_time) VALUES('a','u','1-1','old')")
+            conn.execute("INSERT INTO activity_boss_rank_claim(activity_key,user_id,tier_key,create_time) VALUES('a','u','2-5','old')")
 
     def tearDown(self):
         self.tmp.cleanup()
@@ -85,7 +73,7 @@ class ActivityBossRankClaimMigrationTests(unittest.TestCase):
 
     def test_rank_backfill_skips_milestone_rows_and_never_imports_milestone_claims(self):
         with db_backend.transaction(self.legacy) as conn:
-            conn.execute("INSERT INTO activity_boss_milestone_claim VALUES('a','u','m1','old')")
+            conn.execute("INSERT INTO activity_boss_milestone_claim(activity_key,user_id,milestone_key,create_time) VALUES('a','u','m1','old')")
         with DatabaseUnitOfWork(self.game, immediate=True) as uow:
             apply_activity_boss_rank_claim(uow)
             apply_activity_boss_rank_legacy_receipts(uow)

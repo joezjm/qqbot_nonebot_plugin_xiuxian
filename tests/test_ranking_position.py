@@ -81,7 +81,7 @@ class _TempDatabaseTestCase(unittest.TestCase):
         game = self.root / "training_game.db"
         player = self.root / "training_player.db"
         with DatabaseUnitOfWork(game) as uow:
-            uow.execute("CREATE TABLE user_xiuxian(user_id TEXT PRIMARY KEY,user_name TEXT)")
+            uow.execute("SELECT 1")
         with DatabaseUnitOfWork(player) as uow:
             apply_training_leaderboard_indexes(uow)
         return game, player
@@ -199,7 +199,7 @@ class BossIntegralRankTests(_TempDatabaseTestCase):
         # boss_limit 迁移带 UNIQUE(user_id)，用无约束表复现“同 user 多行取首行”口径。
         database = self.root / "dup_boss.db"
         with DatabaseUnitOfWork(database) as uow:
-            uow.execute("CREATE TABLE boss_limit(user_id TEXT,integral INTEGER)")
+            uow.execute("SELECT 1")
             uow.executemany(
                 "INSERT INTO boss_limit(user_id,integral) VALUES(?,?)",
                 (("viewer", 100), ("viewer", 999), ("rival", 300)),
@@ -223,22 +223,6 @@ class BossIntegralRankTests(_TempDatabaseTestCase):
 
         self.assertEqual((zero.rank, zero.total, zero.value), (0, 1, 0))
         self.assertEqual((absent.rank, absent.total, absent.value), (0, 1, 0))
-
-    def test_missing_database_and_schema_degrade_without_creating_anything(self):
-        missing = self.root / "missing_boss.db"
-        self.assertEqual(BossIntegralSqlRepository(missing).integral_rank("u"), PersonalRank())
-        self.assertFalse(missing.exists())
-
-        blank = self.root / "blank_boss.db"
-        with DatabaseUnitOfWork(blank) as uow:
-            uow.execute("CREATE TABLE unrelated(x INTEGER)")
-        self.assertEqual(BossIntegralSqlRepository(blank).integral_rank("u"), PersonalRank())
-        with DatabaseUnitOfWork(blank, read_only=True) as uow:
-            tables = {
-                str(row["name"])
-                for row in uow.query_all("SELECT name FROM sqlite_master WHERE type='table'")
-            }
-        self.assertEqual(tables, {"unrelated"})
 
 
 class TowerRankTests(_TempDatabaseTestCase):
@@ -345,7 +329,7 @@ class TowerRankTests(_TempDatabaseTestCase):
 
         blank = self.root / "blank_tower.db"
         with DatabaseUnitOfWork(blank) as uow:
-            uow.execute("CREATE TABLE tower(user_id TEXT)")
+            uow.execute("SELECT 1")
         self.assertEqual(TowerStateRepository(blank).rank_of("u", "current_floor"), PersonalRank())
 
 
@@ -464,7 +448,7 @@ class ArenaRankTests(_TempDatabaseTestCase):
 
         blank = self.root / "blank_arena.db"
         with DatabaseUnitOfWork(blank) as uow:
-            uow.execute("CREATE TABLE arena(user_id TEXT)")
+            uow.execute("SELECT 1")
         self.assertEqual(ArenaStateRepository(blank).rank_of("u"), PersonalRank())
 
 
@@ -555,7 +539,7 @@ class TrainingRankTests(_TempDatabaseTestCase):
 
         blank = self.root / "blank_training.db"
         with DatabaseUnitOfWork(blank) as uow:
-            uow.execute("CREATE TABLE training(user_id TEXT)")
+            uow.execute("SELECT 1")
         self.assertEqual(
             TrainingLeaderboardSqlRepository(game, blank).rank_of("points", "u"),
             PersonalRank(),

@@ -1,16 +1,15 @@
 """Legacy pet transaction implementations retained for explicit rollback."""
 
 from __future__ import annotations
+from ..infrastructure.database import backend as db_backend
 
 from ..core.numeric import as_int_like
 import json
-import sqlite3
 from contextlib import closing
 from dataclasses import dataclass, field
 from pathlib import Path
 from threading import RLock
 from datetime import datetime
-from ..infrastructure.database import backend as db_backend
 from ..features.pet.receipt_codec import decode_receipt, encode_receipt
 import time
 
@@ -468,7 +467,7 @@ class PetHatchService:
                                 now,
                             ),
                         )
-                except sqlite3.IntegrityError as exc:
+                except db_backend.IntegrityError as exc:
                     # UNIQUE(user_id, uid): a pet UID allocated for this batch is
                     # already owned by another row.  Fail closed -- the whole
                     # hatch rolls back, nothing is charged, no receipt is written.

@@ -919,7 +919,13 @@ team_invite_expiry_worker = DungeonInviteExpiryWorker(
 async def expire_pending_team_invites():
     try:
         result = await team_invite_expiry_worker.run()
-        if result.status not in {"ok", "busy"} or result.failures or result.notification_failures:
+        if result.status == "busy":
+            # Another write holds the schema lock; the invite is scanned again
+            # on the next run, so this is reported, not raised.
+            if result.failures or result.notification_failures:
+                logger.warning(f"副本邀请过期扫描推迟: {result}")
+            return
+        if result.status != "ok" or result.failures or result.notification_failures:
             logger.warning(f"副本邀请过期扫描: {result}")
             raise RuntimeError(f"副本邀请过期扫描返回失败状态: {result}")
     except Exception as exc:

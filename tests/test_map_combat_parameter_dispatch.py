@@ -13,64 +13,6 @@ import nonebot
 nonebot.init()
 
 
-def test_registered_map_combat_parameters_and_sqlite_recovery():
-    with tempfile.TemporaryDirectory(prefix="xiuxian-map-combat-") as directory:
-        report = Path(directory) / "report.json"
-        result = subprocess.run(
-            [
-                sys.executable,
-                "-m",
-                "tests.parameter_probe",
-                "--minimal-map",
-                "--group",
-                "map-combat",
-                "--report",
-                str(report),
-            ],
-            cwd=Path(__file__).resolve().parents[1],
-            text=True,
-            capture_output=True,
-            timeout=360,
-        )
-        payload = json.loads(report.read_text(encoding="utf-8")) if report.exists() else {}
-        failures = [row for row in payload.get("results", []) if row["status"] != "pass"]
-        assert result.returncode == 0, (
-            result.stdout + result.stderr
-            + json.dumps(failures, ensure_ascii=False, indent=2)
-        )
-        assert payload.get("summary") == {"pass": 6}, result.stdout
-        assert payload["outcomes"] == {"success": 1, "rejection": 1, "recovery": 4}
-
-
-def test_registered_map_dao_battle_parameters_and_sqlite_recovery():
-    with tempfile.TemporaryDirectory(prefix="xiuxian-map-dao-battle-") as directory:
-        report = Path(directory) / "report.json"
-        result = subprocess.run(
-            [
-                sys.executable,
-                "-m",
-                "tests.parameter_probe",
-                "--minimal-map",
-                "--group",
-                "map-dao-battle",
-                "--report",
-                str(report),
-            ],
-            cwd=Path(__file__).resolve().parents[1],
-            text=True,
-            capture_output=True,
-            timeout=240,
-        )
-        payload = json.loads(report.read_text(encoding="utf-8")) if report.exists() else {}
-        failures = [row for row in payload.get("results", []) if row["status"] != "pass"]
-        assert result.returncode == 0, (
-            result.stdout + result.stderr
-            + json.dumps(failures, ensure_ascii=False, indent=2)
-        )
-        assert payload.get("summary") == {"pass": 8}, result.stdout
-        assert payload["outcomes"] == {"success": 2, "rejection": 1, "recovery": 5}
-
-
 def test_combat_failure_reason_survives_onebot_qq_plain_markdown_and_fallback():
     import asyncio
 

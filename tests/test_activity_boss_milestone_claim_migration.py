@@ -21,15 +21,7 @@ class ActivityBossMilestoneClaimMigrationTests(unittest.TestCase):
         self.legacy = legacy_dir / "activity.db"
         with db_backend.transaction(self.legacy) as conn:
             conn.execute(
-                "CREATE TABLE activity_boss_reward_claim_operations(operation_id TEXT PRIMARY KEY,"
-                "payload TEXT,result_json TEXT,created_at TEXT)"
-            )
-            conn.execute(
-                "CREATE TABLE activity_boss_milestone_claim(activity_key TEXT,user_id TEXT,"
-                "milestone_key TEXT,create_time TEXT,PRIMARY KEY(activity_key,user_id,milestone_key))"
-            )
-            conn.execute(
-                "INSERT INTO activity_boss_reward_claim_operations VALUES(?,?,?,?)",
+                "INSERT INTO activity_boss_reward_claim_operations(operation_id,payload,result_json,created_at) VALUES(?,?,?,?)",
                 (
                     "old-milestone",
                     json.dumps(["u", "a", [["m1", "里程碑一", "灵石x50"]]], ensure_ascii=True,
@@ -40,7 +32,7 @@ class ActivityBossMilestoneClaimMigrationTests(unittest.TestCase):
                 ),
             )
             conn.execute(
-                "INSERT INTO activity_boss_reward_claim_operations VALUES(?,?,?,?)",
+                "INSERT INTO activity_boss_reward_claim_operations(operation_id,payload,result_json,created_at) VALUES(?,?,?,?)",
                 (
                     "old-rank",
                     json.dumps(["u", "a", 1, "1-1", "灵石x80"], ensure_ascii=True,
@@ -50,8 +42,8 @@ class ActivityBossMilestoneClaimMigrationTests(unittest.TestCase):
                     "2026-02-03T04:05:07",
                 ),
             )
-            conn.execute("INSERT INTO activity_boss_milestone_claim VALUES('a','u','m1','old')")
-            conn.execute("INSERT INTO activity_boss_milestone_claim VALUES('a','u','m2','old')")
+            conn.execute("INSERT INTO activity_boss_milestone_claim(activity_key,user_id,milestone_key,create_time) VALUES('a','u','m1','old')")
+            conn.execute("INSERT INTO activity_boss_milestone_claim(activity_key,user_id,milestone_key,create_time) VALUES('a','u','m2','old')")
 
     def tearDown(self):
         self.tmp.cleanup()
@@ -107,8 +99,7 @@ class ActivityBossMilestoneClaimMigrationTests(unittest.TestCase):
 
     def test_milestone_backfill_does_not_take_ownership_of_pass_markers(self):
         with db_backend.transaction(self.legacy) as conn:
-            conn.execute("CREATE TABLE activity_pass_reward_claim(activity_key TEXT,user_id TEXT,level INTEGER)")
-            conn.execute("INSERT INTO activity_pass_reward_claim VALUES('a','u',1)")
+            conn.execute("INSERT INTO activity_pass_reward_claim(activity_key,user_id,level) VALUES('a','u',1)")
         with DatabaseUnitOfWork(self.game, immediate=True) as uow:
             apply_activity_boss_milestone_claim(uow)
             apply_activity_boss_milestone_legacy_receipts(uow)

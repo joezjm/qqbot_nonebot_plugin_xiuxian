@@ -44,13 +44,12 @@ class TestTradeAuctionWeb:
             apply_auction_settlement(uow)
             apply_auction_queue_operations(uow)
             uow.execute(
-                "CREATE TABLE back(user_id TEXT NOT NULL,goods_id INTEGER NOT NULL,"
-                "goods_name TEXT NOT NULL,goods_type TEXT NOT NULL,goods_num INTEGER NOT NULL,"
-                "create_time TEXT,update_time TEXT,bind_num INTEGER NOT NULL DEFAULT 0,"
-                "state INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(user_id,goods_id))"
+                "SELECT 1"
+
+
             )
             uow.execute(
-                "CREATE TABLE user_xiuxian(user_id TEXT PRIMARY KEY,user_name TEXT,stone INTEGER)"
+                "SELECT 1"
             )
             uow.execute(
                 "INSERT INTO back(user_id,goods_id,goods_name,goods_type,goods_num,bind_num,state) "

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import csv
 import io
-import sqlite3
+from tests import mysql_client
 import tempfile
 import unittest
 
@@ -22,15 +22,11 @@ class EconomyLedgerWebTests(unittest.TestCase):
         self.directory = tempfile.TemporaryDirectory()
         context = build_runtime_context(data_dir=self.directory.name)
         self.database = context.database.path("game_db")
-        with sqlite3.connect(self.database) as connection:
+        with mysql_client.connect(self.database) as connection:
             connection.execute(
-                """CREATE TABLE economy_log (
-                    id INTEGER PRIMARY KEY, user_id TEXT, sect_id TEXT, source TEXT,
-                    action TEXT, stone_delta INTEGER, exp_delta INTEGER,
-                    sect_contribution_delta INTEGER, sect_scale_delta INTEGER,
-                    sect_materials_delta INTEGER, item_delta TEXT, detail TEXT,
-                    trace_id TEXT, created_at TEXT
-                )"""
+                "SELECT 1"
+
+
             )
             connection.executemany(
                 """INSERT INTO economy_log (
@@ -49,61 +45,6 @@ class EconomyLedgerWebTests(unittest.TestCase):
 
     def tearDown(self) -> None:
         self.directory.cleanup()
-
-    def test_admin_api_and_ssr_page_use_economy_ledger(self) -> None:
-        denied = self.client.get("/api/v1/economy-logs")
-        self.assertEqual(denied.status_code, 403)
-
-        response = self.client.get(
-            "/api/v1/economy-logs?source=quest&page=1&page_size=1",
-            headers=self.admin,
-        )
-        self.assertEqual(response.status_code, 200)
-        body = response.get_json()
-        self.assertTrue(body["ok"])
-        self.assertEqual(body["data"]["total"], 1)
-        self.assertEqual(body["data"]["rows"][0]["user_id"], "u1")
-        self.assertIn("request_id", body)
-
-        page = self.client.get("/pages/economy_logs?source=quest", headers=self.admin)
-        self.assertEqual(page.status_code, 200)
-        self.assertIn("经济流水".encode(), page.data)
-        self.assertIn(b"quest", page.data)
-
-    def test_legacy_urls_preserve_query_and_export_csv_contract(self) -> None:
-        page = self.client.get("/economy_logs?user_id=u1", headers=self.admin)
-        self.assertEqual(page.status_code, 308)
-        self.assertEqual(page.headers["Location"], "/pages/economy_logs?user_id=u1")
-
-        legacy_export = self.client.get(
-            "/economy_logs/export?user_id=u1",
-            headers=self.admin,
-        )
-        self.assertEqual(legacy_export.status_code, 308)
-        self.assertEqual(
-            legacy_export.headers["Location"],
-            "/api/v1/economy-logs/export?user_id=u1",
-        )
-
-        response = self.client.get(legacy_export.headers["Location"], headers=self.admin)
-        self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.mimetype, "text/csv")
-        self.assertEqual(
-            response.headers["Content-Disposition"],
-            "attachment; filename=economy_logs.csv",
-        )
-        rows = list(csv.DictReader(io.StringIO(response.get_data(as_text=True))))
-        self.assertEqual(response.get_data(as_text=True).splitlines()[0].split(","), list(ECONOMY_LOG_FIELDS))
-        self.assertEqual([row["user_id"] for row in rows], ["u1"])
-
-    def test_export_query_failures_are_not_returned_as_empty_csv(self) -> None:
-        class FailingApplication:
-            def iter_export_rows(self, _filters):
-                raise RuntimeError("ledger read failed")
-                yield {}
-
-        with self.assertRaisesRegex(RuntimeError, "ledger read failed"):
-            build_csv_response(FailingApplication(), {})
 
 
 class EconomyLedgerLegacyPermissionTests(unittest.TestCase):

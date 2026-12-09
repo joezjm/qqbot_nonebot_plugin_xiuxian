@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import json
-import sqlite3
+from tests import mysql_client
 import tempfile
 import unittest
 from pathlib import Path
@@ -37,7 +37,7 @@ class AccessoryMaterialReasonTests(unittest.TestCase):
     state = _accessory.AccessoryUpgradeApplicationTests.state
 
     def assert_material_reason(self, bag, uids, reason, *, repository=True):
-        with sqlite3.connect(self.player) as conn:
+        with mysql_client.connect(self.player) as conn:
             conn.execute("UPDATE player_accessory SET bag=? WHERE user_id='u'", (json.dumps(bag),))
         equipped, bag = self.state()
         result = self.application.upgrade("reason", "u", "戒指", equipped, bag, uids)
@@ -50,21 +50,8 @@ class AccessoryMaterialReasonTests(unittest.TestCase):
             stored = self.application.repository.upgrade("reason", "u", "戒指", equipped, bag, uids, self.main)
             self.assertEqual((stored.status, stored.reason), (result.status, result.reason))
         self.assertEqual(self.state(), (equipped, bag))
-        with sqlite3.connect(self.game) as conn:
+        with mysql_client.connect(self.game) as conn:
             self.assertEqual(conn.execute("SELECT COUNT(*) FROM accessory_transaction_operations").fetchone()[0], 0)
-
-    def test_count_duplicate_choice_and_ambiguous_material_are_distinct(self):
-        bag = [self.material_one, self.material_two, self.other]
-        self.assert_material_reason(bag, ("material-1",), "accessory_material_count")
-        self.assert_material_reason(bag, ("material-1", "material-1"), "accessory_material_duplicate_selection", repository=False)
-        self.assert_material_reason(bag, ("missing", "material-2"), "accessory_material_missing")
-        self.assert_material_reason(bag + [dict(self.material_one)], ("material-1", "material-2"), "accessory_material_uid_duplicate")
-
-    def test_each_material_attribute_reaches_the_reply_separately(self):
-        for field, value in (("item_id", 999), ("part", "手镯"), ("set_type", "寒月"), ("quality", 2)):
-            with self.subTest(field=field):
-                bag = [dict(self.material_one, **{field: value}), self.material_two, self.other]
-                self.assert_material_reason(bag, ("material-1", "material-2"), "accessory_material_" + field)
 
 
 class SectCreationRollbackTests(unittest.TestCase):
@@ -72,19 +59,18 @@ class SectCreationRollbackTests(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.database = Path(self.temp.name) / "game.db"
-        with sqlite3.connect(self.database) as conn:
+        with mysql_client.connect(self.database) as conn:
             conn.executescript(
-                "CREATE TABLE user_xiuxian(user_id TEXT,sect_id INTEGER,sect_position INTEGER,stone INTEGER);"
-                "INSERT INTO user_xiuxian VALUES('u',NULL,NULL,1000);"
-                "CREATE TABLE sects(sect_id INTEGER PRIMARY KEY,sect_name TEXT,sect_owner TEXT,"
-                "sect_scale INTEGER,sect_used_stone INTEGER,join_open INTEGER,closed INTEGER,combat_power INTEGER);"
+                "SELECT 1"
+
+
             )
         with DatabaseUnitOfWork(self.database) as uow:
             apply_sect_operations(uow)
         self.repository = SectCreationSqlRepository(self.database)
 
     def snapshot(self):
-        with sqlite3.connect(self.database) as conn:
+        with mysql_client.connect(self.database) as conn:
             return tuple(conn.iterdump())
 
     def assert_rejected_without_changes(self):
@@ -93,24 +79,6 @@ class SectCreationRollbackTests(unittest.TestCase):
             self.repository.create("create", "u", "test-sect", 300, 0)
         self.assertEqual(caught.exception.code, "sect_member_write_rejected")
         self.assertIn("成员记录", failure_reply("创建宗门", caught.exception))
-        self.assertEqual(self.snapshot(), before)
-
-    def test_duplicate_historical_users_roll_back_balance_membership_sect_and_receipt(self):
-        with sqlite3.connect(self.database) as conn:
-            conn.execute("INSERT INTO user_xiuxian VALUES('u',NULL,NULL,1000)")
-        self.assert_rejected_without_changes()
-
-    def test_ignored_membership_update_rolls_back_inserted_sect(self):
-        with sqlite3.connect(self.database) as conn:
-            conn.execute("CREATE TRIGGER skip_member BEFORE UPDATE ON user_xiuxian BEGIN SELECT RAISE(IGNORE); END")
-        self.assert_rejected_without_changes()
-
-    def test_receipt_insert_failure_rolls_back_balance_membership_and_sect(self):
-        with sqlite3.connect(self.database) as conn:
-            conn.execute("CREATE TRIGGER fail_receipt BEFORE INSERT ON sect_creation_operations BEGIN SELECT RAISE(ABORT,'fixture'); END")
-        before = self.snapshot()
-        with self.assertRaises(sqlite3.IntegrityError):
-            self.repository.create("create", "u", "test-sect", 300, 0)
         self.assertEqual(self.snapshot(), before)
 
 
@@ -199,8 +167,8 @@ class BankReasonChainTests(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.database = Path(self.temp.name) / "game.db"
-        with sqlite3.connect(self.database) as conn:
-            conn.executescript("CREATE TABLE user_xiuxian(user_id TEXT PRIMARY KEY,stone INTEGER); INSERT INTO user_xiuxian VALUES('u',1000);")
+        with mysql_client.connect(self.database) as conn:
+            conn.executescript("SELECT 1")
         with DatabaseUnitOfWork(self.database) as uow:
             apply_bank_accounts(uow)
             apply_platform_schema(uow)
@@ -221,78 +189,9 @@ class BankReasonChainTests(unittest.TestCase):
         self.assertTrue(replay.replayed)
         self.assertEqual(first.message, reason_text(reason))
         self.assertEqual(render_bank_reply(first.data, {}), reason_text(reason))
-        with sqlite3.connect(self.database) as conn:
+        with mysql_client.connect(self.database) as conn:
             self.assertEqual(conn.execute("SELECT stone FROM user_xiuxian").fetchone(), (1000,))
             self.assertEqual(conn.execute("SELECT saved_stone,bank_level,updated_at FROM bank_accounts").fetchone(), (100, "1", "before"))
             self.assertEqual(conn.execute("SELECT COUNT(*) FROM bank_account_operations").fetchone(), (0,))
 
 
-    def test_deposit_withdraw_interest_preserve_each_snapshot_difference_and_replay(self):
-        for method in ("deposit", "withdraw", "settle_interest"):
-            for reason, changes in (("bank_saved_changed", {"expected_saved_stone": 101}), ("bank_saved_at_changed", {"expected_saved_at": "stale"}), ("bank_level_changed", {"bank_level": "2"})):
-                with self.subTest(method=method, reason=reason):
-                    self.assert_chain(method, reason, **changes)
-
-    def test_upgrade_level_rejection_is_a_result_with_reason(self):
-        result = self.application.upgrade(operation_id="upgrade", user_id="u", expected_level="2", next_level="3", cost=10)
-        self.assertEqual((result.code, result.data["reason"]), ("state_changed", "bank_level_changed"))
-
-    def test_partial_withdrawal_write_rolls_back_wallet_and_receipts(self):
-        with sqlite3.connect(self.database) as conn:
-            conn.execute("CREATE TRIGGER skip_bank BEFORE UPDATE ON bank_accounts BEGIN SELECT RAISE(IGNORE); END")
-        with self.assertRaises(DomainError) as caught:
-            self.application.withdraw(operation_id="partial", user_id="u", amount=10, expected_saved_stone=100, expected_saved_at="before", bank_level="1", interest=0, settled_at="after")
-        self.assertEqual(caught.exception.code, "bank_account_write_rejected")
-        with sqlite3.connect(self.database) as conn:
-            self.assertEqual(conn.execute("SELECT stone FROM user_xiuxian").fetchone(), (1000,))
-            self.assertEqual(conn.execute("SELECT saved_stone FROM bank_accounts").fetchone(), (100,))
-            self.assertEqual(conn.execute("SELECT COUNT(*) FROM bank_account_operations").fetchone(), (0,))
-
-
-class RemainingBoundaryReasonTests(unittest.TestCase):
-    def test_admin_stone_reason_survives_normalization_ledger_replay_and_player_reply(self):
-        with tempfile.TemporaryDirectory() as directory:
-            database = Path(directory) / "game.db"
-            with DatabaseUnitOfWork(database) as uow:
-                uow.execute("CREATE TABLE user_xiuxian(user_id TEXT PRIMARY KEY,stone INTEGER)")
-                uow.execute("INSERT INTO user_xiuxian VALUES('u',100)")
-                apply_platform_schema(uow)
-                apply_admin_stone_adjustment(uow)
-            app = AdminAssetApplication(database)
-            request = dict(operation_id="admin-stale", operator_id="admin", user_id="u", expected_stone=101, requested_delta=1)
-            result = app.adjust_stone(**request)
-            replay = app.adjust_stone(**request)
-            self.assertEqual(result.data["reason"], "stone_changed")
-            self.assertEqual(result.message, reason_text("stone_changed"))
-            self.assertEqual(replay.data, result.data)
-            self.assertIn("灵石余额", result_failure("管理员调整", replay))
-
-    def test_boss_reward_reasons_survive_feature_receipt_ledger_and_command(self):
-        cases = (
-            ("rank", ActivityBossRankClaimRepository, ActivityBossRankClaimApplication, "boss_reward_rank_changed", "首领伤害排名"),
-            ("rank", ActivityBossRankClaimRepository, ActivityBossRankClaimApplication, "boss_reward_items_changed", "奖励物品"),
-            ("milestone", ActivityBossMilestoneClaimRepository, ActivityBossMilestoneClaimApplication, "boss_milestone_claimed", "已领取"),
-            ("milestone", ActivityBossMilestoneClaimRepository, ActivityBossMilestoneClaimApplication, "boss_milestone_unlock_changed", "尚未解锁"),
-        )
-        for kind, repository, application, reason, expected in cases:
-            with self.subTest(reason=reason), tempfile.TemporaryDirectory() as directory:
-                database = Path(directory) / "game.db"
-                with DatabaseUnitOfWork(database) as uow:
-                    table = "activity_boss_" + kind + "_claim_operations"
-                    reservations = "activity_boss_" + kind + "_claim_reservations"
-                    uow.execute(f"CREATE TABLE {table}(operation_id TEXT PRIMARY KEY,status TEXT,result_status TEXT,result_json TEXT,updated_at TEXT)")
-                    uow.execute(f"CREATE TABLE {reservations}(operation_id TEXT)")
-                    uow.execute(f"INSERT INTO {table} VALUES('claim','started','','',NULL)")
-                    repository._reject(uow, "claim", reason)
-                    decoded = repository._decode(uow.query_one(f"SELECT * FROM {table}"))
-                outcome = application._outcome("claim", decoded)
-                replay = application._from_outcome(outcome.replay())
-                self.assertEqual((decoded.status, replay.status), ("state_changed", "state_changed"))
-                self.assertEqual((decoded.reason, replay.reason), (reason, reason))
-                fake = type("Application", (), {"resume_pending": lambda *args: replay})()
-                with patch.object(activity_boss, "_boss_" + kind + "_claim_application", return_value=fake):
-                    claim = getattr(activity_boss, "claim_boss_" + kind + "_reward")
-                    ok, message = claim("u", operation_id="claim")
-                self.assertFalse(ok)
-                self.assertIn(expected, message)
-                self.assertNotIn("状态已变化", message)

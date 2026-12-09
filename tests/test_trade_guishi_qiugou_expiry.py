@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-import sqlite3
+from tests import mysql_client
 import tempfile
 import unittest
 from datetime import datetime, timedelta, timezone
@@ -110,30 +110,28 @@ class GuishiQiugouExpiryServiceTests(unittest.TestCase):
         root = Path(self.temp_dir.name)
         self.game_database = root / "game.sqlite3"
         self.trade_database = root / "trade.sqlite3"
-        sqlite3.connect(self.game_database).close()
-        with sqlite3.connect(self.trade_database) as connection:
+        mysql_client.connect(self.game_database).close()
+        with mysql_client.connect(self.trade_database) as connection:
             connection.execute(
-                "CREATE TABLE guishi_item (id TEXT PRIMARY KEY,user_id TEXT,item_id INTEGER,"
-                "item_name TEXT,item_type TEXT,price INTEGER,quantity INTEGER,"
-                "filled_quantity INTEGER DEFAULT 0)"
+                "SELECT 1"
+
+
             )
             connection.execute(
-                "CREATE TABLE guishi_info (user_id TEXT PRIMARY KEY,stored_stone INTEGER,items TEXT)"
+                "SELECT 1"
             )
             connection.execute(
-                "CREATE TABLE guishi_order_create_operations (operation_id TEXT PRIMARY KEY,"
-                "payload TEXT NOT NULL,order_id TEXT NOT NULL,order_type TEXT NOT NULL,"
-                "amount INTEGER NOT NULL,created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)"
+                "SELECT 1"
+
+
             )
             connection.execute(
-                "CREATE TABLE guishi_order_cancel_operations (operation_id TEXT PRIMARY KEY,"
-                "payload TEXT NOT NULL,order_id TEXT NOT NULL,order_type TEXT NOT NULL,"
-                "user_id TEXT NOT NULL,goods_id INTEGER NOT NULL,item_name TEXT NOT NULL,"
-                "goods_type TEXT NOT NULL,refunded_quantity INTEGER NOT NULL,"
-                "refunded_stone INTEGER NOT NULL,created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)"
+                "SELECT 1"
+
+
             )
-            connection.execute("INSERT INTO guishi_info VALUES('buyer',100,'{}')")
-            connection.execute("INSERT INTO guishi_info VALUES('other',100,'{}')")
+            connection.execute("INSERT INTO guishi_info(user_id,stored_stone,items) VALUES('buyer',100,'{}')")
+            connection.execute("INSERT INTO guishi_info(user_id,stored_stone,items) VALUES('other',100,'{}')")
 
     def tearDown(self) -> None:
         self.temp_dir.cleanup()
@@ -148,7 +146,7 @@ class GuishiQiugouExpiryServiceTests(unittest.TestCase):
         filled: int = 0,
         created_at: str | None = "2026-03-05 21:30:00",
     ) -> None:
-        with sqlite3.connect(self.trade_database) as connection:
+        with mysql_client.connect(self.trade_database) as connection:
             connection.execute(
                 "INSERT INTO guishi_item(id,user_id,item_id,item_name,item_type,price,"
                 "quantity,filled_quantity) VALUES(?,?,?,?,?,?,?,?)",
@@ -178,7 +176,7 @@ class GuishiQiugouExpiryServiceTests(unittest.TestCase):
         )
 
     def _orders(self) -> list[tuple[str, str]]:
-        with sqlite3.connect(self.trade_database) as connection:
+        with mysql_client.connect(self.trade_database) as connection:
             return [
                 (str(row[0]), str(row[1]))
                 for row in connection.execute(
@@ -187,7 +185,7 @@ class GuishiQiugouExpiryServiceTests(unittest.TestCase):
             ]
 
     def _stone(self, user_id: str) -> int:
-        with sqlite3.connect(self.trade_database) as connection:
+        with mysql_client.connect(self.trade_database) as connection:
             row = connection.execute(
                 "SELECT stored_stone FROM guishi_info WHERE user_id=?", (user_id,)
             ).fetchone()
@@ -204,7 +202,7 @@ class GuishiQiugouExpiryServiceTests(unittest.TestCase):
         self.assertEqual(3 * 20, results[0].refunded_stone)
         self.assertEqual([], self._orders())
         self.assertEqual(100 + 60, self._stone("buyer"))
-        with sqlite3.connect(self.trade_database) as connection:
+        with mysql_client.connect(self.trade_database) as connection:
             self.assertEqual(
                 1,
                 connection.execute(
@@ -257,13 +255,13 @@ class GuishiQiugouExpiryServiceTests(unittest.TestCase):
         self.assertEqual([], second)
 
     def test_missing_anchor_table_returns_empty_without_ddl(self) -> None:
-        with sqlite3.connect(self.trade_database) as connection:
+        with mysql_client.connect(self.trade_database) as connection:
             connection.execute("DROP TABLE guishi_order_create_operations")
         self._add_qiugou("expired", created_at=None)
         service = self._service(datetime(2030, 1, 1, tzinfo=timezone.utc))
 
         self.assertEqual([], service.expire())
-        with sqlite3.connect(self.trade_database) as connection:
+        with mysql_client.connect(self.trade_database) as connection:
             tables = {
                 row[0]
                 for row in connection.execute(

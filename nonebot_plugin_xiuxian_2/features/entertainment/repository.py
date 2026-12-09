@@ -1,7 +1,7 @@
 from __future__ import annotations
+from ...infrastructure.database import backend as db_backend
 
 import json
-import sqlite3
 from datetime import datetime
 from pathlib import Path
 from urllib.parse import urlsplit, urlunsplit
@@ -212,7 +212,7 @@ class EntertainmentRepository(ServicePort):
             with DatabaseUnitOfWork(self.database, read_only=True, timeout=0) as uow:
                 rows = self._read_accounts(uow, user_id)
             return "ok", rows
-        except (OSError, sqlite3.Error):
+        except (OSError, db_backend.Error):
             return "unavailable", None
         except RuntimeError:
             return "unavailable", None
@@ -505,7 +505,7 @@ class EntertainmentRepository(ServicePort):
                     f"FROM {HISTORY_TABLE} WHERE user_id=? ORDER BY position LIMIT ?",
                     (str(user_id), MAX_CHECKIN_HISTORY_ROWS),
                 )
-        except (OSError, sqlite3.Error, RuntimeError):
+        except (OSError, db_backend.Error, RuntimeError):
             return None
         return [dict(row) for row in rows]
 

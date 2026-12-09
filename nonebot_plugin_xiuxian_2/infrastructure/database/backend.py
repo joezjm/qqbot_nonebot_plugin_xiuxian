@@ -1,486 +1,127 @@
+"""Connection helpers of the MySQL storage backend.
+
+MySQL is the only engine.  The names ``connect``/``transaction``/``query_*`` keep
+the shape the legacy adapters call; a logical database name (historically a
+SQLite file name such as ``xiuxian.db``) selects the MySQL schema through
+``mysql_settings.schema_for``.  Nothing here opens or reads a file.
+"""
+
 from __future__ import annotations
 
-import re
-import sqlite3
 from contextlib import contextmanager
-from functools import lru_cache
 from pathlib import Path
 from typing import Any, Iterable, Iterator
 
-try:
-    from ...core.numeric import register_numeric_functions
-except ImportError:  # Source-file loading has no package context.
-    import importlib.util
+from mysql.connector import Error as _MySQLError
+from mysql.connector import DatabaseError, DataError, IntegrityError, OperationalError, ProgrammingError
 
-    _numeric_path = Path(__file__).resolve().parents[2] / "core" / "numeric.py"
-    _numeric_spec = importlib.util.spec_from_file_location("_xiuxian_core_numeric", _numeric_path)
-    if _numeric_spec is None or _numeric_spec.loader is None:
-        raise ImportError(f"Unable to load numeric helpers: {_numeric_path}")
-    _numeric_module = importlib.util.module_from_spec(_numeric_spec)
-    _numeric_spec.loader.exec_module(_numeric_module)
-    register_numeric_functions = _numeric_module.register_numeric_functions
+from .mysql_settings import read_settings, schema_for
+from .mysql_uow import MySQLOperationalError, get_pool
 
-try:
-    from . import dialect as _dialect_module
-except ImportError:  # Source-file loading has no package context.
-    import importlib.util as _dialect_util
-
-    _dialect_path = Path(__file__).resolve().parent / "dialect.py"
-    _dialect_spec = _dialect_util.spec_from_file_location(
-        "_xiuxian_db_dialect_backend", _dialect_path
-    )
-    if _dialect_spec is None or _dialect_spec.loader is None:
-        raise ImportError(f"Unable to load SQL dialect: {_dialect_path}")
-    _dialect_module = _dialect_util.module_from_spec(_dialect_spec)
-    _dialect_spec.loader.exec_module(_dialect_module)
-
-try:
-    from nonebot.log import logger
-except Exception:  # pragma: no cover
-    logger = None
+Error = _MySQLError
+OperationalError = OperationalError
+IntegrityError = IntegrityError
+DatabaseError = DatabaseError
+DataError = DataError
+ProgrammingError = ProgrammingError
 
 
-Error = sqlite3.Error
-OperationalError = sqlite3.OperationalError
-IntegrityError = sqlite3.IntegrityError
-Row = sqlite3.Row
-Connection = sqlite3.Connection
-
-_backend_initialized = False
-
-# Active SQL dialect.  Everything engine-specific that is a pure SQL/text
-# transformation lives in ``dialect.py``; this module only keeps the pieces
-# that still assume SQLite connection semantics.
-_DIALECT = _dialect_module.get_dialect()
-_IMPART_UPDATE_RE = re.compile(
-    r"^\s*UPDATE\s+(?P<table>(?:[A-Za-z_][\w]*\.)?xiuxian_impart)\s+SET\s+(?:(?!\bWHERE\b).)+?\s+"
-    r"(?P<predicate>WHERE\s+user_id\s*=\s*(?P<placeholder>%s|\?))(?=\s|;|$)",
-    flags=re.IGNORECASE | re.DOTALL,
-)
+class Row:
+    """Marker accepted by ``connection.row_factory``; MySQL rows are name-mapped by the unit of work."""
 
 
-def set_dialect(name: str) -> str:
-    """Switch the process-wide SQL dialect; returns the active name."""
-    global _DIALECT
-    if _DIALECT.name != str(name or "").strip().lower():
-        try:
-            from .mysql_uow import close_pool
-
-            close_pool()
-        except Exception:  # noqa: BLE001 - the pool is optional
-            pass
-    _DIALECT = _dialect_module.get_dialect(name)
-    return _DIALECT.name
+Connection = Any
 
 
-def get_dialect_name() -> str:
-    return _DIALECT.name
-
-
-def _log_info(message: str):
-    if logger:
-        logger.info(message)
-
-
-def _env_backend() -> str:
-    """Backend chosen by the environment (``XIUXIAN_DB_BACKEND=mysql``)."""
-    import os
-
-    return os.environ.get("XIUXIAN_DB_BACKEND", "").strip().lower()
+BACKEND_NAME = "mysql"
 
 
 def get_database_backend() -> str:
-    selected = _env_backend()
-    if selected and selected != _DIALECT.name:
-        # Unknown names are rejected here so a typo cannot fall back silently.
-        set_dialect(selected)
-    return _DIALECT.name
+    """The storage backend; always ``mysql``."""
+    return BACKEND_NAME
 
 
 def get_active_database_backend() -> str:
-    _ensure_backend_initialized()
-    return get_database_backend()
+    return BACKEND_NAME
 
 
 def initialize_backend(force: bool = False) -> str:
-    global _backend_initialized
-    if _backend_initialized and not force:
-        return _DIALECT.name
-    _backend_initialized = True
-    _log_info(f"[xiuxian-db] use {get_database_backend()} backend")
-    return _DIALECT.name
+    """Validate the MySQL settings once; a missing configuration fails loudly."""
+    read_settings()
+    return BACKEND_NAME
 
 
-def is_backend_initialized() -> bool:
-    return _backend_initialized
-
-
-def _ensure_backend_initialized():
-    if not _backend_initialized:
-        initialize_backend()
-
-
-def database_exists(database: str | Path) -> bool:
-    if get_active_database_backend() == "mysql":
-        from .mysql_settings import read_settings, schema_for
-        from .mysql_uow import get_pool
-
-        schema, _ = schema_for(database)
-        cnx = get_pool(read_settings()).get_connection()
-        try:
-            cursor = cnx.cursor()
-            try:
-                cursor.execute("SELECT 1 FROM information_schema.schemata WHERE schema_name = %s", (schema,))
-                return cursor.fetchone() is not None
-            finally:
-                cursor.close()
-        finally:
-            cnx.close()
-    return Path(database).exists()
-
-
-def schema_name(database: str | Path) -> str | None:
-    """The MySQL schema of a logical database; ``None`` when SQLite is active."""
-    if get_active_database_backend() != "mysql":
-        return None
-    from .mysql_settings import schema_for
-
+def schema_name(database: str | Path) -> str:
+    """The MySQL schema of a logical database."""
     return schema_for(database)[0]
 
 
-def storage_errors() -> tuple[type[BaseException], ...]:
-    """Storage exception classes of the active backend.
-
-    Call sites write ``except db_backend.storage_errors()`` so an unavailable
-    or unmigrated table is reported the same way on SQLite and on MySQL.
-    """
-    errors: tuple[type[BaseException], ...] = (sqlite3.Error,)
-    if get_active_database_backend() == "mysql":
-        from .mysql_uow import MySQLOperationalError
-
-        errors += (MySQLOperationalError,)
+def schema_exists(schema: str) -> bool:
+    cnx = get_pool(read_settings()).get_connection()
+    try:
+        cursor = cnx.cursor()
         try:
-            from mysql.connector import Error as MySQLError
-        except Exception:  # the connector is validated where the backend is configured
-            return errors
-        errors += (MySQLError,)
-    return errors
+            cursor.execute("SELECT 1 FROM information_schema.schemata WHERE schema_name = %s", (schema,))
+            return cursor.fetchone() is not None
+        finally:
+            cursor.close()
+    finally:
+        cnx.close()
+
+
+def database_exists(database: str | Path) -> bool:
+    return schema_exists(schema_for(database)[0])
+
+
+def storage_errors() -> tuple[type[BaseException], ...]:
+    """Storage exception classes; call sites write ``except db_backend.storage_errors()``."""
+    return (_MySQLError, MySQLOperationalError)
 
 
 def operational_errors() -> tuple[type[BaseException], ...]:
-    """The storage errors that mean "unavailable or not migrated", per backend."""
-    errors: tuple[type[BaseException], ...] = (sqlite3.OperationalError,)
-    if get_active_database_backend() == "mysql":
-        from .mysql_uow import MySQLOperationalError
-
-        errors += (MySQLOperationalError,)
-        try:
-            from mysql.connector import Error as MySQLError
-        except Exception:
-            return errors
-        errors += (MySQLError,)
-    return errors
-
-
-_MISSING_SCHEMA_MARKERS = (
-    "no such table",
-    "no such column",
-    "doesn't exist",
-    "does not exist",
-    "unknown column",
-    "undefined column",
-)
+    """The storage errors that mean "unavailable or not migrated"."""
+    return (OperationalError, MySQLOperationalError)
 
 
 def is_missing_schema_error(exc: BaseException) -> bool:
-    """Whether a storage error says a table or column is absent (SQLite or MySQL)."""
+    """Whether a storage error says a table or column is absent."""
+    errno = getattr(exc, "errno", None)
+    if errno in {1146, 1049, 1054}:  # ER_NO_SUCH_TABLE, ER_BAD_DB_ERROR, ER_BAD_FIELD_ERROR
+        return True
     message = str(exc).casefold()
-    return any(marker in message for marker in _MISSING_SCHEMA_MARKERS)
-
-
-def quote_ident(name: str) -> str:
-    return _DIALECT.quote_ident(name)
-
-
-def qualify_ident(schema: str, name: str) -> str:
-    return _DIALECT.qualify_ident(schema, name)
-
-
-def date_expression(value_sql: str) -> str:
-    return _DIALECT.date_expression(value_sql)
-
-
-def _sql_segments(sql: str) -> Iterator[tuple[bool, str]]:
-    """Yield ``(is_code, text)`` segments without parsing protected SQL text."""
-    return _dialect_module.sql_segments(sql)
-
-
-def _convert_sql_code(sql: str) -> str:
-    """Compatibility shim: dialect code-segment rewrite."""
-    return _DIALECT._convert_code(sql)
-
-
-# SQL text is a pure input to both rewrites below (parameters are bound
-# separately), so repeated statements reuse the scan result.  The cache is
-# bounded by entry count and only admits statements up to a fixed length, so
-# dynamically generated text cannot grow memory without limit.
-_SQL_REWRITE_CACHE_SIZE = 512
-_SQL_REWRITE_MAX_CACHED_LENGTH = 32768
-
-
-def _convert_sql_uncached(sql: str) -> str:
-    return _DIALECT.convert_sql(sql)
-
-
-_convert_sql_cached = lru_cache(maxsize=_SQL_REWRITE_CACHE_SIZE)(_convert_sql_uncached)
-
-
-def _convert_sql(sql: str) -> str:
-    sql = str(sql or "")
-    if len(sql) > _SQL_REWRITE_MAX_CACHED_LENGTH:
-        return _convert_sql_uncached(sql)
-    return _convert_sql_cached(sql)
-
-
-def _scope_effective_impart_update(sql: str) -> str:
-    sql = str(sql or "")
-    if len(sql) > _SQL_REWRITE_MAX_CACHED_LENGTH:
-        return _scope_effective_impart_update_uncached(sql)
-    return _scope_effective_impart_update_cached(sql)
-
-
-def _scope_effective_impart_update_uncached(sql: str) -> str:
-    """Keep legacy ``user_id`` writes on the established row only.
-
-    Historical SQLite databases can contain duplicate ``user_id`` rows.  The
-    first row is the compatibility state selected by the read boundary; a
-    bare ``WHERE user_id`` update would otherwise mutate every historical
-    copy.  This narrowly rewrites only impart table updates and preserves the
-    original parameter list.
-    """
-    sql = str(sql or "")
-    code = "".join(text if is_code else " " * len(text) for is_code, text in _sql_segments(sql))
-    match = _IMPART_UPDATE_RE.search(code)
-    if match is None:
-        return sql
-    table = match.group("table")
-    placeholder = match.group("placeholder")
-    return (
-        sql[:match.start("predicate")]
-        + "WHERE rowid=(SELECT rowid FROM "
-        + table
-        + " WHERE user_id="
-        + placeholder
-        + " ORDER BY rowid LIMIT 1)"
-        + sql[match.end("predicate"):]
+    return any(
+        marker in message
+        for marker in ("doesn't exist", "does not exist", "unknown column", "undefined column")
     )
 
 
-_scope_effective_impart_update_cached = lru_cache(maxsize=_SQL_REWRITE_CACHE_SIZE)(
-    _scope_effective_impart_update_uncached
-)
+def quote_ident(name: str) -> str:
+    return "`" + str(name).replace("`", "``") + "`"
 
 
-def _adapt_param(value: Any) -> Any:
-    # Central SQLite INTEGER overflow guard for ALL transaction_service writes.
-    # Oversized Python ints are bound as plain decimal digits since 636cab6e
-    # (before that: "{:.2e}" with three significant digits); no int64 clamp.
-    # int64-range ints, floats/rates and strings stay as-is.
-    try:
-        from .number_binding import bind_sqlite_param
-    except ImportError:  # file-loaded tests / bare module
-        # 直接按文件加载时没有包上下文，不能假定顶层包名。
-        import importlib.util
-        from pathlib import Path
-
-        module_path = Path(__file__).with_name("number_binding.py")
-        spec = importlib.util.spec_from_file_location("_xiuxian_numeric_bind", module_path)
-        if spec is None or spec.loader is None:
-            raise ImportError(f"无法加载数值绑定模块: {module_path}")
-        module = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(module)
-        bind_sqlite_param = module.bind_sqlite_param
-
-    return bind_sqlite_param(value)
+def qualify_ident(schema: str, name: str) -> str:
+    return f"{quote_ident(schema)}.{quote_ident(name)}"
 
 
-def _adapt_params(params: Any) -> Any:
-    if params is None:
-        return ()
-    if isinstance(params, dict):
-        return {key: _adapt_param(value) for key, value in params.items()}
-    if isinstance(params, (list, tuple)):
-        return tuple(_adapt_param(value) for value in params)
-    return (_adapt_param(params),)
+def date_expression(value_sql: str) -> str:
+    return f"DATE({value_sql})"
 
 
-def _least(*values):
-    present = [value for value in values if value is not None]
-    return min(present) if present else None
+def connect(database: str | Path, *args: Any, **kwargs: Any):
+    from .mysql_connection import MySQLConnection
+
+    return MySQLConnection(database, *args, **kwargs)
 
 
-def _greatest(*values):
-    present = [value for value in values if value is not None]
-    return max(present) if present else None
+def connect_readonly(database: str | Path, *args: Any, **kwargs: Any):
+    from .mysql_connection import MySQLConnection
 
-
-class SQLiteCursor:
-    def __init__(self, conn: "SQLiteConnection", cursor: sqlite3.Cursor):
-        self.connection = conn
-        self._cursor = cursor
-
-    @property
-    def description(self):
-        return self._cursor.description
-
-    @property
-    def rowcount(self):
-        return self._cursor.rowcount
-
-    def close(self):
-        self._cursor.close()
-
-    def __enter__(self):
-        return self
-
-    def __exit__(self, exc_type, exc, tb):
-        self.close()
-
-    def execute(self, sql: str, params: Any = None):
-        sql = _scope_effective_impart_update(sql)
-        self.connection._numeric_functions.run(self._cursor.execute, _convert_sql(sql), _adapt_params(params))
-        return self
-
-    def executemany(self, sql: str, seq_of_params: Iterable[Any]):
-        sql = _scope_effective_impart_update(sql)
-        self.connection._numeric_functions.run(self._cursor.executemany,
-            _convert_sql(sql),
-            (_adapt_params(params) for params in seq_of_params),
-        )
-        return self
-
-    def fetchone(self):
-        return self.connection._numeric_functions.run(self._cursor.fetchone)
-
-    def fetchall(self):
-        return self.connection._numeric_functions.run(self._cursor.fetchall)
-
-    def __iter__(self):
-        return iter(self._cursor)
-
-
-class SQLiteConnection:
-    def __init__(self, raw: sqlite3.Connection, db_path: Path, numeric_functions=None):
-        self._raw = raw
-        self.db_path = db_path
-        self._pk_cache: dict[str, list[str]] = {}
-        self._numeric_functions = numeric_functions or register_numeric_functions(raw)
-
-    @property
-    def row_factory(self):
-        return self._raw.row_factory
-
-    @property
-    def in_transaction(self):
-        return self._raw.in_transaction
-
-    @row_factory.setter
-    def row_factory(self, value):
-        if value is Row or value == Row:
-            self._raw.row_factory = sqlite3.Row
-        else:
-            self._raw.row_factory = value
-
-    def cursor(self):
-        return SQLiteCursor(self, self._raw.cursor())
-
-    def execute(self, sql: str, params: Any = None):
-        cur = self.cursor()
-        return cur.execute(sql, params)
-
-    def executemany(self, sql: str, seq_of_params: Iterable[Any]):
-        cur = self.cursor()
-        return cur.executemany(sql, seq_of_params)
-
-    def commit(self):
-        self._raw.commit()
-
-    def rollback(self):
-        self._raw.rollback()
-
-    def close(self):
-        self._raw.close()
-
-    def table_exists(self, table_name: str) -> bool:
-        cur = self._raw.execute(
-            "SELECT 1 FROM sqlite_master WHERE type='table' AND lower(name)=lower(?) LIMIT 1",
-            (str(table_name),),
-        )
-        return cur.fetchone() is not None
-
-    def list_tables(self) -> list[str]:
-        cur = self._raw.execute(
-            "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name"
-        )
-        return [row[0] for row in cur.fetchall()]
-
-    def table_info(self, table_name: str) -> list[tuple[Any, ...]]:
-        cur = self._raw.execute(f"PRAGMA table_info({quote_ident(table_name)})")
-        return [tuple(row) for row in cur.fetchall()]
-
-    def column_names(self, table_name: str) -> list[str]:
-        return [row[1] for row in self.table_info(table_name)]
-
-    def column_exists(self, table_name: str, column_name: str) -> bool:
-        return str(column_name).lower() in {str(name).lower() for name in self.column_names(table_name)}
-
-    def get_primary_key_columns(self, table_name: str) -> list[str]:
-        table_key = str(table_name).lower()
-        if table_key not in self._pk_cache:
-            pk_cols = sorted(
-                ((int(row[5]), str(row[1])) for row in self.table_info(table_name) if row[5]),
-                key=lambda item: item[0],
-            )
-            self._pk_cache[table_key] = [name for _, name in pk_cols]
-        return self._pk_cache[table_key]
-
-
-def connect(database: str | Path, *args, **kwargs) -> SQLiteConnection:
-    if get_active_database_backend() == "mysql":
-        from .mysql_connection import MySQLConnection
-
-        return MySQLConnection(database, *args, **kwargs)
-    db_path = Path(database)
-    db_path.parent.mkdir(parents=True, exist_ok=True)
-    raw = sqlite3.connect(db_path, *args, **kwargs)
-    numeric_functions = register_numeric_functions(raw)
-    raw.execute("PRAGMA journal_mode=WAL")
-    raw.execute("PRAGMA busy_timeout=30000")
-    raw.execute("PRAGMA synchronous=NORMAL")
-    raw.create_function("LEAST", -1, _least)
-    raw.create_function("GREATEST", -1, _greatest)
-    return SQLiteConnection(raw, db_path, numeric_functions)
-
-
-def connect_readonly(database: str | Path, *args, **kwargs) -> SQLiteConnection:
-    if get_active_database_backend() == "mysql":
-        from .mysql_connection import MySQLConnection
-
-        return MySQLConnection(database, *args, read_only=True, **kwargs)
-    db_path = Path(database)
-    uri = f"{db_path.resolve().as_uri()}?mode=ro"
-    kwargs.pop("uri", None)
-    raw = sqlite3.connect(uri, *args, uri=True, **kwargs)
-    numeric_functions = register_numeric_functions(raw)
-    raw.execute("PRAGMA busy_timeout=30000")
-    raw.create_function("LEAST", -1, _least)
-    raw.create_function("GREATEST", -1, _greatest)
-    return SQLiteConnection(raw, db_path, numeric_functions)
+    return MySQLConnection(database, *args, read_only=True, **kwargs)
 
 
 @contextmanager
-def connection(database: str | Path, *args, row_factory: Any = Row, **kwargs):
-    """统一的短连接入口，供 Web/API 查询和脚本任务复用。"""
+def connection(database: str | Path, *args: Any, row_factory: Any = Row, **kwargs: Any):
+    """Short connection for Web/API queries and script tasks."""
     conn = connect(database, *args, **kwargs)
     if row_factory is not None:
         conn.row_factory = row_factory
@@ -491,8 +132,8 @@ def connection(database: str | Path, *args, row_factory: Any = Row, **kwargs):
 
 
 @contextmanager
-def transaction(database: str | Path, *args, row_factory: Any = Row, **kwargs):
-    """事务入口：异常回滚，正常提交。"""
+def transaction(database: str | Path, *args: Any, row_factory: Any = Row, **kwargs: Any):
+    """Transaction entry: roll back on error, commit otherwise."""
     conn = connect(database, *args, **kwargs)
     if row_factory is not None:
         conn.row_factory = row_factory
@@ -509,16 +150,16 @@ def transaction(database: str | Path, *args, row_factory: Any = Row, **kwargs):
 def _row_to_dict(row: Any) -> Any:
     if row is None:
         return None
-    if isinstance(row, sqlite3.Row):
-        return dict(row)
     try:
         return dict(row)
     except Exception:
+        keys = getattr(row, "keys", None)
+        if callable(keys):
+            return {key: row[key] for key in keys()}
         return row
 
 
 def query_all(database: str | Path, sql: str, params: Any = None) -> list[Any]:
-    """执行查询并返回 dict 列表。"""
     with connection(database) as conn:
         with conn.cursor() as cur:
             cur.execute(sql, params)
@@ -526,7 +167,6 @@ def query_all(database: str | Path, sql: str, params: Any = None) -> list[Any]:
 
 
 def query_one(database: str | Path, sql: str, params: Any = None) -> Any:
-    """执行查询并返回单行 dict；无记录返回 None。"""
     with connection(database) as conn:
         with conn.cursor() as cur:
             cur.execute(sql, params)
@@ -534,7 +174,6 @@ def query_one(database: str | Path, sql: str, params: Any = None) -> Any:
 
 
 def execute_write(database: str | Path, sql: str, params: Any = None) -> int:
-    """执行写 SQL 并返回影响行数。"""
     with transaction(database) as conn:
         with conn.cursor() as cur:
             cur.execute(sql, params)
@@ -542,11 +181,7 @@ def execute_write(database: str | Path, sql: str, params: Any = None) -> int:
 
 
 def execute_sql(database: str | Path, sql: str, params: Any = None) -> Any:
-    """
-    兼容旧 Web 层的统一 SQL 执行入口。
-
-    查询语句返回 dict 列表，写语句返回 {"affected_rows": n}。
-    """
+    """Queries return a list of dicts; writes return ``{"affected_rows": n}``."""
     with connection(database) as conn:
         with conn.cursor() as cur:
             cur.execute(sql, params)
@@ -563,50 +198,89 @@ def execute_sql_safely(database: str | Path, sql: str, params: Any = None) -> An
         return {"error": str(e)}
 
 
-def ensure_columns(database: str | Path, table_name: str, columns: dict[str, str]) -> list[str]:
-    """按需为表补列，返回本次新增列名。"""
-    added: list[str] = []
-    with transaction(database) as conn:
-        existing = {name.lower() for name in conn.column_names(table_name)}
-        cur = conn.cursor()
-        for column_name, definition in columns.items():
-            if str(column_name).lower() in existing:
-                continue
-            cur.execute(
-                f"ALTER TABLE {quote_ident(table_name)} "
-                f"ADD COLUMN {quote_ident(column_name)} {definition}"
-            )
-            added.append(str(column_name))
-    return added
+def _pooled():
+    return get_pool(read_settings())
+
+
+def _information_schema_rows(sql: str, params: Iterable[Any]) -> list[tuple[Any, ...]]:
+    cnx = _pooled().get_connection()
+    try:
+        cursor = cnx.cursor()
+        try:
+            cursor.execute(sql, tuple(params))
+            return [tuple(row) for row in cursor.fetchall()]
+        finally:
+            cursor.close()
+    finally:
+        cnx.close()
 
 
 def list_tables(database: str | Path) -> list[str]:
-    conn = connect(database)
-    try:
-        return conn.list_tables()
-    finally:
-        conn.close()
-
-
-def table_info(database: str | Path, table_name: str) -> list[tuple[Any, ...]]:
-    conn = connect(database)
-    try:
-        return conn.table_info(table_name)
-    finally:
-        conn.close()
+    schema = schema_for(database)[0]
+    return [
+        row[0]
+        for row in _information_schema_rows(
+            "SELECT TABLE_NAME FROM information_schema.TABLES "
+            "WHERE TABLE_SCHEMA = %s AND TABLE_TYPE = 'BASE TABLE' ORDER BY TABLE_NAME",
+            (schema,),
+        )
+    ]
 
 
 def table_exists(database: str | Path, table_name: str) -> bool:
-    conn = connect(database)
-    try:
-        return conn.table_exists(table_name)
-    finally:
-        conn.close()
+    schema = schema_for(database)[0]
+    return bool(
+        _information_schema_rows(
+            "SELECT 1 FROM information_schema.TABLES WHERE TABLE_SCHEMA = %s AND TABLE_NAME = %s LIMIT 1",
+            (schema, str(table_name)),
+        )
+    )
+
+
+def table_info(database: str | Path, table_name: str) -> list[tuple[Any, ...]]:
+    """``(cid, name, type, notnull, default, pk)`` rows in declaration order, as the legacy shape."""
+    schema = schema_for(database)[0]
+    rows = _information_schema_rows(
+        "SELECT COLUMN_NAME, COLUMN_TYPE, IS_NULLABLE, COLUMN_DEFAULT, COLUMN_KEY, ORDINAL_POSITION "
+        "FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = %s AND TABLE_NAME = %s "
+        "ORDER BY ORDINAL_POSITION",
+        (schema, str(table_name)),
+    )
+    return [
+        (position - 1, name, column_type, 0 if nullable == "YES" else 1, default, int(key == "PRI"))
+        for name, column_type, nullable, default, key, position in rows
+    ]
+
+
+def column_names(database: str | Path, table_name: str) -> list[str]:
+    return [str(row[1]) for row in table_info(database, table_name)]
 
 
 def column_exists(database: str | Path, table_name: str, column_name: str) -> bool:
-    conn = connect(database)
+    return str(column_name).lower() in {name.lower() for name in column_names(database, table_name)}
+
+
+def ensure_columns(database: str | Path, table_name: str, columns: dict[str, str]) -> list[str]:
+    """Add the missing columns of ``table_name``; returns the added names."""
+    added: list[str] = []
+    schema = schema_for(database)[0]
+    existing = {name.lower() for name in column_names(database, table_name)}
+    cnx = _pooled().get_connection()
+    cursor = cnx.cursor()
     try:
-        return conn.column_exists(table_name, column_name)
+        cursor.execute(f"USE {quote_ident(schema)}")
+        for column_name, definition in columns.items():
+            if str(column_name).lower() in existing:
+                continue
+            cursor.execute(
+                f"ALTER TABLE {quote_ident(table_name)} ADD COLUMN {quote_ident(column_name)} {definition}"
+            )
+            added.append(str(column_name))
+        cnx.commit()
+    except Exception:
+        cnx.rollback()
+        raise
     finally:
-        conn.close()
+        cursor.close()
+        cnx.close()
+    return added

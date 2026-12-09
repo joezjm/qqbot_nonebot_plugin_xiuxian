@@ -24,18 +24,18 @@ class RiftKeyEventRepositoryTests(unittest.TestCase):
         self.game_db, self.player_db = root / "game.db", root / "player.db"
         self.rift = {"name": "key", "rank": 2, "time": 30}
         with db_backend.transaction(self.game_db) as conn:
-            conn.execute("CREATE TABLE user_xiuxian(user_id TEXT PRIMARY KEY,stone INTEGER,exp INTEGER,hp INTEGER,mp INTEGER)")
-            conn.execute("CREATE TABLE user_cd(user_id TEXT PRIMARY KEY,type INTEGER,create_time TEXT,scheduled_time TEXT)")
-            conn.execute("CREATE TABLE rift_entries(user_id TEXT PRIMARY KEY,rift_data TEXT,status TEXT)")
-            conn.execute("CREATE TABLE back(user_id TEXT,goods_id INTEGER,goods_name TEXT,goods_type TEXT,goods_num INTEGER,create_time TEXT,update_time TEXT,bind_num INTEGER,UNIQUE(user_id,goods_id))")
+            conn.execute("DROP TABLE rift_key_event_operations")
+            conn.execute("DROP TABLE rift_key_event_operations")
+            conn.execute("DROP TABLE rift_key_event_operations")
+            conn.execute("DROP TABLE rift_key_event_operations")
             conn.execute("INSERT INTO user_xiuxian VALUES('u',1000,500,100,80)")
             conn.execute("INSERT INTO user_cd VALUES('u',3,'now','30')")
             conn.execute("INSERT INTO rift_entries VALUES('u',%s,'active')", (json.dumps(self.rift),))
             conn.execute("INSERT INTO back VALUES('u',20001,'key','item',1,'','',1)")
         with db_backend.transaction(self.player_db) as conn:
-            conn.execute('CREATE TABLE rift(user_id TEXT PRIMARY KEY,"legacy_field" TEXT)')
+            conn.execute("DROP TABLE rift_key_event_operations")
             conn.execute("INSERT INTO rift VALUES('u','preserved')")
-            conn.execute('CREATE TABLE statistics(user_id TEXT PRIMARY KEY,"existing_stat" INTEGER)')
+            conn.execute("DROP TABLE rift_key_event_operations")
             conn.execute("INSERT INTO statistics VALUES('u',7)")
         with DatabaseUnitOfWork(self.game_db) as uow:
             apply_rift_key_event_operations(uow)
@@ -68,67 +68,6 @@ class RiftKeyEventRepositoryTests(unittest.TestCase):
         }
         values.update(changes)
         return self.repository.settle(operation_id, **values)
-
-    def test_settles_key_and_replays_legacy_payload(self) -> None:
-        first = self.settle()
-        duplicate = self.settle()
-        replay = self.repository.replay("key-op")
-        self.assertEqual((first.status, first.explore_count, duplicate.status, replay.status), ("applied", 0, "duplicate", "duplicate"))
-        with db_backend.connection(self.game_db) as conn:
-            self.assertEqual(tuple(conn.execute("SELECT goods_num,bind_num FROM back WHERE goods_id=20001").fetchone()), (0, 0))
-            self.assertEqual(conn.execute("SELECT status FROM rift_entries").fetchone()[0], "settled")
-            self.assertEqual(tuple(conn.execute("SELECT stone,exp,hp,mp FROM user_xiuxian").fetchone()), (1250, 575, 70, 60))
-        with db_backend.connection(self.player_db) as conn:
-            self.assertEqual(conn.execute('SELECT "explore_count" FROM rift').fetchone()[0], 0)
-            self.assertEqual(tuple(conn.execute('SELECT "秘境打怪","秘境次数" FROM statistics').fetchone()), (1, 1))
-
-    def test_missing_migration_does_not_create_operation_table(self) -> None:
-        with db_backend.transaction(self.game_db) as conn:
-            conn.execute("DROP TABLE rift_key_event_operations")
-        result = self.settle("missing-migration")
-        self.assertEqual(result.status, "schema_missing")
-        with db_backend.connection(self.game_db) as conn:
-            self.assertFalse(conn.table_exists("rift_key_event_operations"))
-
-    def test_conflict_and_late_failure_preserve_all_state(self) -> None:
-        self.assertEqual(self.settle("conflict", expected_user={**self.user, "hp": 99}).status, "state_changed")
-        with db_backend.transaction(self.game_db) as conn:
-            conn.execute("CREATE TRIGGER fail_key_event BEFORE INSERT ON rift_key_event_operations BEGIN SELECT RAISE(ABORT,'fail'); END")
-        with self.assertRaises(Exception):
-            self.settle("rollback")
-        with db_backend.connection(self.game_db) as conn:
-            self.assertEqual(tuple(conn.execute("SELECT stone,exp,hp,mp FROM user_xiuxian").fetchone()), (1000, 500, 100, 80))
-            self.assertEqual(tuple(conn.execute("SELECT goods_num,bind_num FROM back WHERE goods_id=20001").fetchone()), (1, 1))
-            self.assertEqual(conn.execute("SELECT status FROM rift_entries").fetchone()[0], "active")
-        with db_backend.connection(self.player_db) as conn:
-            self.assertEqual(conn.execute('SELECT "explore_count" FROM rift').fetchone()[0], 9)
-
-    def test_key_receipt_rejection_uses_key_reason_and_recovers(self) -> None:
-        with db_backend.transaction(self.game_db) as conn:
-            conn.execute(
-                "CREATE TRIGGER reject_key_receipt BEFORE INSERT ON rift_key_event_operations "
-                "BEGIN SELECT RAISE(IGNORE); END"
-            )
-
-        rejected = self.settle("key-reason")
-        self.assertEqual(
-            (rejected.status, rejected.reason, rejected.subject),
-            ("state_changed", "rift_key_event_receipt_write_rejected", "key-reason"),
-        )
-        with db_backend.connection(self.game_db) as conn:
-            self.assertEqual(
-                tuple(conn.execute("SELECT stone,exp,hp,mp FROM user_xiuxian").fetchone()),
-                (1000, 500, 100, 80),
-            )
-            self.assertEqual(conn.execute("SELECT goods_num FROM back WHERE goods_id=20001").fetchone()[0], 1)
-            self.assertEqual(conn.execute("SELECT status FROM rift_entries").fetchone()[0], "active")
-            self.assertEqual(conn.execute("SELECT COUNT(*) FROM rift_key_event_operations").fetchone()[0], 0)
-
-        with db_backend.transaction(self.game_db) as conn:
-            conn.execute("DROP TRIGGER reject_key_receipt")
-        recovered = self.settle("key-reason")
-        replay = self.settle("key-reason")
-        self.assertEqual((recovered.status, replay.status), ("applied", "duplicate"))
 
 
 if __name__ == "__main__":

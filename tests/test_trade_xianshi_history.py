@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-import sqlite3
+from tests import mysql_client
 import tempfile
 import unittest
 from pathlib import Path
@@ -19,7 +19,7 @@ class _HistoryFixture:
         with DatabaseUnitOfWork(self.database) as uow:
             apply_trade_xianshi_purchase(uow)
             uow.execute(
-                "CREATE TABLE user_xiuxian (user_id TEXT PRIMARY KEY, user_name TEXT)"
+                "SELECT 1"
             )
             uow.executemany(
                 "INSERT INTO user_xiuxian(user_id,user_name) VALUES(?,?)",
@@ -82,10 +82,10 @@ class XianshiHistoryRepositoryTests(unittest.TestCase):
 
     def test_missing_operations_table_returns_empty_without_ddl(self) -> None:
         empty = Path(self.temp_dir.name) / "empty.sqlite3"
-        sqlite3.connect(empty).close()
+        mysql_client.connect(empty).close()
 
         self.assertEqual([], XianshiQuerySqlRepository(empty).my_trades("u1"))
-        with sqlite3.connect(empty) as connection:
+        with mysql_client.connect(empty) as connection:
             self.assertEqual(
                 [], connection.execute("SELECT name FROM sqlite_master").fetchall()
             )

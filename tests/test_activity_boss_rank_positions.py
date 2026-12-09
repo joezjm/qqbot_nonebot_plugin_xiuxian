@@ -11,7 +11,7 @@ boss activity's own key — the same key the boss damage tables use. Written as
 from __future__ import annotations
 
 from datetime import datetime
-import sqlite3
+from tests import mysql_client
 import tempfile
 import unittest
 from pathlib import Path
@@ -243,14 +243,14 @@ class BossRankPerActivityTests(unittest.TestCase):
 
         def denied(unit, sql, *args, **kwargs):
             if "COUNT(*) AS better FROM activity_boss_damage" in sql:
-                raise sqlite3.OperationalError("rank denied")
+                raise mysql_client.OperationalError("rank denied")
             return original(unit, sql, *args, **kwargs)
 
         repository = ActivityReadModelSqlRepository(self.database)
         with patch.object(DatabaseUnitOfWork, "query_one", new=denied):
-            with self.assertRaisesRegex(sqlite3.OperationalError, "rank denied"):
+            with self.assertRaisesRegex(mysql_client.OperationalError, "rank denied"):
                 self._snapshot([_boss("boss_a")])
-            with self.assertRaisesRegex(sqlite3.OperationalError, "rank denied"):
+            with self.assertRaisesRegex(mysql_client.OperationalError, "rank denied"):
                 repository.boss_snapshot("u1", ["boss_a"], "2026-10-15")
         self.assertEqual((1, 500), repository.board_position("boss", "boss_a", "u1"))
 

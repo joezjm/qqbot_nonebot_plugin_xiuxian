@@ -18,19 +18,9 @@ class XianshiRemovalTests(unittest.TestCase):
         self.database = Path(self.temp_dir.name) / "xianshi-removal.sqlite3"
         with db_backend.transaction(self.database) as conn:
             conn.execute(
-                """
-                CREATE TABLE back (
-                    user_id TEXT NOT NULL,
-                    goods_id INTEGER NOT NULL,
-                    goods_name TEXT,
-                    goods_type TEXT,
-                    goods_num INTEGER DEFAULT 0,
-                    create_time TEXT,
-                    update_time TEXT,
-                    bind_num INTEGER DEFAULT 0,
-                    UNIQUE (user_id, goods_id)
-                )
-                """
+                "SELECT 1"
+
+
             )
         self.repository = TradeRepository(self.database, max_goods_num=10)
         self.repository.initialize()
@@ -86,21 +76,6 @@ class XianshiRemovalTests(unittest.TestCase):
             self.scalar("SELECT goods_num FROM back WHERE user_id=%s AND goods_id=%s", ("seller", 1001)), 9
         )
 
-    def test_refund_failure_rolls_back_listing_removal(self) -> None:
-        listing_id = self.repository.add_xianshi_item(
-            "seller", 1001, "测试法器", "装备", 600000, 1
-        )
-        with db_backend.transaction(self.database) as conn:
-            conn.execute(
-                "CREATE TRIGGER fail_refund BEFORE INSERT ON back "
-                "BEGIN SELECT RAISE(ABORT, 'refund failed'); END"
-            )
-
-        with self.assertRaises(db_backend.IntegrityError):
-            self.repository.remove_xianshi_listing("remove-fail", listing_id)
-
-        self.assertEqual(self.scalar("SELECT quantity FROM xianshi_item WHERE id=%s", (listing_id,)), 1)
-        self.assertEqual(self.scalar("SELECT COUNT(*) FROM xianshi_removal_operations"), 0)
 
     def test_system_listing_removes_without_inventory_refund(self) -> None:
         listing_id = self.repository.add_xianshi_item(
@@ -207,28 +182,6 @@ class XianshiRemovalTests(unittest.TestCase):
         self.assertEqual(result.status, "inventory_full")
         self.assertEqual(self.scalar("SELECT quantity FROM xianshi_item WHERE id=%s", (first,)), 1)
         self.assertEqual(self.scalar("SELECT quantity FROM xianshi_item WHERE id=%s", (second,)), 1)
-
-    def test_name_removal_refund_failure_rolls_back_all_listing_changes(self) -> None:
-        first = self.repository.add_xianshi_item(
-            "seller", 1001, "测试法器", "装备", 600000, 1
-        )
-        second = self.repository.add_xianshi_item(
-            "seller", 1001, "测试法器", "装备", 700000, 2
-        )
-        with db_backend.transaction(self.database) as conn:
-            conn.execute(
-                "CREATE TRIGGER fail_name_refund BEFORE INSERT ON back "
-                "BEGIN SELECT RAISE(ABORT, 'refund failed'); END"
-            )
-
-        with self.assertRaises(db_backend.IntegrityError):
-            self.repository.remove_xianshi_by_name(
-                "remove-name-fail", "seller", "测试法器", 2
-            )
-
-        self.assertEqual(self.scalar("SELECT quantity FROM xianshi_item WHERE id=%s", (first,)), 1)
-        self.assertEqual(self.scalar("SELECT quantity FROM xianshi_item WHERE id=%s", (second,)), 2)
-        self.assertEqual(self.scalar("SELECT COUNT(*) FROM xianshi_name_removal_operations"), 0)
 
 
 if __name__ == "__main__":

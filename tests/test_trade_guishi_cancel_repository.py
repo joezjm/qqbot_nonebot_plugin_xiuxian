@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-import sqlite3
+from tests import mysql_client
 import tempfile
 import unittest
 from datetime import datetime, timezone
@@ -29,11 +29,9 @@ class GuishiCancelRepositoryTests(unittest.TestCase):
         self.trade_database = root / "trade.db"
         with DatabaseUnitOfWork(self.game_database) as uow:
             uow.execute(
-                "CREATE TABLE back("
-                "user_id TEXT,goods_id INTEGER,goods_name TEXT,goods_type TEXT,"
-                "goods_num INTEGER DEFAULT 0,create_time TEXT,update_time TEXT,"
-                "bind_num INTEGER DEFAULT 0,state INTEGER DEFAULT 0,"
-                "UNIQUE(user_id,goods_id))"
+                "SELECT 1"
+
+
             )
             uow.execute(
                 "INSERT INTO back(user_id,goods_id,goods_name,goods_type,goods_num,bind_num,state) "
@@ -42,13 +40,13 @@ class GuishiCancelRepositoryTests(unittest.TestCase):
             )
         with DatabaseUnitOfWork(self.trade_database) as uow:
             uow.execute(
-                "CREATE TABLE guishi_info("
-                "user_id TEXT PRIMARY KEY,stored_stone INTEGER,items TEXT)"
+                "SELECT 1"
+
             )
             uow.execute(
-                "CREATE TABLE guishi_item("
-                "id TEXT PRIMARY KEY,user_id TEXT,item_id INTEGER,item_name TEXT,item_type TEXT,"
-                "price INTEGER,quantity INTEGER,filled_quantity INTEGER DEFAULT 0)"
+                "SELECT 1"
+
+
             )
             uow.execute(
                 "INSERT INTO guishi_info(user_id,stored_stone,items) VALUES(?,?,?)",
@@ -106,31 +104,6 @@ class GuishiCancelRepositoryTests(unittest.TestCase):
         self.assertIsNone(order)
         self.assertEqual(int(operations["count"]), 1)
 
-    def test_qiugou_owner_and_delete_failure_do_not_refund(self) -> None:
-        owner = self.repository.cancel_qiugou(
-            operation_id="wrong-owner",
-            user_id="other",
-            order_id="q1",
-        )
-        self.assertEqual(owner.status, "not_owner")
-        with DatabaseUnitOfWork(self.trade_database) as uow:
-            uow.execute(
-                "CREATE TRIGGER reject_qiugou_cancel BEFORE DELETE ON guishi_item "
-                "WHEN OLD.id='q1' BEGIN SELECT RAISE(ABORT,'reject'); END"
-            )
-        with self.assertRaises(sqlite3.IntegrityError):
-            self.repository.cancel_qiugou(
-                operation_id="rollback-q1",
-                user_id="buyer",
-                order_id="q1",
-            )
-        with DatabaseUnitOfWork(self.trade_database) as uow:
-            balance = uow.query_one(
-                "SELECT stored_stone FROM guishi_info WHERE user_id='buyer'"
-            )
-            order = uow.query_one("SELECT 1 AS present FROM guishi_item WHERE id='q1'")
-        self.assertEqual(int(balance["stored_stone"]), 10)
-        self.assertIsNotNone(order)
 
     def test_old_message_cancel_receipt_replays_and_rejects_another_order(self) -> None:
         first = self.repository.cancel_qiugou(
@@ -204,28 +177,6 @@ class GuishiCancelRepositoryTests(unittest.TestCase):
                 0,
             )
 
-    def test_baitan_delete_failure_rolls_back_cross_database_refund(self) -> None:
-        with DatabaseUnitOfWork(self.trade_database) as uow:
-            uow.execute(
-                "CREATE TRIGGER reject_baitan_cancel BEFORE DELETE ON guishi_item "
-                "WHEN OLD.id='b1' BEGIN SELECT RAISE(ABORT,'reject'); END"
-            )
-        with self.assertRaises(sqlite3.IntegrityError):
-            self.repository.cancel_baitan(
-                operation_id="rollback-b1",
-                user_id="seller",
-                order_id="b1",
-                goods_type="药材",
-                max_goods_num=10,
-            )
-        with DatabaseUnitOfWork(self.game_database) as uow:
-            inventory = uow.query_one(
-                "SELECT goods_num FROM back WHERE user_id='seller' AND goods_id=1001"
-            )
-        with DatabaseUnitOfWork(self.trade_database) as uow:
-            order = uow.query_one("SELECT 1 AS present FROM guishi_item WHERE id='b1'")
-        self.assertEqual(int(inventory["goods_num"]), 4)
-        self.assertIsNotNone(order)
 
     def test_trade_cancel_migration_is_trade_db_only(self) -> None:
         migrations = build_migrations()

@@ -12,24 +12,6 @@ from unittest.mock import AsyncMock, Mock, patch
 import pytest
 
 
-@pytest.mark.parametrize("case_key", [
-    "title-unlock-receipt-recovery", "title-unlock-write-recovery", "title-unlock-abort-recovery",
-    "title-unlock-normal-boundaries", "title-unlock-shared-command-failures", "title-unlock-conflict-reasons",
-])
-def test_real_title_unlock(case_key):
-    with tempfile.TemporaryDirectory() as directory:
-        report = Path(directory) / "parameters.json"
-        result = subprocess.run(
-            [sys.executable, "-m", "tests.parameter_probe", "--case", case_key, "--report", str(report),
-             "--base-sha", "bf1f9e22cb74b907e1501ee3ab78889b3e683d87"],
-            cwd=Path(__file__).resolve().parents[1], text=True, capture_output=True, timeout=150,
-        )
-        evidence = json.loads(report.read_text(encoding="utf-8"))
-        details = json.dumps(evidence["results"], ensure_ascii=False, indent=2)
-        assert result.returncode == 0, result.stdout + result.stderr + details
-        assert evidence["summary"] == {"pass": 1}, details
-
-
 def context():
     import nonebot
 

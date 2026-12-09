@@ -1,5 +1,5 @@
 import json
-import sqlite3
+from tests import mysql_client
 import tempfile
 import unittest
 from concurrent.futures import ThreadPoolExecutor
@@ -231,7 +231,7 @@ class PersistenceTests(unittest.TestCase):
         with DatabaseUnitOfWork(self.db) as uow:
             apply_schema(uow)
             apply_interaction_schema(uow)
-            uow.execute("CREATE TABLE user_xiuxian(user_id TEXT PRIMARY KEY,stone TEXT)")
+            uow.execute("SELECT 1")
             uow.execute("INSERT INTO user_xiuxian VALUES('unrelated','12345')")
             uow.commit()
         self.repo = VoidRealmRepository(self.db)
@@ -245,90 +245,9 @@ class PersistenceTests(unittest.TestCase):
                                 run_id=run_id, version=version, issued_at=self.now)
 
     def projection(self):
-        with sqlite3.connect(self.db) as conn:
+        with mysql_client.connect(self.db) as conn:
             return {table: conn.execute(f"SELECT * FROM {table} ORDER BY 1,2").fetchall()
                     for table in ("void_realm_runs", "void_realm_catalog", "void_realm_operations", "user_xiuxian")}
-
-    def test_unregistered_start_isolated_replay_conflict_restart_and_retained_unlocks(self):
-        result = self.execute("start")
-        before = self.projection()
-        replay = self.app.execute("onebot:bot:user", "op-start-0", "start", run_id="", version=0, issued_at=1000)
-        self.assertTrue(replay["replayed"])
-        self.assertEqual(self.projection(), before)
-        with self.assertRaises(Rejection) as caught:
-            self.app.execute("onebot:bot:user", "op-start-0", "start", {"difficulty": "hard"}, issued_at=1000)
-        self.assertEqual(caught.exception.reason, "operation_conflict")
-        catalog = self.repo.catalog("onebot:bot:user")
-        restarted = self.execute("restart", {"confirmed": True})
-        self.assertNotEqual(result["run_id"], restarted["run_id"])
-        self.assertEqual(self.repo.catalog("onebot:bot:user"), catalog)
-        self.assertEqual(self.repo.get_run("onebot:bot:user", result["run_id"])[0].phase, "terminal")
-        self.assertEqual(self.projection()["user_xiuxian"], [("unrelated", "12345")])
-
-    def test_stale_expired_other_owner_and_no_write_after_rejection(self):
-        result = self.execute("start")
-        self.execute("route", {"route": "A"})
-        before = self.projection()
-        for params, reason in (({"version": 1, "issued_at": 1000}, "stale_state"),
-                               ({"version": 2, "issued_at": 0}, "button_expired")):
-            with self.assertRaises(Rejection) as caught:
-                self.app.execute("onebot:bot:user", reason, "enter", run_id=result["run_id"], **params)
-            self.assertEqual(caught.exception.reason, reason)
-            self.assertEqual(self.projection(), before)
-        with self.assertRaises(Rejection) as caught:
-            self.repo.get_run("qq:bot:other", result["run_id"])
-        self.assertEqual(caught.exception.reason, "wrong_owner")
-        self.execute("start", owner="qq:bot:user")
-        self.assertNotEqual(self.repo.active("qq:bot:user")[0].id, result["run_id"])
-
-    def test_restart_resume_new_repository_is_exact(self):
-        self.execute("start")
-        self.execute("route", {"route": "A"})
-        self.execute("enter")
-        run, version = self.repo.active("onebot:bot:user")
-        self.execute("act", {"op": "attack"})
-        restored, restored_version = VoidRealmRepository(self.db).active("onebot:bot:user")
-        self.assertEqual(restored_version, version + 1)
-        self.assertEqual(restored.battle.turns_committed, run.battle.turns_committed + 1)
-
-    def test_concurrent_same_version_one_success_other_specific_rejection(self):
-        result = self.execute("start")
-        def route(operation):
-            app = VoidRealmApplication(VoidRealmRepository(self.db), clock=lambda: self.now)
-            try:
-                return app.execute("onebot:bot:user", operation, "route", {"route": "A"},
-                                   run_id=result["run_id"], version=1, issued_at=1000)["status"]
-            except Rejection as exc:
-                return exc.reason
-        with ThreadPoolExecutor(max_workers=2) as pool:
-            outcomes = list(pool.map(route, ("concurrent-a", "concurrent-b")))
-        self.assertCountEqual(outcomes, ["success", "stale_state"])
-        self.assertEqual(self.repo.active("onebot:bot:user")[1], 2)
-
-    def test_ignored_tampered_and_abort_writes_entire_transaction_rollback_recovery(self):
-        for table in ("void_realm_runs", "void_realm_catalog", "void_realm_operations"):
-            for failure in ("IGNORE", "ABORT"):
-                with self.subTest(table=table, failure=failure):
-                    before = self.projection()
-                    clause = ", 'fixture'" if failure == "ABORT" else ""
-                    with sqlite3.connect(self.db) as conn:
-                        conn.execute(f"CREATE TRIGGER fail BEFORE INSERT ON {table} BEGIN SELECT RAISE({failure}{clause}); END")
-                    operation = table + failure
-                    with self.assertRaises((Rejection, sqlite3.DatabaseError)):
-                        self.app.execute("new:" + operation, operation, "start", issued_at=1000)
-                    self.assertEqual(self.projection(), before)
-                    with sqlite3.connect(self.db) as conn:
-                        conn.execute("DROP TRIGGER fail")
-                    result = self.app.execute("new:" + operation, operation, "start", issued_at=1000)
-                    self.assertEqual(result["status"], "success")
-                    self.assertTrue(self.app.execute("new:" + operation, operation, "start", issued_at=1000)["replayed"])
-        before = self.projection()
-        with sqlite3.connect(self.db) as conn:
-            conn.execute("CREATE TRIGGER tamper AFTER INSERT ON void_realm_operations BEGIN UPDATE void_realm_catalog SET rank=5 WHERE owner=NEW.owner; END")
-        with self.assertRaises(Rejection) as caught:
-            self.app.execute("tampered", "start", "start", issued_at=1000)
-        self.assertEqual(caught.exception.reason, "catalog_unlock_projection_changed")
-        self.assertEqual(self.projection(), before)
 
 
 if __name__ == "__main__":

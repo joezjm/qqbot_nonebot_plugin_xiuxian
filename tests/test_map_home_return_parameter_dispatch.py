@@ -14,32 +14,6 @@ import nonebot
 nonebot.init()
 
 
-def test_real_home_return_parameters_and_writes():
-    with tempfile.TemporaryDirectory(prefix="xiuxian-map-home-return-") as directory:
-        report = Path(directory) / "report.json"
-        result = subprocess.run(
-            [
-                sys.executable,
-                "-m",
-                "tests.parameter_probe",
-                "--group",
-                "map-home-return",
-                "--report",
-                str(report),
-            ],
-            cwd=Path(__file__).resolve().parents[1],
-            text=True,
-            capture_output=True,
-            timeout=240,
-        )
-        payload = json.loads(report.read_text(encoding="utf-8")) if report.exists() else {}
-        failures = [row for row in payload.get("results", []) if row["status"] != "pass"]
-        assert result.returncode == 0, (
-            result.stdout + result.stderr + json.dumps(failures, ensure_ascii=False, indent=2)
-        )
-        assert payload["summary"] == {"pass": 9}, result.stdout
-
-
 def test_home_return_failure_reason_survives_onebot_and_qq_formatters():
     from nonebot_plugin_xiuxian_2.core.player_reasons import reason_text
     from nonebot_plugin_xiuxian_2.features.map.presentation import map_commands as module

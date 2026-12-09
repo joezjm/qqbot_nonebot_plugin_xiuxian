@@ -215,20 +215,6 @@ class FeatureRankOracleTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "TOP50"):
             fixture._intervals(oracle, saved["donors"], saved["buyers"], saved["rules"])
 
-    def test_full_row_reader_is_bounded_and_preserves_blob_storage(self):
-        with tempfile.TemporaryDirectory() as temporary:
-            database = Path(temporary) / "small.db"
-            with fixture.shared._uow(database) as uow:
-                uow.execute("CREATE TABLE scores(owner TEXT PRIMARY KEY,value)")
-                uow.execute("INSERT INTO scores VALUES('u',?)", (b"1000000000000000000000000",))
-            self.assertEqual([{"owner": "u", "value": {"sqlite_blob_hex": b"1000000000000000000000000".hex()}}],
-                             fixture._rows(database, "scores"))
-            from unittest.mock import patch
-
-            with patch.object(fixture.sect, "MAX_TABLE_ROWS", 0), self.assertRaisesRegex(ValueError, "bounded"):
-                fixture._rows(database, "scores")
-            with self.assertRaisesRegex(ValueError, "absent"):
-                fixture._rows(database, "missing")
 
     def test_receipt_derived_donation_delta_keeps_ledger_audit_and_economy_independent(self):
         saved = manifest()

@@ -1,3 +1,4 @@
+from ...infrastructure.database import backend as db_backend
 import os
 import re
 import zipfile
@@ -5,7 +6,6 @@ import tarfile
 import wget
 import json
 import requests
-import sqlite3
 import subprocess
 from contextlib import closing
 from urllib.parse import quote, urlparse
@@ -22,23 +22,12 @@ from ..database import backend as db_backend
 from ..config.main import XiuConfig, Xiu_Plugin
 
 
-CORE_SQLITE_DATABASES = (
+CORE_DATABASES = (
     "xiuxian.db",
     "xiuxian_impart.db",
     "player.db",
     "trade.db",
 )
-
-
-class _SQLiteIntegrityError(sqlite3.DatabaseError):
-    pass
-
-
-def _sqlite_needs_recovery(error):
-    code = getattr(error, "sqlite_errorcode", 0) or 0
-    return isinstance(error, _SQLiteIntegrityError) or (code & 0xff) in {
-        sqlite3.SQLITE_CORRUPT, sqlite3.SQLITE_NOTADB,
-    }
 
 
 def _safe_leaf_name(filename) -> str:
@@ -512,8 +501,10 @@ class UpdateManager:
             else:
                 if self._is_sqlite_sidecar_name(item.name):
                     continue
-                if item.name in self._sqlite_db_names():
-                    self._restore_sqlite_file(item, target_item, item.name)
+                if item.name in self._database_names():
+                    # Update archives never carry data. A packaged database file
+                    # is skipped: data lives in MySQL and is never replaced by a file.
+                    logger.warning(f"[更新] 忽略更新包中的数据库文件: {item.name}")
                     continue
                 target_item.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(item, target_item)
@@ -946,30 +937,28 @@ class UpdateManager:
 
         return build_plugin_backup_restore_application(self).restore_backup(backup_filename)
 
-    def plugin_backup_sqlite_database_names(self):
-        return self._sqlite_db_names()
-
     def restore_plugin_backup_database(self, source_path, target_path, database_name):
-        self._restore_sqlite_file(source_path, target_path, database_name)
+        """Import a schema export of a plugin backup; a SQLite file is refused."""
+        from ..database.mysql_dump import MySQLDumpEngine
+        from ..database.mysql_settings import schema_for
+
+        source = Path(source_path)
+        if source.suffixes[-2:] != [".sql", ".gz"]:
+            raise ValueError(
+                f"插件备份中的 {source.name} 是 SQLite 数据库文件，不会恢复到 MySQL；"
+                "请使用数据库备份页面的 MySQL 备份恢复"
+            )
+        MySQLDumpEngine().restore_schema(schema_for(database_name)[0], source)
 
     def after_plugin_backup_restore(self, database_names):
         self._reload_restored_database_handles(database_names)
         self._compact_pet_storage_after_database_restore()
 
+    def plugin_backup_database_names(self):
+        return self._database_names()
+
     def database_backup_database_names(self):
-        return self._sqlite_db_names()
-
-    def database_backup_database_path(self, name):
-        return get_paths().data / name
-
-    def database_backup_snapshot_sqlite(self, source, destination):
-        return self._snapshot_sqlite_db(Path(source), Path(destination))
-
-    def database_backup_validate_sqlite(self, path):
-        return self._validate_sqlite_file(Path(path))
-
-    def database_backup_restore_sqlite(self, source, target, name):
-        self._restore_sqlite_file(Path(source), Path(target), name)
+        return self._database_names()
 
     def database_backup_after_restore(self, names):
         self._reload_restored_database_handles(names)
@@ -1055,364 +1044,10 @@ class UpdateManager:
         except Exception as e:
             logger.warning(f"数据库恢复后整理宠物旧表失败: {e}")
 
-    def _sqlite_db_names(self):
-        return list(CORE_SQLITE_DATABASES)
+    def _database_names(self):
+        return list(CORE_DATABASES)
 
     @staticmethod
-    def _open_backup_sqlite(db_path: Path, *, read_only=False):
-        target = f"{db_path.resolve().as_uri()}?mode=ro" if read_only else db_path
-        conn = sqlite3.connect(target, uri=read_only, timeout=30)
-        try:
-            register_numeric_functions(conn)
-            return conn
-        except Exception:
-            conn.close()
-            raise
-
-    def _check_sqlite_file(self, db_path: Path, *, full=False):
-        check = "integrity_check" if full else "quick_check"
-        with closing(self._open_backup_sqlite(db_path, read_only=True)) as conn:
-            rows = conn.execute(f"PRAGMA {check}").fetchall()
-        if rows != [("ok",)]:
-            raise _SQLiteIntegrityError(
-                check + "=" + "; ".join(str(row[0]) for row in rows or [("无结果",)])
-            )
-
-    def _validate_sqlite_file(self, db_path: Path, *, full=False):
-        """常规保持 quick_check；抢救产物额外校验全部索引。"""
-        try:
-            self._check_sqlite_file(db_path, full=full)
-            return True, ""
-        except sqlite3.DatabaseError as e:
-            return False, str(e)
-
-    def _sqlite_sidecar_paths(self, db_path: Path):
-        return [db_path.with_name(f"{db_path.name}-wal"), db_path.with_name(f"{db_path.name}-shm")]
-
-    def _is_sqlite_sidecar_name(self, filename: str) -> bool:
-        return any(
-            filename == f"{db_name}-wal" or filename == f"{db_name}-shm"
-            for db_name in self._sqlite_db_names()
-        )
-
-    def _remove_sqlite_sidecars(self, db_path: Path):
-        for sidecar in self._sqlite_sidecar_paths(db_path):
-            try:
-                if sidecar.exists():
-                    sidecar.unlink()
-            except Exception as e:
-                logger.warning(f"[DB恢复] 清理 WAL 边车失败 {sidecar}: {e}")
-
-    def _copy_salvage_table_rows(self, src_conn, dst_conn, table_name: str, columns: list[str]):
-        q_table = db_backend.quote_ident(table_name)
-        col_sql = ", ".join(db_backend.quote_ident(col) for col in columns)
-        insert_sql = (
-            f"INSERT OR IGNORE INTO {q_table} "
-            f"({col_sql}) VALUES ({', '.join(['?'] * len(columns))})"
-        )
-
-        def insert_rows(rows):
-            rows = list(rows)
-            if not rows:
-                return 0
-            before = dst_conn.total_changes
-            dst_conn.executemany(insert_sql, ([row[col] for col in columns] for row in rows))
-            return dst_conn.total_changes - before
-
-        try:
-            return insert_rows(src_conn.execute(f"SELECT {col_sql} FROM {q_table}").fetchall()), 0
-        except Exception:
-            pass
-
-        try:
-            row = src_conn.execute(f"SELECT min(rowid), max(rowid) FROM {q_table}").fetchone()
-            min_rowid, max_rowid = row[0], row[1]
-        except Exception as e:
-            logger.warning(f"[DB恢复] {table_name} 无法按 rowid 抢救: {e}")
-            return 0, 1
-
-        if min_rowid is None or max_rowid is None:
-            return 0, 0
-
-        def copy_range(start: int, end: int):
-            try:
-                rows = src_conn.execute(
-                    f"SELECT {col_sql} FROM {q_table} WHERE rowid BETWEEN ? AND ? ORDER BY rowid",
-                    (start, end),
-                ).fetchall()
-                return insert_rows(rows), 0
-            except Exception:
-                if start == end:
-                    return 0, 1
-                mid = (start + end) // 2
-                left_count, left_skipped = copy_range(start, mid)
-                right_count, right_skipped = copy_range(mid + 1, end)
-                return left_count + right_count, left_skipped + right_skipped
-
-        copied = 0
-        skipped = 0
-        chunk_size = 512
-        current = int(min_rowid)
-        max_rowid = int(max_rowid)
-        while current <= max_rowid:
-            end = min(current + chunk_size - 1, max_rowid)
-            chunk_copied, chunk_skipped = copy_range(current, end)
-            copied += chunk_copied
-            skipped += chunk_skipped
-            current = end + 1
-        return copied, skipped
-
-    def _python_salvage_sqlite_db(self, src_path: Path, dst_path: Path):
-        """纯 Python 逐表抢救：用于 sqlite3 CLI 不可用或 .recover 失败时。"""
-        src_conn = None
-        dst_conn = None
-        dst_path.parent.mkdir(parents=True, exist_ok=True)
-        temp_dir = Path(tempfile.mkdtemp(dir=dst_path.parent))
-        temp_db = temp_dir / dst_path.name
-        table_stats = []
-        failed_objects = []
-        try:
-            src_conn = self._open_backup_sqlite(src_path, read_only=True)
-            src_conn.row_factory = sqlite3.Row
-            dst_conn = self._open_backup_sqlite(temp_db)
-            dst_conn.execute("PRAGMA journal_mode=DELETE")
-            dst_conn.execute("PRAGMA synchronous=OFF")
-            dst_conn.execute("PRAGMA foreign_keys=OFF")
-
-            objects = src_conn.execute(
-                """
-                SELECT type, name, tbl_name, sql
-                FROM sqlite_master
-                WHERE sql IS NOT NULL
-                ORDER BY CASE type
-                    WHEN 'table' THEN 0
-                    WHEN 'index' THEN 1
-                    WHEN 'trigger' THEN 2
-                    WHEN 'view' THEN 3
-                    ELSE 4
-                END, name
-                """
-            ).fetchall()
-
-            tables = []
-            deferred_objects = []
-            for row in objects:
-                obj_type = row["type"]
-                name = row["name"]
-                sql = row["sql"]
-                if obj_type == "table":
-                    if str(name).startswith("sqlite_"):
-                        continue
-                    dst_conn.execute(sql)
-                    tables.append(str(name))
-                else:
-                    deferred_objects.append((obj_type, str(name), sql))
-            dst_conn.commit()
-
-            for table_name in tables:
-                try:
-                    columns = [
-                        row[1]
-                        for row in src_conn.execute(
-                            f"PRAGMA table_info({db_backend.quote_ident(table_name)})"
-                        ).fetchall()
-                    ]
-                    copied, skipped = self._copy_salvage_table_rows(src_conn, dst_conn, table_name, columns)
-                    table_stats.append((table_name, copied, skipped))
-                    if skipped:
-                        logger.warning(f"[DB恢复] {src_path.name}.{table_name} 抢救跳过疑似坏行/空洞 {skipped} 个")
-                    dst_conn.commit()
-                except Exception as e:
-                    failed_objects.append(f"table {table_name}: {e}")
-                    logger.warning(f"[DB恢复] {src_path.name}.{table_name} 抢救失败: {e}")
-
-            for obj_type, name, sql in deferred_objects:
-                try:
-                    dst_conn.execute(sql)
-                except Exception as e:
-                    failed_objects.append(f"{obj_type} {name}: {e}")
-                    logger.warning(f"[DB恢复] 重建 {obj_type} {name} 失败: {e}")
-            dst_conn.commit()
-
-            if failed_objects or any(skipped for _table, _copied, skipped in table_stats):
-                return False, "Python 抢救不完整: " + "; ".join(
-                    failed_objects + [f"table {table}: {skipped} 行不可读" for table, _copied, skipped in table_stats if skipped]
-                )
-            ok, msg = self._validate_sqlite_file(temp_db, full=True)
-            if not ok:
-                return False, f"Python 抢救后校验失败: {msg}"
-
-            if dst_conn is not None:
-                dst_conn.close()
-                dst_conn = None
-            dst_path.parent.mkdir(parents=True, exist_ok=True)
-            os.replace(temp_db, dst_path)
-
-            return True, ""
-        except Exception as e:
-            return False, f"Python 抢救失败: {e}"
-        finally:
-            if dst_conn is not None:
-                dst_conn.close()
-            if src_conn is not None:
-                src_conn.close()
-            shutil.rmtree(temp_dir, ignore_errors=True)
-
-    def _recover_sqlite_db(self, src_path: Path, dst_path: Path):
-        """使用 sqlite3 CLI 的 .recover 尽量抢救损坏库。"""
-        sqlite_bin = shutil.which("sqlite3")
-        if not sqlite_bin:
-            logger.warning("[DB恢复] 未找到 sqlite3 命令，改用 Python 逐表抢救")
-            return self._python_salvage_sqlite_db(src_path, dst_path)
-
-        dst_path.parent.mkdir(parents=True, exist_ok=True)
-        temp_dir = Path(tempfile.mkdtemp(dir=dst_path.parent))
-        try:
-            sql_path = temp_dir / "recover.sql"
-            recovered_path = temp_dir / dst_path.name
-
-            recover_errors = []
-            for recover_cmd in (".recover --ignore-freelist", ".recover"):
-                with open(sql_path, "w", encoding="utf-8") as sql_file:
-                    result = subprocess.run(
-                        [sqlite_bin, "-readonly", str(src_path), recover_cmd],
-                        stdout=sql_file,
-                        stderr=subprocess.PIPE,
-                        text=True,
-                        timeout=300,
-                    )
-                if result.returncode == 0 and sql_path.exists() and sql_path.stat().st_size > 0:
-                    break
-                recover_errors.append(result.stderr.strip() or f"{recover_cmd} 无输出")
-            else:
-                msg = "; ".join(recover_errors) or ".recover 未产生可导入 SQL"
-                logger.warning(f"[DB恢复] {msg}，改用 Python 逐表抢救")
-                return self._python_salvage_sqlite_db(src_path, dst_path)
-
-            # The CLI cannot register Python collations/UDFs. Use it only to
-            # extract pages; import each complete SQL statement with our rules.
-            with closing(self._open_backup_sqlite(recovered_path)) as conn:
-                with sql_path.open(encoding="utf-8") as sql_file:
-                    statement = ""
-                    for line in sql_file:
-                        start = 0
-                        for offset, char in enumerate(line):
-                            if char != ";":
-                                continue
-                            statement += line[start:offset + 1]
-                            start = offset + 1
-                            if sqlite3.complete_statement(statement):
-                                conn.execute(statement)
-                                statement = ""
-                        statement += line[start:]
-                    if statement.strip():
-                        conn.execute(statement)
-                conn.commit()
-
-            ok, msg = self._validate_sqlite_file(recovered_path, full=True)
-            if not ok:
-                logger.warning(f"[DB恢复] .recover 后校验失败，改用 Python 逐表抢救: {msg}")
-                return self._python_salvage_sqlite_db(src_path, dst_path)
-            os.replace(recovered_path, dst_path)
-            return True, ""
-        except subprocess.TimeoutExpired:
-            logger.warning("[DB恢复] .recover 执行超时，改用 Python 逐表抢救")
-            return self._python_salvage_sqlite_db(src_path, dst_path)
-        except Exception as e:
-            logger.warning(f"[DB恢复] .recover 执行失败，改用 Python 逐表抢救: {e}")
-            return self._python_salvage_sqlite_db(src_path, dst_path)
-        finally:
-            shutil.rmtree(temp_dir, ignore_errors=True)
-
-    def _snapshot_sqlite_db(self, src_path: Path, dst_path: Path):
-        """使用 SQLite backup API 生成一致性快照，兼容 WAL 写入中的数据库。"""
-        try:
-            dst_path.parent.mkdir(parents=True, exist_ok=True)
-            with tempfile.TemporaryDirectory(dir=dst_path.parent) as directory:
-                temporary = Path(directory) / dst_path.name
-                try:
-                    with (
-                        closing(self._open_backup_sqlite(src_path, read_only=True)) as src_conn,
-                        closing(self._open_backup_sqlite(temporary)) as dst_conn,
-                    ):
-                        src_conn.backup(dst_conn)
-                        dst_conn.commit()
-                    self._check_sqlite_file(temporary)
-                except sqlite3.DatabaseError as e:
-                    # Missing SQL functions/collations, locks and permissions
-                    # are environment failures, not evidence of corrupt pages.
-                    if not _sqlite_needs_recovery(e):
-                        return False, f"{src_path.name} 快照或校验失败（未执行抢救）: {e}"
-                    logger.warning(f"[DB恢复] {src_path.name} 快照损坏，尝试 .recover 抢救: {e}")
-                    ok, msg = self._recover_sqlite_db(src_path, temporary)
-                    if not ok:
-                        return False, msg
-                os.replace(temporary, dst_path)
-            return True, ""
-        except (OSError, sqlite3.DatabaseError) as e:
-            return False, f"{src_path.name} 快照失败: {e}"
-
-    def _close_database_handles(self, db_names: list[str]):
-        try:
-            from ..database.game_storage import (
-                XIUXIAN_IMPART_BUFF,
-                PlayerDataManager,
-                TradeDataManager,
-                XiuxianDateManage,
-            )
-
-            manager_classes = {
-                "xiuxian.db": XiuxianDateManage,
-                "player.db": PlayerDataManager,
-                "trade.db": TradeDataManager,
-                "xiuxian_impart.db": XIUXIAN_IMPART_BUFF,
-            }
-            for db_name in db_names:
-                try:
-                    manager_cls = manager_classes.get(db_name)
-                    manager = manager_cls() if manager_cls else None
-                    if manager and hasattr(manager, "close"):
-                        manager.close()
-                except Exception as e:
-                    logger.warning(f"[DB恢复] 关闭 {db_name} 旧连接失败: {e}")
-        except Exception as e:
-            logger.warning(f"[DB恢复] 加载数据库管理器失败: {e}")
-
-    def _restore_sqlite_file(self, src_path: Path, dst_path: Path, db_name: str):
-        dst_path.parent.mkdir(parents=True, exist_ok=True)
-        temp_dir = Path(tempfile.mkdtemp(dir=dst_path.parent))
-        try:
-            clean_path = temp_dir / db_name
-            ok, msg = self._snapshot_sqlite_db(src_path, clean_path)
-            if not ok:
-                raise RuntimeError(msg)
-
-            self._backup_current_db_before_restore(dst_path, db_name)
-            self._close_database_handles([db_name])
-            self._remove_sqlite_sidecars(dst_path)
-            os.replace(clean_path, dst_path)
-            self._remove_sqlite_sidecars(dst_path)
-        finally:
-            shutil.rmtree(temp_dir, ignore_errors=True)
-
-    def _backup_current_db_before_restore(self, dst_path: Path, db_name: str):
-        if not dst_path.exists():
-            return
-        backup_dir = get_paths().backups / "db_restore_before"
-        timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-        backup_path = backup_dir / f"{timestamp}_{db_name}"
-        ok, msg = self._snapshot_sqlite_db(dst_path, backup_path)
-        if ok:
-            logger.info(f"[DB恢复] 已备份当前数据库: {backup_path}")
-            return
-        backup_dir.mkdir(parents=True, exist_ok=True)
-        raw_path = backup_dir / f"{timestamp}_{db_name}.raw"
-        try:
-            shutil.copy2(dst_path, raw_path)
-            logger.warning(f"[DB恢复] 当前库快照失败，已保留原始副本 {raw_path}: {msg}")
-        except Exception as e:
-            logger.warning(f"[DB恢复] 当前库备份失败 {dst_path}: {e}")
-
     def _reload_restored_database_handles(self, restored_dbs: list[str]):
         try:
             from ..database.game_storage import (

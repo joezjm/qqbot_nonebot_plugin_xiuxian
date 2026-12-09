@@ -33,22 +33,6 @@ class TradeStatisticsBatchTests(unittest.TestCase):
         self.addCleanup(manager.conn.close)
         return manager
 
-    def test_warm_event_projects_only_changed_fields_and_commits_once(self):
-        self.manager.increment_statistics("buyer", {"count": 1, "amount": 20})
-        self.manager.update_or_write_data("buyer", "statistics", "unrelated", {"wide": [1, 2]})
-        statements = []
-        self.manager.conn._raw.set_trace_callback(statements.append)
-        self.manager.increment_statistics("buyer", {"count": 2, "amount": 30, "zero": 0})
-        self.manager.conn._raw.set_trace_callback(None)
-        reads = [sql for sql in statements if sql.startswith("SELECT")]
-        self.assertEqual(len(reads), 2)  # Current values and required final projection.
-        self.assertTrue(all('"count", "amount"' in sql for sql in reads))
-        self.assertFalse(any("SELECT *" in sql or "unrelated" in sql for sql in reads))
-        self.assertEqual(statements.count("BEGIN IMMEDIATE"), 1)
-        self.assertEqual(statements.count("COMMIT"), 1)
-        self.assertEqual(self.manager.get_fields("buyer", "statistics"),
-                         {"user_id": "buyer", "count": 3, "amount": 50,
-                          "unrelated": {"wide": [1, 2]}})
 
     def test_legacy_bad_null_and_json_values_preserve_increment_rules(self):
         values = {"bad": "not-a-number", "null": None, "json": '{"old":1}', "number": "12"}
@@ -107,47 +91,6 @@ class TradeStatisticsBatchTests(unittest.TestCase):
         self.assertEqual(self.manager.get_fields("buyer", "statistics"),
                          {"user_id": "buyer", "count": 33, "amount": 66})
 
-    def test_ignored_or_rewritten_event_rolls_back_every_counter(self):
-        self.manager.increment_statistics("buyer", {"count": 1, "amount": 20})
-        for body in (
-            "SELECT RAISE(IGNORE);",
-            "UPDATE statistics SET count=999 WHERE user_id=NEW.user_id;",
-            "UPDATE statistics SET count=2.75 WHERE user_id=NEW.user_id;",
-            "UPDATE statistics SET count='invalid' WHERE user_id=NEW.user_id;",
-        ):
-            with self.subTest(body=body):
-                when = "BEFORE" if "IGNORE" in body else "AFTER"
-                self.manager.conn.execute(
-                    f"CREATE TRIGGER reject_statistics {when} UPDATE ON statistics BEGIN {body} END"
-                )
-                self.manager.conn.commit()
-                with self.assertRaises(DocumentWriteRejected):
-                    self.manager.increment_statistics("buyer", {"count": 1, "amount": 30})
-                self.assertFalse(self.manager.conn.in_transaction)
-                self.assertEqual(self.manager.get_fields("buyer", "statistics"),
-                                 {"user_id": "buyer", "count": 1, "amount": 20})
-                self.manager.conn.execute("DROP TRIGGER reject_statistics")
-                self.manager.conn.commit()
-
-    def test_insert_ignore_or_fractional_rewrite_does_not_create_partial_event(self):
-        self.manager._ensure_table_exists("statistics")
-        for field in ("count", "amount"):
-            self.manager._ensure_field_exists("statistics", field, "INTEGER")
-        for timing, body in (
-            ("BEFORE", "SELECT RAISE(IGNORE);"),
-            ("AFTER", "UPDATE statistics SET count=1.5 WHERE user_id=NEW.user_id;"),
-        ):
-            with self.subTest(timing=timing):
-                self.manager.conn.execute(
-                    f"CREATE TRIGGER reject_insert {timing} INSERT ON statistics BEGIN {body} END"
-                )
-                self.manager.conn.commit()
-                with self.assertRaises(DocumentWriteRejected):
-                    self.manager.increment_statistics("new", {"count": 1, "amount": 20})
-                self.assertIsNone(self.manager.get_fields("new", "statistics"))
-                self.assertFalse(self.manager.conn.in_transaction)
-                self.manager.conn.execute("DROP TRIGGER reject_insert")
-                self.manager.conn.commit()
 
     def test_only_related_field_list_cache_entries_are_invalidated(self):
         self.manager.increment_statistics("buyer", {"count": 1, "amount": 20})

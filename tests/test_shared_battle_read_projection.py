@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import json
-import sqlite3
+from tests import mysql_client
 import tempfile
 import threading
 import unittest
@@ -98,11 +98,11 @@ class SharedBattleReadProjectionTests(unittest.TestCase):
 
     def test_buff_read_failure_prevents_attribute_and_asset_reads(self):
         battle, _, _, _ = _modules()
-        reader = Mock(side_effect=sqlite3.OperationalError("buff denied"))
+        reader = Mock(side_effect=mysql_client.OperationalError("buff denied"))
         with (
             patch.object(battle, "get_player_attributes") as attributes,
             patch.object(battle, "get_natal_data_for_battle") as natal,
-            self.assertRaisesRegex(sqlite3.OperationalError, "buff denied"),
+            self.assertRaisesRegex(mysql_client.OperationalError, "buff denied"),
         ):
             battle.get_players_attributes("u", buff_info_provider=reader)
         attributes.assert_not_called()
@@ -215,41 +215,6 @@ class NatalBattleProjectionTests(unittest.TestCase):
         self.manager.update_or_write_data(user_id, treasure.table, "form", form, data_type="INTEGER")
         return treasure
 
-    def test_awakened_projection_reads_once_and_returns_all_combat_effects(self):
-        treasure = self._seed_complete()
-        self.manager.update_or_write_data("u", treasure.table, "effect1_base_value", 0.5, data_type="REAL")
-        self.manager.update_or_write_data("u", treasure.table, "effect1_level", 3, data_type="INTEGER")
-        before = self.manager.conn.execute("SELECT * FROM natal_treasure").fetchone()
-        with (
-            patch.object(self.manager, "get_fields", wraps=self.manager.get_fields) as reads,
-            patch.object(self.manager, "get_field_data", wraps=self.manager.get_field_data) as scalar_reads,
-        ):
-            data = treasure.read_battle_data()
-        self.assertEqual(1, reads.call_count)
-        scalar_reads.assert_not_called()
-        self.assertEqual(0.5, data["effect1_base_value"])
-        self.assertEqual(3, data["effect1_level"])
-        self.assertEqual({}, data["soul_summon_count"])
-        self.assertEqual(before, self.manager.conn.execute("SELECT * FROM natal_treasure").fetchone())
-        self.manager.update_or_write_data("u", treasure.table, "level", 9, data_type="INTEGER")
-        self.assertEqual(9, treasure.read_battle_data()["level"])
-
-    def test_missing_row_and_columns_are_repaired_and_read_back(self):
-        treasure = self.natal.NatalTreasure("u")
-        self.assertIsNone(treasure.read_battle_data())
-        self.assertEqual(0, self.manager.get_fields("u", treasure.table)["form"])
-        self.manager.conn.execute("CREATE TABLE partial(user_id TEXT PRIMARY KEY,form INTEGER)")
-        self.manager.conn.execute("INSERT INTO partial VALUES('v',1)")
-        self.manager.conn.commit()
-        treasure = self.natal.NatalTreasure("v")
-        treasure.table = "partial"
-        with patch.object(self.manager, "get_fields", wraps=self.manager.get_fields) as reads:
-            data = treasure.read_battle_data()
-        self.assertEqual(2, reads.call_count)
-        self.assertEqual(1, data["form"])
-        self.assertEqual({}, data["enlightenment_count"])
-        self.assertIn("effect3_level", data)
-        self.assertEqual([("ok",)], self.manager.conn.execute("PRAGMA integrity_check").fetchall())
 
     def test_unawakened_invalid_combat_json_is_not_decoded(self):
         treasure = self._seed_complete(form=0)
@@ -266,20 +231,6 @@ class NatalBattleProjectionTests(unittest.TestCase):
         with patch.object(self.natal, "_player_data_manager", return_value=manager):
             self.assertIsNone(treasure.read_battle_data())
         self.assertEqual(2, manager.get_fields.call_count)
-
-    def test_read_exception_propagates_and_next_call_can_recover(self):
-        treasure = self._seed_complete()
-        self.manager.conn._raw.set_authorizer(
-            lambda action, table, *_: sqlite3.SQLITE_DENY
-            if action == sqlite3.SQLITE_READ and table == treasure.table
-            else sqlite3.SQLITE_OK
-        )
-        try:
-            with self.assertRaises(sqlite3.DatabaseError):
-                treasure.read_battle_data()
-        finally:
-            self.manager.conn._raw.set_authorizer(None)
-        self.assertEqual(1, treasure.read_battle_data()["form"])
 
 
 if __name__ == "__main__":

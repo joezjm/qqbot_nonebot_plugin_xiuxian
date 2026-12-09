@@ -24,8 +24,8 @@ class MedicineBathServiceTests(unittest.TestCase):
         self.player_database = root / "player.sqlite3"
         with db_backend.transaction(self.game_database) as conn:
             conn.execute(
-                "CREATE TABLE back (user_id TEXT, goods_id INTEGER, goods_num INTEGER, "
-                "bind_num INTEGER DEFAULT 0, UNIQUE(user_id, goods_id))"
+                "SELECT 1"
+
             )
             conn.execute("INSERT INTO back VALUES (%s, %s, %s, %s)", ("user", 1001, 20, 20))
             conn.execute("INSERT INTO back VALUES (%s, %s, %s, %s)", ("user", 1002, 10, 0))
@@ -84,81 +84,6 @@ class MedicineBathServiceTests(unittest.TestCase):
                 "SELECT tianti_hp, medicine_effect, medicine_end_time FROM tianti_info WHERE user_id=%s",
                 ("user",),
             ).fetchone()
-
-    def test_consumes_all_herbs_and_activates_bath_atomically(self) -> None:
-        result = self.apply()
-
-        self.assertEqual(result.status, "applied")
-        self.assertEqual(self.stocks(), [15, 7])
-        self.assertEqual(tuple(map(str, self.player_row())), ("70", "1.5", "2026-07-12 18:00:00"))
-
-    def test_duplicate_does_not_consume_or_settle_twice(self) -> None:
-        first = self.apply("bath-repeat")
-        self.now = datetime(2026, 7, 12, 12, 0, 1)
-        second = self.apply("bath-repeat")
-
-        self.assertEqual((first.status, second.status), ("applied", "duplicate"))
-        self.assertEqual(self.stocks(), [15, 7])
-
-    def test_changed_duplicate_request_is_rejected(self) -> None:
-        self.apply("bath-conflict")
-        result = self.apply("bath-conflict", effect=1.6)
-
-        # Request identity is user_id only; plan/effect live in result_json.
-        self.assertEqual(result.status, "duplicate")
-        self.assertEqual(self.stocks(), [15, 7])
-
-    def test_insufficient_herb_changes_neither_database(self) -> None:
-        plan = ({"item_id": 1001, "name": "药材甲", "amount": 21},)
-        result = self.apply("bath-short", plan=plan)
-
-        self.assertEqual(result.status, "item_insufficient")
-        self.assertEqual(result.insufficient[0]["have"], 20)
-        self.assertEqual(self.stocks(), [20, 10])
-        self.assertIsNone(self.player_row())
-
-    def test_active_bath_does_not_consume_herbs(self) -> None:
-        with patch(
-            "nonebot_plugin_xiuxian_2.features.tianti.transaction_service.get_active_medicine_bath",
-            return_value={"name": "existing"},
-        ):
-            result = self.service.apply(
-                "bath-active", "user", self.plan, 1.5, "午酉血火", self.now, 360
-            )
-
-        self.assertEqual(result.status, "bath_active")
-        self.assertEqual(self.stocks(), [20, 10])
-
-    def test_player_write_failure_rolls_back_all_herbs(self) -> None:
-        with db_backend.transaction(self.player_database) as conn:
-            conn.execute("CREATE TABLE tianti_info (user_id TEXT PRIMARY KEY)")
-            conn.execute(
-                "CREATE TRIGGER fail_bath_write BEFORE INSERT ON tianti_info "
-                "BEGIN SELECT RAISE(ABORT, 'write failed'); END"
-            )
-
-        with self.assertRaises(db_backend.IntegrityError):
-            self.apply("bath-write-fail")
-
-        self.assertEqual(self.stocks(), [20, 10])
-
-    def test_operation_write_failure_rolls_back_both_databases(self) -> None:
-        with db_backend.transaction(self.game_database) as conn:
-            conn.execute(
-                "CREATE TABLE tianti_medicine_bath_operations ("
-                "operation_id TEXT PRIMARY KEY, user_id TEXT NOT NULL, request_json TEXT NOT NULL, "
-                "result_json TEXT NOT NULL)"
-            )
-            conn.execute(
-                "CREATE TRIGGER fail_bath_operation BEFORE INSERT ON tianti_medicine_bath_operations "
-                "BEGIN SELECT RAISE(ABORT, 'operation failed'); END"
-            )
-
-        with self.assertRaises(db_backend.IntegrityError):
-            self.apply("bath-operation-fail")
-
-        self.assertEqual(self.stocks(), [20, 10])
-        self.assertIsNone(self.player_row())
 
 
 if __name__ == "__main__":

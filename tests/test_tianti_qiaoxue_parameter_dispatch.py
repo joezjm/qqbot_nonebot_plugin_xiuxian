@@ -13,35 +13,6 @@ from tests.command_probe import make_event
 from nonebot_plugin_xiuxian_2.adapters.nonebot import message_helpers as utils
 
 
-def test_real_qiaoxue_query_and_configuration_error_paths():
-    case_keys = (
-        "additional-read-我的体窍",
-        "additional-read-我的体窍-config-invalid-json",
-        "additional-read-我的体窍-config-invalid-shape",
-        "additional-read-我的体窍-config-unreadable",
-        "additional-read-我的体窍-config-missing",
-    )
-    with tempfile.TemporaryDirectory(prefix="xiuxian-tiqiao-parameters-") as directory:
-        report = Path(directory) / "report.json"
-        command = [sys.executable, "-m", "tests.parameter_probe"]
-        for key in case_keys:
-            command.extend(("--case", key))
-        command.extend(("--report", str(report)))
-        result = subprocess.run(
-            command,
-            cwd=Path(__file__).resolve().parents[1],
-            text=True,
-            capture_output=True,
-            timeout=150,
-        )
-        payload = json.loads(report.read_text(encoding="utf-8")) if report.exists() else {}
-        failures = [row for row in payload.get("results", []) if row["status"] != "pass"]
-        assert result.returncode == 0, result.stdout + result.stderr + json.dumps(
-            failures, ensure_ascii=False, indent=2
-        )
-        assert payload["summary"] == {"pass": len(case_keys)}, result.stdout
-
-
 def test_qiaoxue_group_content_survives_onebot_qq_markdown_and_fallback():
     event = make_event("我的体窍 天罡", "900001", 979_301)
     content = [

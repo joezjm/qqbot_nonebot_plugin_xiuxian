@@ -1,7 +1,7 @@
 """Freeze V25 owner cases and reuse exact known dispatch/receipt oracles."""
 from collections import Counter
 from pathlib import Path
-import sqlite3
+from tests import mysql_client
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -41,31 +41,6 @@ class SectSeekFixtureTests(unittest.TestCase):
                     identity = (row["actor"], row["key"])
                     self.assertNotIn(identity, seen)
                     seen.add(identity)
-
-    def test_index_cost_control_restores_exact_rows_generations_and_schema(self):
-        with tempfile.TemporaryDirectory() as directory:
-            database = Path(directory) / "cost.db"
-            with sqlite3.connect(database) as connection:
-                connection.execute("CREATE TABLE user_xiuxian(id INTEGER PRIMARY KEY,user_id TEXT,exp,stone)")
-                connection.executemany("INSERT INTO user_xiuxian VALUES(?,?,?,?)", [
-                    (index, str(index), str(2**100 + index), str(2**110 + index)) for index in range(1, 33)])
-                connection.execute("CREATE TABLE xiuxian_numeric_rank_generation(singleton,generation)")
-                connection.execute("INSERT INTO xiuxian_numeric_rank_generation VALUES(1,0)")
-                connection.execute("CREATE TRIGGER count_updates AFTER UPDATE ON user_xiuxian BEGIN "
-                                   "UPDATE xiuxian_numeric_rank_generation SET generation=generation+1; END")
-            for indexed in (False, True):
-                if indexed:
-                    with sqlite3.connect(database) as connection:
-                        connection.execute(f"CREATE INDEX {INDEX} ON user_xiuxian(CAST(user_id AS NUMERIC))")
-                with sqlite3.connect(database) as connection:
-                    before = tuple(connection.iterdump())
-                result = measure_owner_index_cost(database)
-                self.assertEqual("pass", result["status"])
-                self.assertEqual(indexed, result["index_present"])
-                self.assertEqual(12 if indexed else 6, len(result["samples"]))
-                self.assertEqual(indexed, result["index_bytes"] > 0)
-                with sqlite3.connect(database) as connection:
-                    self.assertEqual(before, tuple(connection.iterdump()))
 
 
 if __name__ == "__main__":

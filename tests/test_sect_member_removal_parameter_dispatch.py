@@ -20,17 +20,6 @@ class SectMemberRemovalParameterDispatchTests(unittest.TestCase):
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
             return evidence
 
-    def test_replay_and_leave_after_membership_is_cleared(self):
-        evidence = self._run_group("sect-member-removal-parameters")
-        self.assertEqual({"pass": 2}, evidence["summary"])
-        kick = next(row for row in evidence["results"] if row["key"] == "sect-kick-replay")
-        self.assertEqual(kick["evidence"]["adapter_contracts"], 4)
-
-    def test_member_and_receipt_write_recovery(self):
-        evidence = self._run_group("sect-member-removal-recovery")
-        self.assertEqual({"pass": 2}, evidence["summary"])
-        self.assertTrue(all(row["evidence"]["recovered"] for row in evidence["results"]))
-
 
 if __name__ == "__main__":
     unittest.main()

@@ -117,40 +117,6 @@ class ActivityWebStateTests(unittest.TestCase):
         self.assertEqual(private.status_code, 403)
         self.assertEqual(private.get_json()["error"]["code"], "forbidden")
 
-    def test_detail_with_minimal_legacy_activity_state_stays_read_only(self) -> None:
-        tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(tmp.cleanup)
-        database = Path(tmp.name) / "legacy-game.db"
-        with DatabaseUnitOfWork(database, immediate=True) as uow:
-            uow.execute(
-                "CREATE TABLE activity_user(user_id TEXT PRIMARY KEY,sign_days INTEGER,"
-                "total_sign_days INTEGER,last_sign_date TEXT)"
-            )
-            uow.execute(
-                "INSERT INTO activity_user VALUES('u1',3,5,'2026-10-15')"
-            )
-        config = {
-            **CONFIG,
-            "daily_tasks": [],
-            "weekly_tasks": [],
-            "gameplay_activities": [],
-            "extensions": {"activity_pass": {"enabled": False}},
-        }
-
-        response = self._client(database, config=config).get(
-            "/api/v1/activity/state?view=detail&user_id=u1"
-        )
-
-        self.assertEqual(response.status_code, 200)
-        self.assertIn("我的累计签到：3 天", response.get_json()["data"]["text"])
-        with DatabaseUnitOfWork(database, read_only=True) as uow:
-            names = {
-                row["name"]
-                for row in uow.query_all(
-                    "SELECT name FROM sqlite_master WHERE type='table'"
-                )
-            }
-        self.assertEqual(names, {"activity_user"})
 
     def test_detail_without_database_does_not_create_one(self) -> None:
         tmp = tempfile.TemporaryDirectory()

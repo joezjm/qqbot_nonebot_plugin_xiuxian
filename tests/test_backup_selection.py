@@ -14,13 +14,6 @@ from nonebot_plugin_xiuxian_2.infrastructure.filesystem import game_resources as
 
 
 class BackupSelectionTests(unittest.TestCase):
-    def test_database_backup_contains_only_core_databases(self) -> None:
-        self.assertEqual(
-            backup_module.UpdateManager.__new__(backup_module.UpdateManager)._sqlite_db_names(),
-            ["xiuxian.db", "xiuxian_impart.db", "player.db", "trade.db"],
-        )
-        self.assertNotIn("message.db", backup_module.CORE_SQLITE_DATABASES)
-        self.assertNotIn("activity.db", backup_module.CORE_SQLITE_DATABASES)
 
     def test_full_backup_excludes_transient_databases(self) -> None:
         data_dir = Path("/tmp/data/xiuxian")

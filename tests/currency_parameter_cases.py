@@ -138,7 +138,7 @@ def register(case):
     for kind in ("xianshi-buyer", "xianshi-seller", "bank-wallet", "activity-points", "gift-recipient"):
         def build(kind):
             async def rejected(probe):
-                import sqlite3
+                from tests import mysql_client
                 from contextlib import ExitStack
                 with ExitStack() as stack:
                     db = probe.context.paths.game_db
@@ -161,11 +161,11 @@ def register(case):
                         definition, item = points(probe, cfg)
                         probe.seed(db, "UPDATE activity_point_balance SET points=?", (float(2**63),))
                         command, raw = "活动购买", f"活动购买 {item['name']} 1"
-                    with sqlite3.connect(db) as conn:
+                    with mysql_client.connect(db) as conn:
                         before = list(conn.iterdump())
                     text = await probe.command(command, raw, number=991010)
                     assert "REAL" in text and "精确整数" in text, text
-                    with sqlite3.connect(db) as conn:
+                    with mysql_client.connect(db) as conn:
                         after = list(conn.iterdump())
                         import difflib
                         assert before == after, (text, list(difflib.unified_diff(before, after)))

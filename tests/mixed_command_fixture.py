@@ -1,16 +1,12 @@
 """Deterministic, bounded participants and checks for mixed real commands.
-
 Setup is excluded from measured traffic. The caller restores the one original
 synthetic snapshot before each seed and drains all requests before checking.
 """
 from __future__ import annotations
-
 from collections import Counter
 from copy import deepcopy
 import hashlib
 import json
-
-
 ANCHOR = "2026-01-01 00:00:00"
 WALLET = 500_000_000
 DEPOSIT = 1_000
@@ -37,22 +33,14 @@ COOLDOWN_MARKERS = (
     "慢...慢一..点", "冷静一下，还有", "让我歇口气，还有", "耐心一点哦，还有",
     "别急嘛~还有", "稍等一下下啦，还有", "时间还没到，还有",
 )
-
-
 def _uow(database, *, read_only=False):
     from nonebot_plugin_xiuxian_2.infrastructure.database import DatabaseUnitOfWork
     return DatabaseUnitOfWork(database, read_only=read_only)
-
-
 def _rows(database, sql, params=()):
     with _uow(database, read_only=True) as uow:
         return uow.query_all(sql, params)
-
-
 def _marks(values):
     return ",".join("?" for _ in values)
-
-
 def _statistics(database, actors):
     rows = _rows(database, "SELECT name FROM sqlite_master WHERE type='table' AND name='statistics'")
     result = {actor: {key: 0 for key in STAT_KEYS} for actor in actors}
@@ -66,16 +54,12 @@ def _statistics(database, actors):
     for row in _rows(database, f"SELECT user_id,{fields} FROM statistics WHERE user_id IN ({_marks(actors)})", actors):
         result[str(row["user_id"])].update({key: int(row.get(key) or 0) for key in keys})
     return result
-
-
 def _inventory(database, actors):
     rows = _rows(database, "SELECT user_id,goods_id,goods_num,bind_num,state FROM back "
                  f"WHERE user_id IN ({_marks(actors)}) ORDER BY user_id,goods_id", actors)
     return [{**row, "user_id": str(row["user_id"]), "goods_id": int(row["goods_id"]),
              "goods_num": int(row["goods_num"] or 0), "bind_num": int(row["bind_num"] or 0),
              "state": int(row["state"] or 0)} for row in rows]
-
-
 def _activity_seed_config(original):
     config = deepcopy(original)
     config.update(enabled=True, start_time="0", end_time="无限")
@@ -84,15 +68,12 @@ def _activity_seed_config(original):
     for stage in config.get("extensions", {}).get("stages", ()):
         stage.update(start_time="0", end_time="无限")
     return config
-
-
 def seed(context, managers, *, participants=32):
     """Populate only 32 existing users; never insert or duplicate user rows."""
     if participants != 32:
         raise ValueError("the frozen mixed fixture requires exactly 32 participants")
     from nonebot_plugin_xiuxian_2.infrastructure.config.item_catalog import Items
     from nonebot_plugin_xiuxian_2.features.activity.presentation import activity_config
-
     paths = context.paths
     game = managers[0]
     # The retained fixture predates the 1M expansion and has additional seed
@@ -224,8 +205,6 @@ def seed(context, managers, *, participants=32):
     }
     manifest["seed_sha256"] = hashlib.sha256(json.dumps(manifest, sort_keys=True, ensure_ascii=True).encode()).hexdigest()
     return manifest
-
-
 def request_plan(manifest, mode, count, phase_number=0):
     if mode not in {"pure", "readmostly", "mixed", "contention"} or not 1 <= count <= 4096 or not 0 <= phase_number < 90:
         raise ValueError("invalid bounded mixed request plan")
@@ -254,8 +233,6 @@ def request_plan(manifest, mode, count, phase_number=0):
             reads += 1
         result.append({**request, "actor": actor, "number": number, "event_type": "group"})
     return result
-
-
 def classify_result(request, result):
     status = str(result.get("status") or "")
     text = "\n".join(str(reply) for reply in result.get("replies", ()))
@@ -287,8 +264,6 @@ def classify_result(request, result):
         if marker in text:
             return {"outcome": "business_rejection", "reason": reason}
     return {"outcome": "unclassified", "reason": "unexpected_response"}
-
-
 def check_invariants(context, managers, manifest, results):
     """Compare final balances, inventory, receipts, ledger and stats exactly."""
     paths, actors = context.paths, manifest["actors"]

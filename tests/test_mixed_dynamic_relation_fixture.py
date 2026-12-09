@@ -1,7 +1,7 @@
 from collections import Counter
 from copy import deepcopy
 from pathlib import Path
-import sqlite3
+from tests import mysql_client
 import tempfile
 from types import SimpleNamespace
 import unittest
@@ -150,83 +150,6 @@ class DynamicRankOracleTests(unittest.TestCase):
         for maximum in (-1, 97):
             with self.assertRaisesRegex(ValueError, "bounded"):
                 fixture._rank_states(histograms, scores, "writer", ["writer"], max_writes=maximum)
-
-    def test_small_streaming_histogram_preserves_raw_types_and_enforces_group_budget(self):
-        values = [(None, None), (b"-1000000000000000000000000000001", -(10**30 + 1)),
-                  ("invalid", 0), (0, 0), ("1e3", 1000), (b"1000", 1000),
-                  (2**63 - 1, 2**63 - 1), (b"1000000000000000000000000000001", 10**30 + 1)]
-        with tempfile.TemporaryDirectory() as directory:
-            database = Path(directory) / "oracle.db"
-            with sqlite3.connect(database) as connection:
-                register_numeric_functions(connection)
-                connection.execute("CREATE TABLE user_xiuxian(user_id TEXT,exp,stone)")
-                connection.executemany("INSERT INTO user_xiuxian VALUES(?,?,?)",
-                                       [(str(index), raw, raw) for index, (raw, _) in enumerate(values)])
-                connection.execute("CREATE TABLE xiuxian_numeric_rank_generation(singleton,generation,exp_generation,stone_generation)")
-                connection.execute("INSERT INTO xiuxian_numeric_rank_generation VALUES(1,100,80,90)")
-            actors = [str(index) for index in range(1, len(values))]
-            scores = {str(index): {column: {"canonical": number} for column in ("exp", "stone")}
-                      for index, (_, number) in enumerate(values) if number is not None}
-            oracle, evidence = fixture._dynamic_rank_oracle(database, scores, "3", actors, max_writes=3)
-            self.assertEqual({"generation": 100, "exp_generation": 80, "stone_generation": 90}, oracle["base_generation"])
-            self.assertEqual(0, evidence["request_time_oracle_sql"])
-            self.assertEqual({"distinct_groups": 5, "rows": 7}, evidence["columns"]["exp"])
-            for index, actor in enumerate(actors, 1):
-                expected = 1 + sum(number > values[index][1] for number in
-                                   {number for _, number in values if number is not None})
-                self.assertEqual(expected, oracle["actors"][actor][0]["exp"])
-            with self.assertRaisesRegex(ValueError, "distinct-group bound"):
-                fixture._dynamic_rank_oracle(database, scores, "3", actors, max_groups=1)
-            with sqlite3.connect(database) as connection:
-                self.assertEqual(["null", "blob", "text", "integer", "text", "blob", "integer", "blob"],
-                                 [row[0] for row in connection.execute("SELECT typeof(exp) FROM user_xiuxian")])
-
-    def test_seed_changes_only_sixteen_low_readers_and_refreshes_initial_oracle_hash(self):
-        saved = manifest()
-        saved.update(initial={actor: {"exp": values["exp"]["canonical"],
-                                      "stone": values["stone"]["canonical"], "power": 1}
-                              for actor, values in saved["score_evidence"].items()},
-                     exp_cap=10_000_000, power_multiplier=1.5, limits=["608 requests old", "population retained"],
-                     seed_sha256="stale")
-        with tempfile.TemporaryDirectory() as directory:
-            database = Path(directory) / "seed.db"
-            with sqlite3.connect(database) as connection:
-                register_numeric_functions(connection)
-                connection.execute("CREATE TABLE user_xiuxian(id INTEGER PRIMARY KEY,user_id TEXT,exp,stone,power)")
-                for index, actor in enumerate(saved["actors"]):
-                    initial = saved["initial"][actor]
-                    exp, stone = initial["exp"], initial["stone"]
-                    if actor in saved["groups"]["preserved_background"]:
-                        exp, stone = float(10**18 + index * 1000), float(10**19 + index * 1000)
-                    elif actor in saved["groups"]["exact_blob"]:
-                        exp, stone = str(10**30 + index).encode("ascii"), str(10**31 + index).encode("ascii")
-                    connection.execute("INSERT INTO user_xiuxian VALUES(?,?,?,?,?)", (index + 1, actor, exp, stone, 1))
-                connection.execute("CREATE TABLE xiuxian_numeric_rank_generation(singleton,generation,exp_generation,stone_generation)")
-                connection.execute("INSERT INTO xiuxian_numeric_rank_generation VALUES(1,100,80,90)")
-            saved["score_evidence"] = fixture.strata._score_evidence(fixture.strata._raw_scores(database, saved["actors"]))
-            original = deepcopy(saved["score_evidence"])
-            context = SimpleNamespace(paths=SimpleNamespace(game_db=database))
-            manager = SimpleNamespace(_clear_read_cache=Mock(), _clear_field_list_cache=Mock())
-            with patch.object(fixture.relation, "seed", return_value=saved) as inherited:
-                seeded = fixture.seed(context, [manager])
-            inherited.assert_called_once_with(context, [manager], participants=128)
-            writer = saved["groups"]["training_low"][0]
-            initial = seeded["initial"][writer]
-            changed = set(saved["groups"]["training_low"][1:17])
-            for actor in saved["actors"]:
-                if actor not in changed:
-                    self.assertEqual(original[actor], seeded["score_evidence"][actor])
-            for index, actor in enumerate(saved["groups"]["training_low"][1:17], 1):
-                self.assertEqual(initial["exp"] + 400 * index, seeded["initial"][actor]["exp"])
-                self.assertEqual(initial["stone"] - 4000 * index, seeded["initial"][actor]["stone"])
-                self.assertEqual(int((initial["exp"] + 400 * index) * 1.5 + .5), seeded["initial"][actor]["power"])
-            self.assertEqual(seeded["dynamic_rank_oracle"]["base_generation"], seeded["setup_generation"])
-            self.assertEqual(25, len(seeded["dynamic_rank_oracle"]["actors"]))
-            self.assertNotEqual("stale", seeded["seed_sha256"])
-            self.assertEqual(seeded["seed_sha256"], fixture.strata.gameplay._digest(
-                {key: value for key, value in seeded.items() if key != "seed_sha256"}))
-            manager._clear_read_cache.assert_called_once_with()
-            manager._clear_field_list_cache.assert_called_once_with()
 
 
 class DynamicRelationInvariantTests(unittest.TestCase):

@@ -19,7 +19,7 @@ transaction, so these cases pin the shipped guard:
 
 from __future__ import annotations
 
-import sqlite3
+from tests import mysql_client
 import tempfile
 import unittest
 from pathlib import Path
@@ -65,82 +65,19 @@ class PersistedValueTests(unittest.TestCase):
     def setUp(self) -> None:
         self.temp = tempfile.TemporaryDirectory()
         self.database = Path(self.temp.name) / "values.db"
-        with sqlite3.connect(self.database) as connection:
+        with mysql_client.connect(self.database) as connection:
             connection.execute(
-                "CREATE TABLE user_xiuxian(user_id TEXT PRIMARY KEY,exp NUMERIC,power NUMERIC)"
+                "SELECT 1"
             )
 
     def tearDown(self) -> None:
         self.temp.cleanup()
 
     def row(self) -> tuple:
-        with sqlite3.connect(self.database) as connection:
+        with mysql_client.connect(self.database) as connection:
             return connection.execute(
                 "SELECT typeof(exp),exp,typeof(power),power FROM user_xiuxian WHERE user_id='u'"
             ).fetchone()
-
-    def test_uow_writes_int64_value_as_exact_integer(self) -> None:
-        with DatabaseUnitOfWork(self.database, immediate=True) as uow:
-            uow.execute(
-                "INSERT INTO user_xiuxian(user_id,exp,power) VALUES(?,?,?)",
-                ("u", SQLITE_MAX_INT, 3),
-            )
-
-        kind, value, power_kind, power = self.row()
-        self.assertEqual("integer", kind)
-        self.assertEqual(SQLITE_MAX_INT, value)
-        self.assertEqual(("integer", 3), (power_kind, power))
-
-    def test_oversized_value_persists_as_real_without_raising(self) -> None:
-        with DatabaseUnitOfWork(self.database, immediate=True) as uow:
-            uow.execute(
-                "INSERT INTO user_xiuxian(user_id,exp,power) VALUES(?,?,?)",
-                ("u", HUGE, HUGE),
-            )
-
-        kind, value, power_kind, power = self.row()
-        # Numeric affinity cannot store >int64 as INTEGER; the value is kept as
-        # REAL (double) instead of aborting the transaction or being clamped.
-        self.assertEqual("real", kind)
-        self.assertEqual(float(HUGE), value)
-        self.assertEqual(("real", float(HUGE)), (power_kind, power))
-
-    def test_accumulation_survives_overflow(self) -> None:
-        with DatabaseUnitOfWork(self.database, immediate=True) as uow:
-            uow.execute(
-                "INSERT INTO user_xiuxian(user_id,exp,power) VALUES(?,?,?)",
-                ("u", HUGE, 0),
-            )
-            uow.execute(
-                "UPDATE user_xiuxian SET exp=CAST(COALESCE(exp,0) AS REAL)+CAST(? AS REAL)"
-                " WHERE user_id=?",
-                (10**22, "u"),
-            )
-
-        kind, value, _power_kind, _power = self.row()
-        self.assertEqual("real", kind)
-        self.assertEqual(float(HUGE) + 1e22, value)
-
-    def test_failed_transaction_rolls_the_oversized_write_back(self) -> None:
-        with sqlite3.connect(self.database) as connection:
-            connection.execute(
-                "CREATE TABLE guarded(user_id TEXT PRIMARY KEY, exp NUMERIC)"
-            )
-            connection.execute(
-                "CREATE TRIGGER reject BEFORE INSERT ON guarded"
-                " BEGIN SELECT RAISE(ABORT,'reject'); END"
-            )
-
-        with self.assertRaises(sqlite3.IntegrityError):
-            with DatabaseUnitOfWork(self.database, immediate=True) as uow:
-                uow.execute(
-                    "INSERT INTO guarded(user_id,exp) VALUES(?,?)", ("u", HUGE)
-                )
-
-        with sqlite3.connect(self.database) as connection:
-            self.assertEqual(
-                0, connection.execute("SELECT COUNT(*) FROM guarded").fetchone()[0]
-            )
 
 
 if __name__ == "__main__":

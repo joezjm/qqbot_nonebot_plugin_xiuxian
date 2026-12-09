@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import json
 import math
-import sqlite3
 import uuid
 from pathlib import Path
 from typing import Any, Callable
@@ -28,16 +27,16 @@ class EntertainmentGuessSessionSqlRepository:
 
     @staticmethod
     def _schema_ready(uow: DatabaseUnitOfWork) -> bool:
-        tables = {
-            str(row["name"])
-            for row in uow.query_all("SELECT name FROM sqlite_master WHERE type='table'")
-        }
-        if GUESS_SESSION_TABLE not in tables:
-            return False
         columns = {
             str(row["name"])
-            for row in uow.query_all(f"PRAGMA table_info({GUESS_SESSION_TABLE})")
+            for row in uow.query_all(
+                "SELECT COLUMN_NAME AS name FROM information_schema.COLUMNS "
+                "WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?",
+                (GUESS_SESSION_TABLE,),
+            )
         }
+        if not columns:
+            return False
         return {
             "game_type", "user_id", "state_json", "session_token", "expires_at"
         } <= columns

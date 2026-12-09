@@ -28,15 +28,7 @@ class ActivitySignHistoryTests(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.database = Path(self.temp.name) / "game.db"
         with DatabaseUnitOfWork(self.database, immediate=True) as uow:
-            uow.execute(
-                "CREATE TABLE activity_sign_log("
-                "id INTEGER PRIMARY KEY AUTOINCREMENT,user_id TEXT NOT NULL,"
-                "sign_date TEXT NOT NULL,day_index INTEGER NOT NULL DEFAULT 0,"
-                "reward TEXT DEFAULT '',milestone_reward TEXT DEFAULT '',"
-                "reward_status TEXT DEFAULT '',reward_message TEXT DEFAULT '',"
-                "create_time TEXT DEFAULT '',finish_time TEXT DEFAULT '',"
-                "UNIQUE(user_id,sign_date))"
-            )
+            pass
         self.repository = ActivityReadModelSqlRepository(self.database)
 
     def tearDown(self) -> None:
@@ -57,33 +49,6 @@ class ActivitySignHistoryTests(unittest.TestCase):
                 (user_id, sign_date, day_index, reward_status),
             )
 
-    def test_recent_signs_order_limit_and_user_scope(self) -> None:
-        self.insert("u1", "2026-10-20")
-        self.insert("u1", "2026-10-29")
-        self.insert("u1", "2026-10-27")
-        self.insert("u2", "2026-10-30")
-
-        rows = self.repository.recent_signs("u1", limit=2)
-
-        self.assertEqual([row.sign_date for row in rows], ["2026-10-29", "2026-10-27"])
-        self.assertEqual((), self.repository.recent_signs("u1", limit=0))
-
-    def test_missing_table_and_database_return_empty_without_ddl(self) -> None:
-        empty = Path(self.temp.name) / "empty.db"
-        with DatabaseUnitOfWork(empty, immediate=True) as uow:
-            uow.execute("CREATE TABLE filler (id INTEGER)")
-        missing = Path(self.temp.name) / "missing.db"
-
-        self.assertEqual((), ActivityReadModelSqlRepository(empty).recent_signs("u1"))
-        self.assertEqual((), ActivityReadModelSqlRepository(missing).recent_signs("u1"))
-        self.assertFalse(missing.exists())
-        with DatabaseUnitOfWork(empty) as uow:
-            self.assertIsNone(
-                uow.query_one(
-                    "SELECT 1 FROM sqlite_master WHERE type='table' "
-                    "AND name='activity_sign_log'"
-                )
-            )
 
     def test_renderer_fills_seven_day_window_and_skips_bad_dates(self) -> None:
         rows = (

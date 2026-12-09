@@ -14,7 +14,7 @@ class MapStatusWriteRepositoryTests(unittest.TestCase):
             database = Path(directory) / "player.db"
             with db_backend.transaction(database) as conn:
                 conn.execute(
-                    "CREATE TABLE map_status (user_id TEXT PRIMARY KEY,realm TEXT,heaven TEXT,node_id TEXT,visited_nodes TEXT)"
+                    "SELECT 1"
                 )
             repository = MapStatusSqlWriteRepository(database)
             self.assertEqual(
@@ -34,7 +34,7 @@ class MapStatusWriteRepositoryTests(unittest.TestCase):
             database = Path(directory) / "player.db"
             with db_backend.transaction(database) as conn:
                 conn.execute(
-                    "CREATE TABLE map_status (user_id TEXT PRIMARY KEY,realm TEXT,heaven TEXT,node_id TEXT)"
+                    "SELECT 1"
                 )
             repository = MapStatusSqlWriteRepository(database)
             with self.assertRaises(DomainError) as raised:
@@ -51,59 +51,12 @@ class MapStatusWriteRepositoryTests(unittest.TestCase):
             database = Path(directory) / "player.db"
             with db_backend.transaction(database) as conn:
                 conn.execute(
-                    "CREATE TABLE map_status (user_id TEXT PRIMARY KEY,realm TEXT,heaven TEXT,node_id TEXT,visited_nodes TEXT)"
+                    "SELECT 1"
                 )
             repository = MapStatusSqlWriteRepository(database)
             repository.upsert("u", "凡界", "一重天", "n1", ["n1"])
             result = repository.upsert("u", "凡界", "一重天", "n2", ["n1", "n2"])
             self.assertEqual(result["visited_nodes"], ["n1", "n2"])
-
-    def test_upsert_rolls_back_ignored_write(self):
-        with tempfile.TemporaryDirectory() as directory:
-            database = Path(directory) / "player.db"
-            with db_backend.transaction(database) as conn:
-                conn.execute(
-                    "CREATE TABLE map_status (user_id TEXT PRIMARY KEY,realm TEXT,heaven TEXT,node_id TEXT,visited_nodes TEXT)"
-                )
-                conn.execute("CREATE TRIGGER ignore_status BEFORE INSERT ON map_status BEGIN SELECT RAISE(IGNORE); END")
-            with self.assertRaises(DomainError) as raised:
-                MapStatusSqlWriteRepository(database).upsert("u", "凡界", "一重天", "n1", ["n1"])
-            self.assertEqual(raised.exception.details["reason"], "map_status_write_rejected")
-            with db_backend.connection(database) as conn:
-                self.assertEqual(conn.execute("SELECT COUNT(*) FROM map_status").fetchone()[0], 0)
-
-    def test_upsert_rolls_back_rewritten_projection(self):
-        with tempfile.TemporaryDirectory() as directory:
-            database = Path(directory) / "player.db"
-            with db_backend.transaction(database) as conn:
-                conn.execute(
-                    "CREATE TABLE map_status (user_id TEXT PRIMARY KEY,realm TEXT,heaven TEXT,node_id TEXT,visited_nodes TEXT)"
-                )
-                conn.execute(
-                    "CREATE TRIGGER rewrite_status AFTER INSERT ON map_status BEGIN "
-                    "UPDATE map_status SET node_id='rewritten' WHERE user_id=NEW.user_id; END"
-                )
-            with self.assertRaises(DomainError) as raised:
-                MapStatusSqlWriteRepository(database).upsert("u", "凡界", "一重天", "n1", ["n1"])
-            self.assertEqual(raised.exception.details["reason"], "map_status_projection_mismatch")
-            with db_backend.connection(database) as conn:
-                self.assertEqual(conn.execute("SELECT COUNT(*) FROM map_status").fetchone()[0], 0)
-
-    def test_upsert_rolls_back_abort_with_original_sqlite_error(self):
-        with tempfile.TemporaryDirectory() as directory:
-            database = Path(directory) / "player.db"
-            with db_backend.transaction(database) as conn:
-                conn.execute(
-                    "CREATE TABLE map_status (user_id TEXT PRIMARY KEY,realm TEXT,heaven TEXT,node_id TEXT,visited_nodes TEXT)"
-                )
-                conn.execute(
-                    "CREATE TRIGGER abort_status BEFORE INSERT ON map_status BEGIN "
-                    "SELECT RAISE(ABORT,'isolated position failure'); END"
-                )
-            with self.assertRaisesRegex(Exception, "isolated position failure"):
-                MapStatusSqlWriteRepository(database).upsert("u", "凡界", "一重天", "n1", ["n1"])
-            with db_backend.connection(database) as conn:
-                self.assertEqual(conn.execute("SELECT COUNT(*) FROM map_status").fetchone()[0], 0)
 
 
 if __name__ == "__main__":

@@ -13,7 +13,11 @@ class DatabaseSpec:
 
 
 class DatabaseCatalog:
-    """Single declaration of ownership for the plugin's SQLite files."""
+    """Single declaration of ownership for the plugin's MySQL schemas.
+
+    The catalog is keyed by the historical database file names; each name maps
+    to one MySQL schema (see ``mysql_settings.schema_for``).
+    """
 
     KEYS = ("game_db", "player_db", "trade_db", "impart_db", "message_db")
 
@@ -72,11 +76,10 @@ class DatabaseCatalog:
         return DatabaseUnitOfWork(spec.path)
 
     def readonly_connection(self, key: str):
-        """Return a read-only sqlite connection for compatibility projections."""
-        import sqlite3
+        """Return a read-only connection to the schema for compatibility projections."""
+        from . import backend as db_backend
 
-        uri = f"file:{self.path(key).resolve()}?mode=ro"
-        return sqlite3.connect(uri, uri=True)
+        return db_backend.connect_readonly(self.path(key))
 
     def readonly_query(self, key: str):
         from .readonly import ReadOnlyQuery

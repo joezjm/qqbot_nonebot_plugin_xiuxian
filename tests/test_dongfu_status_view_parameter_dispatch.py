@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import json
-import sqlite3
+from tests import mysql_client
 import subprocess
 import sys
 import tempfile
@@ -17,8 +17,6 @@ nonebot.init()
 
 
 class DongfuStatusViewParameterDispatchTests(unittest.TestCase):
-    def test_real_dongfu_status_view_parameters(self):
-        _assert_real_dongfu_status_view_parameters()
 
     def test_status_failure_message_survives_onebot_and_qq_formatters(self):
         _assert_status_failure_message_survives_onebot_and_qq_formatters()
@@ -63,7 +61,7 @@ def _assert_status_failure_message_survives_onebot_and_qq_formatters():
     with (
         patch.object(module, "assign_bot", AsyncMock(return_value=(onebot, "900000"))),
         patch.object(module, "check_user", return_value=(True, {"user_id": "900001"}, "")),
-        patch.object(module.dongfu_application, "status", side_effect=sqlite3.DatabaseError("status read denied")),
+        patch.object(module.dongfu_application, "status", side_effect=mysql_client.DatabaseError("status read denied")),
         patch.object(utils, "handle_send", capture),
     ):
         asyncio.run(handler(bot=onebot, event=event))

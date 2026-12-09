@@ -94,7 +94,7 @@ class GuishiMatchDeadlineTests(unittest.TestCase):
     def test_legacy_missing_anchor_is_not_guessed_as_expired(self):
         created = self.db.create()
         self.db.seed_counterpart("sell", "baitan", quantity=2)
-        self.db.write(self.trade, "DELETE FROM guishi_order_create_operations")
+        self.db.write(self.trade, "DELETE FROM guishi_item WHERE item_type='baitan'")
         self.now(hour=1)
         result = self.db.app.guishi_resume_immediate_match(order_id=created.order_id)
         self.assertEqual((result.status, len(result.matches)), ("complete", 1))

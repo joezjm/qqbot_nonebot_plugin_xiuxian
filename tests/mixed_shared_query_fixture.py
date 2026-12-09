@@ -1,14 +1,10 @@
 """Nonempty skill assembly and unchanged equipment controls on the sole fixture."""
 from __future__ import annotations
-
 from collections import Counter
 import ast
 import hashlib
 import json
-
 from tests import mixed_player_projection_fixture as player
-
-
 shared = player.strata.shared
 PARTICIPANTS = player.PARTICIPANTS
 MAX_TABLE_ROWS = 32_768
@@ -19,17 +15,11 @@ COMMANDS = (("skill_info", "我的功法", "optimized_target"),
             ("equipment_info", "我的装备", "unchanged_control"))
 MAX_REPLY_BYTES = 131_072
 MAX_FORWARD_NODES = 32
-
-
 def phase_specs():
     return [{**row, "order": "shared-query-v19"} for row in player.phase_specs()]
-
-
 def _encoded(value):
     return json.dumps(value, sort_keys=True, ensure_ascii=True, separators=(",", ":"),
                       default=lambda value: {"blob": value.hex()}).encode("ascii")
-
-
 def _snapshot(paths):
     result = {}
     with shared._uow(paths.game_db, read_only=True) as uow:
@@ -49,12 +39,9 @@ def _snapshot(paths):
                 cursor.close()
             result[table] = {"rows": count, "sha256": digest.hexdigest()}
     return result
-
-
 def _catalog():
     from nonebot_plugin_xiuxian_2.infrastructure.config.item_catalog import Items
     from nonebot_plugin_xiuxian_2.features.back.presentation.back_util import EQUIPMENT_RANK_ORDER
-
     catalog, selected = Items(), {}
     for category, amount in [(category, 1) for _, category, _ in SLOTS] + [("法器", 4), ("防具", 4)]:
         ids = sorted(catalog.get_data_by_item_type((category,)), key=int)[:amount]
@@ -73,13 +60,10 @@ def _catalog():
     if len(ids) != len(set(ids)):
         raise ValueError("shared-query catalog IDs overlap")
     return selected
-
-
 def _equipment_blocks(catalog, amount, bound):
     from nonebot_plugin_xiuxian_2.features.back.item_info_messages import (
         get_weapon_info_msg, get_armor_info_msg,
     )
-
     blocks = []
     for category, formatter in (("法器", get_weapon_info_msg), ("防具", get_armor_info_msg)):
         for index, item in enumerate(catalog[category]):
@@ -89,11 +73,8 @@ def _equipment_blocks(catalog, amount, bound):
                 block += "\n※已装备※"
             blocks.append(block)
     return blocks
-
-
 def seed(context, managers, *, participants=PARTICIPANTS):
     from nonebot_plugin_xiuxian_2.infrastructure.cache.shared_read_cache import process_read_cache
-
     manifest = player.seed(context, managers, participants=participants)
     actors, catalog = manifest["actors"], _catalog()
     oracle = {}
@@ -148,8 +129,6 @@ def seed(context, managers, *, participants=PARTICIPANTS):
             if callable(clear):
                 clear()
     return manifest
-
-
 def request_plan(manifest, mode, count, phase_number=0):
     plan = player.request_plan(manifest, mode, count, phase_number)
     readers = manifest["groups"]["training_low"] + manifest["groups"]["exact_blob"]
@@ -169,8 +148,6 @@ def request_plan(manifest, mode, count, phase_number=0):
     if targets != (72 if mode == "pure" else 40):
         raise ValueError("shared-query target slot count changed")
     return plan
-
-
 def _forward_contents(value):
     if isinstance(value, dict):
         if set(value) not in ({"group_id", "messages"}, {"user_id", "messages"}):
@@ -193,8 +170,6 @@ def _forward_contents(value):
             raise ValueError("unknown forward content")
         contents.append(data["content"])
     return contents
-
-
 def _reply_text(result):
     replies = result.get("replies", ())
     if not isinstance(replies, (list, tuple)) or len(replies) > MAX_FORWARD_NODES:
@@ -224,8 +199,6 @@ def _reply_text(result):
         else:
             contents.append(reply)
     return "\n".join(contents).replace("\r\n", "\n").replace("\r", "\n")
-
-
 def classify_result(request, result):
     if request["key"] not in {row[0] for row in COMMANDS}:
         return player.classify_result(request, result)
@@ -248,8 +221,6 @@ def classify_result(request, result):
     if not valid:
         return {"outcome": "unclassified", "reason": "shared_query_exact_reply_mismatch"}
     return {"outcome": "success", "reason": "exact_shared_query_reply"}
-
-
 def check_invariants(context, managers, manifest, results):
     checked = player.check_invariants(context, managers, manifest, results)
     errors = list(checked["errors"])

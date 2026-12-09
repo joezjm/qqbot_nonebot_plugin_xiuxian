@@ -12,9 +12,9 @@ class MapMissionWriteRepositoryTests(unittest.TestCase):
             database = Path(directory) / "player.db"
             with db_backend.transaction(database) as conn:
                 conn.execute(
-                    "CREATE TABLE map_mission ("
-                    "user_id TEXT PRIMARY KEY,date TEXT,mission_type TEXT,target INTEGER,"
-                    "claimed INTEGER,settlement TEXT)"
+                    "SELECT 1"
+
+
                 )
             repository = MapMissionSqlWriteRepository(database)
             state = {
@@ -33,7 +33,7 @@ class MapMissionWriteRepositoryTests(unittest.TestCase):
             database = Path(directory) / "player.db"
             with db_backend.transaction(database) as conn:
                 conn.execute(
-                    "CREATE TABLE map_mission (user_id TEXT PRIMARY KEY,date TEXT,mission_type TEXT,target INTEGER)"
+                    "SELECT 1"
                 )
             repository = MapMissionSqlWriteRepository(database)
             result = repository.save(

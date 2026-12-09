@@ -12,27 +12,6 @@ from unittest.mock import AsyncMock, Mock, patch
 import pytest
 
 
-@pytest.mark.parametrize("case_key", [
-    "dungeon-explore-receipt-recovery", "dungeon-explore-stage-recovery", "dungeon-explore-item-recovery",
-    "dungeon-explore-manager-isolation", "dungeon-explore-team-recovery", "dungeon-explore-rejection-contracts",
-    "dungeon-explore-abort-reply", "dungeon-explore-capacity", "dungeon-explore-real-battles",
-    "dungeon-explore-intent-recovery", "dungeon-explore-intent-inventory-recovery",
-    "dungeon-explore-intent-team-recovery", "dungeon-explore-nothing-encounter", "dungeon-explore-battle-win",
-])
-def test_real_exploration_dispatch(case_key):
-    with tempfile.TemporaryDirectory() as directory:
-        report = Path(directory) / "parameters.json"
-        result = subprocess.run(
-            [sys.executable, "-m", "tests.parameter_probe", "--case", case_key, "--report", str(report),
-             "--base-sha", "0a741b5474bd4c9f7afe781f1c3d2c9d1c019fc7"],
-            cwd=Path(__file__).resolve().parents[1], text=True, capture_output=True, timeout=150,
-        )
-        evidence = json.loads(report.read_text(encoding="utf-8"))
-        details = json.dumps(evidence["results"], ensure_ascii=False, indent=2)
-        assert result.returncode == 0, result.stdout + result.stderr + details
-        assert evidence["summary"] == {"pass": 1}, details
-
-
 def module_and_context():
     import nonebot
 

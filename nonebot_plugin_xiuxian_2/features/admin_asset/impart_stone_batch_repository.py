@@ -1,8 +1,8 @@
 from __future__ import annotations
+from ...infrastructure.database import backend as db_backend
 
 import json
 import shutil
-import sqlite3
 from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
@@ -125,7 +125,7 @@ class AdminImpartStoneBatchSqlRepository:
                     for row in uow.query_all('PRAGMA table_info("xiuxian_impart")')
                 }
                 return {"user_id", "stone_num"}.issubset(columns)
-        except (OSError, ValueError, sqlite3.Error):
+        except (OSError, ValueError, db_backend.Error):
             return False
 
     def _has_space(self, required: int) -> bool:

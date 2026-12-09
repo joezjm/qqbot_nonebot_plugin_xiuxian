@@ -1,6 +1,6 @@
 """Real matcher coverage for the read-only cave geomancy view."""
 
-import sqlite3
+from tests import mysql_client
 from unittest.mock import patch
 
 from tests.parameter_cases_dongfu_status_view import _seed, _snapshot
@@ -122,12 +122,12 @@ def register(case):
 
                 def authorize(action, table, column, database, trigger):
                     if (
-                        action == sqlite3.SQLITE_READ
+                        action == mysql_client.SQLITE_READ
                         and table == "dongfu_status"
                         and column == "node_type"
                     ):
-                        return sqlite3.SQLITE_DENY
-                    return sqlite3.SQLITE_OK
+                        return mysql_client.SQLITE_DENY
+                    return mysql_client.SQLITE_OK
 
                 active.connection.set_authorizer(authorize)
                 return active

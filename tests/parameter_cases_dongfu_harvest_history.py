@@ -1,29 +1,22 @@
 """Real matcher coverage for the personal cave-harvest history."""
-
 import json
-import sqlite3
+from tests import mysql_client
 from datetime import datetime
 from unittest.mock import patch
-
 from tests.parameter_cases_dongfu_status_view import _snapshot
-
-
 class FixedClock:
     def now(self):
         return datetime(2026, 11, 22, 12)
-
-
 def _seed(probe):
     from nonebot_plugin_xiuxian_2.features.dongfu.harvest_history import (
         DongfuHarvestHistoryApplication,
     )
     from nonebot_plugin_xiuxian_2.features.dongfu.presentation import dongfu_commands as module
-
     game = probe.context.paths.game_db
     module.dongfu_harvest_history_application = DongfuHarvestHistoryApplication(
         game, clock=FixedClock()
     )
-    with sqlite3.connect(game) as connection:
+    with mysql_client.connect(game) as connection:
         connection.execute("DELETE FROM dongfu_harvest_operations")
     rows = (
         ("history-current", "900001", "2026-11-22 12:00:00",
@@ -49,8 +42,6 @@ def _seed(probe):
             (operation_id, payload, rewards, created_at),
         )
     return module, game
-
-
 def register(case):
     @case(
         "dongfu-harvest-history-parameters-window-isolation",
@@ -83,7 +74,6 @@ def register(case):
         after = _snapshot(probe)
         assert replies[0] == replies[1] == replies[2], replies
         assert after == before, "harvest history aliases wrote to a database"
-
         empty = await probe.command(
             commands[0], commands[0], number=974304, actor="900002",
             event_type="private", timeout=30,
@@ -92,7 +82,6 @@ def register(case):
         assert "他人灵药×50" in empty and "青灵草" not in empty, empty
         assert _snapshot(probe) == before, "empty history read wrote to a database"
         probe.evidence.update(before=before, after=after, replies=replies, second_player=empty)
-
     @case(
         "dongfu-harvest-history-read-denied-recovery",
         "我的洞府收获记录",
@@ -104,34 +93,27 @@ def register(case):
     )
     async def denied_history_read_recovers(probe):
         from nonebot_plugin_xiuxian_2.features.dongfu import harvest_history
-
         _seed(probe)
         game = probe.context.paths.game_db
         before = _snapshot(probe)
         original_uow = harvest_history.DatabaseUnitOfWork
-
         class DenyHistoryReadUnitOfWork:
             def __init__(self, *args, **kwargs):
                 self.delegate = original_uow(*args, **kwargs)
-
             def __enter__(self):
                 active = self.delegate.__enter__()
-
                 def authorize(action, table, column, database, trigger):
                     if (
-                        action == sqlite3.SQLITE_READ
+                        action == mysql_client.SQLITE_READ
                         and table == "dongfu_harvest_operations"
                         and column == "payload"
                     ):
-                        return sqlite3.SQLITE_DENY
-                    return sqlite3.SQLITE_OK
-
+                        return mysql_client.SQLITE_DENY
+                    return mysql_client.SQLITE_OK
                 active.connection.set_authorizer(authorize)
                 return active
-
             def __exit__(self, exc_type, exc, traceback):
                 return self.delegate.__exit__(exc_type, exc, traceback)
-
         with patch.object(
             harvest_history, "DatabaseUnitOfWork", DenyHistoryReadUnitOfWork
         ):

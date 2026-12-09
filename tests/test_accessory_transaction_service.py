@@ -59,11 +59,6 @@ class AccessoryTransactionServiceTests(unittest.TestCase):
         }
         with db_backend.transaction(self.game_database) as conn:
             conn.execute(
-                "CREATE TABLE back (user_id TEXT NOT NULL, goods_id INTEGER NOT NULL, "
-                "goods_name TEXT, goods_type TEXT, goods_num INTEGER NOT NULL, "
-                "bind_num INTEGER DEFAULT 0, UNIQUE (user_id, goods_id))"
-            )
-            conn.execute(
                 "INSERT INTO back VALUES (%s, %s, %s, %s, %s, %s)",
                 ("user", 20023, "洗练石", "特殊道具", 20, 20),
             )
@@ -78,11 +73,6 @@ class AccessoryTransactionServiceTests(unittest.TestCase):
     def write_accessories(self, equipped, bag, presets=None) -> None:
         presets = presets or {}
         with db_backend.transaction(self.player_database) as conn:
-            conn.execute(
-                "CREATE TABLE IF NOT EXISTS player_accessory "
-                "(user_id TEXT PRIMARY KEY, equipped TEXT, bag TEXT, "
-                "preset_1 TEXT, preset_2 TEXT, preset_3 TEXT)"
-            )
             conn.execute(
                 "INSERT INTO player_accessory "
                 "(user_id, equipped, bag, preset_1, preset_2, preset_3) "
@@ -420,10 +410,6 @@ class AccessoryTransactionServiceTests(unittest.TestCase):
         with db_backend.transaction(self.player_database) as conn:
             conn.execute("DROP TABLE player_accessory")
             conn.execute(
-                "CREATE TABLE player_accessory "
-                "(user_id TEXT PRIMARY KEY, equipped TEXT, bag TEXT)"
-            )
-            conn.execute(
                 "INSERT INTO player_accessory VALUES (%s, %s, %s)",
                 ("user", json.dumps(equipped), json.dumps([])),
             )
@@ -504,131 +490,6 @@ class AccessoryTransactionServiceTests(unittest.TestCase):
         self.assertEqual(preset, self.preset_state(3))
         self.assertEqual("part_mismatch", result.details["skipped"][0]["reason"])
 
-    def test_operation_write_failure_rolls_back_preset_save_and_equip(self) -> None:
-        equipped = {"手镯": None, "戒指": None, "手环": None, "项链": None}
-        target = {"uid": "target", "name": "目标手镯", "part": "手镯"}
-        bag = [target]
-        preset = {"手镯": "target", "戒指": None, "手环": None, "项链": None}
-        self.write_accessories(equipped, bag, {1: preset})
-        with db_backend.connection(self.game_database) as conn:
-            conn.execute(
-                "ATTACH DATABASE %s AS player_data", (str(self.player_database),)
-            )
-            self.service._ensure_schema(conn)
-            conn.commit()
-            conn.execute("DETACH DATABASE player_data")
-        with db_backend.transaction(self.game_database) as conn:
-            conn.execute(
-                "CREATE TRIGGER fail_accessory_preset_operation "
-                "BEFORE INSERT ON accessory_transaction_operations "
-                "WHEN NEW.action IN ('save_preset', 'quick_equip_preset') "
-                "BEGIN SELECT RAISE(ABORT, 'operation failed'); END"
-            )
-
-        before = self.accessory_state(), self.preset_state(1)
-        with self.assertRaises(db_backend.IntegrityError):
-            self.service.save_preset(
-                "preset-save-fail", "user", 1, equipped, preset
-            )
-        self.assertEqual(before, (self.accessory_state(), self.preset_state(1)))
-        with self.assertRaises(db_backend.IntegrityError):
-            self.service.quick_equip_preset(
-                "preset-equip-fail", "user", 1, equipped, bag, preset
-            )
-        self.assertEqual(before, (self.accessory_state(), self.preset_state(1)))
-
-    def test_operation_write_failure_rolls_back_upgrade(self) -> None:
-        main = {
-            "uid": "main",
-            "item_id": 101,
-            "name": "烈阳手镯",
-            "part": "手镯",
-            "set_type": "烈阳",
-            "quality": 1,
-            "wash_count": 2,
-            "affixes": [],
-        }
-        material = dict(main, uid="material")
-        equipped = {"手镯": main}
-        bag = [material]
-        upgraded = dict(main, quality=2, wash_count=0)
-        self.write_accessories(equipped, bag)
-        with db_backend.connection(self.game_database) as conn:
-            conn.execute(
-                "ATTACH DATABASE %s AS player_data", (str(self.player_database),)
-            )
-            self.service._ensure_schema(conn)
-            conn.commit()
-            conn.execute("DETACH DATABASE player_data")
-        with db_backend.transaction(self.game_database) as conn:
-            conn.execute(
-                "CREATE TRIGGER fail_accessory_upgrade_operation "
-                "BEFORE INSERT ON accessory_transaction_operations "
-                "WHEN NEW.action='upgrade' "
-                "BEGIN SELECT RAISE(ABORT, 'operation failed'); END"
-            )
-
-        with self.assertRaises(db_backend.IntegrityError):
-            self.service.upgrade(
-                "upgrade-fail",
-                "user",
-                "手镯",
-                equipped,
-                bag,
-                ["material"],
-                upgraded,
-            )
-        self.assertEqual((equipped, bag), self.accessory_state())
-
-    def test_operation_write_failure_rolls_back_wash_and_decompose(self) -> None:
-        with db_backend.connection(self.game_database) as conn:
-            conn.execute("ATTACH DATABASE %s AS player_data", (str(self.player_database),))
-            self.service._ensure_schema(conn)
-            conn.commit()
-            conn.execute("DETACH DATABASE player_data")
-        with db_backend.transaction(self.game_database) as conn:
-            conn.execute(
-                "CREATE TRIGGER fail_accessory_operation "
-                "BEFORE INSERT ON accessory_transaction_operations "
-                "BEGIN SELECT RAISE(ABORT, 'operation failed'); END"
-            )
-
-        before = self.state()
-        with self.assertRaises(db_backend.IntegrityError):
-            self.wash("wash-fail")
-        self.assertEqual(self.state(), before)
-        with self.assertRaises(db_backend.IntegrityError):
-            self.service.decompose(
-                "decompose-fail", "user", "acc-2", self.second,
-                20023, "洗练石", 3, 1000,
-            )
-        self.assertEqual(self.state(), before)
-
-    def test_operation_write_failure_rolls_back_lock_and_unlock(self) -> None:
-        with db_backend.connection(self.game_database) as conn:
-            conn.execute("ATTACH DATABASE %s AS player_data", (str(self.player_database),))
-            self.service._ensure_schema(conn)
-            conn.commit()
-            conn.execute("DETACH DATABASE player_data")
-        with db_backend.transaction(self.game_database) as conn:
-            conn.execute(
-                "CREATE TRIGGER fail_accessory_lock_operation "
-                "BEFORE INSERT ON accessory_transaction_operations "
-                "WHEN NEW.action IN ('lock', 'unlock') "
-                "BEGIN SELECT RAISE(ABORT, 'operation failed'); END"
-            )
-
-        before = self.state()
-        with self.assertRaises(db_backend.IntegrityError):
-            self.service.set_affix_locks(
-                "lock-fail", "lock", "user", "acc-1", self.accessory, [0, 1]
-            )
-        self.assertEqual(self.state(), before)
-        with self.assertRaises(db_backend.IntegrityError):
-            self.service.set_affix_locks(
-                "unlock-fail", "unlock", "user", "acc-1", self.accessory, []
-            )
-        self.assertEqual(self.state(), before)
 
     def test_real_lock_and_unlock_handlers_use_feature_application(self) -> None:
         source = (

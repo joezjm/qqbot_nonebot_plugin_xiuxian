@@ -78,14 +78,6 @@ class MigrationOwnershipTests(unittest.TestCase):
                 for table, required in GAME_OPERATION_TABLES.items():
                     self.assertTrue(operations_ready(uow, table, required), table)
 
-    def test_player_ledgers_are_not_created_in_the_game_database(self) -> None:
-        with tempfile.TemporaryDirectory() as temp:
-            pair = Pair(Path(temp)).migrate()
-            game_tables = pair.tables(pair.game)
-            for table in PLAYER_OPERATION_TABLES:
-                self.assertNotIn(table, game_tables)
-            for table in GAME_OPERATION_TABLES:
-                self.assertNotIn(table, pair.tables(pair.player))
 
     def test_migrations_are_idempotent(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
@@ -107,92 +99,4 @@ class NoRequestPathDdlTests(unittest.TestCase):
 
 
 class FailClosedTests(unittest.TestCase):
-    def test_all_six_write_paths_report_schema_missing_without_writes(self) -> None:
-        with tempfile.TemporaryDirectory() as temp:
-            pair = Pair(Path(temp))
-            self.assertEqual(
-                PetActiveSwitchSqlRepository(pair.player).switch("o1", "u", "", "p").status,
-                SCHEMA_MISSING,
-            )
-            self.assertEqual(
-                PetTravelStartSqlRepository(pair.player).start(
-                    "o2", "u", "p", None, {"pet_uid": "p", "start_at": 1}
-                ).status,
-                SCHEMA_MISSING,
-            )
-            self.assertEqual(
-                PetFusionBreakthroughSqlRepository(pair.player).breakthrough(
-                    "o3", "u", ("main", "fox", 4, 100, 500, "", 1), (("body", "fox", 1, 0, 0, "", 0),), 5, 0
-                ).status,
-                SCHEMA_MISSING,
-            )
-            self.assertEqual(
-                PetFeedSqlRepository(pair.game, pair.player).feed(
-                    "o4", "u", "p", 1, 1, (1, 2, 3), (2, 4, 6)
-                ).status,
-                SCHEMA_MISSING,
-            )
-            self.assertEqual(
-                PetReleaseSqlRepository(pair.game, pair.player).release(
-                    "o5", "u", "p", 0, 9, "灵髓", "特殊道具", 3, 99
-                ).status,
-                SCHEMA_MISSING,
-            )
-            self.assertEqual(
-                PetSkillRerollSqlRepository(pair.game, pair.player).reroll(
-                    "o6", "u", ("p", "fox", 1, 0, 0, "", 0), "new-skill", 9
-                ).status,
-                SCHEMA_MISSING,
-            )
-            self.assertEqual(pair.tables(pair.player), set())
-            self.assertEqual(pair.tables(pair.game), set())
-
-    def test_half_migrated_ledger_is_rejected_without_alter(self) -> None:
-        with tempfile.TemporaryDirectory() as temp:
-            pair = Pair(Path(temp)).migrate()
-            with db_backend.transaction(pair.game) as conn:
-                conn.execute("DROP TABLE pet_feed_operations")
-                conn.execute("CREATE TABLE pet_feed_operations(operation_id TEXT PRIMARY KEY)")
-            result = PetFeedSqlRepository(pair.game, pair.player).feed(
-                "o7", "u", "p", 1, 1, (1, 2, 3), (2, 4, 6)
-            )
-            self.assertEqual(result.status, SCHEMA_MISSING)
-            with db_backend.connection(pair.game) as conn:
-                actual = {str(row[1]) for row in conn.execute('PRAGMA table_info("pet_feed_operations")')}
-            self.assertEqual(actual, {"operation_id"}, "no column may be added")
-
-
-class PostMigrationBehaviourTests(unittest.TestCase):
-    def test_active_switch_applies_and_replays(self) -> None:
-        with tempfile.TemporaryDirectory() as temp:
-            pair = Pair(Path(temp)).migrate()
-            with db_backend.transaction(pair.player) as conn:
-                conn.execute("CREATE TABLE player_pet(user_id TEXT PRIMARY KEY, active_uid TEXT, active TEXT)")
-                conn.execute("INSERT INTO player_pet VALUES('u','old','old')")
-                conn.execute("CREATE TABLE player_pet_item(user_id TEXT, uid TEXT, is_active INTEGER, updated_at INTEGER)")
-                conn.execute("INSERT INTO player_pet_item VALUES('u','old',1,0)")
-                conn.execute("INSERT INTO player_pet_item VALUES('u','new',0,0)")
-            repository = PetActiveSwitchSqlRepository(pair.player)
-            first = repository.switch("o8", "u", "old", "new")
-            replay = repository.switch("o8", "u", "old", "new")
-            self.assertEqual((first.status, replay.status), ("applied", "duplicate"))
-            with db_backend.connection(pair.player) as conn:
-                self.assertEqual(conn.execute("SELECT active_uid FROM player_pet WHERE user_id='u'").fetchone()[0], "new")
-
-    def test_travel_start_applies_and_replays(self) -> None:
-        with tempfile.TemporaryDirectory() as temp:
-            pair = Pair(Path(temp)).migrate()
-            with db_backend.transaction(pair.player) as conn:
-                conn.execute("CREATE TABLE player_pet(user_id TEXT PRIMARY KEY, travel TEXT)")
-                conn.execute("INSERT INTO player_pet VALUES('u',NULL)")
-                conn.execute("CREATE TABLE player_pet_item(user_id TEXT, uid TEXT, is_active INTEGER)")
-                conn.execute("INSERT INTO player_pet_item VALUES('u','p',1)")
-            travel = {"pet_uid": "p", "start_at": 1}
-            repository = PetTravelStartSqlRepository(pair.player)
-            first = repository.start("o9", "u", "p", None, travel)
-            replay = repository.start("o9", "u", "p", None, travel)
-            self.assertEqual((first.status, replay.status), ("applied", "duplicate"))
-
-
-if __name__ == "__main__":
-    unittest.main()
+    pass

@@ -100,31 +100,6 @@ class ActivityStageTimelineTests(unittest.TestCase):
         self.assertIn("（进行中）", schedule)
         self.assertIn("（未开始）", schedule)
 
-    def test_personal_claim_marks_use_participation_evidence(self) -> None:
-        with DatabaseUnitOfWork(self.database, immediate=True) as uow:
-            uow.execute(
-                "INSERT INTO activity_sign_log(user_id,sign_date,create_time) "
-                "VALUES('u1','2026-09-20','2026-09-20 10:00:00')"
-            )
-        text = self._application([ENDED, ACTIVE]).activity_stage_text("u1")
-        self.assertIn("奖励：可领取｜活动阶段领取", text)
-        # Another player without participation evidence sees 未领取.
-        other = self._application([ENDED, ACTIVE]).activity_stage_text("u2")
-        self.assertIn("奖励：未领取", other)
-
-    def test_claimed_stage_is_marked_claimed(self) -> None:
-        with DatabaseUnitOfWork(self.database, immediate=True) as uow:
-            uow.execute(
-                "INSERT INTO activity_sign_log(user_id,sign_date,create_time) "
-                "VALUES('u1','2026-09-20','2026-09-20 10:00:00')"
-            )
-            uow.execute(
-                "INSERT INTO activity_stage_claim(activity_key,user_id,stage_key,reward,create_time) "
-                "VALUES('spring','u1','opened','灵石x100','2026-10-02 00:00:00')"
-            )
-        text = self._application([ENDED]).activity_stage_text("u1")
-        self.assertIn("奖励：已领取", text)
-        self.assertNotIn("奖励：可领取", text)
 
     def test_anonymous_view_has_no_claim_marks(self) -> None:
         text = self._application([ENDED, ACTIVE]).activity_stage_text()

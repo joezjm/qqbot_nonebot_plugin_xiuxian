@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import inspect
 import json
-import sqlite3
+from tests import mysql_client
 import sys
 from datetime import datetime, timedelta
 from unittest.mock import patch
@@ -196,9 +196,9 @@ def register(case):
             result = original_enter(uow)
             if uow.database.resolve() == game_database.resolve() and uow.read_only:
                 def deny_receipt_read(action, table, _column, _database, _source):
-                    if action == sqlite3.SQLITE_READ and table == "tianti_medicine_bath_operations":
-                        return sqlite3.SQLITE_DENY
-                    return sqlite3.SQLITE_OK
+                    if action == mysql_client.SQLITE_READ and table == "tianti_medicine_bath_operations":
+                        return mysql_client.SQLITE_DENY
+                    return mysql_client.SQLITE_OK
 
                 uow.connection.set_authorizer(deny_receipt_read)
             return result
@@ -212,7 +212,7 @@ def register(case):
         assert "我的药浴记录处理提示：" in text and "定位号：" in text, text
         assert "近7天没有药浴记录" not in text, text
         assert any(
-            "sqlite3.DatabaseError: access to tianti_medicine_bath_operations.operation_id is prohibited"
+            "mysql_client.DatabaseError: access to tianti_medicine_bath_operations.operation_id is prohibited"
             in error
             for error in failure_call["errors"]
         ), failure_call

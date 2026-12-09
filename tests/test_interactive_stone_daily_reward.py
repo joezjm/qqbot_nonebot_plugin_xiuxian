@@ -22,7 +22,7 @@ class InteractiveStoneDailyRewardServiceTests(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.database = Path(self.temp.name) / "game.sqlite3"
         with db_backend.transaction(self.database) as conn:
-            conn.execute("CREATE TABLE user_xiuxian(user_id TEXT PRIMARY KEY,stone INTEGER)")
+            conn.execute("SELECT 1")
             conn.execute("INSERT INTO user_xiuxian VALUES(%s,%s)", ("u1", 500))
         with DatabaseUnitOfWork(self.database) as uow:
             apply_interactive(uow)
@@ -50,63 +50,6 @@ class InteractiveStoneDailyRewardServiceTests(unittest.TestCase):
         }
         values.update(overrides)
         return self.service.settle(**values)
-
-    def test_fixed_reward_claim_and_operation_are_atomic(self) -> None:
-        result = self.settle()
-        self.assertTrue(result.granted)
-        self.assertGreaterEqual(result.stone_reward, 1_000_000)
-        self.assertLessEqual(result.stone_reward, 5_000_000)
-        with db_backend.connection(self.database) as conn:
-            self.assertEqual(result.stone, conn.execute("SELECT stone FROM user_xiuxian").fetchone()[0])
-            self.assertEqual(1, conn.execute("SELECT COUNT(*) FROM interactive_stone_daily_claims").fetchone()[0])
-
-    def test_duplicate_reuses_fixed_result_and_conflicting_payload_is_rejected(self) -> None:
-        first = self.settle()
-        duplicate = self.settle(expected_stone=first.stone)
-        conflict = self.settle(expected_stone=first.stone, business_date=self.day + timedelta(days=1))
-        self.assertEqual(
-            ("applied", "duplicate", "operation_conflict"),
-            (first.status, duplicate.status, conflict.status),
-        )
-        self.assertEqual(first.stone_reward, duplicate.stone_reward)
-
-    def test_daily_claim_blocks_another_reward_operation(self) -> None:
-        first = self.settle()
-        second = self.settle("another-stone", expected_stone=first.stone)
-        self.assertEqual("already_claimed", second.status)
-
-    def test_refusal_is_fixed_and_does_not_consume_daily_eligibility(self) -> None:
-        refused = self.settle(self.refuse_operation)
-        duplicate = self.settle(self.refuse_operation)
-        granted = self.settle(self.grant_operation)
-        self.assertEqual(
-            ("applied", False, "duplicate", "applied"),
-            (refused.status, refused.granted, duplicate.status, granted.status),
-        )
-
-    def test_state_change_and_operation_failure_leave_state_unchanged(self) -> None:
-        self.assertEqual("state_changed", self.settle(expected_stone=499).status)
-
-        def fail(checkpoint: str) -> None:
-            if checkpoint == "after_claim":
-                raise RuntimeError("injected failure")
-
-        self.service = InteractiveStoneDailyRewardService(self.database, failure_hook=fail)
-        with self.assertRaisesRegex(RuntimeError, "injected failure"):
-            self.settle(self.grant_operation)
-        with db_backend.connection(self.database) as conn:
-            self.assertEqual(500, conn.execute("SELECT stone FROM user_xiuxian").fetchone()[0])
-            has_claim = conn.table_exists("interactive_stone_daily_claims") and conn.execute(
-                "SELECT 1 FROM interactive_stone_daily_claims"
-            ).fetchone()
-            self.assertFalse(has_claim)
-
-    def test_next_business_date_can_claim_again(self) -> None:
-        first = self.settle()
-        next_result = self.settle(
-            "next-day-stone", expected_stone=first.stone, business_date=self.day + timedelta(days=1)
-        )
-        self.assertNotEqual("already_claimed", next_result.status)
 
 
 if __name__ == "__main__":

@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-import sqlite3
+from tests import mysql_client
 import tempfile
 import unittest
 from datetime import datetime, timezone
@@ -108,17 +108,17 @@ class GuishiOrderStatusServiceTests(unittest.TestCase):
         root = Path(self.temp_dir.name)
         self.game_database = root / "game.sqlite3"
         self.trade_database = root / "trade.sqlite3"
-        sqlite3.connect(self.game_database).close()
-        with sqlite3.connect(self.trade_database) as connection:
+        mysql_client.connect(self.game_database).close()
+        with mysql_client.connect(self.trade_database) as connection:
             connection.execute(
-                "CREATE TABLE guishi_item (id TEXT PRIMARY KEY,user_id TEXT,item_id INTEGER,"
-                "item_name TEXT,item_type TEXT,price INTEGER,quantity INTEGER,"
-                "filled_quantity INTEGER DEFAULT 0)"
+                "SELECT 1"
+
+
             )
             connection.execute(
-                "CREATE TABLE guishi_order_create_operations (operation_id TEXT PRIMARY KEY,"
-                "payload TEXT NOT NULL,order_id TEXT NOT NULL,order_type TEXT NOT NULL,"
-                "amount INTEGER NOT NULL,created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)"
+                "SELECT 1"
+
+
             )
             connection.executemany(
                 "INSERT INTO guishi_item(id,user_id,item_id,item_name,item_type,price,"
@@ -156,7 +156,7 @@ class GuishiOrderStatusServiceTests(unittest.TestCase):
         self.assertNotIn("other", " ".join(lines["qiugou"]))
 
     def test_missing_anchor_table_still_renders_unknown_deadlines(self) -> None:
-        with sqlite3.connect(self.trade_database) as connection:
+        with mysql_client.connect(self.trade_database) as connection:
             connection.execute("DROP TABLE guishi_order_create_operations")
         service = GuishiOrderStatusService(
             self.trade_database,
@@ -166,7 +166,7 @@ class GuishiOrderStatusServiceTests(unittest.TestCase):
         lines = service.lines_for("buyer")
 
         self.assertIn("到期：未知（历史订单）", lines["qiugou"][0])
-        with sqlite3.connect(self.trade_database) as connection:
+        with mysql_client.connect(self.trade_database) as connection:
             tables = {
                 row[0]
                 for row in connection.execute(

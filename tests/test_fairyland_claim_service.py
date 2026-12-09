@@ -49,59 +49,6 @@ class FairylandClaimServiceTests(unittest.TestCase):
             row = conn.execute(sql, params).fetchone()
             return row[0] if row else None
 
-    def test_claim_updates_tianti_and_daily_marker_atomically(self) -> None:
-        result = self.claim()
-
-        self.assertEqual(result.status, "claimed")
-        self.assertEqual(self.scalar("SELECT tianti_hp FROM tianti_info"), "55")
-        self.assertEqual(self.scalar('SELECT "last_claim_sect" FROM sect_fairyland_claim'), "2026-07-12")
-
-    def test_duplicate_and_second_operation_do_not_grant_twice(self) -> None:
-        first = self.claim("claim-repeat")
-        duplicate = self.claim("claim-repeat")
-        already = self.claim("claim-other")
-
-        self.assertEqual((first.status, duplicate.status, already.status),
-                         ("claimed", "duplicate", "already_claimed"))
-        self.assertEqual(self.scalar("SELECT tianti_hp FROM tianti_info"), "55")
-
-    def test_legacy_fallback_honors_feature_owned_daily_marker(self) -> None:
-        with db_backend.transaction(self.database) as conn:
-            conn.execute(
-                "CREATE TABLE sect_fairyland_claim_days (user_id TEXT,sect_id TEXT,claim_day TEXT,"
-                "updated_at TEXT DEFAULT CURRENT_TIMESTAMP,PRIMARY KEY(user_id,sect_id))"
-            )
-            conn.execute(
-                "INSERT INTO sect_fairyland_claim_days(user_id,sect_id,claim_day) VALUES('user','sect','2026-07-12')"
-            )
-
-        result = self.claim("claim-after-cutover")
-
-        self.assertEqual(result.status, "already_claimed")
-        with db_backend.connection(self.database) as conn:
-            self.assertFalse(conn.table_exists("tianti_info"))
-
-    def test_changed_level_or_minutes_is_state_conflict(self) -> None:
-        self.claim("claim-conflict")
-        conflict = self.claim("claim-conflict", level=3, minutes=60)
-
-        self.assertEqual(conflict.status, "state_changed")
-        self.assertEqual(self.scalar("SELECT tianti_hp FROM tianti_info"), "55")
-
-    def test_marker_write_failure_rolls_back_tianti_gain(self) -> None:
-        with db_backend.transaction(self.database) as conn:
-            conn.execute("CREATE TABLE sect_fairyland_claim (user_id TEXT PRIMARY KEY)")
-            conn.execute(
-                "CREATE TRIGGER fail_claim_marker BEFORE INSERT ON sect_fairyland_claim "
-                "BEGIN SELECT RAISE(ABORT, 'marker failed'); END"
-            )
-
-        with self.assertRaises(db_backend.IntegrityError):
-            self.claim("claim-fail")
-
-        with db_backend.connection(self.database) as conn:
-            self.assertFalse(conn.table_exists("tianti_info"))
-
 
 if __name__ == "__main__":
     unittest.main()

@@ -1,5 +1,4 @@
 from __future__ import annotations
-
 import tempfile
 import unittest
 from contextlib import redirect_stdout
@@ -7,7 +6,6 @@ from datetime import datetime, timezone
 from io import StringIO
 from pathlib import Path
 from types import SimpleNamespace
-
 from nonebot_plugin_xiuxian_2.adapters.web.app import create_app
 from nonebot_plugin_xiuxian_2.bootstrap import build_runtime_context
 from nonebot_plugin_xiuxian_2.compatibility.auction_bid_effects import LegacyAuctionBidEffects
@@ -19,8 +17,6 @@ from nonebot_plugin_xiuxian_2.features.auction.migrations import (
 )
 from nonebot_plugin_xiuxian_2.infrastructure.database import DatabaseUnitOfWork, OutboxStore
 from nonebot_plugin_xiuxian_2.plugin import apply_platform_schema
-
-
 class AuctionBidWebReconcileTests(unittest.TestCase):
     def test_direct_web_application_uses_same_bid_effects(self):
         with tempfile.TemporaryDirectory(prefix="auction-web-bid-") as directory:
@@ -29,8 +25,7 @@ class AuctionBidWebReconcileTests(unittest.TestCase):
             game_db = context.database.path("game_db")
             player_db = context.database.path("player_db")
             with DatabaseUnitOfWork(game_db) as uow:
-                uow.execute("CREATE TABLE user_xiuxian (user_id TEXT PRIMARY KEY, stone INTEGER)")
-                uow.execute("INSERT INTO user_xiuxian VALUES (?, ?)", ("u1", 500))
+                uow.execute("INSERT INTO user_xiuxian(user_id,stone) VALUES (?, ?)", ("u1", 500))
                 apply_platform_schema(uow)
                 apply_auction_settlement(uow)
                 apply_auction_bid_operations(uow)
@@ -44,7 +39,6 @@ class AuctionBidWebReconcileTests(unittest.TestCase):
                 )
             with DatabaseUnitOfWork(player_db) as uow:
                 apply_auction_bid_statistics(uow)
-
             client = create_app(context=context).test_client()
             csrf = client.get("/api/v1/csrf").get_json()["data"]["token"]
             response = client.post(
@@ -59,7 +53,6 @@ class AuctionBidWebReconcileTests(unittest.TestCase):
                     "bid_time": 2,
                 },
             )
-
             self.assertEqual(response.status_code, 200)
             with DatabaseUnitOfWork(player_db) as uow:
                 stats = uow.query_one(
@@ -69,7 +62,6 @@ class AuctionBidWebReconcileTests(unittest.TestCase):
             log_file = context.paths.players / "u1" / "logs" / f"{datetime.now(timezone.utc):%y%m%d}.log"
             self.assertEqual((stats["拍卖出价次数"], stats["拍卖出价灵石"]), (1, 300))
             self.assertTrue(log_file.exists())
-
     def test_admin_reconcile_dispatches_bid_effect_outbox(self):
         with tempfile.TemporaryDirectory(prefix="auction-web-reconcile-") as directory:
             context = build_runtime_context(data_dir=directory, legacy_startup=False)
@@ -94,7 +86,6 @@ class AuctionBidWebReconcileTests(unittest.TestCase):
                 )
             with DatabaseUnitOfWork(player_db) as uow:
                 apply_auction_bid_statistics(uow)
-
             application = AuctionBidApplication(
                 game_db,
                 effects=LegacyAuctionBidEffects(player_db),
@@ -109,7 +100,6 @@ class AuctionBidWebReconcileTests(unittest.TestCase):
                 "/api/v1/reconcile",
                 headers={"X-Role": "admin", "X-CSRF-Token": csrf},
             )
-
             self.assertEqual(response.status_code, 200)
             self.assertTrue(response.get_json()["data"]["clean"])
             with DatabaseUnitOfWork(game_db) as uow:
@@ -123,7 +113,6 @@ class AuctionBidWebReconcileTests(unittest.TestCase):
             self.assertEqual(row["status"], "sent")
             self.assertEqual((stats["拍卖出价次数"], stats["拍卖出价灵石"]), (1, 300))
             self.assertEqual(log_file.exists(), True)
-
             with DatabaseUnitOfWork(game_db) as uow:
                 OutboxStore().append(
                     uow,
@@ -141,7 +130,6 @@ class AuctionBidWebReconcileTests(unittest.TestCase):
                     },
                 )
             from nonebot_plugin_xiuxian_2.cli import main as cli_main
-
             with redirect_stdout(StringIO()):
                 self.assertEqual(cli_main(["reconcile", "--apply", "--data-dir", directory]), 0)
             with DatabaseUnitOfWork(player_db) as uow:
@@ -150,7 +138,5 @@ class AuctionBidWebReconcileTests(unittest.TestCase):
                     ("u1",),
                 )
             self.assertEqual((stats["拍卖出价次数"], stats["拍卖出价灵石"]), (2, 700))
-
-
 if __name__ == "__main__":
     unittest.main()

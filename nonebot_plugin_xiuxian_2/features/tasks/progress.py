@@ -1,7 +1,7 @@
 from __future__ import annotations
+from ...infrastructure.database import backend as db_backend
 
 import json
-import sqlite3
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
@@ -204,7 +204,7 @@ class TasksProgressRepository:
                     "SELECT " + ",".join(fields) + " FROM xiuxian_tasks WHERE user_id=?",
                     (user_id,),
                 )
-        except (FileNotFoundError, sqlite3.OperationalError) as exc:
+        except (FileNotFoundError, db_backend.OperationalError) as exc:
             message = str(exc).lower()
             if all(
                 marker not in message

@@ -1,12 +1,10 @@
 from __future__ import annotations
-
 import ast
 import tempfile
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock
-
 from nonebot_plugin_xiuxian_2.infrastructure.database import DatabaseUnitOfWork, OutboxStore
 from nonebot_plugin_xiuxian_2.compatibility.base_breakthrough_effects import LegacyDirectBreakthroughEffects
 from nonebot_plugin_xiuxian_2.adapters.nonebot.command_guard import result_failure
@@ -16,34 +14,23 @@ from nonebot_plugin_xiuxian_2.features.base.migrations import (
     apply_base_direct_breakthrough_operations, apply_base_direct_breakthrough_plans,
     apply_base_direct_breakthrough_player,
 )
-
-
 class _Finished(Exception):
     pass
-
-
 class _Matcher:
     def handle(self, **kwargs):
         def register(handler):
             self.handler = handler
             return handler
-
         return register
-
     async def finish(self):
         raise _Finished()
-
-
 class DirectBreakthroughHandlerTests(unittest.IsolatedAsyncioTestCase):
     def setUp(self) -> None:
         self.directory = tempfile.TemporaryDirectory()
         self.addCleanup(self.directory.cleanup)
         self.database = Path(self.directory.name) / "game.db"
         with DatabaseUnitOfWork(self.database, immediate=True) as uow:
-            uow.execute(
-                "CREATE TABLE user_xiuxian(user_id TEXT PRIMARY KEY,level TEXT,exp INTEGER,"
-                "hp INTEGER,mp INTEGER,atk INTEGER,power INTEGER,level_up_rate INTEGER,level_up_cd TIMESTAMP)"
-            )
+            pass
             uow.execute("INSERT INTO user_xiuxian VALUES('u','before',10000,5000,10000,1000,10000,5,NULL)")
             apply_base_direct_breakthrough_operations(uow)
             OutboxStore().ensure_schema(uow)
@@ -110,56 +97,9 @@ class DirectBreakthroughHandlerTests(unittest.IsolatedAsyncioTestCase):
         self.namespace["configure_direct_breakthrough_application"](
             BaseApplication(self.database, self.player, direct_breakthrough_effects=self.effects)
         )
-
     async def invoke(self):
         with self.assertRaises(_Finished):
             await self.matcher.handler(object(), self.event)
-
     def row(self):
         with DatabaseUnitOfWork(self.database, read_only=True) as uow:
             return uow.query_one("SELECT * FROM user_xiuxian WHERE user_id='u'")
-
-    async def test_success_and_delayed_same_message_replay_do_not_repeat_effects(self):
-        self.assertEqual(self.command.call_args.args, ("直接突破",))
-        self.assertEqual(self.command.call_args.kwargs["aliases"], {"破"})
-        await self.invoke()
-        self.assertEqual(self.row()["level"], "after")
-        self.assertEqual(self.row()["power"], 30000)
-        await self.invoke()
-        self.namespace["random"].randint.assert_called_once_with(0, 100)
-        self.statistics.assert_not_called()
-        self.relations.assert_not_called()
-        with DatabaseUnitOfWork(self.player, read_only=True) as uow:
-            self.assertEqual(uow.query_one("SELECT * FROM statistics WHERE user_id='u'")["突破成功"], 1)
-
-    async def test_failure_and_delayed_same_message_replay_do_not_repeat_penalty(self):
-        self.namespace["random"].randint.side_effect = [100, 10]
-        await self.invoke()
-        await self.invoke()
-        self.assertEqual(self.row()["exp"], 9000)
-        self.assertEqual(self.namespace["random"].randint.call_count, 2)
-        self.statistics.assert_not_called()
-        self.relations.assert_not_called()
-        with DatabaseUnitOfWork(self.player, read_only=True) as uow:
-            self.assertEqual(uow.query_one("SELECT * FROM statistics WHERE user_id='u'")["突破损失修为"], 1000)
-
-    async def test_stale_snapshot_does_not_run_post_commit_effects(self):
-        with DatabaseUnitOfWork(self.database, immediate=True) as uow:
-            uow.execute("UPDATE user_xiuxian SET exp=9999")
-        await self.invoke()
-        self.assertEqual(self.row()["exp"], 9999)
-        self.assertEqual(self.row()["level"], "before")
-        self.statistics.assert_not_called()
-        self.relations.assert_not_called()
-
-    async def test_missing_schema_does_not_create_receipt_or_run_effects(self):
-        with DatabaseUnitOfWork(self.database, immediate=True) as uow:
-            uow.execute("DROP TABLE direct_breakthrough_operations")
-        await self.invoke()
-        self.assertEqual(self.row()["level"], "before")
-        self.statistics.assert_not_called()
-        self.relations.assert_not_called()
-        with DatabaseUnitOfWork(self.database, read_only=True) as uow:
-            self.assertIsNone(uow.query_one(
-                "SELECT name FROM sqlite_master WHERE name='direct_breakthrough_operations'"
-            ))

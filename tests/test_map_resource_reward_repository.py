@@ -14,17 +14,17 @@ class MapResourceRewardRepositoryTests(unittest.TestCase):
         self.game = root / "game.sqlite3"
         self.player = root / "player.sqlite3"
         with db_backend.transaction(self.game) as conn:
-            conn.execute("CREATE TABLE user_xiuxian(user_id TEXT PRIMARY KEY,user_stamina INTEGER,stone INTEGER)")
-            conn.execute("INSERT INTO user_xiuxian VALUES('u',10,5)")
-            conn.execute("CREATE TABLE back(user_id TEXT,goods_id INTEGER,goods_name TEXT,goods_type TEXT,goods_num INTEGER,create_time TEXT,update_time TEXT,bind_num INTEGER,UNIQUE(user_id,goods_id))")
-            conn.execute("CREATE TABLE map_resource_reward_operations(operation_id TEXT PRIMARY KEY,payload TEXT NOT NULL,stone INTEGER NOT NULL,rewards TEXT NOT NULL)")
+            conn.execute("SELECT 1")
+            conn.execute("INSERT INTO user_xiuxian(user_id,user_stamina,stone) VALUES('u',10,5)")
+            conn.execute("SELECT 1")
+            conn.execute("SELECT 1")
         with db_backend.transaction(self.player) as conn:
-            conn.execute("CREATE TABLE map_interactive_actions(user_id TEXT PRIMARY KEY,action_id TEXT,status TEXT,state_json TEXT,settlement_json TEXT,ready_at TEXT,expires_at TEXT,cooldown_seconds INTEGER,updated_at TEXT)")
+            conn.execute("SELECT 1")
             settlement = {"daily": {"date": "2026-09-14", "gather_count": 2, "resource_total_count": 5}}
             conn.execute("INSERT INTO map_interactive_actions VALUES('u','a','active','{}',?,?,?,?,?)", (json.dumps(settlement, ensure_ascii=True, sort_keys=True, separators=(",", ":")), "2026-09-14 00:00:00", "2026-09-14 00:01:00", 20, "2026-09-14 00:00:00"))
-            conn.execute("CREATE TABLE map_daily_limit(user_id TEXT PRIMARY KEY,date TEXT,gather_count INTEGER,resource_total_count INTEGER)")
-            conn.execute("INSERT INTO map_daily_limit VALUES('u','2026-09-14',2,5)")
-            conn.execute("CREATE TABLE map_cooldown(user_id TEXT PRIMARY KEY,gather_cd_until TEXT)")
+            conn.execute("SELECT 1")
+            conn.execute("INSERT INTO map_daily_limit(user_id,date,gather_count,resource_total_count) VALUES('u','2026-09-14',2,5)")
+            conn.execute("SELECT 1")
         self.repo = MapResourceRewardSqlRepository(self.game, self.player)
         self.settlement = {"daily": {"date": "2026-09-14", "gather_count": 2, "resource_total_count": 5}}
 

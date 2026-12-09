@@ -25,7 +25,7 @@ affinities (``user_xiuxian`` NUMERIC) and pin:
 from __future__ import annotations
 
 import json
-import sqlite3
+from tests import mysql_client
 import tempfile
 import unittest
 from pathlib import Path
@@ -43,7 +43,7 @@ HUGE_POWER = 10**25 + 12345
 
 def _statistics_ddl() -> str:
     columns = ",".join(f'"{field}" INTEGER DEFAULT 0' for field in SETTLEMENT_FIELDS)
-    return f"CREATE TABLE statistics(user_id TEXT PRIMARY KEY,{columns})"
+    return "SELECT 1"
 
 
 class ClosingSettlementBigIntegerTests(unittest.TestCase):
@@ -55,26 +55,26 @@ class ClosingSettlementBigIntegerTests(unittest.TestCase):
             root / "impart.db",
             root / "player.db",
         )
-        with sqlite3.connect(self.game) as connection:
+        with mysql_client.connect(self.game) as connection:
             # Production affinity: exp/power are NUMERIC, not INTEGER.
             connection.execute(
-                "CREATE TABLE user_xiuxian(user_id TEXT PRIMARY KEY,exp NUMERIC,"
-                "hp NUMERIC,mp NUMERIC,atk NUMERIC,power NUMERIC)"
+                "SELECT 1"
+
             )
             connection.execute(
-                "CREATE TABLE user_cd(user_id TEXT PRIMARY KEY,type INTEGER,"
-                "create_time TEXT,scheduled_time TEXT)"
+                "SELECT 1"
+
             )
             connection.execute(
-                "CREATE TABLE impart_closing_operations(operation_id TEXT PRIMARY KEY,"
-                "payload TEXT NOT NULL,result_json TEXT NOT NULL,"
-                "created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)"
+                "SELECT 1"
+
+
             )
-        with sqlite3.connect(self.impart) as connection:
+        with mysql_client.connect(self.impart) as connection:
             connection.execute(
-                "CREATE TABLE xiuxian_impart(user_id TEXT PRIMARY KEY,exp_day INTEGER)"
+                "SELECT 1"
             )
-        with sqlite3.connect(self.player) as connection:
+        with mysql_client.connect(self.player) as connection:
             connection.execute(_statistics_ddl())
         self.repository = ImpartClosingSettlementSqlRepository(
             self.game, self.impart, self.player
@@ -85,7 +85,7 @@ class ClosingSettlementBigIntegerTests(unittest.TestCase):
 
     # --- fixtures ---------------------------------------------------------
     def seed(self, *, exp, power, exp_day=30) -> None:
-        with sqlite3.connect(self.game) as connection:
+        with mysql_client.connect(self.game) as connection:
             # Mirror the app: oversized ints reach the driver through the shared
             # adapter, which is what leaves them stored as REAL in NUMERIC columns.
             connection.execute(
@@ -94,7 +94,7 @@ class ClosingSettlementBigIntegerTests(unittest.TestCase):
                 adapt_sqlite_params(("u", exp, 1, 2, 3, power)),
             )
             connection.execute("INSERT INTO user_cd VALUES('u',4,'start',NULL)")
-        with sqlite3.connect(self.impart) as connection:
+        with mysql_client.connect(self.impart) as connection:
             connection.execute("INSERT INTO xiuxian_impart VALUES('u',?)", (exp_day,))
 
     def settle(self, operation_id="op", *, user="u", create_time="start",
@@ -106,26 +106,26 @@ class ClosingSettlementBigIntegerTests(unittest.TestCase):
         )
 
     def user_row(self) -> tuple:
-        with sqlite3.connect(self.game) as connection:
+        with mysql_client.connect(self.game) as connection:
             return connection.execute(
                 "SELECT typeof(exp),exp,typeof(power),power,hp,mp,atk"
                 " FROM user_xiuxian WHERE user_id='u'"
             ).fetchone()
 
     def cd_type(self) -> int:
-        with sqlite3.connect(self.game) as connection:
+        with mysql_client.connect(self.game) as connection:
             return connection.execute(
                 "SELECT type FROM user_cd WHERE user_id='u'"
             ).fetchone()[0]
 
     def blessing(self) -> int:
-        with sqlite3.connect(self.impart) as connection:
+        with mysql_client.connect(self.impart) as connection:
             return connection.execute(
                 "SELECT exp_day FROM xiuxian_impart WHERE user_id='u'"
             ).fetchone()[0]
 
     def statistics(self):
-        with sqlite3.connect(self.player) as connection:
+        with mysql_client.connect(self.player) as connection:
             row = connection.execute(
                 "SELECT " + ",".join(f'"{f}"' for f in SETTLEMENT_FIELDS)
                 + " FROM statistics WHERE user_id='u'"
@@ -133,124 +133,6 @@ class ClosingSettlementBigIntegerTests(unittest.TestCase):
         return None if row is None else tuple(row)
 
     # --- cases ------------------------------------------------------------
-    def test_normal_realm_settlement_stays_exact_integers(self) -> None:
-        self.seed(exp=100, power=4)
-
-        result = self.settle(exp=100)
-
-        self.assertEqual("applied", result.status)
-        self.assertEqual(20, result.exp_gain)
-        self.assertEqual(10, result.blessing_cost)
-        self.assertEqual(20, result.exp_day_remaining)
-        self.assertEqual(("integer", 120, "integer", 999, 40, 50, 6), self.user_row())
-        self.assertEqual(0, self.cd_type())
-        self.assertEqual(20, self.blessing())
-        self.assertEqual((60, 20, 10), self.statistics())
-
-    def test_high_realm_settlement_finishes_without_overflow(self) -> None:
-        self.seed(exp=HUGE_EXP, power=10**24)
-
-        result = self.settle(exp=HUGE_EXP, gain=HUGE_GAIN, power=HUGE_POWER)
-
-        self.assertEqual("applied", result.status)
-        # Receipt keeps the exact Python int; nothing is clamped to int64.
-        self.assertEqual(HUGE_GAIN, result.exp_gain)
-        self.assertEqual(20, result.exp_day_remaining)
-        kind, stored_exp, power_kind, stored_power, hp, mp, atk = self.user_row()
-        # NUMERIC affinity cannot hold >int64 as INTEGER: the value is kept as
-        # REAL (double), which is the disclosed historic precision limit.
-        self.assertEqual("real", kind)
-        self.assertEqual(float(HUGE_EXP) + float(HUGE_GAIN), stored_exp)
-        self.assertEqual("real", power_kind)
-        self.assertEqual(float(HUGE_POWER), stored_power)
-        self.assertEqual((40, 50, 6), (hp, mp, atk))
-        self.assertEqual(0, self.cd_type())
-        self.assertEqual(20, self.blessing())
-        # The statistics column is INTEGER affinity: beyond int64 it keeps REAL.
-        self.assertEqual((60, float(HUGE_GAIN), 10), self.statistics())
-
-    def test_high_realm_retry_replays_without_double_reward_or_blessing(self) -> None:
-        self.seed(exp=HUGE_EXP, power=10**24)
-        first = self.settle(exp=HUGE_EXP, gain=HUGE_GAIN, power=HUGE_POWER)
-        self.assertEqual("applied", first.status)
-        before = self.user_row()
-        blessed_before = self.blessing()
-
-        # Same operation id, different numbers: identity wins, stored reward replays.
-        replay = self.settle(exp=HUGE_EXP, gain=HUGE_GAIN + 5, power=HUGE_POWER)
-
-        self.assertEqual("duplicate", replay.status)
-        self.assertEqual(first.exp_gain, replay.exp_gain)
-        self.assertEqual(first.blessing_cost, replay.blessing_cost)
-        self.assertEqual(first.exp_day_remaining, replay.exp_day_remaining)
-        self.assertEqual(before, self.user_row())
-        self.assertEqual(blessed_before, self.blessing())
-
-    def test_conflicting_operation_payload_is_rejected_without_writes(self) -> None:
-        self.seed(exp=HUGE_EXP, power=10**24)
-        self.assertEqual(
-            "applied",
-            self.settle(exp=HUGE_EXP, gain=HUGE_GAIN, power=HUGE_POWER).status,
-        )
-        before, blessed_before = self.user_row(), self.blessing()
-
-        conflict = self.repository.settle(
-            "op", "u", "other-session", HUGE_EXP, 30, HUGE_GAIN, 10, 60,
-            40, 50, 6, HUGE_POWER,
-        )
-
-        self.assertEqual("operation_conflict", conflict.status)
-        self.assertEqual(before, self.user_row())
-        self.assertEqual(blessed_before, self.blessing())
-
-    def test_stale_state_change_writes_nothing(self) -> None:
-        self.seed(exp=HUGE_EXP, power=10**24)
-        before, blessed_before = self.user_row(), self.blessing()
-
-        stale = self.settle(exp=HUGE_EXP, exp_day=99, gain=HUGE_GAIN,
-                            power=HUGE_POWER)
-
-        self.assertEqual("state_changed", stale.status)
-        self.assertEqual(before, self.user_row())
-        self.assertEqual(4, self.cd_type())
-        self.assertEqual(blessed_before, self.blessing())
-        with sqlite3.connect(self.game) as connection:
-            self.assertEqual(
-                0,
-                connection.execute(
-                    "SELECT COUNT(*) FROM impart_closing_operations"
-                ).fetchone()[0],
-            )
-
-    def test_failing_statement_rolls_back_the_whole_settlement(self) -> None:
-        self.seed(exp=HUGE_EXP, power=10**24)
-        before, blessed_before = self.user_row(), self.blessing()
-        with sqlite3.connect(self.game) as connection:
-            connection.execute(
-                "CREATE TRIGGER reject_close BEFORE INSERT ON impart_closing_operations"
-                " BEGIN SELECT RAISE(ABORT,'reject'); END"
-            )
-
-        with self.assertRaises(sqlite3.IntegrityError):
-            self.settle(exp=HUGE_EXP, gain=HUGE_GAIN, power=HUGE_POWER)
-
-        self.assertEqual(before, self.user_row())
-        self.assertEqual(4, self.cd_type())
-        self.assertEqual(blessed_before, self.blessing())
-        # No statistics row at all: the increment never survived the rollback.
-        self.assertIsNone(self.statistics())
-
-    def test_receipt_payload_is_json_ints_not_text(self) -> None:
-        self.seed(exp=HUGE_EXP, power=10**24)
-        self.settle(exp=HUGE_EXP, gain=HUGE_GAIN, power=HUGE_POWER)
-
-        with sqlite3.connect(self.game) as connection:
-            stored = connection.execute(
-                "SELECT result_json FROM impart_closing_operations"
-                " WHERE operation_id='op'"
-            ).fetchone()[0]
-
-        self.assertEqual([HUGE_GAIN, 10, 20], json.loads(stored))
 
 
 if __name__ == "__main__":

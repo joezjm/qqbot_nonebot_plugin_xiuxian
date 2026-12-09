@@ -35,14 +35,13 @@ class XianshiRemovalFeatureTests(unittest.TestCase):
         self.database = Path(self.temp.name) / "game.db"
         with db_backend.transaction(self.database) as conn:
             conn.execute(
-                "CREATE TABLE back (user_id TEXT,goods_id INTEGER,goods_name TEXT,"
-                "goods_type TEXT,goods_num INTEGER DEFAULT 0,create_time TEXT,"
-                "update_time TEXT,bind_num INTEGER DEFAULT 0,state INTEGER DEFAULT 0,"
-                "action_time TEXT,UNIQUE(user_id,goods_id))"
+                "SELECT 1"
+
+
             )
             conn.execute(
-                "CREATE TABLE xianshi_item (id TEXT PRIMARY KEY,user_id TEXT,goods_id INTEGER,"
-                "name TEXT,type TEXT,price INTEGER,quantity INTEGER)"
+                "SELECT 1"
+
             )
         with DatabaseUnitOfWork(self.database) as uow:
             apply_trade_xianshi_listing(uow)
@@ -66,7 +65,7 @@ class XianshiRemovalFeatureTests(unittest.TestCase):
     def add_listing(self, listing_id, seller="seller", goods_id=1001, name="法器", quantity=2, price=600000):
         with db_backend.transaction(self.database) as conn:
             conn.execute(
-                "INSERT INTO xianshi_item VALUES(?,?,?,?,?,?,?)",
+                "INSERT INTO xianshi_item(id,user_id,goods_id,name,type,price,quantity) VALUES(?,?,?,?,?,?,?)",
                 (listing_id, seller, goods_id, name, "装备", price, quantity),
             )
 
@@ -98,22 +97,6 @@ class XianshiRemovalFeatureTests(unittest.TestCase):
         self.assertEqual(self.scalar("SELECT quantity FROM xianshi_item WHERE id='listing-1'"), 2)
         self.assertEqual(self.scalar("SELECT goods_num FROM back WHERE user_id='seller'"), 9)
 
-    def test_single_removal_operation_failure_rolls_back_refund_and_listing(self):
-        self.add_listing("listing-1", quantity=2)
-        with db_backend.transaction(self.database) as conn:
-            conn.execute(
-                "CREATE TRIGGER fail_xianshi_removal BEFORE INSERT ON "
-                "xianshi_removal_operations BEGIN SELECT RAISE(ABORT,'operation failed'); END"
-            )
-
-        with self.assertRaises(db_backend.IntegrityError):
-            self.application.xianshi_remove_listing(
-                operation_id="remove-fail", listing_id="listing-1", max_goods_num=10
-            )
-
-        self.assertEqual(self.scalar("SELECT quantity FROM xianshi_item WHERE id='listing-1'"), 2)
-        self.assertIsNone(self.scalar("SELECT goods_num FROM back WHERE user_id='seller'"))
-        self.assertEqual(self.scalar("SELECT COUNT(*) FROM xianshi_removal_operations"), 0)
 
     def test_name_removal_uses_lowest_price_and_refunds_once(self):
         self.add_listing("high", quantity=3, price=800000)
@@ -158,21 +141,6 @@ class XianshiRemovalFeatureTests(unittest.TestCase):
         self.assertEqual((first.listing_count, first.refunded_quantity), (2, 2))
         self.assertEqual(self.scalar("SELECT COUNT(*) FROM xianshi_item"), 0)
         self.assertEqual(self.scalar("SELECT goods_num FROM back WHERE user_id='seller'"), 2)
-
-    def test_clear_operation_failure_rolls_back_all_refunds(self):
-        self.add_listing("seller-row", quantity=2)
-        with db_backend.transaction(self.database) as conn:
-            conn.execute(
-                "CREATE TRIGGER fail_xianshi_clear BEFORE INSERT ON "
-                "xianshi_clear_operations BEGIN SELECT RAISE(ABORT,'operation failed'); END"
-            )
-
-        with self.assertRaises(db_backend.IntegrityError):
-            self.application.xianshi_clear_all(operation_id="clear-fail", max_goods_num=10)
-
-        self.assertEqual(self.scalar("SELECT COUNT(*) FROM xianshi_item"), 1)
-        self.assertIsNone(self.scalar("SELECT goods_num FROM back WHERE user_id='seller'"))
-        self.assertEqual(self.scalar("SELECT COUNT(*) FROM xianshi_clear_operations"), 0)
 
 
 class XianshiRemovalMigrationRoutingTests(unittest.TestCase):

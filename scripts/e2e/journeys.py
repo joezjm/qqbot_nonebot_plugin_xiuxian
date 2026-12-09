@@ -80,7 +80,8 @@ FIRST_BREAKTHROUGH = Journey(
         Step("我的修仙信息", expect_any=("境界",)),
         Step("我的修为", expect_any=("修为",)),
         Step("新手礼包", expect_any=("新手", "礼包", "已经", "领取", "资格"), note="新账号才发；已领过会被拒绝，都算正常"),
-        Step("仙途奇缘", expect_any=("灵石", "奇缘", "领取", "资格")),  # outcome depends on luck; must not error
+        # outcome depends on luck and on the account's exp; a known rejection must not fail the journey
+        Step("仙途奇缘", expect_any=("灵石", "奇缘", "领取", "资格", "超过新手机缘")),
         Step("修仙签到", expect_any=("签到", "灵石", "已经")),
         Step("我的背包", expect_any=("背包", "渡厄丹", "灵石")),
         Step("灵石修炼 9000", expect_any=("修为", "灵石", "上限"), note="默认 10 灵石 = 1 修为"),

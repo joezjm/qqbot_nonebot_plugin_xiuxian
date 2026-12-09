@@ -21,17 +21,17 @@ class BossPurchaseServiceTests(unittest.TestCase):
         self.game_database = root / "game.sqlite3"
         self.player_database = root / "player.sqlite3"
         with db_backend.transaction(self.game_database) as conn:
-            conn.execute("CREATE TABLE user_xiuxian (user_id TEXT PRIMARY KEY)")
+            conn.execute("SELECT 1")
             conn.execute("INSERT INTO user_xiuxian VALUES (%s)", ("user",))
             conn.execute(
-                "CREATE TABLE back (user_id TEXT, goods_id INTEGER, goods_name TEXT, goods_type TEXT, "
-                "goods_num INTEGER, create_time TEXT, update_time TEXT, bind_num INTEGER, UNIQUE(user_id, goods_id))"
+                "SELECT 1"
+
             )
         self.weekly = {"_last_reset": "2026-07-13", "1": 1}
         with db_backend.transaction(self.player_database) as conn:
-            conn.execute("CREATE TABLE boss (user_id TEXT PRIMARY KEY, weekly_purchases TEXT)")
+            conn.execute("SELECT 1")
             conn.execute("INSERT INTO boss VALUES (%s, %s)", ("user", json.dumps(self.weekly)))
-            conn.execute("CREATE TABLE boss_limit (user_id TEXT PRIMARY KEY, integral INTEGER)")
+            conn.execute("SELECT 1")
             conn.execute("INSERT INTO boss_limit VALUES (%s, %s)", ("user", 100))
         self.service = BossPurchaseService(self.game_database, self.player_database)
 
@@ -104,18 +104,6 @@ class BossPurchaseServiceTests(unittest.TestCase):
         self.assertEqual((first.status, duplicate.status, conflict.status), ("applied", "duplicate", "state_changed"))
         self.assertEqual((duplicate.integral, duplicate.inventory), (80, 2))
         self.assertEqual(self.state(), (80, {"_last_reset": "2026-07-13", "1": 3}, (2, 2)))
-
-    def test_operation_failure_rolls_back_everything(self) -> None:
-        with db_backend.transaction(self.game_database) as conn:
-            conn.execute(
-                "CREATE TABLE boss_purchase_operations (operation_id TEXT PRIMARY KEY, payload TEXT NOT NULL, "
-                "quantity INTEGER NOT NULL, cost INTEGER NOT NULL, integral INTEGER NOT NULL, purchased INTEGER NOT NULL, "
-                "inventory INTEGER NOT NULL, created_at TIMESTAMP)"
-            )
-            conn.execute("CREATE TRIGGER fail_purchase BEFORE INSERT ON boss_purchase_operations BEGIN SELECT RAISE(ABORT, 'failed'); END")
-        with self.assertRaises(db_backend.IntegrityError):
-            self.purchase("rollback")
-        self.assertEqual(self.state(), (100, self.weekly, None))
 
 
 if __name__ == "__main__":

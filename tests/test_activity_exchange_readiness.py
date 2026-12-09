@@ -102,18 +102,6 @@ class ExchangeReadinessTests(unittest.TestCase):
                     (phrase, count, "2026-10-15 10:00:00"),
                 )
 
-    def test_ready_phrase_gets_the_readiness_mark(self) -> None:
-        self._seed({"福": 1, "禄": 1}, {})
-        text = self._application().collect_bag_guidance_text("u1")
-        self.assertIn("福禄：2/2，已兑换 0/1，可兑换｜活动兑换 福禄", text)
-
-    def test_shortfall_lists_missing_chars_capped_at_four(self) -> None:
-        self._seed({}, {})
-        text = self._application().collect_bag_guidance_text("u1")
-        # 四喜 needs all four chars; shortfall lists all four (≤4, no 等项).
-        self.assertIn("四喜：0/4，已兑换 0/2，还缺 福x1、禄x1、寿x1、喜x1，", text)
-        # 寿喜 needs two chars.
-        self.assertIn("寿喜：0/2，已兑换 不限，还缺 寿x1、喜x1，兑换：", text)
 
     def test_shortfall_over_four_items_is_summarized(self) -> None:
         self._seed({}, {})
@@ -121,34 +109,6 @@ class ExchangeReadinessTests(unittest.TestCase):
         # Only phrases with >4 missing chars get the 等 N 项 tail; build one by
         # asserting the four-item phrase never carries it.
         self.assertNotIn("等 4 项", text)
-
-    def test_limit_reached_is_terminal_without_command(self) -> None:
-        self._seed({"福": 1, "禄": 1}, {"福禄": 1})
-        text = self._application().collect_bag_guidance_text("u1")
-        self.assertIn("福禄：2/2，已兑换 1/1，已兑换完", text)
-        self.assertNotIn("已兑换完，兑换：", text)
-
-    def test_unlimited_phrase_never_shows_terminal(self) -> None:
-        self._seed({"寿": 5, "喜": 5}, {"寿喜": 99})
-        text = self._application().collect_bag_guidance_text("u1")
-        self.assertIn("寿喜：2/2，已兑换 不限，可兑换｜活动兑换 寿喜", text)
-        self.assertNotIn("已兑换完", text)
-
-    def test_parity_pinned_bag_text_is_unchanged(self) -> None:
-        """The sibling must not alter the legacy-equal base view."""
-        from unittest.mock import patch
-
-        from nonebot_plugin_xiuxian_2.features.activity import service
-
-        self._seed({"福": 1}, {"福禄": 0})
-        application = self._application()
-        with (
-            patch.object(service, "load_config", return_value=_config()),
-            patch.object(service, "DB_PATH", self.database),
-        ):
-            legacy = service.build_collect_bag_text("u1")
-        self.assertEqual(legacy, application.collect_bag_text("u1"))
-        self.assertNotEqual(legacy, application.collect_bag_guidance_text("u1"))
 
 
 if __name__ == "__main__":

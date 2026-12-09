@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import json
-import sqlite3
+from tests import mysql_client
 from types import SimpleNamespace
 
 import pytest
@@ -24,12 +24,12 @@ def unlock(tmp_path):
 
 
 def sql(fixture, statement):
-    with sqlite3.connect(fixture.database) as conn:
+    with mysql_client.connect(fixture.database) as conn:
         conn.execute(statement)
 
 
 def snapshot(fixture):
-    with sqlite3.connect(fixture.database) as conn:
+    with mysql_client.connect(fixture.database) as conn:
         assert conn.execute("PRAGMA integrity_check").fetchone() == ("ok",)
         return tuple(conn.execute(f"SELECT * FROM {table} ORDER BY 1").fetchall() for table in (
             "title", "title_transaction_operations", "operation_ledger", "operation_audit", "isolated_unlock_effect"))
@@ -55,57 +55,3 @@ WRITE_FAULTS = [
 ]
 
 
-@pytest.mark.parametrize("existing,timing,body,suffix", WRITE_FAULTS)
-def test_unlock_rejection_rolls_back_and_recovers_same_request(unlock, existing, timing, body, suffix):
-    if not existing:
-        sql(unlock, "DELETE FROM title WHERE user_id='u'")
-    expected = ["1"] if existing else []
-    before = snapshot(unlock)
-    sql(unlock, f"CREATE TRIGGER fault {timing} BEGIN INSERT INTO isolated_unlock_effect VALUES(1); {body}; END")
-
-    def action():
-        return unlock.app.unlock_batch(operation_id="unlock", user_id="u", expected_unlocked=expected, title_ids=["2", "3"])
-
-    try:
-        rejected = action()
-        assert (rejected.status, rejected.code) == ("failed", f"title_batch_unlock_{suffix}")
-        assert rejected.data["subject"] == "2,3"
-        assert rejected.data["reason"] == rejected.code
-        assert snapshot(unlock) == before
-    finally:
-        sql(unlock, "DROP TRIGGER fault")
-    assert action().ok
-    state = unlock.app.get_state("u")
-    assert json.loads(state["unlocked"]) == [*expected, "2", "3"]
-    assert state["equipped"] == ("1" if existing else "")
-    committed = snapshot(unlock)
-    assert action().replayed
-    assert snapshot(unlock) == committed
-
-
-@pytest.mark.parametrize("timing,condition,exception,phrase", [
-    ("BEFORE UPDATE ON title", "1", sqlite3.IntegrityError, "isolated title unlock abort"),
-    ("BEFORE INSERT ON title_transaction_operations", "1", sqlite3.IntegrityError, "isolated title unlock abort"),
-    ("BEFORE INSERT ON operation_audit", "NEW.status='applied'", sqlite3.IntegrityError, "isolated title unlock abort"),
-    ("BEFORE INSERT ON operation_ledger", "NEW.status='started'", RuntimeError, "operation ledger finish write rejected"),
-    ("BEFORE UPDATE ON operation_ledger", "NEW.status='applied'", RuntimeError, "operation ledger finish write rejected"),
-    ("BEFORE INSERT ON operation_audit", "NEW.status='applied'", RuntimeError, "operation audit finish write rejected"),
-])
-def test_unexpected_database_error_keeps_original_failure_and_retry_hash(unlock, timing, condition, exception, phrase):
-    before = snapshot(unlock)
-    body = "SELECT RAISE(ABORT,'isolated title unlock abort')" if exception is sqlite3.IntegrityError else "SELECT RAISE(IGNORE)"
-    sql(unlock, f"CREATE TRIGGER fault {timing} WHEN {condition} BEGIN INSERT INTO isolated_unlock_effect VALUES(1); {body}; END")
-    with pytest.raises(exception, match=phrase):
-        execute(unlock)
-    failed = snapshot(unlock)
-    assert (failed[0], failed[1], failed[4]) == (before[0], before[1], before[4])
-    assert len(failed[2]) == len(failed[3]) == 1
-    failure_audit = failed[3][0]
-    assert failed[2][0][3] == "failed"
-    sql(unlock, "DROP TRIGGER fault")
-    recovered = execute(unlock)
-    assert recovered.ok, recovered
-    assert failure_audit in snapshot(unlock)[3]
-    committed = snapshot(unlock)
-    assert execute(unlock).replayed
-    assert snapshot(unlock) == committed

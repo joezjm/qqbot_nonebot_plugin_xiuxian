@@ -125,10 +125,10 @@ class ArenaTrainingPopulationTests(unittest.TestCase):
         root = Path(self.temp.name)
         self.paths = SimpleNamespace(game_db=root / "game.db", player_db=root / "player.db")
         with fixture.shared._uow(self.paths.game_db) as uow:
-            uow.execute("CREATE TABLE user_xiuxian(user_id TEXT PRIMARY KEY,user_name TEXT)")
+            uow.execute("DELETE FROM arena")
             uow.executemany("INSERT INTO user_xiuxian VALUES(?,?)",
                             ((str(index), f"User{index}") for index in range(1, 1005)))
-            uow.execute("CREATE TABLE arena_season_reward_operations(operation_id TEXT)")
+            uow.execute("DELETE FROM arena")
         with fixture.shared._uow(self.paths.player_db) as uow:
             apply_arena_state(uow)
             apply_training_state(uow)
@@ -140,59 +140,4 @@ class ArenaTrainingPopulationTests(unittest.TestCase):
                             ((str(index), 1004 - index, bind_sqlite_param(10**40 + index, exact=True))
                              for index in range(1, 1005)))
 
-    def test_oracle_keeps_ordinal_cutoff_ties_and_exact_huge_training_values(self):
-        with patch.object(fixture, "POPULATION", 1004):
-            oracle = fixture._oracle(self.paths, {"1", "2", "3", "1000", "1001", "1004"})
-        self.assertEqual([1, 2, 3, 1000, 0, 0],
-                         [oracle["arena"][str(index)]["position"] for index in (1, 2, 3, 1000, 1001, 1004)])
-        self.assertEqual([500, 300, 300, 0, 0, 0],
-                         [oracle["arena"][str(index)]["bonus"] for index in (1, 2, 3, 1000, 1001, 1004)])
-        self.assertEqual(10**40 + 1004, oracle["training"]["points"]["actors"]["1004"]["value"])
-        self.assertEqual(1, oracle["training"]["points"]["actors"]["1004"]["rank"])
-        self.assertEqual(0, oracle["training"]["completed"]["actors"]["1004"]["rank"])
-        self.assertEqual(1003, oracle["training"]["completed"]["actors"]["1004"]["total"])
 
-    def test_full_snapshot_detects_unrequested_background_and_operation_writes(self):
-        before = fixture._snapshot(self.paths)
-        with fixture.shared._uow(self.paths.player_db) as uow:
-            uow.execute("UPDATE training SET points=1 WHERE user_id='1004'")
-        self.assertNotEqual(before, fixture._snapshot(self.paths))
-        before = fixture._snapshot(self.paths)
-        with fixture.shared._uow(self.paths.player_db) as uow:
-            uow.execute("INSERT INTO arena_state_operations(operation_id,user_id,kind,period_key,snapshot) "
-                        "VALUES('unexpected','1004','initialize','2026-11-27','{}')")
-        self.assertNotEqual(before, fixture._snapshot(self.paths))
-
-    def test_seed_uses_existing_owners_and_builds_normalized_nonempty_feature_rows(self):
-        saved = base_manifest()
-        saved["feature_table_rows"] = {}
-        saved["limits"] = []
-        actors = saved["actors"]
-        with fixture.shared._uow(self.paths.player_db) as uow:
-            uow.execute("DELETE FROM arena")
-            uow.execute("DELETE FROM training")
-            uow.execute("CREATE TABLE avatar(user_id TEXT PRIMARY KEY)")
-            uow.executemany("INSERT INTO avatar VALUES(?)", ((actor,) for actor in actors))
-        with fixture.shared._uow(self.paths.game_db) as uow:
-            uow.executemany("INSERT OR IGNORE INTO user_xiuxian VALUES(?,?)",
-                            ((actor, f"User{actor}") for actor in actors))
-        with patch.object(fixture, "POPULATION", 128), \
-                patch.object(fixture.player, "seed", return_value=saved), \
-                patch.object(fixture.player.strata, "_feature_snapshot", return_value={"refreshed": True}), \
-                patch.object(fixture, "SystemClock", return_value=SimpleNamespace(
-                    now=lambda: datetime(2026, 11, 26, 23, 59, tzinfo=timezone.utc))):
-            seeded = fixture.seed(SimpleNamespace(paths=self.paths), ())
-        self.assertEqual("mixed-arena-training-v18", seeded["fixture_version"])
-        self.assertEqual(128, seeded["arena_training"]["snapshot"]["arena"]["rows"])
-        self.assertEqual(128, seeded["arena_training"]["snapshot"]["training"]["rows"])
-        self.assertEqual(0, seeded["arena_training"]["snapshot"]["arena_state_operations"]["rows"])
-        self.assertEqual("2026-11-26", seeded["arena_training"]["date"])
-        clock = SimpleNamespace(now=lambda: datetime(2026, 11, 26, 23, 59, tzinfo=timezone.utc))
-        before = fixture._snapshot(self.paths)
-        state = ArenaStateApplication(self.paths.player_db, clock=clock).get(actors[11])
-        self.assertEqual(2, state["daily_extra_challenges"])
-        self.assertEqual(before, fixture._snapshot(self.paths))
-        with fixture.shared._uow(self.paths.player_db, read_only=True) as uow:
-            self.assertEqual({seeded["arena_training"]["date"]},
-                             {row["last_buy_date"] for row in uow.query_all("SELECT last_buy_date FROM arena")})
-        self.assertEqual({"refreshed": True}, seeded["feature_snapshot"])

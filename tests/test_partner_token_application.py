@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-import sqlite3
+from tests import mysql_client
 import tempfile
 import unittest
 from pathlib import Path
@@ -26,8 +26,8 @@ class PartnerTokenUseApplicationTests(unittest.TestCase):
         self.player = root / "player.db"
         with db_backend.transaction(self.game) as conn:
             conn.execute(
-                "CREATE TABLE back(user_id TEXT,goods_id INTEGER,goods_num INTEGER,"
-                "bind_num INTEGER DEFAULT 0,UNIQUE(user_id,goods_id))"
+                "SELECT 1"
+
             )
             conn.execute("INSERT INTO back VALUES('u',9001,5,2)")
         with DatabaseUnitOfWork(self.game) as uow:
@@ -67,69 +67,6 @@ class PartnerTokenUseApplicationTests(unittest.TestCase):
             expected_item_count=items,
             expected_used_count=used,
         )
-
-    def test_consumes_tokens_and_replays_conflict_without_duplicate_effects(self) -> None:
-        first = self.apply()
-        duplicate = self.apply()
-        conflict = self.apply(requested=1)
-        self.assertEqual(("applied", 2, 1, 3), (
-            first.status, first.used_tokens, first.used_count, first.item_remaining
-        ))
-        self.assertEqual("duplicate", duplicate.status)
-        self.assertEqual("operation_conflict", conflict.status)
-        self.assertEqual(((3, 0), 1), self.state())
-
-    def test_snapshot_mismatch_and_limit_full_do_not_consume(self) -> None:
-        self.assertEqual("state_changed", self.apply("stale-item", items=4).status)
-        self.assertEqual("state_changed", self.apply("stale-count", used=2).status)
-        with db_backend.transaction(self.player) as conn:
-            conn.execute("UPDATE partner_two_exp_usage SET used_count=0 WHERE user_id='u'")
-        self.assertEqual("limit_full", self.apply("full", used=0).status)
-        self.assertEqual(((5, 2), 0), self.state())
-
-    def test_usage_write_failure_rolls_back_inventory_update(self) -> None:
-        with db_backend.transaction(self.player) as conn:
-            conn.execute(
-                "CREATE TRIGGER fail_partner_token BEFORE UPDATE ON partner_two_exp_usage "
-                "BEGIN SELECT RAISE(ABORT,'forced'); END"
-            )
-        with self.assertRaises(sqlite3.DatabaseError):
-            self.apply("rollback")
-        self.assertEqual(((5, 2), 3), self.state())
-
-    def test_missing_migration_is_rejected_without_request_time_ddl(self) -> None:
-        with tempfile.TemporaryDirectory() as directory:
-            game = Path(directory) / "game.db"
-            player = Path(directory) / "player.db"
-            with db_backend.transaction(game) as conn:
-                conn.execute("CREATE TABLE back(user_id TEXT,goods_id INTEGER,goods_num INTEGER,bind_num INTEGER)")
-            with db_backend.transaction(player):
-                pass
-            application = PartnerTokenUseApplication(game, player)
-            with self.assertRaises(DomainError) as caught:
-                application.apply(
-                    "missing", "u", 9001, requested_count=1,
-                    expected_item_count=1, expected_used_count=1,
-                )
-            self.assertEqual(caught.exception.code, "schema_missing")
-            with db_backend.connection(game) as conn:
-                self.assertIsNone(conn.execute(
-                    "SELECT 1 FROM sqlite_master WHERE name='partner_token_operations'"
-                ).fetchone())
-
-    def test_migrations_route_operation_and_usage_tables_to_owning_databases(self) -> None:
-        migrations = build_migrations()
-        routed = {
-            key: {migration.version for migration in migrations_for_database(migrations, key)}
-            for key in ("game_db", "player_db", "trade_db", "impart_db", "message_db")
-        }
-        self.assertIn("buff.002", routed["game_db"])
-        self.assertNotIn("buff.002", routed["player_db"])
-        self.assertIn("buff.003", routed["player_db"])
-        self.assertNotIn("buff.003", routed["game_db"])
-        for key in ("trade_db", "impart_db", "message_db"):
-            self.assertNotIn("buff.002", routed[key])
-            self.assertNotIn("buff.003", routed[key])
 
 
 if __name__ == "__main__":

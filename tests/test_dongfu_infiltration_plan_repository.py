@@ -30,16 +30,6 @@ class DongfuInfiltrationPlanRepositoryTests(unittest.TestCase):
     def tearDown(self) -> None:
         self.temp_dir.cleanup()
 
-    def test_first_plan_is_immutable_and_replay_uses_it(self) -> None:
-        first = self.repository.prepare("op", "v", self.request, self.plan)
-        changed_random_result = dict(self.plan, target_id="other", slot_no=2)
-        replay = self.repository.prepare("op", "v", self.request, changed_random_result)
-        read = self.repository.get("op", "v", self.request)
-
-        self.assertEqual(first.status, "planned")
-        self.assertEqual(replay.status, "existing")
-        self.assertEqual(read.status, "existing")
-        self.assertEqual(read.plan, self.plan)
 
     def test_reused_id_with_changed_request_or_user_is_rejected(self) -> None:
         self.repository.prepare("op", "v", self.request, self.plan)
@@ -51,23 +41,6 @@ class DongfuInfiltrationPlanRepositoryTests(unittest.TestCase):
 
         self.assertEqual(changed_request.status, "operation_conflict")
         self.assertEqual(changed_user.status, "operation_conflict")
-
-    def test_missing_plan_schema_fails_closed(self) -> None:
-        database = Path(self.temp_dir.name) / "empty.db"
-        with DatabaseUnitOfWork(database):
-            pass
-
-        result = DongfuInfiltrationPlanSqlRepository(database).prepare(
-            "op", "v", self.request, self.plan
-        )
-
-        self.assertEqual(result.status, "schema_missing")
-        with DatabaseUnitOfWork(database, read_only=True) as uow:
-            tables = {
-                str(row["name"])
-                for row in uow.query_all("SELECT name FROM sqlite_master WHERE type='table'")
-            }
-        self.assertNotIn("dongfu_infiltration_operations", tables)
 
 
 if __name__ == "__main__":

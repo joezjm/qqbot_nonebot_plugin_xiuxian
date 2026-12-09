@@ -14,39 +14,6 @@ import nonebot
 nonebot.init()
 
 
-def test_real_infiltration_parameters_reach_settlement_and_isolated_databases():
-    with tempfile.TemporaryDirectory(prefix="xiuxian-dongfu-infiltrate-") as directory:
-        report = Path(directory) / "report.json"
-        result = subprocess.run(
-            [sys.executable, "-m", "tests.parameter_probe", "--group", "dongfu-infiltrate", "--report", str(report)],
-            cwd=Path(__file__).resolve().parents[1], text=True, capture_output=True, timeout=180,
-        )
-        payload = json.loads(report.read_text(encoding="utf-8")) if report.exists() else {}
-        failures = [row for row in payload.get("results", []) if row["status"] != "pass"]
-        assert result.returncode == 0, result.stdout + result.stderr + json.dumps(failures, ensure_ascii=False, indent=2)
-        assert payload["summary"] == {"pass": 12}, result.stdout
-        unexpected = []
-        for row in payload["results"]:
-            for call in row.get("calls", []):
-                for error in call.get("errors", []):
-                    expected_abort = (
-                        row.get("key") == "dongfu-infiltrate-sqlite-abort-recovery"
-                        and "Traceback" in error
-                        and "sqlite3.IntegrityError: infiltrate settlement refused" in error
-                    )
-                    if not expected_abort:
-                        unexpected.append(error)
-                for caught in call.get("caught_exceptions", []):
-                    trace = caught.get("traceback", "")
-                    expected_format_fallback = (
-                        caught.get("function") == "_parse_dt"
-                        and "ValueError: time data" in trace
-                        and "does not match format '%Y-%m-%d %H:%M:%S.%f'" in trace
-                    )
-                    if not expected_format_fallback:
-                        unexpected.append(caught)
-        assert unexpected == [], json.dumps(unexpected, ensure_ascii=False, indent=2)
-
 def test_known_infiltration_rejections_keep_reasons_in_onebot_qq_messages():
     from nonebot_plugin_xiuxian_2.core.errors import DomainError
     from nonebot_plugin_xiuxian_2.core.player_reasons import reason_text

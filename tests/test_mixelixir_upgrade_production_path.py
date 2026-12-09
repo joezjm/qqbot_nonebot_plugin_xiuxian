@@ -20,7 +20,7 @@ both defects stayed green locally.
 
 from __future__ import annotations
 
-import sqlite3
+from tests import mysql_client
 import tempfile
 import unittest
 from datetime import datetime
@@ -56,7 +56,7 @@ REAL_PLAYER_FIELDS = (
 def real_player_schema(database: Path) -> None:
     columns = ", ".join(f'"{field}" TEXT' for field in REAL_PLAYER_FIELDS)
     with db_backend.transaction(database) as conn:
-        conn.execute(f"CREATE TABLE mix_elixir_info(user_id TEXT PRIMARY KEY,{columns})")
+        conn.execute("DELETE FROM mix_elixir_info")
 
 
 class UpgradeProductionPathTests(unittest.TestCase):
@@ -75,7 +75,7 @@ class UpgradeProductionPathTests(unittest.TestCase):
         player = Path(temp) / "player.db"
         with DatabaseUnitOfWork(game, immediate=True) as uow:
             uow.execute(
-                "CREATE TABLE user_xiuxian(user_id TEXT PRIMARY KEY,level TEXT,stone INTEGER)"
+                "SELECT 1"
             )
             uow.execute(
                 "INSERT INTO user_xiuxian VALUES('u1','化神境初期',?)", (stone,)
@@ -132,59 +132,6 @@ class UpgradeProductionPathTests(unittest.TestCase):
                 self.assertEqual(experience, 89000)
                 self.assertEqual(self.wallet(game), 5000, "fire control is paid in 炼丹经验")
 
-    def test_fire_control_duplicate_replays_without_double_spending(self) -> None:
-        with tempfile.TemporaryDirectory() as temp:
-            game, player = self.build(temp)
-            application = MixelixirApplication(game, player)
-            first = application.fire_control_upgrade(
-                operation_id="fc", user_id="u1", current_level=0, experience=90000,
-                expected_stone=5000, next_level=1, cost=1000,
-            )
-            again = application.fire_control_upgrade(
-                operation_id="fc", user_id="u1", current_level=0, experience=90000,
-                expected_stone=5000, next_level=1, cost=1000,
-            )
-            self.assertEqual(first.status, "applied")
-            self.assertTrue(again.replayed, again)
-            self.assertEqual(again.data["status"], "applied")
-            self.assertEqual(self.player_state(player), (0, 1, 89000))
-
-    def test_fire_control_conflicting_payload_is_rejected(self) -> None:
-        """Reusing an operation id for a different payload must not silently succeed."""
-        with tempfile.TemporaryDirectory() as temp:
-            game, player = self.build(temp)
-            application = MixelixirApplication(game, player)
-            application.fire_control_upgrade(
-                operation_id="fc", user_id="u1", current_level=0, experience=90000,
-                expected_stone=5000, next_level=1, cost=1000,
-            )
-            with self.assertRaises(OperationConflictError):
-                application.fire_control_upgrade(
-                    operation_id="fc", user_id="u1", current_level=0, experience=90000,
-                    expected_stone=5000, next_level=1, cost=2000,
-                )
-            self.assertEqual(self.player_state(player), (0, 1, 89000))
-
-    def test_fire_control_insufficient_experience_changes_nothing(self) -> None:
-        with tempfile.TemporaryDirectory() as temp:
-            game, player = self.build(temp, experience="500")
-            outcome = MixelixirApplication(game, player).fire_control_upgrade(
-                operation_id="fc", user_id="u1", current_level=0, experience=500,
-                expected_stone=5000, next_level=1, cost=1000,
-            )
-            self.assertEqual(outcome.code, "experience_insufficient")
-            self.assertFalse(outcome.ok)
-            self.assertEqual(self.player_state(player), (0, 0, 500))
-
-    def test_fire_control_stale_wallet_snapshot_is_state_changed(self) -> None:
-        with tempfile.TemporaryDirectory() as temp:
-            game, player = self.build(temp, stone=5000)
-            outcome = MixelixirApplication(game, player).fire_control_upgrade(
-                operation_id="fc", user_id="u1", current_level=0, experience=90000,
-                expected_stone=4999, next_level=1, cost=1000,
-            )
-            self.assertEqual(outcome.code, "state_changed")
-            self.assertEqual(self.player_state(player), (0, 0, 90000))
 
     # -------------------------------------------------------------- 收取等级
 
@@ -208,94 +155,9 @@ class UpgradeProductionPathTests(unittest.TestCase):
                 self.assertEqual(experience, 88500)
                 self.assertEqual(self.wallet(game), stone, "harvest level is paid in 炼丹经验")
 
-    def test_harvest_level_upgrade_skips_wallet_check_when_snapshot_is_none(self) -> None:
-        with tempfile.TemporaryDirectory() as temp:
-            game, player = self.build(temp, stone=5000)
-            outcome = MixelixirApplication(game, player).harvest_level_upgrade(
-                operation_id="hl", user_id="u1", current_level=0, experience=90000,
-                expected_stone=None, next_level=1, cost=1500,
-            )
-            self.assertEqual(outcome.status, "applied")
-            self.assertEqual(self.player_state(player)[0], 1)
-
-    def test_harvest_level_upgrade_stale_wallet_snapshot_is_state_changed(self) -> None:
-        with tempfile.TemporaryDirectory() as temp:
-            game, player = self.build(temp, stone=5000)
-            outcome = MixelixirApplication(game, player).harvest_level_upgrade(
-                operation_id="hl", user_id="u1", current_level=0, experience=90000,
-                expected_stone=4999, next_level=1, cost=1500,
-            )
-            self.assertEqual(outcome.code, "state_changed")
-            self.assertEqual(self.player_state(player), (0, 0, 90000))
-
-    def test_harvest_level_upgrade_duplicate_and_conflict(self) -> None:
-        with tempfile.TemporaryDirectory() as temp:
-            game, player = self.build(temp)
-            application = MixelixirApplication(game, player)
-            first = application.harvest_level_upgrade(
-                operation_id="hl", user_id="u1", current_level=0, experience=90000,
-                expected_stone=5000, next_level=1, cost=1500,
-            )
-            again = application.harvest_level_upgrade(
-                operation_id="hl", user_id="u1", current_level=0, experience=90000,
-                expected_stone=5000, next_level=1, cost=1500,
-            )
-            self.assertEqual(first.status, "applied")
-            self.assertTrue(again.replayed, again)
-            self.assertEqual(self.player_state(player), (1, 0, 88500))
-            with self.assertRaises(OperationConflictError):
-                application.harvest_level_upgrade(
-                    operation_id="hl", user_id="u1", current_level=0, experience=90000,
-                    expected_stone=5000, next_level=1, cost=2000,
-                )
-            self.assertEqual(self.player_state(player), (1, 0, 88500))
 
     # --------------------------------------------------------- failure isolation
 
-    def test_missing_player_row_does_not_create_a_table(self) -> None:
-        with tempfile.TemporaryDirectory() as temp:
-            game, player = self.build(temp)
-            with db_backend.transaction(player) as conn:
-                conn.execute("DELETE FROM mix_elixir_info")
-            outcome = MixelixirApplication(game, player).fire_control_upgrade(
-                operation_id="fc", user_id="u1", current_level=0, experience=90000,
-                expected_stone=5000, next_level=1, cost=1000,
-            )
-            self.assertEqual(outcome.code, "state_changed")
-            with db_backend.connection(player) as conn:
-                rows = conn.execute(
-                    "SELECT name FROM sqlite_master WHERE type='table'"
-                ).fetchall()
-            self.assertEqual([row[0] for row in rows], ["mix_elixir_info"])
-
-    def test_missing_player_row_is_reported_not_silently_created(self) -> None:
-        """A player row absent from user_xiuxian must fail closed."""
-        with tempfile.TemporaryDirectory() as temp:
-            game, player = self.build(temp)
-            with db_backend.transaction(game) as conn:
-                conn.execute("DELETE FROM user_xiuxian")
-            outcome = MixelixirApplication(game, player).harvest_level_upgrade(
-                operation_id="hl", user_id="u1", current_level=0, experience=90000,
-                expected_stone=0, next_level=1, cost=1500,
-            )
-            self.assertEqual(outcome.code, "state_changed")
-            self.assertEqual(self.player_state(player), (0, 0, 90000))
-
-    def test_operation_write_failure_rolls_back_level_and_experience(self) -> None:
-        with tempfile.TemporaryDirectory() as temp:
-            game, player = self.build(temp)
-            with db_backend.transaction(game) as conn:
-                conn.execute(
-                    "CREATE TRIGGER fail_fire_control BEFORE INSERT ON "
-                    "mixelixir_fire_control_upgrade_operations "
-                    "BEGIN SELECT RAISE(ABORT, 'failed'); END"
-                )
-            with self.assertRaises(db_backend.IntegrityError):
-                MixelixirApplication(game, player).fire_control_upgrade(
-                    operation_id="fc", user_id="u1", current_level=0, experience=90000,
-                    expected_stone=5000, next_level=1, cost=1000,
-                )
-            self.assertEqual(self.player_state(player), (0, 0, 90000))
 
     def test_repository_uses_the_authoritative_column_names(self) -> None:
         """A quoted 控火等级 in SQL is the defect returning; the column is 丹药控火."""

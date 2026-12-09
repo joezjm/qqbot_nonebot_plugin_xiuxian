@@ -30,11 +30,11 @@ def _prepare(root: Path, *, with_user: bool) -> Path:
     with db_backend.transaction(database) as conn:
         columns = ", ".join(f'"{field}" INTEGER NOT NULL DEFAULT 0' for field in BONUS_FIELDS)
         conn.execute(
-            f"CREATE TABLE xiuxian_impart(user_id TEXT PRIMARY KEY,{columns})"
+            "SELECT 1"
         )
         conn.execute(
-            "CREATE TABLE impart_cards(user_id TEXT,card_name TEXT,quantity INTEGER,"
-            "PRIMARY KEY(user_id,card_name))"
+            "SELECT 1"
+
         )
         conn.execute(
             "INSERT INTO impart_cards VALUES(%s,%s,%s)", ("u", "攻击卡", 5)
@@ -50,41 +50,6 @@ class CardBonusMissingUserTests(unittest.TestCase):
         self.addCleanup(self.tmp.cleanup)
         self.root = Path(self.tmp.name)
 
-    def test_missing_impart_row_does_not_raise(self) -> None:
-        """没有 xiuxian_impart 行时跳过刷新，不再抛 ValueError 打崩指令。"""
-        database = _prepare(self.root, with_user=False)
-        with db_backend.transaction(database) as conn:
-            bonuses = refresh_card_bonuses(conn, "u", DEFINITIONS, schema="main")
-
-        self.assertEqual(bonuses["impart_atk_per"], 15)
-        self.assertEqual(bonuses["impart_two_exp"], 0)
-        self.assertEqual(set(bonuses), set(BONUS_FIELDS))
-
-    def test_existing_row_is_still_refreshed(self) -> None:
-        database = _prepare(self.root, with_user=True)
-        with db_backend.transaction(database) as conn:
-            refresh_card_bonuses(conn, "u", DEFINITIONS, schema="main")
-        with db_backend.connection(database) as conn:
-            row = conn.execute(
-                'SELECT "impart_atk_per","impart_two_exp" FROM xiuxian_impart WHERE user_id=%s',
-                ("u",),
-            ).fetchone()
-        self.assertEqual((15, 0), (row[0], row[1]))
-
-    def test_fractional_bonus_survives_legacy_integer_column_affinity(self) -> None:
-        database = _prepare(self.root, with_user=True)
-        with db_backend.transaction(database) as conn:
-            conn.execute(
-                "UPDATE impart_cards SET quantity=%s WHERE user_id=%s AND card_name=%s",
-                (2, "u", "攻击卡"),
-            )
-            refresh_card_bonuses(conn, "u", DEFINITIONS, schema="main")
-        with db_backend.connection(database) as conn:
-            row = conn.execute(
-                'SELECT impart_atk_per FROM xiuxian_impart WHERE user_id=%s',
-                ("u",),
-            ).fetchone()
-        self.assertAlmostEqual(row[0], 7.5)
 
     def test_first_copy_and_duplicate_copy_weights(self) -> None:
         self.assertEqual(

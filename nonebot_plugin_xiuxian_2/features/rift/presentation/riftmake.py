@@ -1,6 +1,6 @@
+from ....infrastructure.database import backend as db_backend
 import json
 import random
-import sqlite3
 from ....infrastructure.database import DatabaseUnitOfWork
 from ...base.economy_application import PlayerEconomyApplication
 from ....paths import get_paths
@@ -367,7 +367,7 @@ def get_rift_battle_natal_data(user_id):
             row = uow.query_one(
                 "SELECT * FROM natal_treasure WHERE user_id=?", (str(user_id),)
             )
-    except (OSError, ValueError, sqlite3.Error):
+    except (OSError, ValueError, db_backend.Error):
         return None
     if row is None or int(row.get("form", 0) or 0) == 0:
         return None
@@ -402,7 +402,7 @@ def get_rift_battle_impart_data(user_id):
             row = uow.query_one(
                 "SELECT * FROM xiuxian_impart WHERE user_id=?", (str(user_id),)
             )
-    except (OSError, ValueError, sqlite3.Error):
+    except (OSError, ValueError, db_backend.Error):
         return None
     return dict(row) if row is not None else None
 
@@ -445,7 +445,7 @@ def get_rift_battle_buff_info(user_id):
             row = uow.query_one(
                 "SELECT * FROM BuffInfo WHERE user_id=?", (str(user_id),)
             )
-    except (OSError, ValueError, sqlite3.Error):
+    except (OSError, ValueError, db_backend.Error):
         return None
     return dict(row) if row is not None else None
 
@@ -472,7 +472,7 @@ def get_rift_battle_accessory_data(user_id):
                 "SELECT equipped, bag FROM player_accessory WHERE user_id=?",
                 (str(user_id),),
             )
-    except (OSError, ValueError, sqlite3.Error):
+    except (OSError, ValueError, db_backend.Error):
         return None
     if row is None:
         return None
@@ -513,7 +513,7 @@ def get_rift_battle_tianti_data(user_id):
             row = uow.query_one(
                 "SELECT tianti_hp FROM tianti_info WHERE user_id=?", (str(user_id),)
             )
-    except (OSError, ValueError, sqlite3.Error):
+    except (OSError, ValueError, db_backend.Error):
         return None
     return dict(row) if row is not None else None
 
@@ -545,7 +545,7 @@ def get_rift_battle_base_attributes(user_id):
                 "FROM user_xiuxian WHERE user_id=?",
                 (str(user_id),),
             )
-    except (OSError, ValueError, sqlite3.Error):
+    except (OSError, ValueError, db_backend.Error):
         return None
     if row is None:
         return None

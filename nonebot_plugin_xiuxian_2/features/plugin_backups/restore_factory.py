@@ -11,7 +11,7 @@ from .restore_repository import PluginBackupRestoreRepository
 
 
 class PluginBackupRestoreProvider(Protocol):
-    def plugin_backup_sqlite_database_names(self) -> list[str]: ...
+    def plugin_backup_database_names(self) -> list[str]: ...
 
     def restore_plugin_backup_database(self, source, target, database_name: str) -> None: ...
 
@@ -28,7 +28,7 @@ def build_plugin_backup_restore_application(
         paths.package_root,
     )
     runtime = PluginBackupRestoreRuntimeAdapter(
-        provider.plugin_backup_sqlite_database_names,
+        provider.plugin_backup_database_names,
         provider.restore_plugin_backup_database,
         provider.after_plugin_backup_restore,
     )

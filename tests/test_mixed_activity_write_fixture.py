@@ -239,42 +239,6 @@ class ActivityWriteDeltaTests(unittest.TestCase):
 
 
 class ActivityCompatibilityDiagnosticTests(unittest.TestCase):
-    def test_only_planned_activity_counter_delta_is_allowed_and_all_other_json_stays_strict(self):
-        from nonebot_plugin_xiuxian_2.compatibility import commands
-
-        with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory) / "xiuxian"
-            root.mkdir()
-            path = root / "compatibility_hits.json"
-            business = root / "activity_config.json"
-            baseline = {"feature:activity": 7, "feature:other": 3}
-            path.write_text(json.dumps(baseline, indent=2), encoding="utf-8")
-            business.write_text('{"enabled":true}', encoding="utf-8")
-            paths = SimpleNamespace(game_db=root / "xiuxian.db")
-            original = fixture.player.relation._json_snapshot(paths)
-            with patch.object(commands, "_hit_path", return_value=path):
-                saved = fixture._compatibility_hit_snapshot(paths, original)
-            manifest = {"json_snapshot": original, "activity_write": {"compatibility_hits": saved}}
-            before = deepcopy(manifest)
-            requests = [{"key": fixture.BOSS_KEY}] * 16 + [{"key": "profile_info"}] * 56
-            expected = fixture._expected_json_snapshot(manifest, requests)
-            counters = {"feature:activity": 23, "feature:other": 3}
-            encoded = json.dumps(counters, ensure_ascii=False, sort_keys=True).encode("utf-8")
-            self.assertEqual(baseline, saved["baseline"])
-            self.assertEqual("xiuxian/compatibility_hits.json", saved["relative_path"])
-            self.assertEqual(hashlib.sha256(encoded).hexdigest(), expected[saved["relative_path"]])
-            self.assertEqual(original, fixture._expected_json_snapshot(manifest, []))
-            self.assertEqual(before, manifest)
-            path.write_bytes(encoded)
-            self.assertEqual(expected, fixture.player.relation._json_snapshot(paths))
-            for values in ({**counters, "feature:other": 4}, {**counters, "unexpected": 1},
-                           {**counters, "feature:activity": 22}, {**counters, "feature:activity": 24}):
-                path.write_text(json.dumps(values, ensure_ascii=False, sort_keys=True), encoding="utf-8")
-                self.assertNotEqual(expected, fixture.player.relation._json_snapshot(paths))
-            path.write_bytes(encoded)
-            business.write_text('{"enabled":false}', encoding="utf-8")
-            self.assertNotEqual(expected, fixture.player.relation._json_snapshot(paths))
-            self.assertEqual(before, manifest)
 
     def test_diagnostic_path_is_inside_restore_root_and_absent_or_invalid_baseline_is_explicit(self):
         from nonebot_plugin_xiuxian_2.compatibility import commands

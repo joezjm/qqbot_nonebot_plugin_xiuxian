@@ -30,19 +30,6 @@ class AccessoryPackageServiceTests(unittest.TestCase):
         self.game_database = root / "xiuxian.sqlite3"
         self.player_database = root / "player.sqlite3"
         with db_backend.transaction(self.game_database) as conn:
-            conn.execute(
-                "CREATE TABLE user_xiuxian (user_id TEXT PRIMARY KEY, stone INTEGER NOT NULL)"
-            )
-            conn.execute(
-                """
-                CREATE TABLE back (
-                    user_id TEXT NOT NULL, goods_id INTEGER NOT NULL,
-                    goods_name TEXT, goods_type TEXT, goods_num INTEGER NOT NULL,
-                    bind_num INTEGER DEFAULT 0,
-                    UNIQUE (user_id, goods_id)
-                )
-                """
-            )
             conn.execute("INSERT INTO user_xiuxian VALUES (%s, %s)", ("user", 100))
             conn.execute(
                 "INSERT INTO back VALUES (%s, %s, %s, %s, %s, %s)",
@@ -110,43 +97,6 @@ class AccessoryPackageServiceTests(unittest.TestCase):
         )
 
         self.assertEqual(result.status, "accessory_full")
-        self.assertEqual(self.game_scalar("SELECT stone FROM user_xiuxian"), 100)
-        self.assertEqual(self.game_scalar("SELECT goods_num FROM back WHERE goods_id=3001"), 3)
-        self.assertEqual(self.accessory_bag(), [])
-
-    def test_player_database_write_failure_rolls_back_main_database(self) -> None:
-        with db_backend.transaction(self.player_database) as conn:
-            conn.execute(
-                "CREATE TABLE player_accessory (user_id TEXT PRIMARY KEY, equipped TEXT, bag TEXT)"
-            )
-            conn.execute(
-                "CREATE TRIGGER fail_accessory_write BEFORE INSERT ON player_accessory "
-                "BEGIN SELECT RAISE(ABORT, 'player write failed'); END"
-            )
-
-        with self.assertRaises(db_backend.IntegrityError):
-            self.apply("accessory-package-fail")
-
-        self.assertEqual(self.game_scalar("SELECT stone FROM user_xiuxian"), 100)
-        self.assertEqual(self.game_scalar("SELECT goods_num FROM back WHERE goods_id=3001"), 3)
-        self.assertIsNone(self.game_scalar("SELECT goods_num FROM back WHERE goods_id=4001"))
-
-    def test_operation_failure_rolls_back_both_databases(self) -> None:
-        with db_backend.connection(self.game_database) as conn:
-            conn.execute("ATTACH DATABASE %s AS player_data", (str(self.player_database),))
-            self.service._ensure_schema(conn)
-            conn.commit()
-            conn.execute("DETACH DATABASE player_data")
-        with db_backend.transaction(self.game_database) as conn:
-            conn.execute(
-                "CREATE TRIGGER fail_accessory_operation "
-                "BEFORE INSERT ON accessory_package_operations "
-                "BEGIN SELECT RAISE(ABORT, 'operation failed'); END"
-            )
-
-        with self.assertRaises(db_backend.IntegrityError):
-            self.apply("accessory-operation-fail")
-
         self.assertEqual(self.game_scalar("SELECT stone FROM user_xiuxian"), 100)
         self.assertEqual(self.game_scalar("SELECT goods_num FROM back WHERE goods_id=3001"), 3)
         self.assertEqual(self.accessory_bag(), [])

@@ -11,7 +11,7 @@ job collects tests with ``python -m unittest discover``.
 
 from __future__ import annotations
 
-import sqlite3
+from tests import mysql_client
 import unittest
 from unittest.mock import patch
 
@@ -50,7 +50,7 @@ class NewApiCheckinHistoryRecoveryTests(unittest.TestCase):
         def flaky_append(*args, **kwargs):
             calls.append(kwargs)
             if len(calls) == 1:
-                raise sqlite3.OperationalError("database is locked")
+                raise mysql_client.OperationalError("database is locked")
 
         with (
             patch.object(newapi_commands, "do_checkin", return_value=_success_data()),
@@ -68,7 +68,7 @@ class NewApiCheckinHistoryRecoveryTests(unittest.TestCase):
 
         def failing_append(*args, **kwargs):
             calls.append(kwargs)
-            raise sqlite3.OperationalError("database unavailable")
+            raise mysql_client.OperationalError("database unavailable")
 
         with (
             patch.object(newapi_commands, "do_checkin", return_value=_success_data()),
@@ -136,7 +136,7 @@ class NewApiCheckinHistoryRecoveryTests(unittest.TestCase):
 
         def flaky_append(*args, **kwargs):
             if len(checkin_calls) < 2:
-                raise sqlite3.OperationalError("locked")
+                raise mysql_client.OperationalError("locked")
 
         def counting_checkin(*args, **kwargs):
             checkin_calls.append(args)

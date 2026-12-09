@@ -2,372 +2,372 @@
  "issues": {
   "0771d55256a0": {
    "category": "列宽不足",
-   "clean_runs": 0,
+   "clean_runs": 3,
    "command": "拒绝组队",
    "first_seen": "2026-12-08 12:38",
    "last_seen": "2026-12-08 12:48",
    "module": "nonebot_plugin_xiuxian_2.features.dungeon.presentation.dungeon_commands",
-   "state": "open"
+   "state": "已修复"
   },
   "12d778397eba": {
    "category": "事务失败态",
-   "clean_runs": 0,
+   "clean_runs": 3,
    "command": "道侣排行榜",
    "first_seen": "2026-12-08 12:38",
    "last_seen": "2026-12-08 12:48",
    "module": "nonebot_plugin_xiuxian_2.features.buff.presentation.partner",
-   "state": "open"
+   "state": "已修复"
   },
   "14866e625a4e": {
    "category": "业务异常",
-   "clean_runs": 0,
+   "clean_runs": 3,
    "command": "日常",
    "first_seen": "2026-12-08 12:48",
    "last_seen": "2026-12-08 12:48",
    "module": "nonebot_plugin_xiuxian_2.features.buff.presentation.buff_commands",
-   "state": "open"
+   "state": "已修复"
   },
   "21418c85202b": {
    "category": "事务失败态",
-   "clean_runs": 0,
+   "clean_runs": 3,
    "command": "切磋",
    "first_seen": "2026-12-08 12:38",
    "last_seen": "2026-12-08 12:48",
    "module": "nonebot_plugin_xiuxian_2.features.buff.presentation.buff_commands",
-   "state": "open"
+   "state": "已修复"
   },
   "2ea43608fc07": {
    "category": "事务失败态",
-   "clean_runs": 0,
+   "clean_runs": 3,
    "command": "修炼",
    "first_seen": "2026-12-08 12:38",
    "last_seen": "2026-12-08 12:48",
    "module": "nonebot_plugin_xiuxian_2.features.buff.presentation.buff_commands",
-   "state": "open"
+   "state": "已修复"
   },
   "2f1a394350a6": {
    "category": "事务失败态",
-   "clean_runs": 0,
+   "clean_runs": 3,
    "command": "我的师徒",
    "first_seen": "2026-12-08 12:38",
    "last_seen": "2026-12-08 12:48",
    "module": "nonebot_plugin_xiuxian_2.features.buff.presentation.partner",
-   "state": "open"
+   "state": "已修复"
   },
   "2fa7fcb12612": {
    "category": "列宽不足",
-   "clean_runs": 0,
+   "clean_runs": 3,
    "command": "同意组队",
    "first_seen": "2026-12-08 12:38",
    "last_seen": "2026-12-08 12:48",
    "module": "nonebot_plugin_xiuxian_2.features.dungeon.presentation.dungeon_commands",
-   "state": "open"
+   "state": "已修复"
   },
   "308cb9cd4cfa": {
    "category": "列宽不足",
-   "clean_runs": 0,
+   "clean_runs": 3,
    "command": "解散队伍",
    "first_seen": "2026-12-08 12:38",
    "last_seen": "2026-12-08 12:48",
    "module": "nonebot_plugin_xiuxian_2.features.dungeon.presentation.dungeon_commands",
-   "state": "open"
+   "state": "已修复"
   },
   "351cf7603a47": {
    "category": "事务失败态",
-   "clean_runs": 0,
+   "clean_runs": 3,
    "command": "我的道侣",
    "first_seen": "2026-12-08 12:38",
    "last_seen": "2026-12-08 12:48",
    "module": "nonebot_plugin_xiuxian_2.features.buff.presentation.partner",
-   "state": "open"
+   "state": "已修复"
   },
   "3a63826a602a": {
    "category": "事务失败态",
-   "clean_runs": 2,
+   "clean_runs": 3,
    "command": "挑战训练傀儡",
    "first_seen": "2026-12-08 12:38",
    "last_seen": "2026-12-08 12:38",
    "module": "nonebot_plugin_xiuxian_2.features.boss.presentation.boss_commands",
-   "state": "open"
+   "state": "已修复"
   },
   "43d84edce0bd": {
    "category": "列宽不足",
-   "clean_runs": 0,
+   "clean_runs": 3,
    "command": "踢出队伍",
    "first_seen": "2026-12-08 12:38",
    "last_seen": "2026-12-08 12:48",
    "module": "nonebot_plugin_xiuxian_2.features.dungeon.presentation.dungeon_commands",
-   "state": "open"
+   "state": "已修复"
   },
   "555c6adfa16c": {
    "category": "业务异常",
-   "clean_runs": 0,
+   "clean_runs": 3,
    "command": "仙缘列表",
    "first_seen": "2026-12-08 12:38",
    "last_seen": "2026-12-08 12:48",
    "module": "nonebot_plugin_xiuxian_2.features.base.presentation.xiangyuan",
-   "state": "open"
+   "state": "已修复"
   },
   "559f43db3b59": {
    "category": "列宽不足",
-   "clean_runs": 0,
+   "clean_runs": 3,
    "command": "转移队长",
    "first_seen": "2026-12-08 12:38",
    "last_seen": "2026-12-08 12:48",
    "module": "nonebot_plugin_xiuxian_2.features.dungeon.presentation.dungeon_commands",
-   "state": "open"
+   "state": "已修复"
   },
   "5bef989cdc04": {
    "category": "列宽不足",
-   "clean_runs": 0,
+   "clean_runs": 3,
    "command": "创建队伍",
    "first_seen": "2026-12-08 12:38",
    "last_seen": "2026-12-08 12:48",
    "module": "nonebot_plugin_xiuxian_2.features.dungeon.presentation.dungeon_commands",
-   "state": "open"
+   "state": "已修复"
   },
   "5db4809cdbb1": {
    "category": "语句未送达（驱动包装为 2006）",
-   "clean_runs": 0,
+   "clean_runs": 3,
    "command": "我的赛季",
    "first_seen": "2026-12-08 12:38",
    "last_seen": "2026-12-08 12:48",
    "module": "nonebot_plugin_xiuxian_2.features.base.presentation.base_commands",
-   "state": "open"
+   "state": "已修复"
   },
   "60d8fd6bc5e2": {
    "category": "列宽不足",
-   "clean_runs": 0,
+   "clean_runs": 3,
    "command": "活动领取",
    "first_seen": "2026-12-08 12:22",
    "last_seen": "2026-12-08 12:48",
    "module": "nonebot_plugin_xiuxian_2.features.activity.presentation.activity_commands",
-   "state": "open"
+   "state": "已修复"
   },
   "638e05dad822": {
    "category": "事务失败态",
-   "clean_runs": 0,
+   "clean_runs": 3,
    "command": "解除师徒",
    "first_seen": "2026-12-08 12:38",
    "last_seen": "2026-12-08 12:48",
    "module": "nonebot_plugin_xiuxian_2.features.buff.presentation.partner",
-   "state": "open"
+   "state": "已修复"
   },
   "73d1baf1289a": {
    "category": "事务失败态",
-   "clean_runs": 0,
+   "clean_runs": 3,
    "command": "灵田开垦",
    "first_seen": "2026-12-08 12:48",
    "last_seen": "2026-12-08 12:48",
    "module": "nonebot_plugin_xiuxian_2.features.buff.presentation.buff_commands",
-   "state": "open"
+   "state": "已修复"
   },
   "75985916fc9e": {
    "category": "事务失败态",
-   "clean_runs": 0,
+   "clean_runs": 3,
    "command": "天降灵脉",
    "first_seen": "2026-12-08 12:38",
    "last_seen": "2026-12-08 12:48",
    "module": "nonebot_plugin_xiuxian_2.features.world_events.presentation.world_events_commands",
-   "state": "open"
+   "state": "已修复"
   },
   "7e289612c2e7": {
    "category": "事务失败态",
-   "clean_runs": 2,
+   "clean_runs": 3,
    "command": "日常",
    "first_seen": "2026-12-08 12:38",
    "last_seen": "2026-12-08 12:38",
    "module": "nonebot_plugin_xiuxian_2.features.buff.presentation.buff_commands",
-   "state": "open"
+   "state": "已修复"
   },
   "81ff25f55ea5": {
    "category": "业务异常",
-   "clean_runs": 0,
+   "clean_runs": 3,
    "command": "竞技场购买次数",
    "first_seen": "2026-12-08 12:37",
    "last_seen": "2026-12-08 12:48",
    "module": "nonebot_plugin_xiuxian_2.features.arena.presentation.arena_commands",
-   "state": "open"
+   "state": "已修复"
   },
   "87e21b7acb60": {
    "category": "事务失败态",
-   "clean_runs": 0,
+   "clean_runs": 3,
    "command": "师徒记录",
    "first_seen": "2026-12-08 12:38",
    "last_seen": "2026-12-08 12:48",
    "module": "nonebot_plugin_xiuxian_2.features.buff.presentation.partner",
-   "state": "open"
+   "state": "已修复"
   },
   "91d91002b33a": {
    "category": "事务失败态",
-   "clean_runs": 0,
+   "clean_runs": 3,
    "command": "出关",
    "first_seen": "2026-12-08 12:38",
    "last_seen": "2026-12-08 12:48",
    "module": "nonebot_plugin_xiuxian_2.features.buff.presentation.buff_commands",
-   "state": "open"
+   "state": "已修复"
   },
   "925381500ba9": {
    "category": "业务异常",
-   "clean_runs": 0,
+   "clean_runs": 3,
    "command": "抢仙缘",
    "first_seen": "2026-12-08 12:38",
    "last_seen": "2026-12-08 12:48",
    "module": "nonebot_plugin_xiuxian_2.features.base.presentation.xiangyuan",
-   "state": "open"
+   "state": "已修复"
   },
   "9617bf4915cb": {
    "category": "语句未送达（驱动包装为 2006）",
-   "clean_runs": 0,
+   "clean_runs": 3,
    "command": "世界BOSS积分排行榜",
    "first_seen": "2026-12-08 12:38",
    "last_seen": "2026-12-08 12:48",
    "module": "nonebot_plugin_xiuxian_2.features.boss.presentation.boss_commands",
-   "state": "open"
+   "state": "已修复"
   },
   "964924d86a48": {
    "category": "事务失败态",
-   "clean_runs": 0,
+   "clean_runs": 3,
    "command": "解除道侣",
    "first_seen": "2026-12-08 12:38",
    "last_seen": "2026-12-08 12:48",
    "module": "nonebot_plugin_xiuxian_2.features.buff.presentation.partner",
-   "state": "open"
+   "state": "已修复"
   },
   "98dad520b076": {
    "category": "事务失败态",
-   "clean_runs": 0,
+   "clean_runs": 3,
    "command": "师徒传功",
    "first_seen": "2026-12-08 12:38",
    "last_seen": "2026-12-08 12:48",
    "module": "nonebot_plugin_xiuxian_2.features.buff.presentation.partner",
-   "state": "open"
+   "state": "已修复"
   },
   "9a7e5c7b8543": {
    "category": "结构缺失",
-   "clean_runs": 0,
+   "clean_runs": 3,
    "command": "拜师保护",
    "first_seen": "2026-12-08 12:38",
    "last_seen": "2026-12-08 12:48",
    "module": "nonebot_plugin_xiuxian_2.features.buff.presentation.partner",
-   "state": "open"
+   "state": "已修复"
   },
   "9f65e9618fa4": {
    "category": "语句未送达（驱动包装为 2006）",
-   "clean_runs": 0,
+   "clean_runs": 3,
    "command": "宗门列表",
    "first_seen": "2026-12-08 12:38",
    "last_seen": "2026-12-08 12:48",
    "module": "nonebot_plugin_xiuxian_2.features.sect.presentation.sect_commands",
-   "state": "open"
+   "state": "已修复"
   },
   "a513c8483e7c": {
    "category": "事务失败态",
-   "clean_runs": 0,
+   "clean_runs": 3,
    "command": "洞天福地查看",
    "first_seen": "2026-12-08 12:48",
    "last_seen": "2026-12-08 12:48",
    "module": "nonebot_plugin_xiuxian_2.features.buff.presentation.buff_commands",
-   "state": "open"
+   "state": "已修复"
   },
   "a7a1e0d0b39b": {
    "category": "事务失败态",
-   "clean_runs": 0,
+   "clean_runs": 3,
    "command": "魔修入侵",
    "first_seen": "2026-12-08 12:38",
    "last_seen": "2026-12-08 12:48",
    "module": "nonebot_plugin_xiuxian_2.features.world_events.presentation.world_events_commands",
-   "state": "open"
+   "state": "已修复"
   },
   "a7c575a8846f": {
    "category": "业务异常",
-   "clean_runs": 0,
+   "clean_runs": 3,
    "command": "今日运势",
    "first_seen": "2026-12-08 12:22",
-   "last_seen": "2026-12-08 12:48",
+   "last_seen": "2026-12-08 15:07",
    "module": "nonebot_plugin_xiuxian_2.adapters.nonebot.commands",
-   "state": "open"
+   "state": "已修复"
   },
   "b4b80216d809": {
    "category": "列宽不足",
-   "clean_runs": 0,
+   "clean_runs": 3,
    "command": "离开队伍",
    "first_seen": "2026-12-08 12:38",
    "last_seen": "2026-12-08 12:48",
    "module": "nonebot_plugin_xiuxian_2.features.dungeon.presentation.dungeon_commands",
-   "state": "open"
+   "state": "已修复"
   },
   "b97e2777b244": {
    "category": "业务异常",
-   "clean_runs": 0,
+   "clean_runs": 3,
    "command": "传承抽卡",
    "first_seen": "2026-12-08 12:48",
    "last_seen": "2026-12-08 12:48",
    "module": "nonebot_plugin_xiuxian_2.features.impart.presentation.impart_commands",
-   "state": "open"
+   "state": "已修复"
   },
   "c4ec718245f5": {
    "category": "列宽不足",
-   "clean_runs": 0,
+   "clean_runs": 3,
    "command": "邀请组队",
    "first_seen": "2026-12-08 12:38",
    "last_seen": "2026-12-08 12:48",
    "module": "nonebot_plugin_xiuxian_2.features.dungeon.presentation.dungeon_commands",
-   "state": "open"
+   "state": "已修复"
   },
   "c859cdf36049": {
    "category": "事务失败态",
-   "clean_runs": 0,
+   "clean_runs": 3,
    "command": "师徒排行榜",
    "first_seen": "2026-12-08 12:38",
    "last_seen": "2026-12-08 12:48",
    "module": "nonebot_plugin_xiuxian_2.features.buff.presentation.partner",
-   "state": "open"
+   "state": "已修复"
   },
   "d4a8fe70ba35": {
    "category": "事务失败态",
-   "clean_runs": 0,
+   "clean_runs": 3,
    "command": "绑定道侣",
    "first_seen": "2026-12-08 12:38",
    "last_seen": "2026-12-08 12:48",
    "module": "nonebot_plugin_xiuxian_2.features.buff.presentation.partner",
-   "state": "open"
+   "state": "已修复"
   },
   "e7bd38d398fe": {
    "category": "业务异常",
-   "clean_runs": 0,
+   "clean_runs": 3,
    "command": "虚神界对决",
    "first_seen": "2026-12-08 12:48",
    "last_seen": "2026-12-08 12:48",
    "module": "nonebot_plugin_xiuxian_2.features.impart_pk.presentation.impart_pk_commands",
-   "state": "open"
+   "state": "已修复"
   },
   "ece0c1e31c7d": {
    "category": "业务异常",
-   "clean_runs": 0,
+   "clean_runs": 3,
    "command": "修仙界信息",
    "first_seen": "2026-12-08 12:38",
    "last_seen": "2026-12-08 12:48",
    "module": "nonebot_plugin_xiuxian_2.features.base.presentation.base_commands",
-   "state": "open"
+   "state": "已修复"
   },
   "f1ae41336abd": {
    "category": "事务失败态",
-   "clean_runs": 0,
+   "clean_runs": 3,
    "command": "我的状态",
    "first_seen": "2026-12-08 12:38",
    "last_seen": "2026-12-08 12:48",
    "module": "nonebot_plugin_xiuxian_2.features.buff.presentation.buff_commands",
-   "state": "open"
+   "state": "已修复"
   },
   "fd719c66f83c": {
    "category": "业务异常",
-   "clean_runs": 0,
+   "clean_runs": 3,
    "command": "加载传承数据",
    "first_seen": "2026-12-08 12:38",
    "last_seen": "2026-12-08 12:48",
    "module": "nonebot_plugin_xiuxian_2.features.impart.presentation.impart_commands",
-   "state": "open"
+   "state": "已修复"
   }
  },
  "schema": "xiuxian.e2e.ledger/1"

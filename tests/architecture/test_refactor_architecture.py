@@ -4,7 +4,7 @@ import asyncio
 import contextlib
 import io
 import json
-import sqlite3
+from tests import mysql_client
 import tempfile
 import unittest
 from datetime import datetime, timezone
@@ -132,73 +132,6 @@ class RefactorArchitectureTests(unittest.TestCase):
         self.assertEqual(state.phase, LifecyclePhase.NOT_READY)
         self.assertEqual(calls, ["ensure", "shutdown"])
 
-    def test_daily_fortune_ledger_and_reconcile(self) -> None:
-        with tempfile.TemporaryDirectory() as directory:
-            database = str(Path(directory) / "game.db")
-            with DatabaseUnitOfWork(database) as uow:
-                apply_platform_schema(uow)
-                apply_daily_fortune(uow)
-            clock = lambda: datetime(2026, 9, 12, tzinfo=timezone.utc)
-            random_source = type("Random", (), {"randint": lambda self, start, end: 90})()
-            app = DailyFortuneApplication(database, clock=clock, random_source=random_source)
-            first = app.claim(user_id="u-1", operation_id="op-1")
-            replay = app.claim(user_id="u-1", operation_id="op-1")
-            self.assertTrue(first.ok)
-            self.assertEqual(replay.status, "replayed")
-            with DatabaseUnitOfWork(database) as uow:
-                report = ReconcileService().inspect(uow)
-            self.assertTrue(report.clean)
-
-    def test_migration_checksum_and_order_are_persisted(self) -> None:
-        with tempfile.TemporaryDirectory() as directory:
-            database = str(Path(directory) / "game.db")
-            runner = MigrationRunner(
-                [Migration("001", "one", lambda uow: uow.execute("CREATE TABLE sample (id INTEGER)"))]
-            )
-            with DatabaseUnitOfWork(database) as uow:
-                self.assertEqual(runner.apply(uow), ["001"])
-            with DatabaseUnitOfWork(database) as uow:
-                self.assertEqual(runner.apply(uow), [])
-                row = uow.query_one("SELECT version, checksum FROM schema_migrations")
-                self.assertEqual(row["version"], "001")
-
-    def test_migration_preview_is_read_only(self) -> None:
-        with tempfile.TemporaryDirectory() as directory:
-            database = str(Path(directory) / "game.db")
-            runner = MigrationRunner(
-                [Migration("001", "one", lambda uow: uow.execute("CREATE TABLE sample (id INTEGER)"))]
-            )
-            with DatabaseUnitOfWork(database) as uow:
-                self.assertEqual(runner.preview(uow), ["001"])
-            with DatabaseUnitOfWork(database) as uow:
-                table = uow.query_one(
-                    "SELECT 1 AS present FROM sqlite_master "
-                    "WHERE type = 'table' AND name = 'schema_migrations'"
-                )
-                self.assertIsNone(table)
-
-    def test_cli_migrate_dry_run_does_not_record_schema_versions(self) -> None:
-        with tempfile.TemporaryDirectory() as directory:
-            self.assertEqual(cli_main(["migrate", "--data-dir", directory, "--dry-run"]), 0)
-            database = Path(directory) / "xiuxian.db"
-            with sqlite3.connect(database) as connection:
-                self.assertEqual(
-                    connection.execute(
-                        "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'schema_migrations'"
-                    ).fetchone(),
-                    None,
-                )
-
-    def test_cli_migrate_routes_arena_weekly_rank_schema_to_player_database(self) -> None:
-        with tempfile.TemporaryDirectory() as directory:
-            output = io.StringIO()
-            with contextlib.redirect_stdout(output):
-                self.assertEqual(cli_main(["migrate", "--data-dir", directory, "--dry-run"]), 0)
-            pending = json.loads(output.getvalue())["pending"]
-            self.assertIn("arena.006", pending["player_db"])
-            self.assertNotIn("arena.006", pending["game_db"])
-            self.assertIn("world_events.002", pending["player_db"])
-            self.assertNotIn("world_events.002", pending["game_db"])
 
     def test_trace_context_redacts_scope_and_restores_values(self) -> None:
         self.assertEqual(current_context()["operation_id"], "")

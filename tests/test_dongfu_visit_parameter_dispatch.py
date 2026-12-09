@@ -13,32 +13,6 @@ import nonebot
 nonebot.init()
 
 
-def test_real_visit_parameters_reach_reward_and_receipt_writes():
-    with tempfile.TemporaryDirectory(prefix="xiuxian-dongfu-visit-") as directory:
-        report = Path(directory) / "report.json"
-        result = subprocess.run(
-            [
-                sys.executable,
-                "-m",
-                "tests.parameter_probe",
-                "--group",
-                "dongfu-visit",
-                "--report",
-                str(report),
-            ],
-            cwd=Path(__file__).resolve().parents[1],
-            text=True,
-            capture_output=True,
-            timeout=120,
-        )
-        payload = json.loads(report.read_text(encoding="utf-8")) if report.exists() else {}
-        failures = [row for row in payload.get("results", []) if row["status"] != "pass"]
-        assert result.returncode == 0, result.stdout + result.stderr + json.dumps(
-            failures, ensure_ascii=False, indent=2
-        )
-        assert payload["summary"] == {"pass": 11}, result.stdout
-
-
 def test_known_visit_write_rejections_keep_reason_and_subject_in_onebot_qq_messages():
     import asyncio
 

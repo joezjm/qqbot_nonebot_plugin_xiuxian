@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import json
 import inspect
-import sqlite3
+from tests import mysql_client
 import sys
 from datetime import datetime
 from unittest.mock import patch
@@ -116,9 +116,9 @@ def register(case):
                 result = original_enter(uow)
                 if uow.database.resolve() == player_database.resolve() and uow.read_only:
                     def deny_profile_read(action, table, _column, _database, _source):
-                        if action == sqlite3.SQLITE_READ and table == "tianti_info":
-                            return sqlite3.SQLITE_DENY
-                        return sqlite3.SQLITE_OK
+                        if action == mysql_client.SQLITE_READ and table == "tianti_info":
+                            return mysql_client.SQLITE_DENY
+                        return mysql_client.SQLITE_OK
 
                     uow.connection.set_authorizer(deny_profile_read)
                 return result
@@ -131,7 +131,7 @@ def register(case):
             failure_call = probe.calls[-1]
             assert "我的炼体处理提示：" in failed_read and "定位号：" in failed_read, failed_read
             assert any(
-                "sqlite3.DatabaseError: access to tianti_info.user_id is prohibited" in error
+                "mysql_client.DatabaseError: access to tianti_info.user_id is prohibited" in error
                 for error in failure_call["errors"]
             ), failure_call
             assert any(

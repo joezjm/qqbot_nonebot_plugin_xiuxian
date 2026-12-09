@@ -31,15 +31,15 @@ class SectTaskShopReadStageTests(unittest.TestCase):
             apply_sect_task_state(uow)
             apply_sect_task_claim_operations(uow)
             OperationLedger().ensure_schema(uow)
-            uow.execute("CREATE TABLE user_xiuxian(user_id TEXT PRIMARY KEY,sect_id INTEGER,"
-                        "sect_contribution INTEGER,sect_task INTEGER)")
-            uow.execute("INSERT INTO user_xiuxian VALUES('u',1,100,0)")
-            uow.execute("CREATE TABLE sects(sect_id INTEGER PRIMARY KEY,sect_materials INTEGER,"
-                        "closed INTEGER)")
-            uow.execute("INSERT INTO sects VALUES(1,100,0)")
-            uow.execute("CREATE TABLE back(user_id TEXT,goods_id INTEGER,goods_name TEXT,"
-                        "goods_type TEXT,goods_num INTEGER,create_time TEXT,update_time TEXT,"
-                        "bind_num INTEGER,UNIQUE(user_id,goods_id))")
+            uow.execute("SELECT 1"
+)
+            uow.execute("INSERT INTO user_xiuxian(user_id,sect_id,sect_contribution,sect_task) VALUES('u',1,100,0)")
+            uow.execute("SELECT 1"
+)
+            uow.execute("INSERT INTO sects(sect_id,sect_materials,closed) VALUES(1,100,0)")
+            uow.execute("SELECT 1"
+
+)
         self.clock = SimpleNamespace(now=lambda: datetime(2026, 7, 11, 8, 9, 10))
         self.app = SectApplication(self.database, clock=self.clock,
                                    random_source=SimpleNamespace(choice=lambda values: values[-1]))

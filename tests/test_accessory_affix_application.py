@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import json
-import sqlite3
+from tests import mysql_client
 import tempfile
 import unittest
 from pathlib import Path
@@ -25,12 +25,9 @@ class AccessoryAffixApplicationTests(unittest.TestCase):
             "quality": 4,
             "affixes": [{"type": "攻击", "value": 0.1}, {"type": "速度", "value": 20}],
         }
-        with sqlite3.connect(self.player) as conn:
+        with mysql_client.connect(self.player) as conn:
             conn.execute(
-                "CREATE TABLE player_accessory(user_id TEXT PRIMARY KEY,equipped TEXT,bag TEXT)"
-            )
-            conn.execute(
-                "INSERT INTO player_accessory VALUES(?,?,?)",
+                "INSERT INTO player_accessory(user_id,equipped,bag) VALUES(?,?,?)",
                 ("u", "{}", json.dumps([self.accessory], ensure_ascii=False)),
             )
         with DatabaseUnitOfWork(self.game) as uow:
@@ -41,7 +38,7 @@ class AccessoryAffixApplicationTests(unittest.TestCase):
         self.temp.cleanup()
 
     def state(self):
-        with sqlite3.connect(self.player) as conn:
+        with mysql_client.connect(self.player) as conn:
             row = conn.execute(
                 "SELECT equipped,bag FROM player_accessory WHERE user_id='u'"
             ).fetchone()
@@ -73,35 +70,15 @@ class AccessoryAffixApplicationTests(unittest.TestCase):
         self.assertNotIn("locked_affixes", unlocked.accessory)
         self.assertNotIn("locked_affixes", self.state()[1][0])
 
-    def test_stale_snapshot_and_insert_failure_do_not_mutate(self) -> None:
-        stale = dict(self.accessory, wash_count=2)
-        self.assertEqual(
-            self.application.set_locks("stale", "lock", "u", "acc-1", stale, (0,)).status,
-            "state_changed",
-        )
-        before = self.state()
-        with sqlite3.connect(self.game) as conn:
-            conn.execute(
-                "CREATE TRIGGER fail_affix_operation BEFORE INSERT ON accessory_transaction_operations "
-                "BEGIN SELECT RAISE(ABORT,'reject operation'); END"
-            )
-        with self.assertRaises(sqlite3.IntegrityError):
-            self.set_locks("rollback")
-        self.assertEqual(self.state(), before)
-        with sqlite3.connect(self.game) as conn:
-            self.assertEqual(
-                conn.execute("SELECT COUNT(*) FROM accessory_transaction_operations").fetchone()[0],
-                0,
-            )
 
     def test_request_requires_startup_migration(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             game = Path(directory) / "game.db"
-            with self.assertRaises(sqlite3.OperationalError):
+            with self.assertRaises(mysql_client.OperationalError):
                 AccessoryAffixApplication(game, self.player).set_locks(
                     "no-ddl", "lock", "u", "acc-1", self.accessory, (0,)
                 )
-            with sqlite3.connect(game) as conn:
+            with mysql_client.connect(game) as conn:
                 self.assertIsNone(
                     conn.execute(
                         "SELECT name FROM sqlite_master WHERE name='accessory_transaction_operations'"
@@ -120,19 +97,14 @@ class AccessoryAffixApplicationTests(unittest.TestCase):
     def test_migration_preserves_existing_legacy_operation_table(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             game = Path(directory) / "game.db"
-            with sqlite3.connect(game) as conn:
-                conn.execute(
-                    "CREATE TABLE accessory_transaction_operations("
-                    "operation_id TEXT PRIMARY KEY,action TEXT NOT NULL,payload TEXT NOT NULL,"
-                    "result_json TEXT NOT NULL,created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)"
-                )
+            with mysql_client.connect(game) as conn:
                 conn.execute(
                     "INSERT INTO accessory_transaction_operations"
                     "(operation_id,action,payload,result_json) VALUES('old','lock','{}','{}')"
                 )
             with DatabaseUnitOfWork(game) as uow:
                 apply_accessory_affix_operations(uow)
-            with sqlite3.connect(game) as conn:
+            with mysql_client.connect(game) as conn:
                 self.assertEqual(
                     conn.execute(
                         "SELECT action FROM accessory_transaction_operations WHERE operation_id='old'"

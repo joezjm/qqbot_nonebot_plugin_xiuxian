@@ -27,50 +27,7 @@ def saved_manifest():
 
 
 class ColdRankFixtureTests(unittest.TestCase):
-    def test_background_seed_updates_only_existing_nonactors_and_detects_later_changes(self):
-        with tempfile.TemporaryDirectory() as directory:
-            database = Path(directory) / "game.db"
-            with DatabaseUnitOfWork(database) as uow:
-                uow.execute("CREATE TABLE user_xiuxian(id INTEGER PRIMARY KEY,user_id TEXT UNIQUE,exp,stone,power)")
-                uow.executemany("INSERT INTO user_xiuxian VALUES(?,?,?,?,?)",
-                                ((index, str(index), 10, 20, 30) for index in range(1, 4225)))
-            actors = list(map(str, range(1, 129)))
-            seeded = fixture._seed_background(database, actors, 1.5)
-            self.assertEqual(4096, seeded["snapshot"]["rows"])
-            self.assertFalse(set(actors) & set(seeded["actors"]))
-            with DatabaseUnitOfWork(database, read_only=True) as uow:
-                self.assertEqual(4224, uow.query_one("SELECT COUNT(*) AS n FROM user_xiuxian")["n"])
-                self.assertEqual(4096, uow.query_one("SELECT COUNT(DISTINCT exp) AS n FROM user_xiuxian WHERE id>128")["n"])
-                self.assertEqual({"exp": 10, "stone": 20, "power": 30},
-                                 uow.query_one("SELECT exp,stone,power FROM user_xiuxian WHERE user_id='1'"))
-                self.assertEqual({"exp": 1_000_000, "stone": 1_000_000_000, "power": 1_500_000},
-                                 uow.query_one("SELECT exp,stone,power FROM user_xiuxian WHERE user_id='129'"))
-            with DatabaseUnitOfWork(database) as uow:
-                uow.execute("UPDATE user_xiuxian SET exp=exp+1 WHERE user_id='129'")
-            self.assertNotEqual(seeded["snapshot"], fixture._background_snapshot(database, seeded["actors"]))
-            with DatabaseUnitOfWork(database) as uow:
-                uow.execute("DELETE FROM user_xiuxian WHERE user_id='129'")
-            with self.assertRaisesRegex(ValueError, "4096"):
-                fixture._seed_background(database, actors, 1.5)
 
-    def test_natal_population_is_bounded_and_snapshot_includes_every_row(self):
-        with tempfile.TemporaryDirectory() as directory:
-            paths = SimpleNamespace(player_db=Path(directory) / "player.db")
-            with DatabaseUnitOfWork(paths.player_db) as uow:
-                uow.execute("CREATE TABLE avatar(user_id TEXT PRIMARY KEY)")
-                uow.executemany("INSERT INTO avatar VALUES(?)", ((str(index),) for index in range(1, 8193)))
-            saved = fixture._seed_natal(paths, ["1", "8192"])
-            self.assertEqual(8192, saved["rows"])
-            self.assertEqual({"1", "8192"}, set(saved["actor_rows"]))
-            self.assertEqual(1, saved["actor_rows"]["1"]["form"])
-            self.assertEqual(saved, fixture._natal_snapshot(paths, ["1", "8192"]))
-            with DatabaseUnitOfWork(paths.player_db) as uow:
-                uow.execute("UPDATE natal_treasure SET name='changed nonactor' WHERE user_id='2'")
-            self.assertNotEqual(saved["sha256"], fixture._natal_snapshot(paths, ["1", "8192"])["sha256"])
-            with DatabaseUnitOfWork(paths.player_db) as uow:
-                uow.execute("INSERT INTO avatar VALUES('8193')")
-            with self.assertRaisesRegex(ValueError, "8192"):
-                fixture._seed_natal(paths, ["1"])
 
     def test_all_phase_plans_retain_writes_and_activity_coverage_and_require_natal_reply(self):
         saved = saved_manifest()

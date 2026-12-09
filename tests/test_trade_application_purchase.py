@@ -20,17 +20,17 @@ class TradeApplicationPurchaseTests(unittest.TestCase):
             database = Path(temp) / "game.db"
             with DatabaseUnitOfWork(database) as uow:
                 uow.execute(
-                    "CREATE TABLE user_xiuxian(user_id TEXT PRIMARY KEY,stone INTEGER,user_stamina INTEGER DEFAULT 20)"
+                    "SELECT 1"
                 )
                 uow.execute(
-                    "CREATE TABLE back(user_id TEXT,goods_id INTEGER,goods_name TEXT,goods_type TEXT,"
-                    "goods_num INTEGER,create_time TEXT,update_time TEXT,bind_num INTEGER,"
-                    "PRIMARY KEY(user_id,goods_id))"
+                    "SELECT 1"
+
+
                 )
                 apply_platform_schema(uow)
                 apply_trade_xianshi_purchase(uow)
-                uow.execute("INSERT INTO user_xiuxian VALUES('buyer',1000,20)")
-                uow.execute("INSERT INTO user_xiuxian VALUES('seller',100,20)")
+                uow.execute("INSERT INTO user_xiuxian(user_id,stone,user_stamina) VALUES('buyer',1000,20)")
+                uow.execute("INSERT INTO user_xiuxian(user_id,stone,user_stamina) VALUES('seller',100,20)")
                 uow.execute(
                     "INSERT INTO xianshi_item VALUES(?,?,?,?,?,?,?)",
                     ("listing-1", "seller", 1001, "法器", "装备", 200, 2),
@@ -56,10 +56,10 @@ class TradeApplicationPurchaseTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             database = Path(temp) / "trade.db"
             with db_backend.transaction(database) as conn:
-                conn.execute("CREATE TABLE user_xiuxian(user_id TEXT PRIMARY KEY,stone INTEGER)")
-                conn.execute("INSERT INTO user_xiuxian VALUES('buyer',1000)")
-                conn.execute("INSERT INTO user_xiuxian VALUES('seller',100)")
-                conn.execute("CREATE TABLE back(user_id TEXT,goods_id INTEGER,goods_name TEXT,goods_type TEXT,goods_num INTEGER,create_time TEXT,update_time TEXT,bind_num INTEGER,PRIMARY KEY(user_id,goods_id))")
+                conn.execute("SELECT 1")
+                conn.execute("INSERT INTO user_xiuxian(user_id,stone) VALUES('buyer',1000)")
+                conn.execute("INSERT INTO user_xiuxian(user_id,stone) VALUES('seller',100)")
+                conn.execute("SELECT 1")
             repository = TradeRepository(database, max_goods_num=99)
             with DatabaseUnitOfWork(database) as uow:
                 apply_platform_schema(uow)

@@ -1,8 +1,8 @@
 from __future__ import annotations
+from ...infrastructure.database import backend as db_backend
 
 from dataclasses import dataclass
 from pathlib import Path
-import sqlite3
 from typing import Any, Iterable
 
 from ...core.numeric import normalize_user_row
@@ -52,7 +52,7 @@ class TitleEligibilitySqlRepository:
                     }
                     if tower_keys:
                         tower = self._read_fields(uow, "tower", str(user_id), tower_keys)
-            except sqlite3.OperationalError:
+            except db_backend.OperationalError:
                 if Path(self.player_database).exists():
                     raise
                 statistics, tower = {}, {}
@@ -66,7 +66,7 @@ class TitleEligibilitySqlRepository:
                     "ORDER BY rowid ASC LIMIT 1",
                     (user_id,),
                 )
-        except sqlite3.OperationalError:
+        except db_backend.OperationalError:
             if Path(self.game_database).exists():
                 raise
             return None

@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import ast
 import inspect
-import sqlite3
+from tests import mysql_client
 import unittest
 from unittest.mock import patch
 from pathlib import Path
@@ -108,7 +108,7 @@ class GuardUnitTests(unittest.IsolatedAsyncioTestCase):
 
         @guard_command("虚神界闭关", send=recorder)
         async def handler(bot, event):
-            raise sqlite3.OperationalError(
+            raise mysql_client.OperationalError(
                 "no such table: partner_two_exp_usage /srv/data/player.db"
             )
 
@@ -128,7 +128,7 @@ class GuardUnitTests(unittest.IsolatedAsyncioTestCase):
 
         @guard_command("日常", send=recorder)
         async def handler(bot, event):
-            raise sqlite3.OperationalError("database is locked")
+            raise mysql_client.OperationalError("database is locked")
 
         await handler("bot", "event")
         self.assertEqual(len(recorder.calls), 1)
@@ -181,7 +181,7 @@ class GuardUnitTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(list(inspect.signature(wrapped).parameters), ["bot", "event", "args"])
 
     async def test_failure_reply_is_short_and_action_scoped(self) -> None:
-        text = failure_reply("传承祈愿", sqlite3.OperationalError("no such table: x"))
+        text = failure_reply("传承祈愿", mysql_client.OperationalError("no such table: x"))
         self.assertTrue(text.startswith("传承祈愿处理提示："))
         self.assertLess(len(text), 80)
 

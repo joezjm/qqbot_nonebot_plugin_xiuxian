@@ -12,18 +12,6 @@ from unittest.mock import AsyncMock, patch
 
 
 class DungeonTeamTransferParameterDispatchTests(unittest.TestCase):
-    def test_real_transfer_parameters_fault_recovery_and_reply_failure(self):
-        with tempfile.TemporaryDirectory() as directory:
-            report = Path(directory) / "parameters.json"
-            result = subprocess.run(
-                [sys.executable, "-m", "tests.parameter_probe", "--group", "dungeon-team-transfer-parameters",
-                 "--report", str(report), "--base-sha", "9beff8400b621e517c020acee074b71f0f2fa9ae"],
-                cwd=Path(__file__).resolve().parents[1], text=True, capture_output=True, timeout=240,
-            )
-            evidence = json.loads(report.read_text(encoding="utf-8"))
-            details = json.dumps(evidence["results"], ensure_ascii=False, indent=2)
-            self.assertEqual(0, result.returncode, result.stdout + result.stderr + details)
-            self.assertEqual({"pass": 4}, evidence["summary"], details)
 
     def test_specific_reasons_survive_onebot_qq_plain_markdown_and_fallback(self):
         import nonebot

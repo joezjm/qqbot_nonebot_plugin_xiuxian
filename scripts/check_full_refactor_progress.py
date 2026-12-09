@@ -3349,9 +3349,10 @@ def _slice_status() -> dict[str, dict[str, object]]:
                 and _schema_constant_bound(database_backup_schemas, database_backup_repository, "MAX_DATABASE_RESTORE_MEMBERS", 256)
                 and _schema_constant_bound(database_backup_schemas, database_backup_repository, "MAX_DATABASE_RESTORE_BYTES", 16 * 1024 * 1024 * 1024)
                 and "O_NOFOLLOW" in database_backup_repository
-                and "database_backup_validate_sqlite" in database_backup_repository
+                and "sha256" in database_backup_repository
+                and "self._engine.restore_schema(schema, source)" in database_backup_repository
                 and "staged[database] = source_path" in database_backup_repository
-                and "self._backup_directory: payload_size," in database_backup_repository
+                and "self._backup_directory: payload_size * 2," in database_backup_repository
                 and "zipfile.is_zipfile(temporary_path)" in database_backup_repository
                 and "os.replace(temporary_path, target_path)" in database_backup_repository
                 and "self._read_response(response, MAX_DATABASE_BACKUP_CLOUD_LIST_BYTES)" in database_backup_repository

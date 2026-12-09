@@ -3,7 +3,6 @@ from __future__ import annotations
 from ...core.errors import DomainError
 
 import json
-import sqlite3
 import tempfile
 from pathlib import Path
 from typing import Any, BinaryIO, Iterator
@@ -14,7 +13,6 @@ from .domain import TitleTransactionResult
 
 
 MAX_TITLE_GRANT_USER_ID_BYTES = 1024 * 1024
-_SQLITE_TITLE_GRANT_VALUE_LIMIT = MAX_TITLE_GRANT_USER_ID_BYTES + 8192
 _SNAPSHOT_CAPACITY_CHECK_BYTES = 1024 * 1024
 _SNAPSHOT_LENGTH_PREFIX_BYTES = 8
 
@@ -59,21 +57,14 @@ class TitleGrantTargetSqlRepository:
         written_bytes = 0
         pending_capacity_check_bytes = 0
         try:
-            if uow.connection is not None and hasattr(uow.connection, "setlimit"):
-                uow.connection.setlimit(sqlite3.SQLITE_LIMIT_LENGTH, _SQLITE_TITLE_GRANT_VALUE_LIMIT)
-
             # Bound each Python row value even on Python versions without setlimit().
             try:
                 cursor = uow.execute(
                     "SELECT substr(user_id, 1, ?) AS user_id FROM user_xiuxian",
                     (MAX_TITLE_GRANT_USER_ID_BYTES + 1,),
                 )
-            except sqlite3.DataError as exc:
-                if getattr(exc, "sqlite_errorcode", None) == sqlite3.SQLITE_TOOBIG:
-                    raise ValueError(
-                        "user id exceeds the title grant snapshot limit"
-                    ) from exc
-                raise
+            except db_backend.DataError as exc:
+                raise ValueError("user id exceeds the title grant snapshot limit") from exc
             try:
                 while row := cursor.fetchone():
                     user_id = str(row["user_id"])
@@ -93,12 +84,8 @@ class TitleGrantTargetSqlRepository:
                     written_bytes += len(record)
                     pending_capacity_check_bytes += len(record)
                     count += 1
-            except sqlite3.DataError as exc:
-                if getattr(exc, "sqlite_errorcode", None) == sqlite3.SQLITE_TOOBIG:
-                    raise ValueError(
-                        "user id exceeds the title grant snapshot limit"
-                    ) from exc
-                raise
+            except db_backend.DataError as exc:
+                raise ValueError("user id exceeds the title grant snapshot limit") from exc
             finally:
                 cursor.close()
 

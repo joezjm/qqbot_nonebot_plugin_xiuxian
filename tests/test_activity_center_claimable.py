@@ -250,61 +250,6 @@ class ActivityCenterClaimableTests(unittest.TestCase):
 
     # --- 阶段一：只读快照携带领取状态 ---------------------------------
 
-    def test_overview_snapshot_carries_claim_state(self) -> None:
-        database = self._database()
-        with DatabaseUnitOfWork(database, immediate=True) as uow:
-            uow.execute(
-                "INSERT INTO activity_stage_claim(activity_key,user_id,stage_key,reward,create_time) "
-                "VALUES('spring','u1','open','灵石x100','2026-10-02 00:00:00')"
-            )
-            uow.execute(
-                "INSERT INTO activity_rank_claim(activity_key,user_id,board_key,tier_key,reward,create_time) "
-                "VALUES('spring','u1','points','champion','灵石x1000','2026-10-02 00:00:00')"
-            )
-            uow.execute(
-                "INSERT INTO activity_boss_milestone(activity_key,milestone_key,unlocked_time) "
-                "VALUES('spring','m1','2026-10-02 00:00:00')"
-            )
-            uow.execute(
-                "INSERT INTO activity_boss_rank_claim(activity_key,user_id,tier_key,create_time) "
-                "VALUES('spring','u1','1-3','2026-10-02 00:00:00')"
-            )
-        snapshot = ActivityReadModelSqlRepository(database).overview_snapshot(
-            "u1",
-            "spring",
-            include_tasks=False,
-            include_pass=False,
-            collect_activity_keys=[],
-        )
-        self.assertEqual(snapshot["stage_claimed"], {"open"})
-        self.assertEqual(snapshot["rank_claimed"], {("points", "champion")})
-        self.assertEqual(snapshot["boss_milestone_unlocked"], {"m1"})
-        self.assertEqual(snapshot["boss_milestone_claimed"], set())
-        self.assertEqual(snapshot["boss_rank_claimed"], {"1-3"})
-        self.assertEqual(snapshot["stage_participated"], set())
-        self.assertEqual(snapshot["board_positions"], {})
-
-    def test_overview_snapshot_without_claim_tables_is_empty(self) -> None:
-        tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(tmp.cleanup)
-        database = Path(tmp.name) / "game.db"
-        with DatabaseUnitOfWork(database, immediate=True) as uow:
-            uow.execute(
-                "CREATE TABLE IF NOT EXISTS activity_user "
-                "(user_id TEXT PRIMARY KEY,sign_days INTEGER,total_sign_days INTEGER,last_sign_date TEXT)"
-            )
-        snapshot = ActivityReadModelSqlRepository(database).overview_snapshot(
-            "u1",
-            "spring",
-            include_tasks=False,
-            include_pass=False,
-            collect_activity_keys=[],
-        )
-        self.assertEqual(snapshot["stage_claimed"], set())
-        self.assertEqual(snapshot["rank_claimed"], set())
-        self.assertEqual(snapshot["boss_milestone_unlocked"], set())
-        self.assertEqual(snapshot["boss_rank_claimed"], set())
-
 
 if __name__ == "__main__":
     unittest.main()

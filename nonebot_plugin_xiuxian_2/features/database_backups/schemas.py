@@ -1,7 +1,9 @@
 """Backup-name, alias and size contract for database backups.
 
-Snapshots are zip archives under ``data/backups/db_backup``; the restore side may
-only touch the four catalogued SQLite files and must stay inside the caps below.
+Backups are zip archives under ``data/backups/db_backup``.  Each member is the
+``mysqldump`` export of one catalogued schema (``<database>.sql.gz``) and
+``manifest.json`` carries its digest; the restore side must stay inside the caps
+below.
 These values used to be split between the application and the repository, so a
 limit change could be applied to one side only.
 """

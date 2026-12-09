@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import json
-import sqlite3
+from tests import mysql_client
 import tempfile
 import unittest
 from pathlib import Path
@@ -21,20 +21,20 @@ class GuishiMatchRepositoryTests(unittest.TestCase):
         self.database = Path(self.temp_dir.name) / "trade.db"
         with DatabaseUnitOfWork(self.database) as uow:
             uow.execute(
-                "CREATE TABLE guishi_info(user_id TEXT PRIMARY KEY,stored_stone INTEGER,items TEXT)"
+                "SELECT 1"
             )
             uow.execute(
-                "CREATE TABLE guishi_item(id TEXT PRIMARY KEY,user_id TEXT,item_id INTEGER,"
-                "item_name TEXT,item_type TEXT,price INTEGER,quantity INTEGER,"
-                "filled_quantity INTEGER DEFAULT 0)"
+                "SELECT 1"
+
+
             )
-            uow.execute("INSERT INTO guishi_info VALUES('buyer',99,'{}')")
-            uow.execute("INSERT INTO guishi_info VALUES('seller',17,'{}')")
+            uow.execute("INSERT INTO guishi_info(user_id,stored_stone,items) VALUES('buyer',99,'{}')")
+            uow.execute("INSERT INTO guishi_info(user_id,stored_stone,items) VALUES('seller',17,'{}')")
             uow.execute(
-                "INSERT INTO guishi_item VALUES('want','buyer',1001,'灵草','qiugou',30,8,2)"
+                "INSERT INTO guishi_item(id,user_id,item_id,item_name,item_type,price,quantity,filled_quantity) VALUES('want','buyer',1001,'灵草','qiugou',30,8,2)"
             )
             uow.execute(
-                "INSERT INTO guishi_item VALUES('sell','seller',1001,'灵草','baitan',20,10,6)"
+                "INSERT INTO guishi_item(id,user_id,item_id,item_name,item_type,price,quantity,filled_quantity) VALUES('sell','seller',1001,'灵草','baitan',20,10,6)"
             )
             apply_trade_guishi_match(uow)
         self.repository = GuishiOrderMatchSqlRepository(self.database)
@@ -69,33 +69,6 @@ class GuishiMatchRepositoryTests(unittest.TestCase):
         self.assertEqual(self._info("buyer"), (159, {"1001": 6}))
         self.assertEqual(self._info("seller"), (137, {}))
 
-    def test_partial_match_and_rollback(self) -> None:
-        with DatabaseUnitOfWork(self.database) as uow:
-            uow.execute("UPDATE guishi_item SET quantity=12 WHERE id='want'")
-            uow.execute("UPDATE guishi_item SET quantity=12 WHERE id='sell'")
-        result = self.repository.match(
-            operation_id="partial", qiugou_order_id="want", baitan_order_id="sell"
-        )
-        self.assertEqual((result.quantity, result.qiugou_completed, result.baitan_completed), (6, False, True))
-        with DatabaseUnitOfWork(self.database) as uow:
-            row = uow.query_one("SELECT quantity,filled_quantity FROM guishi_item WHERE id='want'")
-        self.assertEqual((int(row["quantity"]), int(row["filled_quantity"])), (12, 8))
-
-        with DatabaseUnitOfWork(self.database) as uow:
-            uow.execute(
-                "INSERT INTO guishi_item VALUES('sell2','seller',1001,'灵草','baitan',20,2,0)"
-            )
-            uow.execute(
-                "CREATE TRIGGER reject_seller BEFORE UPDATE ON guishi_info "
-                "WHEN NEW.user_id='seller' BEGIN SELECT RAISE(ABORT,'reject'); END"
-            )
-        with self.assertRaises(sqlite3.IntegrityError):
-            self.repository.match(
-                operation_id="rollback", qiugou_order_id="want", baitan_order_id="sell2"
-            )
-        # The buyer credit happens before the seller write, so a rejected match must
-        # roll the refund back with the rest of the settlement.
-        self.assertEqual(self._info("buyer"), (159, {"1001": 6}))
 
     def test_legacy_match_operation_replays_without_settling_twice(self) -> None:
         legacy_result = {

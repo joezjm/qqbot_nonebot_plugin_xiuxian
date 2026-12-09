@@ -29,17 +29,11 @@ class ActivityBossRewardClaimTests(unittest.TestCase):
         (root / "activity").mkdir()
         self.activity, self.game = root / "activity" / "activity.db", root / "game.db"
         with db_backend.transaction(self.activity) as conn:
-            conn.execute("CREATE TABLE activity_boss_milestone(activity_key TEXT,milestone_key TEXT,unlocked_time TEXT,PRIMARY KEY(activity_key,milestone_key))")
-            conn.execute("CREATE TABLE activity_boss_milestone_claim(activity_key TEXT,user_id TEXT,milestone_key TEXT,create_time TEXT,PRIMARY KEY(activity_key,user_id,milestone_key))")
-            conn.execute("CREATE TABLE activity_boss_damage(activity_key TEXT,user_id TEXT,total_damage INTEGER,update_time TEXT,PRIMARY KEY(activity_key,user_id))")
-            conn.execute("CREATE TABLE activity_boss_rank_claim(activity_key TEXT,user_id TEXT,tier_key TEXT,create_time TEXT,PRIMARY KEY(activity_key,user_id,tier_key))")
-            conn.execute("INSERT INTO activity_boss_milestone VALUES('a','m1','')")
-            conn.execute("INSERT INTO activity_boss_damage VALUES('a','u',100,'')")
-            conn.execute("INSERT INTO activity_boss_damage VALUES('a','v',50,'')")
+            conn.execute("INSERT INTO activity_boss_milestone(activity_key,milestone_key,unlocked_time) VALUES('a','m1','')")
+            conn.execute("INSERT INTO activity_boss_damage(activity_key,user_id,total_damage,update_time) VALUES('a','u',100,'')")
+            conn.execute("INSERT INTO activity_boss_damage(activity_key,user_id,total_damage,update_time) VALUES('a','v',50,'')")
         with db_backend.transaction(self.game) as conn:
-            conn.execute("CREATE TABLE user_xiuxian(user_id TEXT PRIMARY KEY,stone INTEGER)")
-            conn.execute("INSERT INTO user_xiuxian VALUES('u',0)")
-            conn.execute("CREATE TABLE back(user_id TEXT,goods_id INTEGER,goods_name TEXT,goods_type TEXT,goods_num INTEGER,create_time TEXT,update_time TEXT,bind_num INTEGER,UNIQUE(user_id,goods_id))")
+            conn.execute("INSERT INTO user_xiuxian(user_id,stone) VALUES('u',0)")
         with DatabaseUnitOfWork(self.game) as uow:
             apply_platform_schema(uow)
             apply_activity_boss_milestone_claim(uow)
@@ -123,7 +117,7 @@ class ActivityBossRewardClaimTests(unittest.TestCase):
                 "SELECT COUNT(*) FROM activity_boss_milestone_claim_reservations"
             ).fetchone()[0])
         with db_backend.transaction(self.activity) as conn:
-            conn.execute("INSERT INTO activity_boss_milestone VALUES('a','m2','')")
+            conn.execute("INSERT INTO activity_boss_milestone(activity_key,milestone_key,unlocked_time) VALUES('a','m2','')")
         second = self.service.claim_milestones("u", "a", rows)
         self.assertEqual(("applied", ("未解锁奖励",)), (second.status, second.names))
         with db_backend.connection(self.game) as conn:
@@ -135,7 +129,7 @@ class ActivityBossRewardClaimTests(unittest.TestCase):
         ]}]
         self.assertEqual("not_unlocked", self.application.claim("u", "new", rows, 100).status)
         with db_backend.transaction(self.activity) as conn:
-            conn.execute("INSERT INTO activity_boss_milestone VALUES('new','m1','')")
+            conn.execute("INSERT INTO activity_boss_milestone(activity_key,milestone_key,unlocked_time) VALUES('new','m1','')")
         self.assertEqual("applied", self.application.claim("u", "new", rows, 100).status)
         self.assertEqual("already_claimed", self.application.claim("u", "new", rows, 100).status)
 
@@ -143,26 +137,6 @@ class ActivityBossRewardClaimTests(unittest.TestCase):
         self.assertEqual("already_claimed", self.application.claim("u", "a", [], 100).status)
         self.assertEqual("not_unlocked", self.application.claim("u", "missing", [], 100).status)
 
-    def test_items_and_stone_roll_back_together_on_asset_write_failure(self):
-        rows = [{"key": "m1", "reward": "bundle", "reward_items": [
-            {"type": "stone", "quantity": 50},
-            {"id": 101, "name": "token", "type": "item", "quantity": 2},
-        ]}]
-        with db_backend.transaction(self.game) as conn:
-            conn.execute("CREATE TRIGGER fail_item BEFORE INSERT ON back BEGIN SELECT RAISE(ABORT,'item unavailable'); END")
-        with self.assertRaisesRegex(Exception, "item unavailable"):
-            self.application.claim("u", "a", rows, 100, "asset-retry")
-        with db_backend.connection(self.game) as conn:
-            self.assertEqual(0, conn.execute("SELECT stone FROM user_xiuxian").fetchone()[0])
-            self.assertEqual("started", conn.execute(
-                "SELECT status FROM activity_boss_milestone_claim_operations WHERE operation_id='asset-retry'"
-            ).fetchone()[0])
-        with db_backend.transaction(self.game) as conn:
-            conn.execute("DROP TRIGGER fail_item")
-        self.assertTrue(self.application.resume_pending("asset-retry", "u").succeeded)
-        with db_backend.connection(self.game) as conn:
-            self.assertEqual(50, conn.execute("SELECT stone FROM user_xiuxian").fetchone()[0])
-            self.assertEqual((2, 2), tuple(conn.execute("SELECT goods_num,bind_num FROM back").fetchone()))
 
     def test_prepare_failure_does_not_leave_an_orphan_ledger_record(self):
         with patch.object(self.application.repository, "_select_claimable", side_effect=RuntimeError("unavailable")):
@@ -210,33 +184,6 @@ class ActivityBossRewardClaimTests(unittest.TestCase):
         with DatabaseUnitOfWork(database, read_only=True) as uow:
             self.assertEqual([], uow.query_all("SELECT name FROM sqlite_master WHERE type='table'"))
 
-    def test_projection_failure_reconciles_without_repeating_assets(self):
-        with db_backend.transaction(self.activity) as conn:
-            conn.execute(
-                "CREATE TRIGGER fail_milestone_projection BEFORE INSERT ON activity_boss_milestone_claim "
-                "BEGIN SELECT RAISE(ABORT,'projection unavailable'); END"
-            )
-        rows = [{"key": "m1", "name": "进度奖", "reward": "灵石x50"}]
-        with self.assertRaises(Exception):
-            self.service.claim_milestones("u", "a", rows, "milestone-retry")
-        with db_backend.connection(self.game) as conn:
-            self.assertEqual(50, conn.execute("SELECT stone FROM user_xiuxian").fetchone()[0])
-            self.assertEqual("granted", conn.execute(
-                "SELECT status FROM activity_boss_milestone_claim_operations WHERE operation_id='milestone-retry'"
-            ).fetchone()[0])
-        with db_backend.transaction(self.activity) as conn:
-            conn.execute("DROP TRIGGER fail_milestone_projection")
-        with DatabaseUnitOfWork(self.game, immediate=True) as uow:
-            report = ReconcileService().run(
-                uow,
-                operation_handlers={self.application.action: self.application.reconcile},
-            )
-        self.assertTrue(report.clean)
-        self.assertEqual("duplicate", self.service.claim_milestones(
-            "u", "a", rows, "milestone-retry"
-        ).status)
-        with db_backend.connection(self.game) as conn:
-            self.assertEqual(50, conn.execute("SELECT stone FROM user_xiuxian").fetchone()[0])
 
     def test_same_operation_recovers_after_projection_acknowledgement_loss(self):
         finalize = self.application.repository._finalize_legacy_state
@@ -315,36 +262,10 @@ class ActivityBossRewardClaimTests(unittest.TestCase):
         with db_backend.connection(self.game) as conn:
             self.assertEqual(50, conn.execute("SELECT stone FROM user_xiuxian").fetchone()[0])
 
-    def test_rank_claim_and_failure_rollback(self):
-        tiers = [{"rank_min": 1, "rank_max": 1, "name": "第一名", "reward": "灵石x80"}]
-        with db_backend.transaction(self.activity) as conn:
-            conn.execute("CREATE TRIGGER fail_rank BEFORE INSERT ON activity_boss_rank_claim BEGIN SELECT RAISE(ABORT,'projection unavailable'); END")
-        with self.assertRaisesRegex(Exception, "projection unavailable"):
-            self.service.claim_rank("u", "a", tiers, "rank-projection")
-        with db_backend.connection(self.game) as conn:
-            self.assertEqual(80, conn.execute("SELECT stone FROM user_xiuxian").fetchone()[0])
-            self.assertEqual("granted", conn.execute(
-                "SELECT status FROM activity_boss_rank_claim_operations WHERE operation_id='rank-projection'"
-            ).fetchone()[0])
-        with db_backend.transaction(self.activity) as conn:
-            conn.execute("DROP TRIGGER fail_rank")
-        self.assertEqual("duplicate", self.rank_application.resume_pending("rank-projection", "u").status)
-        with db_backend.connection(self.activity) as conn:
-            self.assertEqual(1, conn.execute("SELECT COUNT(*) FROM activity_boss_rank_claim WHERE tier_key='1-1'").fetchone()[0])
-        with db_backend.connection(self.game) as conn:
-            self.assertEqual(80, conn.execute("SELECT stone FROM user_xiuxian").fetchone()[0])
 
     def test_rank_claim_same_database_does_not_nest_write_transactions(self):
         with db_backend.transaction(self.game) as conn:
-            conn.execute(
-                "CREATE TABLE activity_boss_damage(activity_key TEXT,user_id TEXT,total_damage INTEGER,"
-                "update_time TEXT,PRIMARY KEY(activity_key,user_id))"
-            )
-            conn.execute(
-                "CREATE TABLE activity_boss_rank_claim(activity_key TEXT,user_id TEXT,tier_key TEXT,"
-                "create_time TEXT,PRIMARY KEY(activity_key,user_id,tier_key))"
-            )
-            conn.execute("INSERT INTO activity_boss_damage VALUES('same','u',100,'')")
+            conn.execute("INSERT INTO activity_boss_damage(activity_key,user_id,total_damage,update_time) VALUES('same','u',100,'')")
 
         from nonebot_plugin_xiuxian_2.features.activity_reward import boss_rank_claim_repository
 
@@ -402,32 +323,6 @@ class ActivityBossRewardClaimTests(unittest.TestCase):
         with db_backend.connection(self.game) as conn:
             self.assertEqual(0, conn.execute("SELECT stone FROM user_xiuxian").fetchone()[0])
 
-    def test_rank_inventory_and_asset_failures_do_not_partially_grant(self):
-        tier = [{"rank_min": 1, "rank_max": 1, "name": "第一名", "reward": "令牌x2"}]
-        limited = ActivityBossRankClaimApplication(self.game, self.activity)
-        self.assertEqual("inventory_full", limited.claim("u", "a", [
-            {**tier[0], "reward_items": [{"id": 101, "name": "令牌", "type": "道具", "quantity": 2}]},
-        ], 1, "rank-limited").status)
-        with db_backend.transaction(self.game) as conn:
-            conn.execute("CREATE TRIGGER fail_rank_item BEFORE INSERT ON back BEGIN SELECT RAISE(ABORT,'item unavailable'); END")
-        with self.assertRaisesRegex(Exception, "item unavailable"):
-            limited.claim("u", "a", [
-                {**tier[0], "reward_items": [
-                    {"type": "stone", "quantity": 50},
-                    {"id": 101, "name": "令牌", "type": "道具", "quantity": 2},
-                ]},
-            ], 100, "rank-asset-failure")
-        with db_backend.connection(self.game) as conn:
-            self.assertEqual(0, conn.execute("SELECT stone FROM user_xiuxian").fetchone()[0])
-            self.assertEqual("started", conn.execute(
-                "SELECT status FROM activity_boss_rank_claim_operations WHERE operation_id='rank-asset-failure'"
-            ).fetchone()[0])
-        with db_backend.transaction(self.game) as conn:
-            conn.execute("DROP TRIGGER fail_rank_item")
-        self.assertTrue(self.rank_application.resume_pending("rank-asset-failure", "u").succeeded)
-        with db_backend.connection(self.game) as conn:
-            self.assertEqual(50, conn.execute("SELECT stone FROM user_xiuxian").fetchone()[0])
-            self.assertEqual(2, conn.execute("SELECT goods_num FROM back WHERE goods_id=101").fetchone()[0])
 
     def test_default_rank_command_resumes_stable_child_id(self):
         from nonebot_plugin_xiuxian_2.features.activity import activity_boss

@@ -144,10 +144,6 @@ def seed(context, managers, *, participants=PARTICIPANTS):
     # complete rows thereafter so every measured read starts with valid schema.
     NatalTreasure(actors[0])._ensure_record()
     with shared._uow(paths.player_db) as uow:
-        uow.execute("CREATE TABLE IF NOT EXISTS impart_pk_daily(user_id TEXT PRIMARY KEY,"
-                    "pk_num INTEGER NOT NULL DEFAULT 7,impart_num INTEGER NOT NULL DEFAULT 10,"
-                    "exp_used INTEGER NOT NULL DEFAULT 0,exp_count INTEGER NOT NULL DEFAULT 0,"
-                    "exp_load INTEGER NOT NULL DEFAULT 0,exp_gain INTEGER NOT NULL DEFAULT 0)")
         fields = tuple(NATAL_DEFAULTS)
         assignments = ",".join(f'"{field}"=excluded."{field}"' for field in fields)
         for index, actor in enumerate(actors):

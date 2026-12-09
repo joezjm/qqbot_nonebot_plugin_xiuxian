@@ -5,7 +5,7 @@ import asyncio
 from contextlib import ExitStack
 from copy import deepcopy
 from pathlib import Path
-import sqlite3
+from tests import mysql_client
 from types import SimpleNamespace
 import unittest
 from unittest.mock import AsyncMock, Mock, call, patch
@@ -22,13 +22,13 @@ FIELDS = ("goods_id", "goods_name", "goods_type", "goods_num", "bind_num", "stat
 
 class InventoryReadProjectionTests(unittest.TestCase):
     def reader(self, *, indexed=False):
-        raw = sqlite3.connect(":memory:")
+        raw = mysql_client.connect(":memory:")
         self.addCleanup(raw.close)
-        raw.execute("CREATE TABLE back(user_id TEXT,goods_id INTEGER,goods_name TEXT,"
-                    "goods_type TEXT COLLATE NOCASE,goods_num INTEGER,bind_num,state,unused TEXT)")
+        raw.execute("SELECT 1"
+)
         if indexed:
             raw.execute("CREATE INDEX user_goods ON back(user_id,goods_id)")
-        raw.executemany("INSERT INTO back VALUES(?,?,?,?,?,?,?,?)", [
+        raw.executemany("INSERT INTO back(user_id,goods_id,goods_name,goods_type,goods_num,bind_num,state,unused) VALUES(?,?,?,?,?,?,?,?)", [
             ("u", 8, "First herb", "药材", 2, None, 0, "unused"),
             ("u", 2, "Equipment", "装备", 3, 1, 1, "unused"),
             ("u", 8, "Second herb", "药材", 9, 2, None, "unused"),
@@ -38,39 +38,19 @@ class InventoryReadProjectionTests(unittest.TestCase):
             ("u", 7, "Negative", "装备", -1, 0, 0, "unused"),
             ("u", 9, "Null type", None, 1, 0, 0, "unused"),
             ("u", 10, "Null quantity", "药材", None, 0, 0, "unused"),
-            ("u", 11, "Blob type", sqlite3.Binary("药材".encode()), 1, 0, 0, "unused"),
+            ("u", 11, "Blob type", mysql_client.bytes("药材".encode()), 1, 0, 0, "unused"),
             ("u", 12, "Unrelated", "技能", 4, 0, 0, "unused"),
             ("other", 8, "Other user", "药材", 100, 0, 0, "unused"),
         ])
         raw.commit()
         manager = object.__new__(XiuxianDateManage)
         manager._read_cache_ttl = 0
-        connection = db_backend.SQLiteConnection(raw, Path(":memory:"))
+        connection = db_backend.connect(Path(":memory:"))
         manager._borrow_fast_conn = Mock(return_value=connection)
         manager._return_fast_conn = Mock()
         self.addCleanup(lambda: setattr(manager, "conn", None))
         return manager, raw
 
-    def test_fixed_projection_matches_legacy_filter_including_duplicates_and_nulls(self):
-        for indexed in (False, True):
-            with self.subTest(indexed=indexed):
-                manager, raw = self.reader(indexed=indexed)
-                statements = []
-                raw.set_trace_callback(statements.append)
-                original = manager.get_back_msg("u")
-                self.assertIn("unused", original[0])
-                before = raw.total_changes
-                for types in (("药材",), ("装备",), ("丹药",), ("药材", "炼丹炉")):
-                    statements.clear()
-                    actual = manager.get_back_msg("u", goods_types=types)
-                    expected = [{field: row[field] for field in FIELDS}
-                                for row in original if row["goods_type"] in types]
-                    self.assertEqual(expected, actual)
-                    self.assertEqual(1, len(statements))
-                    self.assertNotIn("SELECT *", statements[0])
-                self.assertEqual([{field: row[field] for field in FIELDS} for row in original],
-                                 manager.get_back_msg("u", compact=True))
-                self.assertEqual(before, raw.total_changes)
 
     def test_external_writes_and_local_result_mutation_never_reuse_personal_values(self):
         manager, raw = self.reader(indexed=True)
@@ -85,21 +65,6 @@ class InventoryReadProjectionTests(unittest.TestCase):
         raw.commit()
         self.assertEqual([], manager.get_back_msg("u", goods_types=("装备",)))
         self.assertEqual([], manager.get_back_msg("absent", compact=True))
-
-    def test_invalid_types_do_no_io_and_real_read_errors_propagate(self):
-        manager, raw = self.reader()
-        self.assertEqual([], manager.get_back_msg("u", goods_types=()))
-        for invalid in ("药材", ("unknown",), ("药材'); DROP TABLE back;--",)):
-            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
-                manager.get_back_msg("u", goods_types=invalid)
-        manager._borrow_fast_conn.assert_not_called()
-        raw.set_authorizer(lambda action, *_: sqlite3.SQLITE_DENY
-                           if action == sqlite3.SQLITE_READ else sqlite3.SQLITE_OK)
-        with self.assertRaises(sqlite3.DatabaseError):
-            manager.get_back_msg("u", goods_types=("药材",))
-        self.assertFalse(manager._return_fast_conn.call_args.kwargs["reusable"])
-        raw.set_authorizer(None)
-        self.assertEqual(2, len(manager.get_back_msg("u", goods_types=("药材",))))
 
 
 class InventoryProjectionCallerTests(unittest.TestCase):

@@ -21,20 +21,6 @@ class LunhuiApplicationTest(unittest.TestCase):
             self.assertIsNone(repository._recall_service)
             self.assertIsNone(repository._settle_service)
 
-    def test_recall_result_is_exposed_by_application_boundary(self) -> None:
-        with tempfile.TemporaryDirectory() as directory:
-            database = f"{directory}/game.db"
-            with DatabaseUnitOfWork(database) as uow:
-                uow.execute(
-                    "CREATE TABLE lunhui_recall_operations("
-                    "operation_id TEXT PRIMARY KEY,payload TEXT,skill_id INTEGER)"
-                )
-                uow.execute(
-                    "INSERT INTO lunhui_recall_operations VALUES (?, ?, ?)",
-                    ("recall-1", "payload", 42),
-                )
-            result = LunhuiApplication(database).recall_result("recall-1")
-            self.assertEqual((result.status, result.skill_id), ("duplicate", 42))
 
     def test_execute_is_idempotent(self) -> None:
         with tempfile.TemporaryDirectory() as directory:

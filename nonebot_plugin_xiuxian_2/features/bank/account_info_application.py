@@ -1,8 +1,8 @@
 from __future__ import annotations
+from ...infrastructure.database import backend as db_backend
 
 from ...core.numeric import as_int_like, require_exact_integer
 import json
-import sqlite3
 from pathlib import Path
 from typing import Any
 
@@ -71,7 +71,7 @@ class BankAccountInfoApplication:
                     "ORDER BY created_at DESC,rowid DESC LIMIT ?",
                     (user_id, limit),
                 )
-        except (OSError, sqlite3.Error, RuntimeError):
+        except (OSError, db_backend.Error, RuntimeError):
             return ()
         return tuple(
             BankOperationView(

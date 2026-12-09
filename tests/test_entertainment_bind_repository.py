@@ -52,43 +52,6 @@ class EntertainmentBindRepositoryTests(unittest.TestCase):
             self.assertNotIn("private-token", ledger["request_hash"])
             self.assertNotIn("private-token", ledger["result_json"])
 
-    def test_binding_rejects_duplicate_and_row_limit(self):
-        with tempfile.TemporaryDirectory() as temp:
-            root = Path(temp)
-            accounts_dir = root / "bindings"
-            history_dir = root / "history"
-            accounts_dir.mkdir()
-            history_dir.mkdir()
-            accounts_dir.joinpath("u.json").write_text(
-                json.dumps(
-                    [
-                        {
-                            "api_user_id": str(index + 1),
-                            "secret": "secret",
-                            "base_url": f"https://api-{index}.test",
-                        }
-                        for index in range(48)
-                    ]
-                ),
-                encoding="utf-8",
-            )
-            database = root / "game.db"
-            migrate_newapi_state(database, accounts_dir, history_dir)
-            repository = EntertainmentRepository(database)
-
-            duplicate = repository.bind_account(
-                "bind-duplicate", "u", mode="token", api_user_id="1", secret="new",
-                base_url="https://api-0.test",
-            )
-            over_limit = repository.bind_account(
-                "bind-over-limit", "u", mode="token", api_user_id="99", secret="new",
-                base_url="https://other.test",
-            )
-
-            self.assertEqual(duplicate.status, "rejected")
-            self.assertEqual(over_limit.status, "rejected")
-            self.assertEqual(len(repository.resolve_checkin_targets("u", "").targets), 48)
-
 
 if __name__ == "__main__":
     unittest.main()

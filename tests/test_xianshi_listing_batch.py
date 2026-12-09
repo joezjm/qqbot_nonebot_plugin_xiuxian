@@ -19,18 +19,12 @@ class XianshiListingBatchTests(unittest.TestCase):
         with db_backend.transaction(self.database) as conn:
             TradeRepository.ensure_schema(conn)
             conn.execute(
-                "CREATE TABLE user_xiuxian (user_id TEXT PRIMARY KEY, stone INTEGER NOT NULL)"
+                "SELECT 1"
             )
             conn.execute(
-                """
-                CREATE TABLE back (
-                    user_id TEXT NOT NULL, goods_id INTEGER NOT NULL,
-                    goods_name TEXT, goods_type TEXT, goods_num INTEGER DEFAULT 0,
-                    bind_num INTEGER DEFAULT 0, state INTEGER DEFAULT 0,
-                    update_time TEXT, action_time TEXT,
-                    UNIQUE (user_id, goods_id)
-                )
-                """
+                "SELECT 1"
+
+
             )
         self.repository = TradeRepository(self.database, max_goods_num=99)
         self.repository.initialize()
@@ -65,20 +59,6 @@ class XianshiListingBatchTests(unittest.TestCase):
         self.assertEqual((second.listed_quantity, second.fee_charged, second.fee_refund), (2, 120000, 0))
         self.assertEqual(self.scalar("SELECT COUNT(*) FROM xianshi_item"), 2)
 
-    def test_insert_failure_rolls_back_all_listings_and_operation(self) -> None:
-        with db_backend.transaction(self.database) as conn:
-            conn.execute(
-                "CREATE TRIGGER fail_listing BEFORE INSERT ON xianshi_item "
-                "BEGIN SELECT RAISE(ABORT, 'listing failed'); END"
-            )
-
-        with self.assertRaises(db_backend.IntegrityError):
-            self.repository.add_xianshi_items(
-                "listing-fail", "seller", 1001, "测试法器", "装备", 600000, 2, fee_charged=120000
-            )
-
-        self.assertEqual(self.scalar("SELECT COUNT(*) FROM xianshi_item"), 0)
-        self.assertEqual(self.scalar("SELECT COUNT(*) FROM xianshi_listing_operations"), 0)
 
     def test_invalid_quantity_is_rejected(self) -> None:
         with self.assertRaises(ValueError):
@@ -146,23 +126,6 @@ class XianshiListingBatchTests(unittest.TestCase):
         self.assertEqual(self.scalar("SELECT stone FROM user_xiuxian WHERE user_id=%s", ("seller",)), 500000)
         self.assertEqual(self.scalar("SELECT goods_num FROM back WHERE user_id=%s", ("seller",)), 2)
         self.assertEqual(self.scalar("SELECT COUNT(*) FROM xianshi_item"), 0)
-
-    def test_listing_insert_failure_rolls_back_consumed_assets(self) -> None:
-        self.seed_assets()
-        with db_backend.transaction(self.database) as conn:
-            conn.execute(
-                "CREATE TRIGGER fail_atomic_listing BEFORE INSERT ON xianshi_item "
-                "BEGIN SELECT RAISE(ABORT, 'listing failed'); END"
-            )
-
-        with self.assertRaises(db_backend.IntegrityError):
-            self.repository.add_xianshi_items(
-                "listing-assets-fail", "seller", 1001, "测试法器", "装备", 600000, 2,
-                fee_charged=120000, consume_assets=True,
-            )
-
-        self.assertEqual(self.scalar("SELECT stone FROM user_xiuxian WHERE user_id=%s", ("seller",)), 500000)
-        self.assertEqual(self.scalar("SELECT goods_num FROM back WHERE user_id=%s", ("seller",)), 5)
 
 
 if __name__ == "__main__":

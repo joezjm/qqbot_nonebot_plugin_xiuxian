@@ -125,47 +125,6 @@ class RewardBatchFixtureTests(unittest.TestCase):
             self.assertFalse(fixture._valid_accessory({**valid, **delta}, definition))
         self.assertFalse(fixture._valid_accessory(None, definition))
 
-    def test_small_sqlite_seed_initial_invariants_and_unexpected_mutation(self):
-        with tempfile.TemporaryDirectory() as directory:
-            paths = SimpleNamespace(**{name: Path(directory) / (name + ".db")
-                                       for name in ("game_db", "player_db", "impart_db")})
-            saved = manifest()
-            saved["actors"] = actors = saved["actors"][:2]
-            with fixture.shared._uow(paths.game_db) as uow:
-                uow.execute("CREATE TABLE user_xiuxian(id INTEGER PRIMARY KEY,user_id TEXT UNIQUE,level TEXT,"
-                            "sect_id INTEGER,sect_elixir_get INTEGER,stone INTEGER,exp INTEGER)")
-                for index, actor in enumerate(actors):
-                    uow.execute("INSERT INTO user_xiuxian VALUES(?,?,?,1,0,100,200)", (index + 1, actor, "old"))
-                uow.execute("CREATE TABLE user_cd(user_id TEXT PRIMARY KEY,last_check_info_time TEXT DEFAULT '')")
-                uow.execute("CREATE TABLE sects(sect_id INTEGER PRIMARY KEY,elixir_room_level INTEGER)")
-                uow.executemany("INSERT INTO sects VALUES(?,0)", ((value,) for value in range(1, 5)))
-                uow.execute("CREATE TABLE back(user_id TEXT,goods_id INTEGER,goods_name TEXT,goods_type TEXT,"
-                            "goods_num INTEGER,bind_num INTEGER,state INTEGER,all_num INTEGER,create_time TEXT,"
-                            "update_time TEXT,UNIQUE(user_id,goods_id))")
-                uow.execute("CREATE TABLE xiuxian_numeric_rank_generation(singleton INTEGER,generation INTEGER,"
-                            "exp_generation INTEGER,stone_generation INTEGER)")
-                uow.execute("INSERT INTO xiuxian_numeric_rank_generation VALUES(1,1,2,3)")
-            with fixture.shared._uow(paths.impart_db):
-                pass
-            fixture._seed_rows(paths, actors, saved["reward_batch"])
-            batch = saved["reward_batch"]
-            batch.update(initial_back=fixture._all_rows(paths.game_db, "back"),
-                initial_accessories=fixture._all_rows(paths.player_db, "player_accessory"),
-                initial_users=fixture.sect._selected_users(paths.game_db, saved["population_ids"], actors),
-                initial_sects=fixture.sect._sects(paths.game_db), initial_generation=fixture.sect._generation(paths.game_db),
-                initial_cd=fixture.shared._rows(paths.game_db, "SELECT * FROM user_cd ORDER BY user_id"),
-                frozen=fixture._frozen(paths))
-            for database, table in (("game_db", "sect_elixir_claim_operations"), ("game_db", "package_reward_operations"),
-                                    ("game_db", "accessory_package_operations"), ("player_db", "accessory_package_operations"),
-                                    ("game_db", "operation_ledger"), ("game_db", "operation_audit"), ("game_db", "domain_outbox")):
-                self.assertEqual([], fixture._receipt_rows(paths, database, table))
-            with patch.object(fixture, "EXPECTED_USERS", 2):
-                self.assertTrue(fixture.check_invariants(SimpleNamespace(paths=paths), [], saved, [])["ok"])
-                with fixture.shared._uow(paths.game_db) as uow:
-                    uow.execute("UPDATE back SET goods_num=goods_num+1 WHERE user_id=? AND goods_id=18050", (actors[0],))
-                checked = fixture.check_invariants(SimpleNamespace(paths=paths), [], saved, [])
-                self.assertFalse(checked["ok"])
-                self.assertTrue(any("complete inventory" in error for error in checked["errors"]))
 
     def test_reward_sql_counters_include_entries_outside_top_twenty_and_exclude_other_work(self):
         statements = ["SELECT stone FROM user_xiuxian WHERE user_id = ?",

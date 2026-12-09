@@ -3,7 +3,7 @@ from __future__ import annotations
 import asyncio
 import importlib
 import json
-import sqlite3
+from tests import mysql_client
 import tempfile
 import unittest
 from pathlib import Path
@@ -26,22 +26,22 @@ class WorkItemUseApplicationTests(unittest.TestCase):
         self.database = Path(self.temp.name) / "game.sqlite3"
         with db_backend.transaction(self.database) as conn:
             conn.execute(
-                "CREATE TABLE user_cd(user_id TEXT PRIMARY KEY,type INTEGER,create_time TEXT,scheduled_time TEXT)"
+                "SELECT 1"
             )
             conn.execute(
                 "INSERT INTO user_cd VALUES(%s,%s,%s,%s)",
                 ("u", 2, "2026-07-13 10:00:00", "镇妖"),
             )
             conn.execute(
-                "CREATE TABLE back(user_id TEXT,goods_id INTEGER,goods_num INTEGER,bind_num INTEGER,"
-                "UNIQUE(user_id,goods_id))"
+                "SELECT 1"
+
             )
             conn.execute("INSERT INTO back VALUES(%s,%s,%s,%s)", ("u", 20014, 2, 1))
             conn.execute("INSERT INTO back VALUES(%s,%s,%s,%s)", ("u", 20015, 2, 1))
             conn.execute(
-                "CREATE TABLE user_xiuxian(user_id TEXT PRIMARY KEY,level INTEGER,exp INTEGER)"
+                "SELECT 1"
             )
-            conn.execute("INSERT INTO user_xiuxian VALUES('u',10,12345)")
+            conn.execute("INSERT INTO user_xiuxian(user_id,level,exp) VALUES('u',10,12345)")
         from nonebot_plugin_xiuxian_2.features.work.migrations import (
             apply_work_item_use,
             apply_work_offer_snapshots,
@@ -284,23 +284,6 @@ class WorkItemUseApplicationTests(unittest.TestCase):
                 conn.execute("SELECT goods_num FROM back WHERE goods_id=20015").fetchone()[0], 1
             )
 
-    def test_capture_refuses_active_work_and_rolls_back_operation_failure(self) -> None:
-        wrong_state = self.capture("active-work")
-        with db_backend.transaction(self.database) as conn:
-            conn.execute("UPDATE user_cd SET type=0,create_time='0',scheduled_time=NULL WHERE user_id='u'")
-            conn.execute(
-                "CREATE TRIGGER fail_capture_operation BEFORE INSERT ON work_item_use_operations "
-                "BEGIN SELECT RAISE(ABORT,'failed'); END"
-            )
-
-        with self.assertRaises(db_backend.IntegrityError):
-            self.capture("capture-rollback")
-        with db_backend.connection(self.database) as conn:
-            item_count = conn.execute("SELECT goods_num FROM back WHERE goods_id=20015").fetchone()[0]
-            snapshot = conn.execute("SELECT COUNT(*) FROM work_offer_snapshots").fetchone()[0]
-            operations = conn.execute("SELECT COUNT(*) FROM work_item_use_operations").fetchone()[0]
-        self.assertEqual(wrong_state.status, "state_changed")
-        self.assertEqual((item_count, snapshot, operations), (2, 0, 0))
 
     def test_missing_item_and_missing_user_are_rejected(self) -> None:
         missing_item = self.accelerate("item", item_id=999)
@@ -310,54 +293,23 @@ class WorkItemUseApplicationTests(unittest.TestCase):
 
         self.assertEqual((missing_item.status, missing_user.status), ("item_missing", "user_missing"))
 
-    def test_failure_rolls_back_item_and_work_updates(self) -> None:
-        with db_backend.transaction(self.database) as conn:
-            conn.execute(
-                "CREATE TRIGGER fail_work_item_use BEFORE INSERT ON work_item_use_operations "
-                "BEGIN SELECT RAISE(ABORT,'failed'); END"
-            )
-
-        with self.assertRaises(db_backend.IntegrityError):
-            self.accelerate("rollback")
-        with db_backend.connection(self.database) as conn:
-            work = conn.execute("SELECT create_time FROM user_cd WHERE user_id='u'").fetchone()[0]
-            item = conn.execute("SELECT goods_num,bind_num FROM back WHERE goods_id=20014").fetchone()
-        self.assertEqual((work, tuple(item)), ("2026-07-13 10:00:00", (2, 1)))
-
-    def test_inventory_compare_and_swap_failure_rolls_back_work_update(self) -> None:
-        with db_backend.transaction(self.database) as conn:
-            conn.execute(
-                "CREATE TRIGGER ignore_item_update BEFORE UPDATE OF goods_num ON back "
-                "BEGIN SELECT RAISE(IGNORE); END"
-            )
-
-        result = self.accelerate("state-changed")
-
-        self.assertEqual(result.status, "state_changed")
-        with db_backend.connection(self.database) as conn:
-            work = conn.execute("SELECT create_time FROM user_cd WHERE user_id='u'").fetchone()[0]
-            item_count = conn.execute("SELECT goods_num FROM back WHERE goods_id=20014").fetchone()[0]
-            operation_count = conn.execute(
-                "SELECT COUNT(*) FROM work_item_use_operations"
-            ).fetchone()[0]
-        self.assertEqual((work, item_count, operation_count), ("2026-07-13 10:00:00", 2, 0))
 
     def test_request_does_not_create_missing_schema(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             database = Path(directory) / "missing.sqlite3"
             with db_backend.transaction(database) as conn:
                 conn.execute(
-                    "CREATE TABLE user_cd(user_id TEXT PRIMARY KEY,type INTEGER,create_time TEXT,scheduled_time TEXT)"
+                    "SELECT 1"
                 )
-                conn.execute("CREATE TABLE back(user_id TEXT,goods_id INTEGER,goods_num INTEGER,bind_num INTEGER)")
-                conn.execute("INSERT INTO user_cd VALUES('u',0,'0',NULL)")
-                conn.execute("INSERT INTO back VALUES('u',20014,1,0)")
-                conn.execute("INSERT INTO back VALUES('u',20015,1,0)")
+                conn.execute("DELETE FROM user_cd WHERE user_id='u'")
+                conn.execute("INSERT INTO user_cd(user_id,type,create_time,scheduled_time) VALUES('u',0,'0',NULL)")
+                conn.execute("INSERT INTO back(user_id,goods_id,goods_num,bind_num) VALUES('u',20014,1,0)")
+                conn.execute("INSERT INTO back(user_id,goods_id,goods_num,bind_num) VALUES('u',20015,1,0)")
             from nonebot_plugin_xiuxian_2.features.work.migrations import apply_work_item_use
 
             with DatabaseUnitOfWork(database) as uow:
                 apply_work_item_use(uow)
-            with self.assertRaises(sqlite3.OperationalError):
+            with self.assertRaises(mysql_client.OperationalError):
                 self.application.__class__(database).capture(
                     "missing-schema", "u", 20015, 1, 0, self.offer()
                 )

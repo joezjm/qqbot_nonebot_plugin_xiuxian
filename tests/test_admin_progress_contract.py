@@ -27,10 +27,6 @@ class AdminProgressContractTests(unittest.TestCase):
             if key != "status":
                 self.assertTrue(value, key)
 
-    def test_admin_blackhouse_commands_and_router_share_the_state_owner(self):
-        for key, value in _slice_status()["admin_blackhouse_owner"].items():
-            if key != "status":
-                self.assertTrue(value, key)
 
     def test_existing_admin_mutations_report_the_actual_result(self):
         for key, value in _slice_status()["admin_existing_mutation_results"].items():

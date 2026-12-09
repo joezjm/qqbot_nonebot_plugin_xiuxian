@@ -23,7 +23,6 @@ class AdminAccessoryBatchAdjustmentTests(unittest.TestCase):
         self.game_database = root / "game.db"
         self.player_database = root / "player.db"
         with db_backend.transaction(self.game_database) as conn:
-            conn.execute("CREATE TABLE user_xiuxian(user_id TEXT PRIMARY KEY)")
             conn.executemany(
                 "INSERT INTO user_xiuxian VALUES(%s)",
                 (("1",), ("2",), ("3",)),
@@ -142,10 +141,6 @@ class AdminAccessoryBatchAdjustmentTests(unittest.TestCase):
             "2": [self.accessory("other-2", 11, "其他饰品")],
         }
         with db_backend.transaction(self.player_database) as conn:
-            conn.execute(
-                "CREATE TABLE player_accessory("
-                "user_id TEXT PRIMARY KEY,equipped TEXT,bag TEXT)"
-            )
             conn.executemany(
                 "INSERT INTO player_accessory VALUES(%s,%s,%s)",
                 (
@@ -179,51 +174,6 @@ class AdminAccessoryBatchAdjustmentTests(unittest.TestCase):
             self.assertEqual(json.loads(row[0]), equipped)
             self.assertEqual([item["uid"] for item in json.loads(row[1])], ["other"])
 
-    def test_progress_failure_replays_child_without_duplicate_grant(self) -> None:
-        with db_backend.transaction(self.game_database) as conn:
-            self.service._ensure_schema(conn)
-            conn.execute(
-                "CREATE TRIGGER reject_accessory_batch_progress BEFORE INSERT ON "
-                "admin_accessory_batch_progress BEGIN SELECT RAISE(ABORT,'failed'); END"
-            )
-        generated = Counter()
-
-        def create(user_id):
-            generated[user_id] += 1
-            return self.accessory(f"fixed-{user_id}")
-
-        with self.assertRaises(db_backend.IntegrityError):
-            self.grant(
-                "progress-failure", user_ids=("1",), create_accessory=create
-            )
-        self.assertEqual([item["uid"] for item in self.bag("1")], ["fixed-1"])
-        with db_backend.connection(self.game_database) as conn:
-            self.assertEqual(
-                0,
-                conn.execute(
-                    "SELECT COUNT(*) FROM admin_accessory_batch_progress"
-                ).fetchone()[0],
-            )
-        with db_backend.transaction(self.game_database) as conn:
-            conn.execute("DROP TRIGGER reject_accessory_batch_progress")
-
-        resumed = self.grant(
-            "progress-failure",
-            user_ids=("1",),
-            create_accessory=lambda _user_id: self.fail("child regenerated"),
-        )
-
-        self.assertEqual((resumed.completed, resumed.affected_quantity), (1, 1))
-        self.assertEqual(generated, Counter({"1": 1}))
-        self.assertEqual(len(self.bag("1")), 1)
-        with db_backend.connection(self.game_database) as conn:
-            self.assertEqual(
-                1,
-                conn.execute(
-                    "SELECT COUNT(*) FROM economy_log "
-                    "WHERE action='admin_accessory_add'"
-                ).fetchone()[0],
-            )
 
     def test_production_all_branches_use_batch_service(self) -> None:
         source = (

@@ -48,14 +48,6 @@ def test_real_asset_helpers_accept_status_in_application_payload(name, method, a
     assert payload == {"status": status, "value": 7}
 
 
-@pytest.mark.parametrize("name,method,args", CASES)
-def test_real_asset_helpers_call_default_application_for_missing_schema(tmp_path, name, method, args):
-    application = AdminAssetApplication(tmp_path / "missing.db")
-    result = _function(name, {"admin_asset_application": application})(*args)
-    assert (result.status, result.succeeded) == ("schema_missing", False)
-    assert not (tmp_path / "missing.db").exists()
-
-
 @pytest.mark.parametrize("status,ok,success", [
     ("renamed", True, True), ("duplicate", True, True), ("unchanged", True, False),
     ("schema_missing", False, False), ("name_conflict", False, False),

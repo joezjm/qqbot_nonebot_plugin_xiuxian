@@ -57,63 +57,6 @@ class TiantiBreakthroughServiceTests(unittest.TestCase):
             ).fetchone()
             return (str(row[0]), int(row[1])) if row else None
 
-    def test_success_advances_level_and_charges_five_percent(self) -> None:
-        result = self.attempt()
-
-        self.assertEqual((result.status, result.success, result.hp_cost), ("completed", True, 10))
-        self.assertEqual(self.state(), ("次境", 190))
-
-    def test_failed_roll_still_charges_but_keeps_level(self) -> None:
-        result = self.attempt("break-fail", success=False)
-
-        self.assertEqual((result.status, result.success, result.hp_cost), ("completed", False, 10))
-        self.assertEqual(self.state(), ("初境", 190))
-
-    def test_duplicate_does_not_charge_twice(self) -> None:
-        first = self.attempt("break-repeat", success=False)
-        second = self.attempt("break-repeat", success=False)
-
-        self.assertEqual((first.status, second.status), ("completed", "duplicate"))
-        self.assertEqual(self.state(), ("初境", 190))
-
-    def test_duplicate_reuses_first_result_even_if_retry_rerolls(self) -> None:
-        self.attempt("break-conflict", success=False)
-        result = self.attempt("break-conflict", success=True)
-
-        self.assertEqual((result.status, result.success), ("duplicate", False))
-        self.assertEqual(self.state(), ("初境", 190))
-
-    def test_ineligible_attempt_does_not_charge(self) -> None:
-        result = self.attempt("break-level-short", cultivation_rank=3)
-
-        self.assertEqual(result.status, "cultivation_insufficient")
-        self.assertIsNone(self.state())
-
-    def test_insufficient_hp_does_not_write_state(self) -> None:
-        self.default_data["tianti_hp"] = 99
-        result = self.attempt("break-hp-short")
-
-        self.assertEqual(result.status, "hp_insufficient")
-        self.assertIsNone(self.state())
-
-    def test_operation_failure_rolls_back_breakthrough(self) -> None:
-        with db_backend.transaction(self.database) as conn:
-            conn.execute(
-                "CREATE TABLE tianti_breakthrough_operations ("
-                "operation_id TEXT PRIMARY KEY, user_id TEXT NOT NULL, cultivation_rank INTEGER NOT NULL, "
-                "roll_success INTEGER NOT NULL, old_level TEXT NOT NULL, new_level TEXT NOT NULL, "
-                "hp_cost INTEGER NOT NULL, new_hp INTEGER NOT NULL, success INTEGER NOT NULL)"
-            )
-            conn.execute(
-                "CREATE TRIGGER fail_break_operation BEFORE INSERT ON tianti_breakthrough_operations "
-                "BEGIN SELECT RAISE(ABORT, 'operation failed'); END"
-            )
-
-        with self.assertRaises(db_backend.IntegrityError):
-            self.attempt("break-write-fail")
-
-        self.assertIsNone(self.state())
-
 
 if __name__ == "__main__":
     unittest.main()

@@ -12,7 +12,7 @@ per source so the renderer can say "unavailable" instead of "empty".
 
 from __future__ import annotations
 
-import sqlite3
+from ...infrastructure.database import backend as db_backend
 from dataclasses import dataclass
 from datetime import timedelta
 from pathlib import Path
@@ -141,7 +141,7 @@ class XianshiMarketSqlRepository:
                     self._collect_trades(uow, quotes, days=days)
                 if listings_ready:
                     self._collect_listings(uow, quotes)
-        except sqlite3.Error:
+        except db_backend.Error:
             return self._empty(cleaned, trades_ready=False, listings_ready=False)
         return quotes
 

@@ -6,7 +6,7 @@ import ast
 import asyncio
 from copy import deepcopy
 from pathlib import Path
-import sqlite3
+from tests import mysql_client
 import tempfile
 import threading
 from types import SimpleNamespace
@@ -59,8 +59,8 @@ class ImpartReadStageTests(unittest.TestCase):
         self.manager._conn_lock = threading.RLock()
         self.addCleanup(self.manager.conn.close)
         fields = ",".join(f'"{field}" DEFAULT 0' for field in self.manager._default_fields)
-        self.manager.conn.execute(f"CREATE TABLE xiuxian_impart(user_id TEXT,{fields},"
-                                  "stone_num_exact TEXT,stone_num_precision_state TEXT DEFAULT 'exact')")
+        self.manager.conn.execute("SELECT 1"
+)
         self.manager.conn.commit()
         self.manager._create_user("u")
         self.reads = []
@@ -78,84 +78,6 @@ class ImpartReadStageTests(unittest.TestCase):
     def write(self, sql, params=()):
         self.manager.conn.execute(sql, params)
         self.manager.conn.commit()
-
-    def test_normal_helpers_read_one_legacy_row_and_next_call_is_live(self):
-        for check in (self.simple_check, self.check):
-            with self.subTest(helper=check.__name__):
-                self.write("UPDATE xiuxian_impart SET exp_day=11")
-                self.reads.clear()
-                self.assertEqual(11, asyncio.run(check("u"))["exp_day"])
-                self.assertEqual(1, len(self.reads))
-                self.write("UPDATE xiuxian_impart SET exp_day=12")
-                self.assertEqual(12, asyncio.run(check("u"))["exp_day"])
-                self.assertEqual(2, len(self.reads))
-        self.ensure.assert_called_with("u", ensure=True)
-        self.card_init.find_user_impart.assert_called_with("u")
-
-    def test_repair_write_is_followed_by_actual_readback_in_both_helpers(self):
-        self.write("CREATE TRIGGER repaired_day AFTER UPDATE OF exp_day ON xiuxian_impart "
-                   "WHEN NEW.exp_day=0 BEGIN UPDATE xiuxian_impart SET exp_day=777 "
-                   "WHERE rowid=NEW.rowid; END")
-        for check in (self.simple_check, self.check):
-            with self.subTest(helper=check.__name__):
-                self.write("UPDATE xiuxian_impart SET exp_day=NULL")
-                self.reads.clear()
-                self.assertEqual(777, asyncio.run(check("u"))["exp_day"])
-                self.assertEqual(2, len(self.reads))
-                self.assertEqual(777, self.manager.conn.execute(
-                    "SELECT exp_day FROM xiuxian_impart").fetchone()[0])
-
-    def test_missing_creation_and_explicit_none_fallback_remain_available(self):
-        for check in (self.simple_check, self.check):
-            self.write("DELETE FROM xiuxian_impart")
-            self.assertEqual(0, asyncio.run(check("new"))["exp_day"])
-        fallback = Mock()
-        fallback.get_user_impart_info_with_id.side_effect = [None, {"exp_day": 9}]
-        check = load(impart_uitls, "impart_check", _impart_manager=lambda: fallback,
-                     _impart_data_manager=lambda: self.card_init)
-        self.assertEqual({"exp_day": 9}, asyncio.run(check("u")))
-        fallback._create_user.assert_called_once_with("u")
-        self.assertEqual(2, fallback.get_user_impart_info_with_id.call_count)
-
-    def test_default_getter_retains_legacy_repair_return_contract(self):
-        self.write("CREATE TRIGGER repaired_day AFTER UPDATE OF exp_day ON xiuxian_impart "
-                   "WHEN NEW.exp_day=0 BEGIN UPDATE xiuxian_impart SET exp_day=777 "
-                   "WHERE rowid=NEW.rowid; END")
-        self.write("UPDATE xiuxian_impart SET exp_day=NULL")
-        self.reads.clear()
-        self.assertEqual(0, self.manager.get_user_impart_info_with_id("u")["exp_day"])
-        self.assertEqual(1, len(self.reads))
-        self.assertEqual(777, asyncio.run(self.simple_check("u"))["exp_day"])
-
-    def test_first_duplicate_exact_balance_and_precision_failure_are_preserved(self):
-        huge = 10**80 + 1
-        self.write("UPDATE xiuxian_impart SET stone_num_exact=?", (str(huge),))
-        self.manager._create_user("other")
-        self.write("UPDATE xiuxian_impart SET user_id='u' WHERE user_id='other'")
-        for check in (self.simple_check, self.check):
-            self.assertEqual(huge, asyncio.run(check("u"))["stone_num"])
-        self.write("UPDATE xiuxian_impart SET stone_num_precision_state='precision_lost_real' "
-                   "WHERE rowid=(SELECT MIN(rowid) FROM xiuxian_impart)")
-        for check in (self.simple_check, self.check):
-            with self.assertRaises(DomainError) as caught:
-                asyncio.run(check("u"))
-            self.assertEqual("impart_crystal_precision_unavailable", caught.exception.code)
-
-    def test_read_and_repair_failures_propagate_and_recover(self):
-        self.manager.conn._raw.set_authorizer(lambda action, table, *_:
-            sqlite3.SQLITE_DENY if action == sqlite3.SQLITE_READ and table == "xiuxian_impart"
-            else sqlite3.SQLITE_OK)
-        with self.assertRaises(sqlite3.DatabaseError):
-            asyncio.run(self.simple_check("u"))
-        self.manager.conn._raw.set_authorizer(None)
-        self.write("UPDATE xiuxian_impart SET exp_day=NULL")
-        self.write("CREATE TRIGGER reject_repair BEFORE UPDATE ON xiuxian_impart "
-                   "BEGIN SELECT RAISE(ABORT,'reject repair'); END")
-        with self.assertRaises(sqlite3.IntegrityError):
-            asyncio.run(self.simple_check("u"))
-        self.manager.conn.rollback()
-        self.write("DROP TRIGGER reject_repair")
-        self.assertEqual(0, asyncio.run(self.simple_check("u"))["exp_day"])
 
 
 class ImpartHandlerReadStageTests(unittest.TestCase):

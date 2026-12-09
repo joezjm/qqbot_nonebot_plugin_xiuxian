@@ -1,8 +1,7 @@
 """Use-case orchestration for Xianshi market quotes and the watch list."""
 
 from __future__ import annotations
-
-import sqlite3
+from ...infrastructure.database import backend as db_backend
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -63,7 +62,7 @@ class XianshiMarketApplication:
     def names(self, user_id: str) -> tuple[str, ...]:
         try:
             return tuple(self.watch_repository.names(user_id))
-        except sqlite3.Error:
+        except db_backend.Error:
             return ()
 
     def quote(
@@ -75,7 +74,7 @@ class XianshiMarketApplication:
         name = str(goods_name or "").strip()
         try:
             snapshot = self.market_repository.snapshot([name], days=days)
-        except sqlite3.Error:
+        except db_backend.Error:
             return XianshiMarketQuote(name, trades_ready=False, listings_ready=False)
         return snapshot.get(
             name_key(name),
@@ -93,7 +92,7 @@ class XianshiMarketApplication:
             return XianshiWatchOverview(names=())
         try:
             quotes = self.market_repository.snapshot(names, days=days)
-        except sqlite3.Error:
+        except db_backend.Error:
             quotes = {
                 name_key(name): XianshiMarketQuote(
                     name, trades_ready=False, listings_ready=False

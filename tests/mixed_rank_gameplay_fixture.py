@@ -1,12 +1,9 @@
 """Frozen distinct-score viewers and real dual-field gameplay on one 1M DB."""
 from __future__ import annotations
-
 from collections import Counter
 import hashlib
 import json
-
 from tests import mixed_command_fixture as shared
-
 PARTICIPANTS = 128
 ACTIVITY_POPULATION = 8192
 REQUESTED_STONE = 1000
@@ -16,8 +13,6 @@ PREFIX = "training:89"
 READS = tuple(spec for spec in shared.READ_SPECS if spec[0] in {
     "profile_info", "asset_overview", "mind_state", "cultivation_value", "backpack", "activity_rank",
 })
-
-
 def phase_specs():
     specs = [{"mode": "cold", "concurrency": limit, "requests": 128, "arrival_rate": 10}
              for limit in (1, 5, 10, 20)]
@@ -29,12 +24,8 @@ def phase_specs():
     specs += [{"mode": "mixed", "concurrency": 20, "requests": 256, "arrival_rate": rate}
               for rate in (35, 50)]
     return specs
-
-
 def _digest(value):
     return hashlib.sha256(json.dumps(value, sort_keys=True, ensure_ascii=True).encode()).hexdigest()
-
-
 def seed(context, managers, *, participants=PARTICIPANTS):
     if participants != PARTICIPANTS:
         raise ValueError("rank gameplay requires exactly 128 existing participants")
@@ -44,7 +35,6 @@ def seed(context, managers, *, participants=PARTICIPANTS):
     from nonebot_plugin_xiuxian_2.infrastructure.config.main import XiuConfig
     from nonebot_plugin_xiuxian_2.features.activity.presentation import activity_config
     from nonebot_plugin_xiuxian_2.infrastructure.cache.shared_read_cache import process_read_cache
-
     paths = context.paths
     ids = [1 + index * 999_999 // (participants - 1) for index in range(participants)]
     users = shared._rows(paths.game_db,
@@ -138,8 +128,6 @@ def seed(context, managers, *, participants=PARTICIPANTS):
         for table in ("back", "BuffInfo", "activity_user", "activity_point_balance", "activity_pass_balance", "activity_boss_damage")}
     manifest["seed_sha256"] = _digest(manifest)
     return manifest
-
-
 def request_plan(manifest, mode, count, phase_number=0):
     if mode not in {"cold", "readmostly", "mixed", "contention"} or not 8 <= count <= 256 or not 0 <= phase_number < 90:
         raise ValueError("invalid frozen rank gameplay plan")
@@ -160,8 +148,6 @@ def request_plan(manifest, mode, count, phase_number=0):
         result.append({**row, "actor": actor, "number": 890_000_000 + phase_number * 100_000 + index,
                        "event_type": "group"})
     return result
-
-
 def classify_result(request, result):
     if request["key"] != "stone_training":
         return shared.classify_result(request, result)
@@ -176,8 +162,6 @@ def classify_result(request, result):
         if marker in text:
             return {"outcome": "business_rejection", "reason": reason}
     return {"outcome": "unclassified", "reason": "unexpected_training_response"}
-
-
 def check_invariants(context, managers, manifest, results):
     paths, actors = context.paths, manifest["actors"]
     errors, successes, writes = [], {}, Counter()

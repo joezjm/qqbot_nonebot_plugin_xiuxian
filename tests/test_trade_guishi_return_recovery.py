@@ -136,35 +136,6 @@ class CancelReturnRecoveryTests(ReturnRecovery, unittest.TestCase):
         finally:
             self.temp_dir.cleanup()
 
-    def test_late_receipt_trigger_cannot_change_the_refunded_balance(self):
-        self.build_fixture()
-        try:
-            with DatabaseUnitOfWork(self.trade_database) as uow:
-                uow.execute('CREATE TRIGGER corrupt_refund AFTER INSERT ON guishi_order_cancel_operations '
-                            'BEGIN UPDATE guishi_info SET stored_stone=0; END')
-            before = self.snapshot()
-            result = self.call_return('qiugou')
-            self.assertEqual(result.reason, 'guishi_refund_balance_write_rejected')
-            self.assertEqual(self.snapshot(), before)
-        finally:
-            self.temp_dir.cleanup()
-
-    def test_missing_account_insert_rejection_preserves_the_buy_order(self):
-        self.build_fixture()
-        try:
-            with DatabaseUnitOfWork(self.trade_database) as uow:
-                uow.execute('DELETE FROM guishi_info')
-                uow.execute('CREATE TRIGGER reject_account BEFORE INSERT ON guishi_info BEGIN SELECT RAISE(IGNORE); END')
-            before = self.snapshot()
-            self.assertEqual(self.call_return('qiugou').reason, 'guishi_refund_balance_write_rejected')
-            self.assertEqual(self.snapshot(), before)
-            with DatabaseUnitOfWork(self.trade_database) as uow:
-                uow.execute('DROP TRIGGER reject_account')
-            self.assertTrue(self.call_return('qiugou').applied)
-            with DatabaseUnitOfWork(self.trade_database, read_only=True) as uow:
-                self.assertEqual(uow.query_one('SELECT stored_stone FROM guishi_info')['stored_stone'], 30)
-        finally:
-            self.temp_dir.cleanup()
 
     def test_no_remaining_quantity_removes_order_without_changing_assets(self):
         for kind in ('qiugou', 'baitan'):

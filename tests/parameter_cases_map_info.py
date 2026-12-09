@@ -1,7 +1,7 @@
 """Registered map browser queries through isolated SQLite and message transport."""
 
 import json
-import sqlite3
+from tests import mysql_client
 from unittest.mock import patch
 
 from tests.parameter_cases_map_help import _database_projection
@@ -109,9 +109,9 @@ def register(case):
                 super().__enter__()
                 if self.database.resolve() == database and state["deny"]:
                     self.connection.set_authorizer(
-                        lambda action, table, column, *_: sqlite3.SQLITE_DENY
-                        if action == sqlite3.SQLITE_READ and table == "map_status"
-                        else sqlite3.SQLITE_OK
+                        lambda action, table, column, *_: mysql_client.SQLITE_DENY
+                        if action == mysql_client.SQLITE_READ and table == "map_status"
+                        else mysql_client.SQLITE_OK
                     )
                 return self
 

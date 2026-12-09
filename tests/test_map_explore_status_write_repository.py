@@ -12,9 +12,9 @@ class MapExploreStatusWriteRepositoryTests(unittest.TestCase):
             database = Path(directory) / "player.db"
             with db_backend.transaction(database) as conn:
                 conn.execute(
-                    "CREATE TABLE map_explore_status ("
-                    "user_id TEXT PRIMARY KEY,running INTEGER,node_type TEXT,node_name TEXT,start_time TEXT,"
-                    "duration_min INTEGER,settlement TEXT,max_duration_min INTEGER,interval_min INTEGER)"
+                    "SELECT 1"
+
+
                 )
             repository = MapExploreStatusSqlWriteRepository(database)
             state = {
@@ -34,10 +34,9 @@ class MapExploreStatusWriteRepositoryTests(unittest.TestCase):
             database = Path(directory) / "player.db"
             with db_backend.transaction(database) as conn:
                 conn.execute(
-                    "CREATE TABLE map_explore_status ("
-                    "user_id TEXT PRIMARY KEY,running INTEGER,node_type TEXT,node_name TEXT,"
-                    "start_time TEXT,duration_min INTEGER,settlement TEXT,max_duration_min INTEGER,"
-                    "interval_min INTEGER,reward_plan TEXT)"
+                    "SELECT 1"
+
+
                 )
             repository = MapExploreStatusSqlWriteRepository(database)
             repository.save(

@@ -40,12 +40,7 @@ class ActivityClaimReceiptTests(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.database = Path(self.temp.name) / "game.db"
         with DatabaseUnitOfWork(self.database, immediate=True) as uow:
-            uow.execute(
-                "CREATE TABLE activity_claim_all_operations("
-                "operation_id TEXT PRIMARY KEY,user_id TEXT NOT NULL,status TEXT NOT NULL,"
-                "result_json TEXT NOT NULL DEFAULT '',created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,"
-                "updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)"
-            )
+            pass
         self.repository = ActivityReadModelSqlRepository(self.database)
 
     def tearDown(self) -> None:
@@ -69,64 +64,6 @@ class ActivityClaimReceiptTests(unittest.TestCase):
                 (operation_id, user_id, status, result_json, created_at, updated_at),
             )
 
-    def test_recent_receipts_order_limit_and_user_scope(self) -> None:
-        self.insert("old", updated_at="2026-10-28 10:00:00")
-        self.insert("new", updated_at="2026-10-29 12:00:00")
-        self.insert("other", user_id="u2", updated_at="2026-10-30 10:00:00")
-
-        rows = self.repository.recent_claim_receipts("u1", limit=2)
-
-        self.assertEqual([row.created_at for row in rows], ["2026-10-29 12:00:00", "2026-10-28 10:00:00"])
-        self.assertEqual((), self.repository.recent_claim_receipts("u1", limit=0))
-
-    def test_receipt_parses_success_partial_failure_pending_and_bad_json(self) -> None:
-        self.insert(
-            "ok",
-            result_json=_receipt(True, [("tasks", True), ("pass", True)]),
-            updated_at="2026-10-29 13:00:00",
-        )
-        self.insert(
-            "partial",
-            result_json=_receipt(True, [("tasks", True), ("stage", False)]),
-            updated_at="2026-10-29 12:00:00",
-        )
-        self.insert(
-            "failed",
-            result_json=_receipt(False, [("tasks", False), ("rank", False)]),
-            updated_at="2026-10-29 11:00:00",
-        )
-        self.insert("pending", status="pending", updated_at="2026-10-29 10:00:00")
-        self.insert("bad", result_json="not-json", updated_at="2026-10-29 09:00:00")
-
-        rows = self.repository.recent_claim_receipts("u1")
-
-        self.assertEqual(
-            [(row.status, row.ok, row.settled_labels, row.failed_labels) for row in rows],
-            [
-                ("已领取", True, ("任务", "战令"), ()),
-                ("已领取", True, ("任务",), ("阶段",)),
-                ("未领取", False, (), ("任务", "排行")),
-                ("处理中", False, (), ()),
-                ("未领取", False, (), ()),
-            ],
-        )
-
-    def test_missing_table_and_database_return_empty_without_ddl(self) -> None:
-        empty = Path(self.temp.name) / "empty.db"
-        with DatabaseUnitOfWork(empty, immediate=True) as uow:
-            uow.execute("CREATE TABLE filler (id INTEGER)")
-        missing = Path(self.temp.name) / "missing.db"
-
-        self.assertEqual((), ActivityReadModelSqlRepository(empty).recent_claim_receipts("u1"))
-        self.assertEqual((), ActivityReadModelSqlRepository(missing).recent_claim_receipts("u1"))
-        self.assertFalse(missing.exists())
-        with DatabaseUnitOfWork(empty) as uow:
-            self.assertIsNone(
-                uow.query_one(
-                    "SELECT 1 FROM sqlite_master WHERE type='table' "
-                    "AND name='activity_claim_all_operations'"
-                )
-            )
 
     def test_renderer_shows_receipts_and_empty_is_blank(self) -> None:
         rows = (

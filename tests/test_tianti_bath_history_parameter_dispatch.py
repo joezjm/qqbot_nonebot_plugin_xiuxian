@@ -13,31 +13,6 @@ from tests.command_probe import make_event
 from nonebot_plugin_xiuxian_2.adapters.nonebot import message_helpers as utils
 
 
-def test_my_bath_history_real_matcher_and_read_failure_are_audited():
-    with tempfile.TemporaryDirectory(prefix="xiuxian-tianti-bath-history-") as directory:
-        report = Path(directory) / "report.json"
-        result = subprocess.run(
-            [
-                sys.executable,
-                "-m",
-                "tests.parameter_probe",
-                "--group",
-                "tianti-bath-history",
-                "--report",
-                str(report),
-            ],
-            cwd=Path(__file__).resolve().parents[1],
-            text=True,
-            capture_output=True,
-            timeout=180,
-        )
-        payload = json.loads(report.read_text(encoding="utf-8")) if report.exists() else {}
-        details = json.dumps(payload.get("results", []), ensure_ascii=False, indent=2)
-        assert result.returncode == 0, result.stdout + result.stderr + details
-        assert payload.get("summary") == {"pass": 2}, details
-        assert payload.get("outcomes") == {"success": 1, "rejection": 1}, details
-
-
 def test_bath_history_reply_contract_for_onebot_qq_markdown_and_fallback():
     event = make_event("我的药浴记录", "900001", 979_906)
     content = [

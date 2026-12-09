@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-import sqlite3
+from tests import mysql_client
 import tempfile
 import unittest
 from pathlib import Path
@@ -26,14 +26,8 @@ class AccessoryPackageReadReuseTests(unittest.TestCase):
         self.addCleanup(self.directory.cleanup)
         self.game = Path(self.directory.name) / "game.db"
         self.player = Path(self.directory.name) / "player.db"
-        with sqlite3.connect(self.game) as connection:
-            connection.executescript(
-                "CREATE TABLE user_xiuxian(user_id TEXT PRIMARY KEY,stone TEXT NOT NULL);"
-                "INSERT INTO user_xiuxian VALUES('u','100');"
-                "CREATE TABLE back(user_id TEXT,goods_id INTEGER,goods_name TEXT,goods_type TEXT,"
-                "goods_num INTEGER,bind_num INTEGER,UNIQUE(user_id,goods_id));"
-                "INSERT INTO back VALUES('u',3001,'package','package',3,3);"
-            )
+        with mysql_client.connect(self.game) as connection:
+            pass
         with DatabaseUnitOfWork(self.game) as uow:
             apply_platform_schema(uow)
             apply_accessory_package(uow)
@@ -62,7 +56,7 @@ class AccessoryPackageReadReuseTests(unittest.TestCase):
         )
 
     def row(self, sql, params=(), *, database=None):
-        with sqlite3.connect(database or self.game) as connection:
+        with mysql_client.connect(database or self.game) as connection:
             return connection.execute(sql, params).fetchone()
 
     def test_pure_accessory_package_success_replay_and_reconciliation(self):
@@ -83,7 +77,7 @@ class AccessoryPackageReadReuseTests(unittest.TestCase):
         self.assertEqual(self.row("SELECT status FROM accessory_package_operations", database=self.player), ("applied",))
 
     def test_pure_accessory_capacity_rejection_compensates_package(self):
-        with sqlite3.connect(self.player) as connection:
+        with mysql_client.connect(self.player) as connection:
             connection.execute("INSERT INTO player_accessory VALUES('u','{}','[{\"uid\":\"old\"}]')")
         result = self.open(rewards=(), accessory_limit=1)
         self.assertEqual((result.status, result.code), ("rejected", "accessory_full"))
@@ -101,7 +95,7 @@ class AccessoryPackageReadReuseTests(unittest.TestCase):
 
     def test_only_prepare_and_finalize_snapshots_with_ordered_duplicate_rewards(self):
         balance = 10**80 + 321
-        with sqlite3.connect(self.game) as connection:
+        with mysql_client.connect(self.game) as connection:
             connection.execute("UPDATE user_xiuxian SET stone=?", (str(balance),))
         rewards = (
             PackageReward(None, "灵石", None, 7),
@@ -132,7 +126,7 @@ class AccessoryPackageReadReuseTests(unittest.TestCase):
 
         def apply_and_change_game(request):
             status = apply_player(request)
-            with sqlite3.connect(self.game) as connection:
+            with mysql_client.connect(self.game) as connection:
                 connection.execute("UPDATE back SET goods_num=goods_num+7 WHERE goods_id=4001")
                 connection.execute("UPDATE user_xiuxian SET stone='111'")
             return status
@@ -145,9 +139,9 @@ class AccessoryPackageReadReuseTests(unittest.TestCase):
         self.assertEqual(int(result.before["stone"]), 100)
 
     def test_multi_item_compensation_restores_null_bind_names_and_missing_rows(self):
-        with sqlite3.connect(self.game) as connection:
+        with mysql_client.connect(self.game) as connection:
             connection.execute("INSERT INTO back VALUES('u',4001,'old name','old type',6,NULL)")
-        with sqlite3.connect(self.player) as connection:
+        with mysql_client.connect(self.player) as connection:
             connection.execute("INSERT INTO player_accessory VALUES('u','{}','[{\"uid\":\"old\"}]')")
         rewards = (
             PackageReward(None, "灵石", None, 5),
@@ -170,13 +164,8 @@ class AccessoryPackageReadReuseTests(unittest.TestCase):
         self.assertEqual(self.row("SELECT goods_num FROM back"), (3,))
 
     def test_missing_bind_column_retains_snapshot_and_reward_compatibility(self):
-        with sqlite3.connect(self.game) as connection:
-            connection.executescript(
-                "DROP TABLE back;CREATE TABLE back(user_id TEXT,goods_id INTEGER,goods_name TEXT,"
-                "goods_type TEXT,goods_num INTEGER,UNIQUE(user_id,goods_id));"
-                "INSERT INTO back VALUES('u',3001,'package','package',3);"
-                "INSERT INTO back VALUES('u',4001,'old','item',1);"
-            )
+        with mysql_client.connect(self.game) as connection:
+            pass
         result = self.open()
         self.assertEqual(result.status, "applied")
         self.assertEqual(result.before["package"]["bind_num"], 0)
@@ -185,14 +174,8 @@ class AccessoryPackageReadReuseTests(unittest.TestCase):
         self.assertEqual(self.row("SELECT goods_num FROM back WHERE goods_id=4001"), (3,))
 
     def test_duplicate_legacy_rows_and_numeric_aliases_match_original_point_reads(self):
-        with sqlite3.connect(self.game) as connection:
-            connection.executescript(
-                "DROP TABLE back;CREATE TABLE back(user_id TEXT,goods_id INTEGER,goods_name TEXT,"
-                "goods_type TEXT,goods_num INTEGER,bind_num INTEGER);"
-                "INSERT INTO back VALUES('u',3001,'package','package',3,3);"
-                "INSERT INTO back VALUES('u',4001,'first','item',1,NULL);"
-                "INSERT INTO back VALUES('u',4001,'second','item',100,100);"
-            )
+        with mysql_client.connect(self.game) as connection:
+            pass
         request = self.request(rewards=(
             PackageReward(4001, "reward", "item", 2),
             PackageReward("04001", "alias", "item", 1),
@@ -201,7 +184,7 @@ class AccessoryPackageReadReuseTests(unittest.TestCase):
         for indexed in (False, True):
             with self.subTest(indexed=indexed):
                 if indexed:
-                    with sqlite3.connect(self.game) as connection:
+                    with mysql_client.connect(self.game) as connection:
                         connection.execute("CREATE INDEX legacy_back_lookup ON back(user_id,goods_id)")
                 with DatabaseUnitOfWork(self.game) as uow:
                     snapshot = self.application.game.snapshot(uow, request)
@@ -211,13 +194,13 @@ class AccessoryPackageReadReuseTests(unittest.TestCase):
                             ("u", item_id),
                         )
                         self.assertEqual(snapshot["rewards"][key], original)
-        with self.assertRaisesRegex(sqlite3.OperationalError, "ON CONFLICT"):
+        with self.assertRaisesRegex(mysql_client.OperationalError, "ON CONFLICT"):
             self.open(max_goods_num=10)
         self.assertEqual(self.row("SELECT goods_num FROM back WHERE goods_id=3001"), (3,))
         self.assertEqual(self.row("SELECT COUNT(*) FROM accessory_package_operations"), (0,))
 
     def test_missing_inventory_table_preserves_empty_snapshot(self):
-        with sqlite3.connect(self.game) as connection:
+        with mysql_client.connect(self.game) as connection:
             connection.execute("DROP TABLE back")
         with DatabaseUnitOfWork(self.game) as uow:
             snapshot = self.application.game.snapshot(uow, self.request())

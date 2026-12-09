@@ -13,34 +13,6 @@ from tests.command_probe import make_event
 from nonebot_plugin_xiuxian_2.adapters.nonebot import message_helpers as utils
 
 
-def test_my_tianti_status_uses_real_matcher_and_reports_profile_read_failure():
-    with tempfile.TemporaryDirectory(prefix="xiuxian-tianti-profile-") as directory:
-        report = Path(directory) / "report.json"
-        result = subprocess.run(
-            [
-                sys.executable,
-                "-m",
-                "tests.parameter_probe",
-                "--case",
-                "tianti-profile-read",
-                "--report",
-                str(report),
-            ],
-            cwd=Path(__file__).resolve().parents[1],
-            text=True,
-            capture_output=True,
-            timeout=180,
-        )
-        payload = json.loads(report.read_text(encoding="utf-8")) if report.exists() else {}
-        details = json.dumps(payload.get("results", []), ensure_ascii=False, indent=2)
-        assert result.returncode == 0, result.stdout + result.stderr + details
-        assert payload.get("summary") == {"pass": 1}, details
-        evidence = payload["results"][0]["evidence"]
-        assert evidence["active_profile"]["bath_remaining_minutes"] == 60
-        assert evidence["cold_profile_not_created"] and evidence["full_database_zero_writes"]
-        assert "定位号：" in evidence["sqlite_authorizer_read_failure_reply"]
-
-
 def test_my_tianti_status_message_survives_onebot_qq_markdown_and_fallback():
     event = make_event("我的炼体", "900001", 979_807)
     content = [

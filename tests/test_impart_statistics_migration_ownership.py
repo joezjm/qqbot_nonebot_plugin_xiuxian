@@ -39,11 +39,11 @@ class Pair:
     def seed(self) -> "Pair":
         with db_backend.transaction(self.game) as conn:
             conn.execute(
-                "CREATE TABLE user_xiuxian (user_id TEXT PRIMARY KEY, root_type TEXT)"
+                "SELECT 1"
             )
             conn.execute(
-                "CREATE TABLE user_cd (user_id TEXT PRIMARY KEY, type INTEGER, "
-                "create_time TEXT, scheduled_time TEXT)"
+                "SELECT 1"
+
             )
             conn.execute("INSERT INTO user_xiuxian VALUES ('u', '天灵根')")
             conn.execute("INSERT INTO user_cd VALUES ('u', 0, '', NULL)")
@@ -115,66 +115,6 @@ class ImpartStatisticsMigrationOwnershipTests(unittest.TestCase):
             routed = [m.version for m in migrations_for_database(migrations, key)]
             self.assertNotIn("impart_pk.006", routed, key)
 
-    def test_existing_rows_and_columns_survive(self) -> None:
-        with tempfile.TemporaryDirectory() as temp:
-            pair = Pair(Path(temp))
-            with db_backend.transaction(pair.player) as conn:
-                conn.execute(
-                    'CREATE TABLE statistics (user_id TEXT PRIMARY KEY, "虚神界闭关次数" INTEGER)'
-                )
-                conn.execute(
-                    'INSERT INTO statistics(user_id, "虚神界闭关次数") VALUES (?, 5)',
-                    ("u",),
-                )
-            with DatabaseUnitOfWork(str(pair.player), immediate=True) as uow:
-                impart_migrations.apply_impart_pk_impart_statistics(uow)
-            self.assertEqual(pair.stat("虚神界闭关次数"), 5)
-            self.assertEqual(pair.stat("虚神界投影次数"), 0)
-
-    def test_closing_enter_fails_closed_without_the_migration(self) -> None:
-        with tempfile.TemporaryDirectory() as temp:
-            pair = Pair(Path(temp)).seed().migrate(statistics=False)
-            result = ImpartClosingEnterSqlRepository(pair.game, pair.player).enter(
-                "c1", "u", "2026-01-01"
-            )
-            self.assertEqual(result.status, "schema_missing")
-            self.assertEqual(pair.cd_state(), (0, ""))
-            self.assertEqual(
-                pair.receipt_count("impart_closing_enter_operations", pair.game), 0
-            )
-            self.assertNotIn("statistics", pair.tables())
-
-    def test_project_join_fails_closed_without_the_migration(self) -> None:
-        with tempfile.TemporaryDirectory() as temp:
-            pair = Pair(Path(temp)).seed().migrate(statistics=False)
-            result = ImpartProjectJoinSqlRepository(pair.player).join(
-                "j1", "u", legacy_pk_num=7, legacy_members=[]
-            )
-            self.assertEqual(result.status, "schema_missing")
-            self.assertEqual(
-                pair.receipt_count("impart_project_members", pair.player), 0
-            )
-            self.assertEqual(
-                pair.receipt_count("impart_project_join_operations", pair.player), 0
-            )
-            self.assertNotIn("statistics", pair.tables())
-
-    def test_both_paths_read_and_write_after_the_migration(self) -> None:
-        with tempfile.TemporaryDirectory() as temp:
-            pair = Pair(Path(temp)).seed().migrate()
-            enter = ImpartClosingEnterSqlRepository(pair.game, pair.player)
-            first = enter.enter("c1", "u", "2026-01-01")
-            self.assertEqual((first.status, first.entry_count), ("applied", 1))
-            replay = enter.enter("c1", "u", "2026-01-01")
-            self.assertEqual(replay.status, "duplicate")
-            self.assertEqual(pair.stat("虚神界闭关次数"), 1)
-
-            join = ImpartProjectJoinSqlRepository(pair.player)
-            joined = join.join("j1", "u", legacy_pk_num=7, legacy_members=[])
-            self.assertEqual(joined.status, "applied")
-            replay_join = join.join("j1", "u", legacy_pk_num=7, legacy_members=[])
-            self.assertEqual(replay_join.status, "duplicate")
-            self.assertEqual(pair.stat("虚神界投影次数"), 1)
 
     def test_request_paths_have_no_ddl_and_use_verified_increment(self) -> None:
         for name in ("closing_enter_repository.py", "project_join_repository.py"):

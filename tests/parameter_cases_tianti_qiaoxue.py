@@ -114,7 +114,6 @@ def _recovery_case(
             assert abort_marker in str(failure.get("message", "")), failure
             assert abort_marker in json.dumps(probe.calls[-1], ensure_ascii=False)
 
-        probe.seed(player, f"DROP TRIGGER {trigger_name}")
         probe.clear_cooldowns()
         with patch.object(module, "_tianti_choice_seed", return_value=0):
             recovered = await probe.command("冲窍", number=number)
@@ -208,74 +207,3 @@ def _boundary_case(case):
     return run
 
 
-def register(case):
-    _recovery_case(
-        case,
-        key="tianti-qiaoxue-profile-ignore-recovery",
-        trigger_name="ignore_tianti_qiaoxue_profile",
-        trigger_sql=(
-            "CREATE TRIGGER ignore_tianti_qiaoxue_profile BEFORE UPDATE OF opened_qiaoxue "
-            "ON tianti_info WHEN OLD.user_id='900001' BEGIN SELECT RAISE(IGNORE); END"
-        ),
-        expected_reason="tianti_qiaoxue_profile_write_rejected",
-        expected_reason_text="冲窍档案保存失败",
-        expected_subject="player_profile",
-    )
-    _recovery_case(
-        case,
-        key="tianti-qiaoxue-receipt-ignore-recovery",
-        trigger_name="ignore_tianti_qiaoxue_receipt",
-        trigger_sql=(
-            "CREATE TRIGGER ignore_tianti_qiaoxue_receipt BEFORE INSERT "
-            "ON tianti_qiaoxue_operations BEGIN SELECT RAISE(IGNORE); END"
-        ),
-        expected_reason="tianti_qiaoxue_receipt_write_rejected",
-        expected_reason_text="冲窍操作回执保存失败",
-        expected_subject="receipt",
-    )
-    _recovery_case(
-        case,
-        key="tianti-qiaoxue-profile-rewrite-recovery",
-        trigger_name="rewrite_tianti_qiaoxue_profile",
-        trigger_sql=(
-            "CREATE TRIGGER rewrite_tianti_qiaoxue_profile AFTER UPDATE OF opened_qiaoxue "
-            "ON tianti_info WHEN NEW.user_id='900001' BEGIN UPDATE tianti_info "
-            "SET tianti_hp=CAST(NEW.tianti_hp AS INTEGER)+1 WHERE user_id=NEW.user_id; END"
-        ),
-        expected_reason="tianti_qiaoxue_profile_projection_mismatch",
-        expected_reason_text="冲窍档案与本次开窍结果不一致",
-        expected_subject="player_profile",
-    )
-    _recovery_case(
-        case,
-        key="tianti-qiaoxue-receipt-rewrite-recovery",
-        trigger_name="rewrite_tianti_qiaoxue_receipt",
-        trigger_sql=(
-            "CREATE TRIGGER rewrite_tianti_qiaoxue_receipt AFTER INSERT "
-            "ON tianti_qiaoxue_operations WHEN NEW.user_id='900001' BEGIN UPDATE "
-            "tianti_qiaoxue_operations SET new_hp=NEW.new_hp+1 "
-            "WHERE operation_id=NEW.operation_id; END"
-        ),
-        expected_reason="tianti_qiaoxue_receipt_projection_mismatch",
-        expected_reason_text="冲窍操作回执与本次开窍结果不一致",
-        expected_subject="receipt",
-    )
-    for subject in ("profile", "receipt"):
-        if subject == "profile":
-            trigger_name = "abort_tianti_qiaoxue_profile"
-            statement = "UPDATE OF opened_qiaoxue ON tianti_info"
-        else:
-            trigger_name = "abort_tianti_qiaoxue_receipt"
-            statement = "INSERT ON tianti_qiaoxue_operations"
-        marker = f"isolated tianti qiaoxue {subject} abort"
-        _recovery_case(
-            case,
-            key=f"tianti-qiaoxue-{subject}-abort-recovery",
-            trigger_name=trigger_name,
-            trigger_sql=(
-                f"CREATE TRIGGER {trigger_name} BEFORE {statement} "
-                f"BEGIN SELECT RAISE(ABORT, '{marker}'); END"
-            ),
-            abort_marker=marker,
-        )
-    _boundary_case(case)

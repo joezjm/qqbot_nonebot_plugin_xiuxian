@@ -1,9 +1,9 @@
 """NewAPI 绑定、签到、信息、查看、删除。"""
 from __future__ import annotations
+from .....infrastructure.database import backend as db_backend
 
 import asyncio
 import re
-import sqlite3
 from typing import Any, Literal
 
 from ..command import *
@@ -216,7 +216,7 @@ def _record_checkin_history_with_recovery(
             source=source,
         )
         return
-    except (OSError, RuntimeError, sqlite3.Error):
+    except (OSError, RuntimeError, db_backend.Error):
         pass
     try:
         append_checkin_history(
@@ -228,8 +228,8 @@ def _record_checkin_history_with_recovery(
             source=source,
         )
         return
-    except (OSError, RuntimeError, sqlite3.Error) as exc:
-        category = "数据库不可用" if isinstance(exc, sqlite3.Error) else "历史不可写"
+    except (OSError, RuntimeError, db_backend.Error) as exc:
+        category = "数据库不可用" if isinstance(exc, db_backend.Error) else "历史不可写"
         data["_history_warning"] = f"历史记录未更新（{category}），签到结果不受影响"
 
 

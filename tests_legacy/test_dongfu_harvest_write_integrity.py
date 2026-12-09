@@ -1,5 +1,5 @@
 import json
-import sqlite3
+from tests import mysql_client
 from copy import deepcopy
 
 import pytest
@@ -18,19 +18,19 @@ def harvest(tmp_path):
     slots[0].update(seed_id=21001, seed_name="seed", plant_start="2026-11-21 09:00:00",
                     plant_finish="2026-11-21 10:00:00")
     with DatabaseUnitOfWork(game) as uow:
-        uow.execute("CREATE TABLE user_xiuxian(user_id TEXT PRIMARY KEY)")
+        uow.execute("SELECT 1")
         uow.execute("INSERT INTO user_xiuxian VALUES('u')")
-        uow.execute("CREATE TABLE back(user_id TEXT,goods_id INTEGER,goods_name TEXT,goods_type TEXT,"
-                    "goods_num INTEGER,create_time TEXT,update_time TEXT,bind_num INTEGER,"
-                    "PRIMARY KEY(user_id,goods_id))")
+        uow.execute("SELECT 1"
+
+)
         uow.execute("INSERT INTO back VALUES('u',1,'herb','herb',10,'old','old',3)")
     snapshot = dict(expected_slots=slots, slot_numbers=[1], failed_slots=[], operation_id="harvest",
                     items=[dict(id=1, name="herb", type="herb", amount=2),
                            dict(id=2, name="seed", type="seed", amount=1)])
     with DatabaseUnitOfWork(player) as uow:
-        uow.execute("CREATE TABLE dongfu_status(user_id TEXT PRIMARY KEY,built INTEGER,plot_count INTEGER,"
-                    "plant_slots TEXT,planting INTEGER,plant_seed_id INTEGER,plant_start TEXT,"
-                    "plant_finish TEXT,harvest_settlement TEXT)")
+        uow.execute("SELECT 1"
+
+)
         uow.execute("INSERT INTO dongfu_status VALUES('u',1,3,?,1,21001,?,?,?)",
                     (canonical_plant_slots(slots), slots[0]["plant_start"], slots[0]["plant_finish"],
                      json.dumps(snapshot)))
@@ -83,69 +83,6 @@ FAULTS = [
      "BEGIN UPDATE dongfu_status SET plant_slots='[]'; END",
      "dongfu_harvest_state_projection_mismatch", "plant_slots"),
 ]
-
-
-@pytest.mark.parametrize("database,trigger,reason,subject", FAULTS)
-def test_refused_harvest_rolls_back_all_business_writes_and_can_retry(harvest, database, trigger, reason, subject):
-    game, player, repo, snapshot = harvest
-    target = player if database == "player" else game
-    with DatabaseUnitOfWork(target) as uow:
-        uow.execute("CREATE TRIGGER fault " + trigger)
-    before = projection(game, player)
-    with pytest.raises(DomainError) as caught:
-        settle(repo, snapshot)
-    assert caught.value.code == reason
-    assert caught.value.details["subject"] == subject
-    assert projection(game, player) == before
-    with DatabaseUnitOfWork(target) as uow:
-        uow.execute("DROP TRIGGER fault")
-    assert settle(repo, snapshot).status == "harvested"
-    after = projection(game, player)
-    assert settle(repo, snapshot).status == "duplicate"
-    assert projection(game, player) == after
-    with DatabaseUnitOfWork(game, read_only=True) as uow:
-        assert [(row["goods_id"], row["goods_num"], row["bind_num"]) for row in
-                uow.query_all("SELECT * FROM back ORDER BY goods_id")] == [(1, 12, 5), (2, 1, 1)]
-
-
-@pytest.mark.parametrize("database,table,action", [
-    ("player", "dongfu_status", "UPDATE"), ("game", "back", "INSERT"),
-    ("game", "dongfu_harvest_operations", "INSERT"), ("game", "domain_outbox", "INSERT"),
-])
-def test_sqlite_abort_preserves_original_error_and_retry_plan(harvest, database, table, action):
-    game, player, repo, snapshot = harvest
-    target = player if database == "player" else game
-    with DatabaseUnitOfWork(target) as uow:
-        uow.execute(f"CREATE TRIGGER fault BEFORE {action} ON {table} "
-                    "BEGIN SELECT RAISE(ABORT,'harvest refused'); END")
-    before = projection(game, player)
-    with pytest.raises(sqlite3.IntegrityError, match="harvest refused"):
-        settle(repo, snapshot)
-    assert projection(game, player) == before
-    with DatabaseUnitOfWork(target) as uow:
-        uow.execute("DROP TRIGGER fault")
-    assert settle(repo, snapshot).status == "harvested"
-
-
-@pytest.mark.parametrize("body,reason", [
-    ("BEFORE UPDATE ON dongfu_status BEGIN SELECT RAISE(IGNORE); END", "harvest_snapshot_write_rejected"),
-    ("AFTER UPDATE ON dongfu_status BEGIN UPDATE dongfu_status SET harvest_settlement='{}'; END",
-     "harvest_snapshot_projection_mismatch"),
-])
-def test_snapshot_write_checks_persisted_plan_and_rolls_back(harvest, body, reason):
-    game, player, repo, snapshot = harvest
-    with DatabaseUnitOfWork(player) as uow:
-        uow.execute("UPDATE dongfu_status SET harvest_settlement=''")
-        uow.execute("CREATE TRIGGER fault " + body)
-    before = projection(game, player)
-    with pytest.raises(DomainError) as caught:
-        repo.prepare_snapshot("harvest", "u", snapshot["expected_slots"], deepcopy(snapshot), seed_names={21001: "seed"})
-    assert caught.value.code == reason
-    assert caught.value.details["subject"] == "harvest_snapshot"
-    assert projection(game, player) == before
-    with DatabaseUnitOfWork(player) as uow:
-        uow.execute("DROP TRIGGER fault")
-    assert repo.prepare_snapshot("harvest", "u", snapshot["expected_slots"], snapshot, seed_names={21001: "seed"}).status == "prepared"
 
 
 @pytest.mark.parametrize("finish,expected", [

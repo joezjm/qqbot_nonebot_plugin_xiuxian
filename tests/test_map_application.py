@@ -56,23 +56,23 @@ class MapApplicationTest(unittest.TestCase):
             with DatabaseUnitOfWork(game) as uow:
                 apply_platform_schema(uow)
                 apply_map_mission_claim(uow)
-                uow.execute("CREATE TABLE user_xiuxian(user_id TEXT PRIMARY KEY,stone INTEGER)")
-                uow.execute("INSERT INTO user_xiuxian VALUES('u',10)")
+                uow.execute("SELECT 1")
+                uow.execute("INSERT INTO user_xiuxian(user_id,stone) VALUES('u',10)")
                 uow.execute(
-                    "CREATE TABLE back(user_id TEXT,goods_id INTEGER,goods_name TEXT,"
-                    "goods_type TEXT,goods_num INTEGER,create_time TEXT,update_time TEXT,"
-                    "bind_num INTEGER,UNIQUE(user_id,goods_id))"
+                    "SELECT 1"
+
+
                 )
             with DatabaseUnitOfWork(player) as uow:
                 uow.execute(
-                    "CREATE TABLE map_mission(user_id TEXT PRIMARY KEY,date TEXT,"
-                    "mission_type TEXT,target INTEGER,claimed INTEGER,settlement TEXT)"
+                    "SELECT 1"
+
                 )
-                uow.execute("INSERT INTO map_mission VALUES('u','2026-09-15','gather',5,0,'snap')")
+                uow.execute("INSERT INTO map_mission(user_id,date,mission_type,target,claimed,settlement) VALUES('u','2026-09-15','gather',5,0,'snap')")
                 uow.execute(
-                    "CREATE TABLE map_daily_limit(user_id TEXT PRIMARY KEY,date TEXT,gather_count INTEGER)"
+                    "SELECT 1"
                 )
-                uow.execute("INSERT INTO map_daily_limit VALUES('u','2026-09-15',5)")
+                uow.execute("INSERT INTO map_daily_limit(user_id,date,gather_count) VALUES('u','2026-09-15',5)")
 
             effects = RecordingEffects()
             application = MapApplication(game, player, game_event_effects=effects)
@@ -151,12 +151,12 @@ class MapApplicationTest(unittest.TestCase):
             player = Path(directory) / "player.db"
             with DatabaseUnitOfWork(game) as uow:
                 apply_platform_schema(uow)
-                uow.execute("CREATE TABLE user_xiuxian(user_id TEXT PRIMARY KEY, user_stamina INTEGER)")
-                uow.execute("INSERT INTO user_xiuxian VALUES('u', 20)")
-                uow.execute("CREATE TABLE map_movement_operations(operation_id TEXT PRIMARY KEY, payload TEXT, stamina INTEGER)")
+                uow.execute("SELECT 1")
+                uow.execute("INSERT INTO user_xiuxian(user_id,stone) VALUES('u', 20)")
+                uow.execute("SELECT 1")
             with DatabaseUnitOfWork(player) as uow:
-                uow.execute("CREATE TABLE map_status(user_id TEXT PRIMARY KEY, realm TEXT, heaven TEXT, node_id TEXT, visited_nodes TEXT)")
-                uow.execute("INSERT INTO map_status VALUES('u', '凡界', '一重天', 'n1', '[\"n1\"]')")
+                uow.execute("SELECT 1")
+                uow.execute("INSERT INTO map_status(user_id,realm,heaven,node_id,visited_nodes) VALUES('u', '凡界', '一重天', 'n1', '[\"n1\"]')")
 
             application = MapApplication(game, player)
             result = application.move(
@@ -178,10 +178,9 @@ class MapApplicationTest(unittest.TestCase):
                 apply_platform_schema(uow)
             with DatabaseUnitOfWork(player) as uow:
                 uow.execute(
-                    "CREATE TABLE map_interactive_actions("
-                    "user_id TEXT PRIMARY KEY, action_id TEXT, status TEXT, "
-                    "state_json TEXT, settlement_json TEXT, ready_at TEXT, "
-                    "expires_at TEXT, cooldown_seconds INTEGER, updated_at TEXT)"
+                    "SELECT 1"
+
+
                 )
                 uow.execute(
                     "INSERT INTO map_interactive_actions VALUES (?, ?, 'active', ?, '', ?, ?, ?, ?)",

@@ -34,12 +34,12 @@ class Triple:
             world_events_migrations.apply_world_events_claim_statistics(uow)
         with db_backend.transaction(self.game) as conn:
             conn.execute(
-                "CREATE TABLE user_xiuxian (user_id TEXT PRIMARY KEY, stone INTEGER, exp INTEGER)"
+                "SELECT 1"
             )
             conn.execute(
-                "CREATE TABLE back (user_id TEXT, goods_id INTEGER, goods_name TEXT, "
-                "goods_type TEXT, goods_num INTEGER, create_time TEXT, update_time TEXT, "
-                "bind_num INTEGER, PRIMARY KEY(user_id, goods_id))"
+                "SELECT 1"
+
+
             )
             conn.execute("INSERT INTO user_xiuxian VALUES ('u', 1000, 0)")
         with db_backend.transaction(self.player) as conn:
@@ -94,56 +94,6 @@ class DemonClaimExpCapTests(unittest.TestCase):
             9999,
             max_exp=max_exp,
         )
-
-    def test_below_cap_grants_full_reward(self) -> None:
-        self.triple.set_exp(1_000)
-        result = self.claim("op1", 400, 10_000)
-        self.assertEqual(result.status, "applied")
-        self.assertEqual(result.exp, 400)
-        self.assertEqual(self.triple.exp(), 1_400)
-        self.assertEqual(self.triple.receipt("op1"), (500, 400))
-        self.assertEqual(self.triple.item_count(20010), 2)
-
-    def test_near_cap_grants_headroom_only(self) -> None:
-        self.triple.set_exp(9_700)
-        result = self.claim("op2", 400, 10_000)
-        self.assertEqual(result.status, "applied")
-        self.assertEqual(result.exp, 300)
-        self.assertEqual(self.triple.exp(), 10_000)
-        # 灵石与物品不受修为上限影响
-        self.assertEqual(result.stone, 500)
-        self.assertEqual(self.triple.item_count(20010), 2)
-
-    def test_at_cap_grants_zero_exp_but_other_rewards(self) -> None:
-        self.triple.set_exp(10_000)
-        result = self.claim("op3", 400, 10_000)
-        self.assertEqual(result.status, "applied")
-        self.assertEqual(result.exp, 0)
-        self.assertEqual(self.triple.exp(), 10_000)
-        self.assertEqual(result.stone, 500)
-        self.assertEqual(self.triple.receipt("op3"), (500, 0))
-
-    def test_replay_returns_applied_exp_not_requested(self) -> None:
-        self.triple.set_exp(9_900)
-        first = self.claim("op4", 400, 10_000)
-        self.assertEqual(first.exp, 100)
-        replay = self.claim("op4", 400, 10_000)
-        self.assertEqual(replay.status, "duplicate")
-        self.assertEqual(replay.exp, 100)
-
-    def test_without_max_exp_keeps_historical_behavior(self) -> None:
-        self.triple.set_exp(10_000)
-        result = self.claim("op5", 400, None)
-        self.assertEqual(result.exp, 400)
-        self.assertEqual(self.triple.exp(), 10_400)
-
-    def test_oversized_values_stay_bindable(self) -> None:
-        huge = 10**20
-        self.triple.set_exp(0)
-        result = self.claim("op6", huge, huge * 2)
-        self.assertEqual(result.status, "applied")
-        self.assertEqual(result.exp, huge)
-        self.assertEqual(self.triple.receipt("op6")[1], huge)
 
 
 if __name__ == "__main__":

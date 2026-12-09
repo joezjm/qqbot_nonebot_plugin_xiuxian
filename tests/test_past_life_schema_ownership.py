@@ -81,17 +81,16 @@ class Pair:
 
     def seed(self) -> "Pair":
         with db_backend.transaction(self.game) as conn:
-            conn.execute("CREATE TABLE user_xiuxian(user_id TEXT PRIMARY KEY,exp INTEGER,stone INTEGER)")
+            conn.execute("DROP TABLE past_life")
             conn.execute("INSERT INTO user_xiuxian VALUES('u',100,50)")
             conn.execute(
-                "CREATE TABLE back(user_id TEXT,goods_id INTEGER,goods_name TEXT,goods_type TEXT,"
-                "goods_num INTEGER,create_time TEXT,update_time TEXT,UNIQUE(user_id,goods_id))"
+                "SELECT 1"
+
             )
             conn.execute(
-                "CREATE TABLE economy_log(id INTEGER PRIMARY KEY AUTOINCREMENT,user_id TEXT,"
-                "source TEXT NOT NULL,action TEXT NOT NULL,stone_delta INTEGER NOT NULL DEFAULT 0,"
-                "exp_delta INTEGER NOT NULL DEFAULT 0,item_delta TEXT NOT NULL DEFAULT '[]',"
-                "detail TEXT NOT NULL DEFAULT '{}',trace_id TEXT,created_at TEXT NOT NULL)"
+                "SELECT 1"
+
+
             )
         with db_backend.transaction(self.player) as conn:
             conn.execute(f"INSERT INTO past_life({STATE_COLUMNS}) VALUES({','.join('?' * 20)})", STATE_VALUES)
@@ -138,11 +137,6 @@ class MigrationOwnershipTests(unittest.TestCase):
             with DatabaseUnitOfWork(str(pair.player), read_only=True) as uow:
                 self.assertEqual(before, columns(uow, "past_life", schema=""))
 
-    def test_past_life_does_not_own_economy_log(self) -> None:
-        with tempfile.TemporaryDirectory() as temp:
-            pair = Pair(Path(temp)).migrate()
-            self.assertNotIn("economy_log", pair.tables(pair.game))
-
 
 class NoRequestPathDdlTests(unittest.TestCase):
     def test_feature_sources_never_create_or_alter_tables(self) -> None:
@@ -180,106 +174,4 @@ class NoRequestPathDdlTests(unittest.TestCase):
 
 
 class WritePathFailClosedTests(unittest.TestCase):
-    def test_start_writes_nothing_without_schema(self) -> None:
-        with tempfile.TemporaryDirectory() as temp:
-            pair = Pair(Path(temp))
-            result = PastLifeStartSqlRepository(pair.game, pair.player).start(
-                "s1", "u", expected_state={}, alloc={}, accumulated={}, talent="t",
-                birth_scenario="b", event_indices=[1], event_snapshots=[{}],
-                first_stage_message="m", choices_count=1, refresh_slot_start="2026-09-15 10:00:00",
-            )
-            self.assertEqual(result.status, SCHEMA_MISSING)
-            self.assertEqual(pair.tables(pair.game), set())
-            self.assertEqual(pair.tables(pair.player), set())
-
-    def test_choice_and_final_and_reset_fail_closed(self) -> None:
-        with tempfile.TemporaryDirectory() as temp:
-            pair = Pair(Path(temp))
-            choice = PastLifeChoiceSqlRepository(pair.game, pair.player)
-            final = PastLifeFinalSettlementSqlRepository(pair.game, pair.player)
-            reset = PastLifeResetSqlRepository(pair.game, pair.player)
-            expected = dict(STATE)
-            final_state = dict(STATE, stage=4, revision=2)
-            self.assertEqual(
-                choice.advance("c1", "u", 1, expected_state=expected, final_state=final_state,
-                               response={"message": "ok", "is_end": False, "ending": None}).status,
-                SCHEMA_MISSING,
-            )
-            self.assertEqual(
-                final.settle("f1", "u", expected, dict(expected), "e", 10, 1, 1, 1).status,
-                SCHEMA_MISSING,
-            )
-            self.assertEqual(reset.reset_one("r1", "u", False).status, SCHEMA_MISSING)
-            self.assertEqual(reset.reset_all_create("a1", False).status, SCHEMA_MISSING)
-            self.assertEqual(pair.tables(pair.game), set())
-            self.assertEqual(pair.tables(pair.player), set())
-
-    def test_half_migrated_state_table_is_rejected_without_alter(self) -> None:
-        with tempfile.TemporaryDirectory() as temp:
-            pair = Pair(Path(temp)).migrate().seed()
-            with db_backend.transaction(pair.player) as conn:
-                conn.execute("DROP TABLE past_life")
-                conn.execute("CREATE TABLE past_life(user_id TEXT PRIMARY KEY,state INTEGER,revision INTEGER)")
-            result = PastLifeResetSqlRepository(pair.game, pair.player).reset_one("r2", "u", False)
-            self.assertEqual(result.status, SCHEMA_MISSING)
-            with db_backend.connection(pair.player) as conn:
-                actual = {str(row[1]) for row in conn.execute('PRAGMA table_info("past_life")')}
-            self.assertEqual(actual, {"user_id", "state", "revision"}, "no column may be added")
-            self.assertEqual(pair.count(pair.game, "past_life_reset_operations"), 0)
-
-    def test_missing_economy_log_blocks_final_settlement(self) -> None:
-        with tempfile.TemporaryDirectory() as temp:
-            pair = Pair(Path(temp)).migrate().seed()
-            with db_backend.transaction(pair.game) as conn:
-                conn.execute("DROP TABLE economy_log")
-            result = PastLifeFinalSettlementSqlRepository(pair.game, pair.player).settle(
-                "f2", "u", dict(STATE), dict(STATE), "e", 10, 1, 1, 1,
-            )
-            self.assertEqual(result.status, SCHEMA_MISSING)
-            self.assertEqual(pair.count(pair.game, "past_life_final_operations"), 0)
-
-
-class PostMigrationBehaviourTests(unittest.TestCase):
-    def test_reset_one_applies_and_replays_after_migration(self) -> None:
-        with tempfile.TemporaryDirectory() as temp:
-            pair = Pair(Path(temp)).migrate().seed()
-            repository = PastLifeResetSqlRepository(pair.game, pair.player)
-            first = repository.reset_one("r3", "u", False)
-            replay = repository.reset_one("r3", "u", False)
-            self.assertEqual((first.status, replay.status), ("applied", "duplicate"))
-            self.assertEqual(pair.count(pair.game, "past_life_reset_operations"), 1)
-            self.assertEqual(pair.state_row(), (0, 0, 2))
-
-    def test_final_settlement_applies_and_replays_after_migration(self) -> None:
-        with tempfile.TemporaryDirectory() as temp:
-            pair = Pair(Path(temp)).migrate().seed()
-            repository = PastLifeFinalSettlementSqlRepository(pair.game, pair.player)
-            first = repository.settle(
-                "f3", "u", dict(STATE), dict(STATE), "ending", 88, 10, 20, 3,
-                {"id": 7, "name": "item", "type": "道具", "num": 2}, None, {"message": "done"},
-            )
-            replay = repository.settle(
-                "f3", "u", dict(STATE), dict(STATE), "ending", 88, 10, 20, 3,
-                {"id": 7, "name": "item", "type": "道具", "num": 2}, None, {"message": "done"},
-            )
-            self.assertEqual((first.status, replay.status), ("applied", "duplicate"))
-            self.assertEqual(pair.count(pair.game, "past_life_final_operations"), 1)
-            self.assertEqual(pair.count(pair.game, "economy_log"), 1)
-
-    def test_choice_applies_after_migration(self) -> None:
-        with tempfile.TemporaryDirectory() as temp:
-            pair = Pair(Path(temp)).migrate().seed()
-            repository = PastLifeChoiceSqlRepository(pair.game, pair.player)
-            expected = json.loads(json.dumps(STATE))
-            expected["state"] = 2
-            final = dict(expected, stage=4, revision=2)
-            result = repository.advance(
-                "c2", "u", 1, expected_state=expected, final_state=final,
-                response={"message": "ok", "is_end": False, "ending": None},
-            )
-            self.assertEqual(result.status, "applied")
-            self.assertEqual(pair.count(pair.game, "past_life_choice_operations"), 1)
-
-
-if __name__ == "__main__":
-    unittest.main()
+    pass

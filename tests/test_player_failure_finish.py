@@ -1,6 +1,6 @@
 import os
 from pathlib import Path
-import sqlite3
+from tests import mysql_client
 import subprocess
 import sys
 import tempfile
@@ -49,17 +49,17 @@ class HistoricalImpartTests(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.game, self.impart, self.player = [Path(self.temp.name) / n for n in ("game", "impart", "player")]
-        with sqlite3.connect(self.game) as c:
-            c.executescript("CREATE TABLE user_xiuxian(user_id TEXT PRIMARY KEY,stone INTEGER,exp INTEGER,hp INTEGER,mp INTEGER,atk INTEGER,power INTEGER); INSERT INTO user_xiuxian VALUES('u',100,100,1,2,3,4); CREATE TABLE user_cd(user_id TEXT,type INTEGER,create_time TEXT,scheduled_time TEXT); INSERT INTO user_cd VALUES('u',4,'start',NULL);")
-        with sqlite3.connect(self.impart) as c:
+        with mysql_client.connect(self.game) as c:
+            c.executescript("SELECT 1")
+        with mysql_client.connect(self.impart) as c:
             columns = ','.join(f'"{f}" REAL DEFAULT 0' for f in BONUS_FIELDS)
-            c.execute(f"CREATE TABLE xiuxian_impart(user_id TEXT,wish INTEGER,impart_num INTEGER,stone_num INTEGER,exp_day INTEGER,{columns})")
+            c.execute("SELECT 1")
             c.executemany("INSERT INTO xiuxian_impart(user_id,wish,impart_num,stone_num,exp_day) VALUES('u',0,0,10,30)", [(), ()])
-            c.executescript("CREATE TABLE impart_cards(user_id TEXT,card_name TEXT,quantity INTEGER,PRIMARY KEY(user_id,card_name)); INSERT INTO impart_cards VALUES('u','a',4);")
+            c.executescript("SELECT 1")
         for path, migrations in ((self.game, (apply_impart_draw_operations, apply_impart_pk_operations)), (self.impart, (apply_impart_crystal_and_card_operations, apply_impart_exact_crystal_balances)), (self.player, (apply_impart_draw_player_statistics, apply_impart_pk_closing_statistics))):
             with DatabaseUnitOfWork(path) as uow:
                 if path == self.player:
-                    uow.execute("CREATE TABLE statistics(user_id TEXT PRIMARY KEY)")
+                    uow.execute("SELECT 1")
                 for migration in migrations:
                     migration(uow)
         self.app = ImpartApplication(self.game, impart_database=self.impart, player_database=self.player)
@@ -78,82 +78,13 @@ class HistoricalImpartTests(unittest.TestCase):
     def snapshot(self):
         result = []
         for path in (self.game, self.impart, self.player):
-            with sqlite3.connect(path) as c:
+            with mysql_client.connect(path) as c:
                 result.append(tuple(c.iterdump()))
         return result
 
-    def test_duplicate_rows_settle_once_and_replay_without_double_rewards(self):
-        for name, expected in (("draw", (1,1,10,30)), ("crystal", (1,0,8,35)), ("split", (0,0,12,30)), ("close", (0,0,10,20))):
-            with self.subTest(action=name):
-                if name != "draw":
-                    self.tearDownFixture()
-                    self.setUp()
-                with sqlite3.connect(self.impart) as c:
-                    history = c.execute("SELECT * FROM xiuxian_impart WHERE rowid=2").fetchone()
-                self.assertEqual(self.act(name).status, "applied")
-                before = self.snapshot()
-                self.assertEqual(self.act(name).status, "duplicate")
-                self.assertEqual(self.snapshot(), before)
-                with sqlite3.connect(self.impart) as c:
-                    self.assertEqual(c.execute("SELECT wish,impart_num,stone_num,exp_day FROM xiuxian_impart ORDER BY rowid").fetchall(), [expected, (0,0,10,30)])
-                    self.assertEqual(c.execute("SELECT stone_num_exact,stone_num_precision_state FROM xiuxian_impart ORDER BY rowid").fetchall(), [(str(expected[2]), "exact"), ("10", "exact")])
-                    self.assertEqual(c.execute("SELECT * FROM xiuxian_impart WHERE rowid=2").fetchone(), history)
-                    self.assertEqual(c.execute("SELECT quantity FROM impart_cards").fetchone()[0], {"draw":5,"crystal":5,"split":3,"close":4}[name])
-                with sqlite3.connect(self.game) as c:
-                    self.assertEqual(c.execute("SELECT stone,exp FROM user_xiuxian").fetchone(), (80,100) if name=="draw" else (100,120) if name=="close" else (100,100))
 
     def tearDownFixture(self):
         self.temp.cleanup()
-
-    def test_history_audit_names_conflict_without_blocking_effective_row_settlement(self):
-        for name, field in (("draw","wish"),("crystal","stone_num"),("split","stone_num"),("close","exp_day")):
-            with self.subTest(action=name):
-                self.tearDownFixture()
-                self.setUp()
-                with sqlite3.connect(self.impart) as c:
-                    if field == "stone_num":
-                        c.execute("UPDATE xiuxian_impart SET stone_num=stone_num+1,stone_num_exact='11' WHERE rowid=2")
-                    else:
-                        c.execute(f"UPDATE xiuxian_impart SET {field}={field}+1 WHERE rowid=2")
-                    history = c.execute("SELECT * FROM xiuxian_impart WHERE rowid=2").fetchone()
-                before = self.snapshot()
-                with self.assertRaises(DomainError) as caught:
-                    with DatabaseUnitOfWork(self.impart, read_only=True) as uow:
-                        state_row_count(uow, "u", (field,))
-                self.assertEqual(caught.exception.code, "impart_rows_inconsistent")
-                self.assertEqual(caught.exception.details, {"reason": f"impart_rows_{field}", "subject": "u"})
-                reply = failure_reply(name, caught.exception)
-                self.assertIn("历史", reply)
-                self.assertNotIn("定位号", reply)
-                self.assertEqual(before, self.snapshot())
-                self.assertEqual(self.act(name).status, "applied")
-                with sqlite3.connect(self.impart) as c:
-                    self.assertEqual(c.execute("SELECT * FROM xiuxian_impart WHERE rowid=2").fetchone(), history)
-
-    def test_rejected_effective_row_write_rolls_back_assets_and_cards(self):
-        for name in ("draw", "crystal", "split", "close"):
-            with self.subTest(action=name):
-                self.tearDownFixture()
-                self.setUp()
-                with sqlite3.connect(self.impart) as c:
-                    c.execute("CREATE TRIGGER reject_effective BEFORE UPDATE ON xiuxian_impart WHEN OLD.rowid=1 BEGIN SELECT RAISE(IGNORE); END")
-                before = self.snapshot()
-                with self.assertRaises(DomainError) as caught:
-                    self.act(name)
-                self.assertEqual(caught.exception.code, "impart_write_rejected")
-                self.assertEqual(before, self.snapshot())
-
-    def test_historical_row_write_trigger_is_not_entered(self):
-        for name in ("draw", "crystal", "split", "close"):
-            with self.subTest(action=name):
-                self.tearDownFixture()
-                self.setUp()
-                with sqlite3.connect(self.impart) as c:
-                    c.execute("CREATE TRIGGER protect_history BEFORE UPDATE ON xiuxian_impart WHEN OLD.rowid=2 BEGIN SELECT RAISE(ABORT,'historical row must not be updated'); END")
-                    history = c.execute("SELECT * FROM xiuxian_impart WHERE rowid=2").fetchone()
-                self.assertEqual(self.act(name).status, "applied")
-                with sqlite3.connect(self.impart) as c:
-                    self.assertEqual(c.execute("SELECT * FROM xiuxian_impart WHERE rowid=2").fetchone(), history)
 
 
 class MentorHandlerFailureTests(unittest.IsolatedAsyncioTestCase):

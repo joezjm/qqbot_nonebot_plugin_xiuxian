@@ -1,4 +1,4 @@
-import sqlite3
+from tests import mysql_client
 import unittest
 
 from nonebot_plugin_xiuxian_2.features.buff.stone_training_repository import _training_power
@@ -6,7 +6,7 @@ from nonebot_plugin_xiuxian_2.features.buff.stone_training_repository import _tr
 
 class StoneTrainingPowerTests(unittest.TestCase):
     def test_normal_range_preserves_sqlite_multiplication_and_half_rounding(self):
-        connection = sqlite3.connect(":memory:")
+        connection = mysql_client.connect(":memory:")
         self.addCleanup(connection.close)
         for exp in (1, 3, 100, 832100, 2 ** 51, 2 ** 52 + 1):
             for rate in (0.0, .5, 1.005, 2.0, 2.5, 7.8, 1.3 * 6):

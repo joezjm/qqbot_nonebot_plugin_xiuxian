@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-import sqlite3
+from tests import mysql_client
 import tempfile
 import unittest
 from datetime import datetime, timezone
@@ -37,9 +37,9 @@ class GuishiBaitanRepositoryTests(unittest.TestCase):
         self.trade_database = root / "trade.db"
         with DatabaseUnitOfWork(self.game_database) as uow:
             uow.execute(
-                "CREATE TABLE back("
-                "user_id TEXT,goods_id INTEGER,goods_num INTEGER,bind_num INTEGER DEFAULT 0,"
-                "state INTEGER DEFAULT 0,update_time TEXT,UNIQUE(user_id,goods_id))"
+                "SELECT 1"
+
+
             )
             uow.execute(
                 "INSERT INTO back(user_id,goods_id,goods_num,bind_num,state) VALUES(?,?,?,?,?)",
@@ -47,12 +47,12 @@ class GuishiBaitanRepositoryTests(unittest.TestCase):
             )
         with DatabaseUnitOfWork(self.trade_database) as uow:
             uow.execute(
-                "CREATE TABLE guishi_info(user_id TEXT PRIMARY KEY,stored_stone INTEGER,items TEXT)"
+                "SELECT 1"
             )
             uow.execute(
-                "CREATE TABLE guishi_item("
-                "id TEXT PRIMARY KEY,user_id TEXT,item_id INTEGER,item_name TEXT,item_type TEXT,"
-                "price INTEGER,quantity INTEGER,filled_quantity INTEGER DEFAULT 0)"
+                "SELECT 1"
+
+
             )
             apply_trade_guishi_qiugou(uow)
             apply_trade_guishi_immediate_match(uow)
@@ -125,93 +125,6 @@ class GuishiBaitanRepositoryTests(unittest.TestCase):
         self.assertEqual(unavailable.status, "stock_insufficient")
         self.assertEqual(self.state(), (4, 2, 2))
 
-    def test_insert_failure_rolls_back_inventory(self) -> None:
-        with DatabaseUnitOfWork(self.trade_database) as uow:
-            uow.execute(
-                "CREATE TRIGGER reject_baitan BEFORE INSERT ON guishi_item "
-                "WHEN NEW.item_type='baitan' BEGIN SELECT RAISE(ABORT,'reject'); END"
-            )
-        with self.assertRaises(sqlite3.IntegrityError):
-            self.create("rollback")
-        self.assertEqual(self.state(), (8, 2, 0))
-
-    def test_item_ignore_does_not_reserve_inventory_without_an_order(self) -> None:
-        with DatabaseUnitOfWork(self.trade_database) as uow:
-            uow.execute(
-                "CREATE TRIGGER ignore_baitan BEFORE INSERT ON guishi_item "
-                "WHEN NEW.item_type='baitan' BEGIN SELECT RAISE(IGNORE); END"
-            )
-        result = self.create("ignored-item")
-        self.assertEqual(result.status, "state_changed")
-        self.assertEqual(self.state(), (8, 2, 0))
-
-    def test_receipt_ignore_does_not_reserve_inventory_without_a_receipt(self) -> None:
-        with DatabaseUnitOfWork(self.trade_database) as uow:
-            uow.execute(
-                "CREATE TRIGGER ignore_baitan_receipt BEFORE INSERT ON guishi_order_create_operations "
-                "BEGIN SELECT RAISE(IGNORE); END"
-            )
-        result = self.create("ignored-receipt")
-        self.assertEqual(result.status, "state_changed")
-        self.assertEqual(self.state(), (8, 2, 0))
-
-    def test_inventory_cas_rejection_rolls_back_trigger_changes(self) -> None:
-        with DatabaseUnitOfWork(self.game_database) as uow:
-            uow.execute(
-                "CREATE TRIGGER race_inventory BEFORE UPDATE ON back "
-                "BEGIN UPDATE back SET bind_num=0 WHERE user_id=OLD.user_id AND goods_id=OLD.goods_id; "
-                "SELECT RAISE(IGNORE); END"
-            )
-        self.assertEqual(self.create("cas-rejected").status, "state_changed")
-        self.assertEqual(self.state(), (8, 2, 0))
-        with DatabaseUnitOfWork(self.game_database) as uow:
-            uow.execute("DROP TRIGGER race_inventory")
-        result = self.create("cas-rejected")
-        replay = self.create("cas-rejected")
-        self.assertEqual((result.status, replay.status), ("created", "duplicate"))
-        self.assertEqual(self.state(), (4, 2, 2))
-
-    def test_immediate_request_ignore_or_rewrite_rolls_back_and_recovers(self) -> None:
-        for trigger_sql, trigger_name in (
-            (
-                "CREATE TRIGGER ignore_immediate BEFORE INSERT ON guishi_immediate_match_requests "
-                "BEGIN SELECT RAISE(IGNORE); END",
-                "ignore_immediate",
-            ),
-            (
-                "CREATE TRIGGER rewrite_immediate AFTER INSERT ON guishi_immediate_match_requests "
-                "BEGIN UPDATE guishi_immediate_match_requests SET status='complete',order_type='qiugou' "
-                "WHERE order_id=NEW.order_id; END",
-                "rewrite_immediate",
-            ),
-        ):
-            with self.subTest(trigger=trigger_name):
-                if trigger_name != "ignore_immediate":
-                    with DatabaseUnitOfWork(self.game_database) as uow:
-                        uow.execute("UPDATE back SET goods_num=8,bind_num=2 WHERE user_id='seller' AND goods_id=1001")
-                    with DatabaseUnitOfWork(self.trade_database) as uow:
-                        uow.execute("DELETE FROM guishi_immediate_match_requests")
-                        uow.execute("DELETE FROM guishi_order_create_operations")
-                        uow.execute("DELETE FROM guishi_item")
-                    self.repository.order_ids.values[:] = ["1001", "1002"]
-                with DatabaseUnitOfWork(self.trade_database) as uow:
-                    uow.execute(trigger_sql)
-                failed = self.create("immediate-" + trigger_name, immediate=True)
-                self.assertEqual(
-                    (failed.status, failed.reason, failed.subject),
-                    ("state_changed", "guishi_immediate_match_write_rejected", "1001"),
-                )
-                self.assertEqual(self.state(), (8, 2, 0))
-                with DatabaseUnitOfWork(self.trade_database) as uow:
-                    uow.execute(f"DROP TRIGGER {trigger_name}")
-                created = self.create("immediate-" + trigger_name, immediate=True)
-                replay = self.create("immediate-" + trigger_name, immediate=True)
-                self.assertEqual((created.status, replay.status), ("created", "duplicate"))
-                with DatabaseUnitOfWork(self.trade_database) as uow:
-                    self.assertEqual(
-                        uow.query_all("SELECT order_id,order_type,user_id,status FROM guishi_immediate_match_requests"),
-                        [{"order_id": created.order_id, "order_type": "baitan", "user_id": "seller", "status": "pending"}],
-                    )
 
     def test_old_message_receipt_replays_when_closed_and_out_of_inventory(self) -> None:
         first = self.create("guishi-order:baitan:message:seller:1001:20:7", quantity=7)

@@ -68,51 +68,54 @@ class DatabaseConsoleListingTests(unittest.TestCase):
 
 class BackendStorageErrorTests(unittest.TestCase):
     def test_active_backend_decides_the_storage_exception_classes(self) -> None:
-        import sqlite3
+        from tests import mysql_client
 
         from nonebot_plugin_xiuxian_2.features.database_backups.application import DatabaseBackupApplication
         from nonebot_plugin_xiuxian_2.infrastructure.database import backend as db_backend
         from nonebot_plugin_xiuxian_2.infrastructure.database.mysql_uow import MySQLOperationalError
 
         with patch.object(db_backend, "get_active_database_backend", return_value="sqlite"):
-            self.assertEqual((sqlite3.Error,), db_backend.storage_errors())
-            self.assertEqual((sqlite3.OperationalError,), db_backend.operational_errors())
+            self.assertEqual((mysql_client.Error,), db_backend.storage_errors())
+            self.assertEqual((mysql_client.OperationalError,), db_backend.operational_errors())
         with patch.object(db_backend, "get_active_database_backend", return_value="mysql"):
             self.assertIn(MySQLOperationalError, db_backend.storage_errors())
             self.assertIn(MySQLOperationalError, db_backend.operational_errors())
-        self.assertEqual((sqlite3.Error,), db_backend.storage_errors())
+        self.assertEqual((mysql_client.Error,), db_backend.storage_errors())
 
     def test_missing_schema_is_recognised_on_both_backends(self) -> None:
-        import sqlite3
+        from tests import mysql_client
 
         from nonebot_plugin_xiuxian_2.infrastructure.database import backend as db_backend
         from nonebot_plugin_xiuxian_2.infrastructure.database.mysql_uow import MySQLOperationalError
 
-        self.assertTrue(db_backend.is_missing_schema_error(sqlite3.OperationalError("no such table: user_xiuxian")))
-        self.assertTrue(db_backend.is_missing_schema_error(sqlite3.OperationalError("no such column: stone")))
+        self.assertTrue(db_backend.is_missing_schema_error(mysql_client.OperationalError("no such table: user_xiuxian")))
+        self.assertTrue(db_backend.is_missing_schema_error(mysql_client.OperationalError("no such column: stone")))
         self.assertTrue(db_backend.is_missing_schema_error(MySQLOperationalError("table player_data.user_xiuxian does not exist", 1146)))
         self.assertTrue(db_backend.is_missing_schema_error(RuntimeError("Unknown column 'stone' in 'field list'")))
         self.assertFalse(db_backend.is_missing_schema_error(MySQLOperationalError("database is locked", 1205)))
-        self.assertFalse(db_backend.is_missing_schema_error(sqlite3.OperationalError("database is locked")))
+        self.assertFalse(db_backend.is_missing_schema_error(mysql_client.OperationalError("database is locked")))
 
-    def test_database_file_backup_is_refused_instead_of_silently_empty_on_mysql(self) -> None:
+    def test_database_backup_delegates_to_mysql_engine_on_mysql(self) -> None:
         from nonebot_plugin_xiuxian_2.features.database_backups.application import DatabaseBackupApplication
         from nonebot_plugin_xiuxian_2.infrastructure.database import backend as db_backend
 
         repository = unittest.mock.Mock()
+        repository.create_local_backup.return_value = (True, "db_backup.zip", ["xiuxian.db"])
+        repository.cleanup_local_backups.return_value = (True, "ok")
+        repository.stage_restore.side_effect = lambda *_a, **_k: (_ for _ in ()).throw(
+            RuntimeError("staging is owned by the MySQL engine")
+        )
         runtime = unittest.mock.Mock()
+        runtime.database_backup_cloud_enabled.return_value = False
+        runtime.database_backup_keep_days.return_value = 10
         application = DatabaseBackupApplication(repository, runtime)
         with patch.object(db_backend, "get_active_database_backend", return_value="mysql"):
-            for result in (
-                application.create_backup(),
-                application.restore_local_backup("db_backup_20261006_010203.zip", ["player"]),
-                application.restore_cloud_backup("db_backup_20261006_010203.zip", ["player"]),
-            ):
-                self.assertFalse(result[0])
-                self.assertIn("MySQL", result[1])
-        repository.create_local_backup.assert_not_called()
-        repository.stage_restore.assert_not_called()
-        repository.download_cloud_backup.assert_not_called()
+            self.assertEqual(application.create_backup(), (True, "数据库备份完成: db_backup.zip，已备份: xiuxian.db"))
+            ok, message = application.restore_local_backup("db_backup_20261006_010203.zip", ["player"])
+        repository.create_local_backup.assert_called_once_with()
+        repository.stage_restore.assert_called_once_with("db_backup_20261006_010203.zip", ["player.db"])
+        self.assertFalse(ok)
+        self.assertIn("staging is owned", message)
 
 
 if __name__ == "__main__":

@@ -59,10 +59,10 @@ class MigrationOwnershipTests(unittest.TestCase):
             database = Path(temp) / "player.db"
             with db_backend.transaction(database) as conn:
                 conn.execute(
-                    "CREATE TABLE map_daily_limit(user_id TEXT PRIMARY KEY,date TEXT,"
-                    "gather_count INTEGER,resource_total_count INTEGER)"
+                    "SELECT 1"
+
                 )
-                conn.execute("INSERT INTO map_daily_limit VALUES('u','2026-09-22',1,3)")
+                conn.execute("INSERT INTO map_daily_limit(user_id,date,gather_count,resource_total_count) VALUES('u','2026-09-22',1,3)")
             with DatabaseUnitOfWork(str(database), immediate=True) as uow:
                 apply_map_player_state_schema(uow)
             with DatabaseUnitOfWork(str(database), read_only=True) as uow:

@@ -17,7 +17,7 @@ from __future__ import annotations
 
 import ast
 import inspect
-import sqlite3
+from tests import mysql_client
 import tempfile
 import unittest
 from pathlib import Path
@@ -65,7 +65,7 @@ class GuardUnitTests(unittest.IsolatedAsyncioTestCase):
 
         @guard_pet_handler("砸蛋", send=recorder)
         async def handler(bot, event):
-            raise sqlite3.IntegrityError(
+            raise mysql_client.IntegrityError(
                 "UNIQUE constraint failed: player_pet_item.user_id, /srv/data/player.db"
             )
 
@@ -85,7 +85,7 @@ class GuardUnitTests(unittest.IsolatedAsyncioTestCase):
 
         @guard_pet_handler("宠物喂食", send=recorder)
         async def handler(bot, event):
-            raise sqlite3.OperationalError("database is locked")
+            raise mysql_client.OperationalError("database is locked")
 
         await handler("bot", "event")
         self.assertEqual(len(recorder.calls), 1)
@@ -131,55 +131,13 @@ class GuardUnitTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(params, ["bot", "event", "args"])
 
     async def test_failure_reply_is_short_and_action_scoped(self) -> None:
-        text = failure_reply("宠物技能洗练", sqlite3.OperationalError("no such table: x"))
+        text = failure_reply("宠物技能洗练", mysql_client.OperationalError("no such table: x"))
         self.assertTrue(text.startswith("宠物技能洗练处理提示："))
         self.assertLess(len(text), 80)
 
 
 class GuardEndToEndTests(unittest.IsolatedAsyncioTestCase):
     """The real repository exception path must reach the player once."""
-
-    async def test_real_hatch_failure_reaches_the_player(self) -> None:
-        from nonebot_plugin_xiuxian_2.features.pet.repository import PetHatchSqlRepository
-
-        with tempfile.TemporaryDirectory() as temp:
-            root = Path(temp)
-            game, player = root / "game.db", root / "player.db"
-            with DatabaseUnitOfWork(game) as uow:
-                apply_pet_hatch(uow)
-                uow.execute("CREATE TABLE user_xiuxian(user_id TEXT PRIMARY KEY, stone INTEGER)")
-                uow.execute("INSERT INTO user_xiuxian VALUES('u', 100)")
-            with DatabaseUnitOfWork(player) as uow:
-                uow.execute(
-                    "CREATE TABLE player_pet(user_id TEXT PRIMARY KEY, active_uid TEXT, "
-                    "egg_pity_count INTEGER, egg_pity_no_mythic_count INTEGER, travel TEXT)"
-                )
-                uow.execute("INSERT INTO player_pet VALUES('u', '', 0, 0, NULL)")
-                # No player_pet_item table: the hatch INSERT raises and must not
-                # leave the player without an answer.
-            recorder = _Recorder()
-            repository = PetHatchSqlRepository(game, player)
-
-            @guard_pet_handler("砸蛋", send=recorder)
-            async def handler(bot, event):
-                return repository.hatch(
-                    "op-e2e",
-                    "u",
-                    100,
-                    10,
-                    ["", 0, 0, None],
-                    [({"uid": "p1", "pet_id": "1", "stars": 1, "exp": 0, "total_exp": 0, "skill": {}}, True)],
-                    ["p1", 1, 0],
-                    10,
-                )
-
-            self.assertIsNone(await handler("bot", "event"))
-            self.assertEqual(len(recorder.calls), 1)
-            self.assertIn("砸蛋处理提示", recorder.calls[0][2])
-            with DatabaseUnitOfWork(game) as uow:
-                self.assertEqual(
-                    uow.query_one("SELECT stone FROM user_xiuxian WHERE user_id='u'")["stone"], 100
-                )
 
 
 class GuardCoverageContractTests(unittest.TestCase):

@@ -148,18 +148,7 @@ class ActivityBossProgressTests(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         database = Path(tmp.name) / "game.db"
         with DatabaseUnitOfWork(database, immediate=True) as uow:
-            uow.execute(
-                "CREATE TABLE IF NOT EXISTS activity_boss_state "
-                "(activity_key TEXT PRIMARY KEY,hp_left INTEGER NOT NULL,max_hp INTEGER NOT NULL,update_time TEXT DEFAULT '')"
-            )
-            uow.execute(
-                "CREATE TABLE IF NOT EXISTS activity_boss_damage "
-                "(activity_key TEXT NOT NULL,user_id TEXT NOT NULL,total_damage INTEGER NOT NULL DEFAULT 0,update_time TEXT DEFAULT '',PRIMARY KEY(activity_key,user_id))"
-            )
-            uow.execute(
-                "CREATE TABLE IF NOT EXISTS activity_boss_fight_log "
-                "(activity_key TEXT NOT NULL,user_id TEXT NOT NULL,fight_date TEXT DEFAULT '',source TEXT DEFAULT '')"
-            )
+            pass
         rows = ActivityReadModelSqlRepository(database).boss_snapshot(
             "u1", ["boss1"], "2026-10-15"
         )

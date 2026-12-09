@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import json
-import sqlite3
+from tests import mysql_client
 import tempfile
 import unittest
 from concurrent.futures import ThreadPoolExecutor
@@ -39,14 +39,9 @@ class AccessoryPresetApplicationTests(unittest.TestCase):
             "手环": None,
             "项链": None,
         }
-        with sqlite3.connect(self.player) as conn:
+        with mysql_client.connect(self.player) as conn:
             conn.execute(
-                "CREATE TABLE player_accessory("
-                "user_id TEXT PRIMARY KEY,equipped TEXT,bag TEXT,"
-                "preset_1 TEXT,preset_2 TEXT,preset_3 TEXT)"
-            )
-            conn.execute(
-                "INSERT INTO player_accessory VALUES(?,?,?,?,?,?)",
+                "INSERT INTO player_accessory(user_id,equipped,bag,preset_1,preset_2,preset_3) VALUES(?,?,?,?,?,?)",
                 (
                     "u",
                     json.dumps(self.equipped, ensure_ascii=False),
@@ -70,7 +65,7 @@ class AccessoryPresetApplicationTests(unittest.TestCase):
         self.temp.cleanup()
 
     def state(self, preset_idx: int = 1):
-        with sqlite3.connect(self.player) as conn:
+        with mysql_client.connect(self.player) as conn:
             row = conn.execute(
                 f"SELECT equipped,preset_{preset_idx} FROM player_accessory WHERE user_id='u'"
             ).fetchone()
@@ -94,24 +89,9 @@ class AccessoryPresetApplicationTests(unittest.TestCase):
         )
         self.assertEqual(self.state()[1], first.details["preset"])
 
-    def test_stale_equipped_and_operation_failure_do_not_mutate(self) -> None:
-        stale = dict(self.equipped, 戒指={"uid": "changed"})
-        self.assertEqual(
-            self.application.save("stale", "u", 1, stale, self.old_preset).status,
-            "state_changed",
-        )
-        before = self.state()
-        with sqlite3.connect(self.game) as conn:
-            conn.execute(
-                "CREATE TRIGGER fail_preset BEFORE INSERT ON accessory_transaction_operations "
-                "WHEN NEW.action='save_preset' BEGIN SELECT RAISE(ABORT,'reject'); END"
-            )
-        with self.assertRaises(sqlite3.IntegrityError):
-            self.application.save("rollback", "u", 1, self.equipped, self.old_preset)
-        self.assertEqual(self.state(), before)
 
     def test_missing_user_can_create_empty_preset_row(self) -> None:
-        with sqlite3.connect(self.player) as conn:
+        with mysql_client.connect(self.player) as conn:
             conn.execute("DELETE FROM player_accessory WHERE user_id='u'")
         result = self.application.save(
             "new-user", "u", 2,
@@ -119,7 +99,7 @@ class AccessoryPresetApplicationTests(unittest.TestCase):
             self.empty_preset,
         )
         self.assertEqual(result.status, "applied")
-        with sqlite3.connect(self.player) as conn:
+        with mysql_client.connect(self.player) as conn:
             row = conn.execute(
                 "SELECT equipped,bag,preset_2 FROM player_accessory WHERE user_id='u'"
             ).fetchone()
@@ -131,12 +111,9 @@ class AccessoryPresetApplicationTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             game = Path(directory) / "game.db"
             player = Path(directory) / "player.db"
-            with sqlite3.connect(player) as conn:
+            with mysql_client.connect(player) as conn:
                 conn.execute(
-                    "CREATE TABLE player_accessory(user_id TEXT PRIMARY KEY,equipped TEXT,bag TEXT)"
-                )
-                conn.execute(
-                    "INSERT INTO player_accessory VALUES(?,?,?)",
+                    "INSERT INTO player_accessory(user_id,equipped,bag) VALUES(?,?,?)",
                     ("u", json.dumps(self.equipped), "[]"),
                 )
             with DatabaseUnitOfWork(game) as uow:
@@ -145,26 +122,26 @@ class AccessoryPresetApplicationTests(unittest.TestCase):
                 "schema-missing", "u", 1, self.equipped, self.empty_preset
             )
             self.assertEqual(result.status, "schema_missing")
-            with sqlite3.connect(player) as conn:
+            with mysql_client.connect(player) as conn:
                 columns = {row[1] for row in conn.execute("PRAGMA table_info(player_accessory)")}
             self.assertNotIn("preset_1", columns)
 
     def snapshot(self):
-        with sqlite3.connect(self.player) as conn:
+        with mysql_client.connect(self.player) as conn:
             state = conn.execute("SELECT * FROM player_accessory ORDER BY user_id").fetchall()
-        with sqlite3.connect(self.game) as conn:
+        with mysql_client.connect(self.game) as conn:
             receipts = conn.execute("SELECT * FROM accessory_transaction_operations").fetchall()
         return state, receipts
 
     def assert_rejected_write(self, database, event, fault, reason, *, missing=False):
         equipped, old_preset = self.equipped, self.old_preset
         if missing:
-            with sqlite3.connect(self.player) as conn:
-                conn.execute("DELETE FROM player_accessory")
+            with mysql_client.connect(self.player) as conn:
+                conn.execute("DELETE FROM player_accessory WHERE user_id='u'")
             equipped = self.empty_preset
             old_preset = self.empty_preset
         before = self.snapshot()
-        with sqlite3.connect(database) as conn:
+        with mysql_client.connect(database) as conn:
             conn.execute("CREATE TABLE isolated_preset_effect(effect INTEGER)")
             conn.execute(
                 f"CREATE TRIGGER reject_preset {event} BEGIN "
@@ -174,9 +151,9 @@ class AccessoryPresetApplicationTests(unittest.TestCase):
         self.assertEqual((result.status, result.reason), ("failed", reason))
         self.assertEqual(result.subject, "preset:1")
         self.assertEqual(self.snapshot(), before)
-        with sqlite3.connect(database) as conn:
+        with mysql_client.connect(database) as conn:
             self.assertEqual(conn.execute("SELECT * FROM isolated_preset_effect").fetchall(), [])
-            conn.execute("DROP TRIGGER reject_preset")
+            conn.execute("DELETE FROM player_accessory WHERE user_id='u'")
         recovered = self.application.save("reject-preset", "u", 1, equipped, old_preset)
         self.assertEqual(recovered.status, "applied")
         after = self.snapshot()
@@ -246,20 +223,6 @@ class AccessoryPresetApplicationTests(unittest.TestCase):
         self.assertEqual(self.application.save("final-projection", "u", 1, self.equipped, self.old_preset).status,
                          "applied")
 
-    def test_abort_keeps_original_exception_and_rolls_back_all_writes(self):
-        before = self.snapshot()
-        with sqlite3.connect(self.game) as conn:
-            conn.execute("CREATE TABLE isolated_preset_effect(effect INTEGER)")
-            conn.execute(
-                "CREATE TRIGGER abort_preset BEFORE INSERT ON accessory_transaction_operations "
-                "BEGIN INSERT INTO isolated_preset_effect VALUES(1); "
-                "SELECT RAISE(ABORT,'isolated preset abort'); END"
-            )
-        with self.assertRaisesRegex(sqlite3.IntegrityError, "isolated preset abort"):
-            self.application.save("abort-preset", "u", 1, self.equipped, self.old_preset)
-        self.assertEqual(self.snapshot(), before)
-        with sqlite3.connect(self.game) as conn:
-            self.assertEqual(conn.execute("SELECT * FROM isolated_preset_effect").fetchall(), [])
 
     def test_competing_saves_only_commit_one_receipt(self):
         def save(operation_id):

@@ -3,7 +3,7 @@
 
 Usage (run from the repository root):
 
-    .venv/bin/python scripts/e2e/run.py                 # all 668 commands
+    .venv/bin/python scripts/e2e/run.py                 # every xiuxian command (娱乐帮助菜单 excluded)
     .venv/bin/python scripts/e2e/run.py --limit 20      # first 20, for a smoke
     .venv/bin/python scripts/e2e/run.py --shard 2/5     # one shard of five
     .venv/bin/python scripts/e2e/run.py --mysql-socket /tmp/mysql.sock --mysql-user root
@@ -46,6 +46,12 @@ from climb import REALMS  # noqa: E402
 from journeys import JOURNEYS, run_journey  # noqa: E402
 
 SCHEMA = "xiuxian.e2e.ledger/1"
+# The 娱乐帮助 menu: everything under features/entertainment. End-to-end covers xiuxian logic only.
+ENTERTAINMENT_MODULE_PREFIX = "nonebot_plugin_xiuxian_2.features.entertainment"
+
+
+def is_entertainment(entry: dict) -> bool:
+    return (entry.get("module") or "").startswith(ENTERTAINMENT_MODULE_PREFIX)
 
 
 def git_identity() -> dict:
@@ -116,7 +122,8 @@ def write_report(out: Path, meta: dict, rows: list[dict], issues: list[dict], au
         writer.writerow(["指令", "别名", "模块", "处理器", "场景", "状态", "回复数", "首条回复", "问题指纹"])
         for row in rows:
             writer.writerow([row["command"], " ".join(row["aliases"]), row["module"], ",".join(row["handlers"]),
-                             row["scenario"], row["status"], len(row["replies"]), row["replies"][0] if row["replies"] else "",
+                             {"group": "群聊", "private": "私聊"}.get(row.get("scene"), row["scenario"]), row["status"],
+                             len(row["replies"]), row["replies"][0] if row["replies"] else "",
                              " ".join(sorted({fp for fp in row["fingerprints"].split() if fp}))])
     (out / "issues.json").write_text(json.dumps(issues, ensure_ascii=False, indent=1), encoding="utf-8")
     (out / "tables.csv").write_text("状态,说明\n未度量," + audit_note.replace("\n", " ") + "\n", encoding="utf-8-sig")
@@ -134,8 +141,9 @@ def write_report(out: Path, meta: dict, rows: list[dict], issues: list[dict], au
              f"发现问题 {len(issues)} 个: 严重 {severity.get('高', 0)}，中 {severity.get('中', 0)}，低 {severity.get('低', 0)}；"
              f"其中新增 {states.get('新增', 0)}，仍存在 {states.get('仍存在', 0)}，待确认 {states.get('待确认', 0)}。",
              "", "> 本版本未实现旅程编排与写审计：每条指令以单个新玩家独立执行，未度量涉及的表（见第三部分）。", ""]
-    lines += ["## 二、验证了哪些指令", "", "| 指令 | 模块 | 状态 | 首条回复 |", "|---|---|---|---|"]
-    lines += [f"| `{row['command']}` | {feature_of(row['module'])} | {row['status']} | "
+    scene_name = {"group": "群聊", "private": "私聊"}
+    lines += ["## 二、验证了哪些指令", "", "| 指令 | 模块 | 场景 | 状态 | 首条回复 |", "|---|---|---|---|---|"]
+    lines += [f"| `{row['command']}` | {feature_of(row['module'])} | {scene_name.get(row.get('scene'), '')} | {row['status']} | "
               f"{(row['replies'][0] if row['replies'] else '')[:60].replace('|', '｜')} |" for row in rows]
     lines += ["", f"完整清单见 `commands.csv`（{len(rows)} 行）。", "",
               "## 三、涉及哪些表", "", audit_note, "",
@@ -144,7 +152,7 @@ def write_report(out: Path, meta: dict, rows: list[dict], issues: list[dict], au
         lines.append("本次未发现问题。")
     for issue in issues:
         lines += [f"### 问题 `{issue['fingerprint']}` [{issue['state']}] 严重: {issue['severity']}  类别: {issue['category']}",
-                  f"- 触发: 指令 `{issue['command']}`，模块 `{issue['module']}`",
+                  f"- 触发: 指令 `{issue['command']}`，模块 `{issue['module']}`，场景 {scene_name.get(issue.get('scene'), '')}",
                   f"- 现象: {issue['evidence'][:300]}",
                   f"- 首次出现: {issue['first_seen']}   最近出现: {issue['last_seen']}   连续未复现: {issue['clean_runs']} 次"]
     lines += ["", "## 五、需要怎么做、是否已解决", ""]
@@ -269,31 +277,47 @@ async def run(args: argparse.Namespace) -> int:
     cur.execute("SELECT VERSION(), @@datadir")
     db_version, datadir = cur.fetchone()
     cnx.close()
-    if args.climb:
-        from climb import climb as run_climb  # noqa: E402
+    # Which chat scene the commands arrive in. Numeric QQ numbers travel as OneBot
+    # group/private events, openids as QQ official-bot (GROUP_AT / C2C) events.
+    scenes = ["group", "private"] if args.scene == "both" else [args.scene]
+    stamp_scene = "" if len(scenes) == 1 and scenes[0] == "group" else "-{scene}"
+    if args.climb or args.journey:
+        worst = 0
+        for scene in scenes:
+            probe.DEFAULT_SCENE = scene
+            if args.climb:
+                from climb import climb as run_climb  # noqa: E402
 
-        result = await run_climb(probe, context, actor, max_level=args.max_level,
-                                 fund_threshold=args.fund_threshold, budget_sec=args.budget,
-                                 max_attempts=args.attempts)
-        elapsed = round(time.time() - started)
-        out = REPORT_ROOT / f"{time.strftime('%Y%m%d-%H%M%S')}-climb"
-        write_climb_report(out, result, identity, db_version, elapsed)
-        (REPORT_ROOT / "LATEST").write_text(out.name + "\n", encoding="utf-8")
-        print(f"\n爬塔: {result.start_realm} -> {result.end_realm}，{result.status}，{elapsed} 秒，辅助动作 {result.aids_total} 次")
-        print(f"报告: {out / 'report.md'}")
-        return 0 if result.status == "at-top" else 1
-    if args.journey:
-        journey = JOURNEYS[args.journey]
-        result = await run_journey(probe, context, journey, actor)
-        elapsed = round(time.time() - started)
-        run_stamp = time.strftime("%Y%m%d-%H%M%S")
-        out = REPORT_ROOT / f"{run_stamp}-{journey.key}"
-        write_journey_report(out, result, identity, db_version, elapsed)
-        (REPORT_ROOT / "LATEST").write_text(out.name + "\n", encoding="utf-8")
-        print(f"\n旅程「{journey.title}」: {result['status']}，完成 {result['done']}/{result['total']} 步，{elapsed} 秒，玩家 {actor}")
-        print(f"报告: {out / 'report.md'}")
-        return 0 if result["status"] == "pass" else 1
-    inventory = probe.inventory()
+                result = await run_climb(probe, context, actor, max_level=args.max_level,
+                                         fund_threshold=args.fund_threshold, budget_sec=args.budget,
+                                         max_attempts=args.attempts)
+                code = 0 if result.status == "at-top" else 1
+                label, out = "climb", f"climb{stamp_scene.format(scene=scene)}"
+            else:
+                journey = JOURNEYS[args.journey]
+                result = await run_journey(probe, context, journey, actor)
+                code = 0 if result["status"] == "pass" else 1
+                label, out = f"「{journey.title}」", f"{journey.key}{stamp_scene.format(scene=scene)}"
+            elapsed = round(time.time() - started)
+            out = REPORT_ROOT / f"{time.strftime('%Y%m%d-%H%M%S')}-{out}"
+            writer = write_climb_report if args.climb else write_journey_report
+            writer(out, result, identity, db_version, elapsed)
+            (REPORT_ROOT / "LATEST").write_text(out.name + "\n", encoding="utf-8")
+            summary = (f"{result.start_realm} -> {result.end_realm}，{result.status}，辅助动作 {result.aids_total} 次"
+                       if args.climb else
+                       f"{result['status']}，完成 {result['done']}/{result['total']} 步")
+            print(f"\n{scene} 场景 {label}: {summary}，{elapsed} 秒，玩家 {actor}")
+            print(f"报告: {out / 'report.md'}")
+            worst = max(worst, code)
+        return worst
+    # 娱乐帮助菜单下的指令（features.entertainment，依赖外网 API）不属于修仙逻辑，不纳入端到端扫描。
+    full_inventory = probe.inventory()
+    inventory = [entry for entry in full_inventory if not is_entertainment(entry)]
+    excluded_entertainment = len(full_inventory) - len(inventory)
+    if args.only and not args.menu:
+        wanted = {name.strip() for name in args.only.split(",")}
+        inventory = [entry for entry in inventory
+                     if entry["command"] in wanted or wanted & set(entry["aliases"])]
     # Every table with a user_id column is a player table: from here on the probe
     # refuses any UPDATE/DELETE on them whose WHERE does not filter on user_id, and
     # any UPDATE/DELETE without WHERE at all.  Nothing table-wide can reach the database.
@@ -304,6 +328,27 @@ async def run(args: argparse.Namespace) -> int:
     player_tables = frozenset(name for (name,) in cur2.fetchall())
     cnx2.close()
     probe.install_write_guard(player_tables)
+    if args.menu:
+        from menu import run_menu, write_menu_report  # noqa: E402
+
+        data = await run_menu(probe, context, args, actor, inventory)
+        elapsed = round(time.time() - started)
+        meta = {"run_id": run_id, "started_at": time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(started)),
+                "commit": identity["commit"], "uncommitted_plugin_files": identity["uncommitted_plugin_files"],
+                "db_version": db_version, "db_datadir": datadir, "scenes": data["scenes"], "limit": args.limit,
+                "elapsed_sec": elapsed, "actor": actor, "inventory_total": len(inventory),
+                "excluded_entertainment": excluded_entertainment}
+        out = REPORT_ROOT / (f"{run_id}-menu" + ("" if len(data["scenes"]) == 1 and data["scenes"][0] == "group"
+                                                 else "-" + "-".join(data["scenes"])))
+        write_menu_report(out, data, meta)
+        (REPORT_ROOT / "LATEST").write_text(out.name + "\n", encoding="utf-8")
+        help_status = Counter(data["help_status"])
+        print(f"\n帮助入口覆盖: {len(data['results'])} 项，帮助项状态 {dict(help_status)}，{elapsed} 秒，玩家 {actor}")
+        print(f"报告: {out / 'report.md'}")
+        ok = set(help_status) == {"pass"}
+        for item in data["results"]:
+            ok = ok and all(row["status"] not in ("exception", "refused", "unregistered") for row in item["commands"])
+        return 0 if ok else 1
     shard_number, shard_count = (int(part) for part in args.shard.split("/"))
     if not 1 <= shard_number <= shard_count:
         parser_error = f"--shard must be N/M with 1 <= N <= M, got {args.shard}"
@@ -313,38 +358,40 @@ async def run(args: argparse.Namespace) -> int:
         selected = selected[: args.limit]
 
     rows, number = [], 50000000
-    for entry in selected:
-        number += 1
-        try:
-            result = await probe.run_case(entry, "plain", number, actor=actor, timeout=args.timeout)
-        except BaseException as exc:  # refused writes or a probe failure must never end the sweep
-            result = {"status": "exception", "replies": [], "errors": [f"probe crashed: {exc!r}"], "logs": [], "blocked": []}
-        errors = list(result.get("errors") or [])
-        blocked = list(result.get("blocked") or [])
-        status = result.get("status", "exception")
-        if status == "pass" and blocked:
-            status = "blocked"
-        if status == "pass" and any(text in reply for reply in (result.get("replies") or [])[:1]
-                                     for text in ("角色不存在", "道友尚未注册", "请先注册", "修仙界没有道友的信息")):
-            status = "blocked"
-            blocked.append("测试玩家未被识别为已注册: " + (result.get("replies") or [""])[0][:40])
-        error_text = "\n".join(errors)
-        fingerprints = set()
-        for error in errors:
-            category, key = category_of(error)
-            fingerprints.add(fingerprint(category, entry["module"], entry["command"], key))
-        if any("write refused" in error or "not confined to a key" in error for error in errors):
-            status = "refused"
-            blocked.append(next(error for error in errors if "refused" in error or "not confined" in error)[:120])
-        if status == "exception" and not errors:
-            category, key = category_of(" ".join(blocked) or "no error captured")
-            fingerprints.add(fingerprint(category, entry["module"], entry["command"], key))
-        rows.append({"command": entry["command"], "aliases": entry["aliases"], "module": entry["module"],
-                     "handlers": entry["handlers"], "scenario": "plain", "status": status,
-                     "replies": [str(reply)[:200] for reply in (result.get("replies") or [])],
-                     "first_error": errors[0][-1200:] if errors else "", "blocked": blocked[:3],
-                     "fingerprints": " ".join(sorted(fingerprints))})
-        print(f"[{len(rows):3d}/{len(selected)}] {status:9s} {entry['command']}", flush=True)
+    for scene in scenes:
+        probe.DEFAULT_SCENE = scene
+        for entry in selected:
+            number += 1
+            try:
+                result = await probe.run_case(entry, "plain", number, actor=actor, timeout=args.timeout)
+            except BaseException as exc:  # refused writes or a probe failure must never end the sweep
+                result = {"status": "exception", "replies": [], "errors": [f"probe crashed: {exc!r}"], "logs": [], "blocked": []}
+            errors = list(result.get("errors") or [])
+            blocked = list(result.get("blocked") or [])
+            status = result.get("status", "exception")
+            if status == "pass" and blocked:
+                status = "blocked"
+            if status == "pass" and any(text in reply for reply in (result.get("replies") or [])[:1]
+                                         for text in ("角色不存在", "道友尚未注册", "请先注册", "修仙界没有道友的信息")):
+                status = "blocked"
+                blocked.append("测试玩家未被识别为已注册: " + (result.get("replies") or [""])[0][:40])
+            error_text = "\n".join(errors)
+            fingerprints = set()
+            for error in errors:
+                category, key = category_of(error)
+                fingerprints.add(fingerprint(category, entry["module"], entry["command"], key))
+            if any("write refused" in error or "not confined to a key" in error for error in errors):
+                status = "refused"
+                blocked.append(next(error for error in errors if "refused" in error or "not confined" in error)[:120])
+            if status == "exception" and not errors:
+                category, key = category_of(" ".join(blocked) or "no error captured")
+                fingerprints.add(fingerprint(category, entry["module"], entry["command"], key))
+            rows.append({"command": entry["command"], "aliases": entry["aliases"], "module": entry["module"],
+                         "handlers": entry["handlers"], "scenario": "plain", "scene": scene, "status": status,
+                         "replies": [str(reply)[:200] for reply in (result.get("replies") or [])],
+                         "first_error": errors[0][-1200:] if errors else "", "blocked": blocked[:3],
+                         "fingerprints": " ".join(sorted(fingerprints))})
+            print(f"[{len(rows):3d}/{len(selected) * len(scenes)}] {scene:7s} {status:9s} {entry['command']}", flush=True)
 
     # Ledger: mark everything seen this run, then age what was not.
     ledger = ledger_load()
@@ -352,7 +399,7 @@ async def run(args: argparse.Namespace) -> int:
     now = time.strftime("%Y-%m-%d %H:%M")
     seen_now = {fp for row in rows for fp in row["fingerprints"].split()}
     issues = []
-    for row, entry in zip(rows, selected):
+    for row in rows:
         for fp in sorted({fp for fp in row["fingerprints"].split()}):
             category, key = category_of(row["first_error"] or " ".join(row["blocked"]))
             record = known.get(fp)
@@ -361,6 +408,7 @@ async def run(args: argparse.Namespace) -> int:
                          "state": "open", "first_seen": record["first_seen"] if record else now,
                          "last_seen": now, "clean_runs": 0}
             issues.append({"fingerprint": fp, "category": category, "command": row["command"], "module": row["module"],
+                           "scene": row.get("scene", "group"),
                            "state": state, "severity": "高" if category != "探针环境受限" else "低",
                            "evidence": row["first_error"][-300:] or " ".join(row["blocked"]),
                            "first_seen": known[fp]["first_seen"], "last_seen": now, "clean_runs": 0,
@@ -382,8 +430,10 @@ async def run(args: argparse.Namespace) -> int:
     meta = {"run_id": run_id, "started_at": time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(started)),
             "commit": identity["commit"], "uncommitted_plugin_files": identity["uncommitted_plugin_files"],
             "db_version": db_version, "db_datadir": datadir, "shard": f"{args.shard}" + (f" 限 {args.limit} 条" if args.limit else ""),
-            "elapsed_sec": elapsed, "actor": actor, "inventory_total": len(inventory), "executed": len(rows)}
-    out = REPORT_ROOT / run_id
+            "elapsed_sec": elapsed, "actor": actor, "scenes": scenes, "inventory_total": len(inventory),
+            "excluded_entertainment": excluded_entertainment, "executed": len(rows)}
+    suffix = "-both" if len(scenes) > 1 else stamp_scene.format(scene=scenes[0])
+    out = REPORT_ROOT / (run_id + suffix)
     note = ("本次未度量写表覆盖：写审计触发器尚未安装（它要对本机五个库执行 DDL，需确认后启用）。\n"
             "启用后此处列出：已写 / 白名单 / 未覆盖 的表，以及每张表的来源指令。")
     write_report(out, meta, rows, issues, note)
@@ -410,6 +460,12 @@ def main() -> int:
                         help="exp gaps up to this are earned with 灵石修炼; larger ones are set directly (aid)")
     parser.add_argument("--budget", type=float, default=900.0, help="seconds before the climb stops")
     parser.add_argument("--attempts", type=int, default=300, help="breakthrough attempts per realm before giving up")
+    parser.add_argument("--only", metavar="NAMES", help="sweep: just these commands (name or alias); "
+                        "--menu: just these help entries")
+    parser.add_argument("--menu", action="store_true",
+                        help="cover every 功能入口 of 修仙帮助: the entry itself plus the commands its help names")
+    parser.add_argument("--scene", default="group", choices=("group", "private", "both"),
+                        help="chat scene the commands arrive in (群聊 / 私聊 / 两者各跑一遍)")
     parser.add_argument("--journey", metavar="KEY", help="run one journey instead of the command sweep "
                         "(" + ", ".join(JOURNEYS) + ")")
     args = parser.parse_args()

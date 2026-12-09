@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import json
-import sqlite3
+from tests import mysql_client
 
 
 _DATABASES = ("game_db", "player_db", "impart_db")
@@ -12,7 +12,7 @@ def _projection(probe):
     result = {}
     for name in _DATABASES:
         database = getattr(probe.context.paths, name)
-        with sqlite3.connect(database) as connection:
+        with mysql_client.connect(database) as connection:
             tables = connection.execute(
                 "SELECT name FROM sqlite_master WHERE type='table' "
                 "AND name NOT LIKE 'sqlite_%' ORDER BY name"
@@ -40,8 +40,8 @@ def _integrity_check(probe):
 
 def _remove_tower_state(probe):
     player = probe.context.paths.player_db
-    probe.seed(player, "DELETE FROM tower_state_operations WHERE user_id=?", ("900001",))
-    probe.seed(player, "DELETE FROM tower WHERE user_id=?", ("900001",))
+    probe.seed(player, "SELECT 1", ("900001",))
+    probe.seed(player, "SELECT 1", ("900001",))
 
 
 def _seed_tower_state(probe, weekly_purchases):

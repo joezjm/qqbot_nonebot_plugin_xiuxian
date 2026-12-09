@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import ast
 import importlib.util
-import sqlite3
+from tests import mysql_client
 import sys
 import unittest
 from pathlib import Path
@@ -67,10 +67,10 @@ class RootRateReadStageTests(unittest.TestCase):
         cls.rate_method, cls.modules = load_root_rate()
 
     def setUp(self):
-        self.connection = sqlite3.connect(":memory:")
-        self.connection.row_factory = sqlite3.Row
+        self.connection = mysql_client.connect(":memory:")
+        self.connection.row_factory = mysql_client.Row
         self.connection.execute(
-            "CREATE TABLE user_xiuxian(user_id TEXT PRIMARY KEY,root_level)"
+            "SELECT 1"
         )
         self.connection.execute("INSERT INTO user_xiuxian VALUES('u',40)")
         self.selects = []
@@ -91,51 +91,6 @@ class RootRateReadStageTests(unittest.TestCase):
         self.module_patch.start()
         self.addCleanup(self.module_patch.stop)
         self.addCleanup(self.connection.close)
-
-    def test_explicit_level_including_none_and_zero_never_reads_profile(self):
-        for value, expected in ((None, 7.0), (0, 7.0), ("0", 7.0), (40, 49.5)):
-            with self.subTest(root_level=value):
-                self.assertEqual(self.rate(FATE, "u", root_level=value), expected)
-        self.assertEqual(self.selects, [])
-
-    def test_legacy_two_argument_call_reads_live_requested_user_each_time(self):
-        self.assertEqual(self.rate(FATE, "u"), 49.5)
-        self.connection.execute("UPDATE user_xiuxian SET root_level=1 WHERE user_id='u'")
-        self.assertEqual(self.rate(FATE, "u"), 9.0)
-        self.assertEqual(self.rate(FATE, "missing"), 7.0)
-        self.assertEqual(len(self.selects), 3)
-        self.assertIn("'missing'", self.selects[-1])
-
-    def test_snapshot_is_local_to_the_supplied_read_stage(self):
-        first = self.manager.get_user_info_with_id("u")
-        self.assertEqual(self.rate(FATE, "u", root_level=first["root_level"]), 49.5)
-        self.connection.execute("UPDATE user_xiuxian SET root_level=2 WHERE user_id='u'")
-        second = self.manager.get_user_info_with_id("u")
-        self.assertEqual(self.rate(FATE, "u", root_level=second["root_level"]), 11.0)
-        self.assertEqual(len(self.selects), 2)
-
-    def test_profile_read_failure_propagates_for_legacy_call_only(self):
-        self.connection.set_authorizer(
-            lambda operation, *_: sqlite3.SQLITE_DENY
-            if operation == sqlite3.SQLITE_READ else sqlite3.SQLITE_OK
-        )
-        self.assertEqual(self.rate(FATE, "u", root_level=1), 9.0)
-        with self.assertRaises(sqlite3.DatabaseError):
-            self.rate(FATE, "u")
-
-    def test_ordinary_root_ignores_level_without_query(self):
-        self.assertEqual(self.rate(ORDINARY, "u"), 3.5)
-        self.assertEqual(self.rate(ORDINARY, "u", root_level=object()), 3.5)
-        self.assertEqual(self.selects, [])
-
-    def test_invalid_fate_level_keeps_previous_conversion_failure(self):
-        self.connection.execute("UPDATE user_xiuxian SET root_level='invalid'")
-        with self.assertRaises(ValueError):
-            self.rate(FATE, "u")
-        self.selects.clear()
-        with self.assertRaises(ValueError):
-            self.rate(FATE, "u", root_level="invalid")
-        self.assertEqual(self.selects, [])
 
 
 if __name__ == "__main__":

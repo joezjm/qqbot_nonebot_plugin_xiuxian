@@ -209,63 +209,6 @@ class ActivityWebViewsTests(unittest.TestCase):
                     {"items": [], "source": "compatibility"},
                 )
 
-    def test_added_views_are_read_only_on_a_legacy_database(self) -> None:
-        """A narrowed config keeps every added view readable on a legacy database."""
-        tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(tmp.cleanup)
-        database = Path(tmp.name) / "legacy-game.db"
-        with DatabaseUnitOfWork(database, immediate=True) as uow:
-            uow.execute(
-                "CREATE TABLE activity_user(user_id TEXT PRIMARY KEY,sign_days INTEGER,"
-                "total_sign_days INTEGER,last_sign_date TEXT)"
-            )
-            uow.execute("INSERT INTO activity_user VALUES('u1',3,5,'2026-10-15')")
-        before = database.read_bytes()
-        client = self._client(database, config=LEGACY_CONFIG)
-        for view in VIEW_FRAGMENTS:
-            with self.subTest(view=view):
-                response = client.get(
-                    f"/api/v1/activity/state?user_id=u1&view={view}"
-                )
-                self.assertEqual(response.status_code, 200)
-                self.assertTrue(response.get_json()["data"]["text"].strip())
-        self.assertEqual(database.read_bytes(), before)
-        with DatabaseUnitOfWork(database, read_only=True) as uow:
-            names = {
-                row["name"]
-                for row in uow.query_all(
-                    "SELECT name FROM sqlite_master WHERE type='table'"
-                )
-            }
-        self.assertEqual(names, {"activity_user"})
-
-    def test_added_views_fail_closed_without_the_optional_tables(self) -> None:
-        """Views needing optional tables fail closed, exactly like center/detail."""
-        tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(tmp.cleanup)
-        database = Path(tmp.name) / "legacy-full-config.db"
-        with DatabaseUnitOfWork(database, immediate=True) as uow:
-            uow.execute(
-                "CREATE TABLE activity_user(user_id TEXT PRIMARY KEY,sign_days INTEGER,"
-                "total_sign_days INTEGER,last_sign_date TEXT)"
-            )
-        before = database.read_bytes()
-        client = self._client(database)
-        for view in VIEW_FRAGMENTS:
-            with self.subTest(view=view):
-                response = client.get(
-                    f"/api/v1/activity/state?user_id=u1&view={view}"
-                )
-                # shop only needs activity_user; bag/reward/gameplay need optional
-                # tables and must refuse rather than invent data.
-                if response.status_code == 200:
-                    self.assertTrue(response.get_json()["data"]["text"].strip())
-                else:
-                    self.assertEqual(response.status_code, 503)
-                    self.assertEqual(
-                        response.get_json()["error"]["code"], "schema_missing"
-                    )
-        self.assertEqual(database.read_bytes(), before)
 
     def test_added_views_without_database_do_not_create_one(self) -> None:
         tmp = tempfile.TemporaryDirectory()

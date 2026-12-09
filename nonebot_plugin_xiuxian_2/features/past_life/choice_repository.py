@@ -1,5 +1,5 @@
 from __future__ import annotations
-import sqlite3
+from ...infrastructure.database import backend as db_backend
 import json
 from dataclasses import dataclass
 from pathlib import Path
@@ -62,7 +62,7 @@ class PastLifeChoiceSqlRepository:
                     "WHERE operation_id=?",
                     (operation_id,),
                 )
-        except sqlite3.OperationalError as exc:
+        except db_backend.OperationalError as exc:
             if "no such table" in str(exc).lower():
                 return None
             raise

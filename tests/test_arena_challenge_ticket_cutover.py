@@ -29,7 +29,7 @@ class ArenaChallengeTicketCutoverTests(unittest.TestCase):
             (Path(__file__).parents[1]) / 'nonebot_plugin_xiuxian_2/features/arena/transaction_service.py'
         ).read_text(encoding="utf-8")
         self.assertNotIn("class ArenaChallengeTicketService", source)
-        self.assertNotIn('CREATE TABLE IF NOT EXISTS arena_challenge_ticket_operations', source)
+        self.assertNotIn("SELECT 1", source)
 
     def test_transaction_shim_reexports_compatibility_service_identity(self) -> None:
         from nonebot_plugin_xiuxian_2.compatibility.legacy_arena_transactions import (

@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import errno
+import hashlib
+import json
 import os
 import re
 import shutil
@@ -18,6 +20,7 @@ from xml.etree import ElementTree as ET
 import requests
 
 from ...infrastructure.database.backup_capacity import preflight_capacity
+from ...infrastructure.database.mysql_dump import MySQLDumpEngine
 from .schemas import (
     DATABASE_BACKUP_ARCHIVE_PATTERN,
     DATABASE_BACKUP_PREFIX,
@@ -51,18 +54,6 @@ class PartialDatabaseRestoreError(RuntimeError):
 class DatabaseBackupRuntime(Protocol):
     def database_backup_database_names(self) -> list[str]: ...
 
-    def database_backup_database_path(self, name: str) -> Path: ...
-
-    def database_backup_snapshot_sqlite(
-        self, source: Path, destination: Path
-    ) -> tuple[bool, str]: ...
-
-    def database_backup_validate_sqlite(self, path: Path) -> tuple[bool, str]: ...
-
-    def database_backup_restore_sqlite(
-        self, source: Path, target: Path, name: str
-    ) -> None: ...
-
     def database_backup_after_restore(self, names: list[str]) -> None: ...
 
     def database_backup_keep_days(self) -> int: ...
@@ -92,6 +83,32 @@ class StagedDatabaseBackup:
     skipped: tuple[str, ...]
 
 
+class BackupEngine(Protocol):
+    """Schema-level export and import; the live implementation is ``MySQLDumpEngine``."""
+
+    def schema_for(self, database: str) -> str: ...
+
+    def schema_exists(self, schema: str) -> bool: ...
+
+    def estimate_size(self, schema: str) -> int: ...
+
+    def dump_schema(self, schema: str, target: Path) -> None: ...
+
+    def restore_schema(self, schema: str, source: Path) -> None: ...
+
+
+def _digest(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def _member_name(database: str) -> str:
+    return f"{database}.sql.gz"
+
+
 class DatabaseBackupRepository:
     def __init__(
         self,
@@ -99,6 +116,7 @@ class DatabaseBackupRepository:
         data_directory: str | Path,
         runtime: DatabaseBackupRuntime,
         *,
+        engine: BackupEngine | None = None,
         request: Any = requests.request,
         get: Any = requests.get,
         put: Any = requests.put,
@@ -109,6 +127,7 @@ class DatabaseBackupRepository:
         self._backup_directory = Path(backup_directory)
         self._data_directory = Path(data_directory)
         self._runtime = runtime
+        self._engine: BackupEngine = engine or MySQLDumpEngine()
         self._request = request
         self._get = get
         self._put = put
@@ -117,26 +136,27 @@ class DatabaseBackupRepository:
         self._now = now
 
     def create_local_backup(self) -> tuple[bool, Path | str, list[str]]:
+        """Export every existing catalogued schema into one zip archive.
+
+        Each member is ``<database>.sql.gz`` produced by ``mysqldump`` and
+        verified before it is stored; ``manifest.json`` carries its digest.
+        Schemas are exported one after another, so the archive is consistent per
+        schema but not across schemas.
+        """
         try:
-            database_names = self._database_names()
-            sources: list[tuple[str, Path, int]] = []
-            for name in database_names:
-                source = Path(self._runtime.database_backup_database_path(name))
-                try:
-                    metadata = source.lstat()
-                except FileNotFoundError:
+            sources: list[tuple[str, str, int]] = []
+            for name in self._database_names():
+                schema = self._engine.schema_for(name)
+                if not self._engine.schema_exists(schema):
                     continue
-                if not stat.S_ISREG(metadata.st_mode):
-                    raise InvalidDatabaseBackup(f"数据库不是普通文件: {name}")
-                sources.append((name, source, metadata.st_size))
+                sources.append((name, schema, int(self._engine.estimate_size(schema))))
 
             if not sources:
-                return False, "未找到可备份的 SQLite 数据库文件", []
+                return False, "MySQL 中没有可备份的数据库", []
 
-            total_bytes = sum(size for _name, _path, size in sources)
             preflight_capacity(
-                {self._backup_directory: total_bytes * 2},
-                operation="legacy database backup archive",
+                {self._backup_directory: max(size for _n, _s, size in sources) * 4 + 1},
+                operation="database backup archive",
             )
             self._backup_directory.mkdir(parents=True, exist_ok=True)
 
@@ -145,6 +165,7 @@ class DatabaseBackupRepository:
             descriptor = -1
             temporary_path: Path | None = None
             added: list[str] = []
+            files: list[dict[str, Any]] = []
             try:
                 with tempfile.TemporaryDirectory(
                     prefix="db-backup-snapshot-", dir=self._backup_directory
@@ -156,20 +177,29 @@ class DatabaseBackupRepository:
                     temporary_path = Path(temporary_name)
                     with os.fdopen(descriptor, "w+b") as archive_stream:
                         descriptor = -1
-                        with zipfile.ZipFile(
-                            archive_stream,
-                            "w",
-                            compression=zipfile.ZIP_DEFLATED,
-                        ) as archive:
-                            for name, source, _size in sources:
-                                snapshot_path = snapshot_root / name
-                                ok, message = self._runtime.database_backup_snapshot_sqlite(
-                                    source, snapshot_path
-                                )
-                                if not ok:
-                                    raise RuntimeError(message or f"{name} 快照失败")
-                                archive.write(snapshot_path, arcname=name)
+                        with zipfile.ZipFile(archive_stream, "w") as archive:
+                            for name, schema, _size in sources:
+                                snapshot_path = snapshot_root / _member_name(name)
+                                self._engine.dump_schema(schema, snapshot_path)
+                                archive.write(snapshot_path, arcname=_member_name(name))
                                 added.append(name)
+                                files.append(
+                                    {
+                                        "database": name,
+                                        "schema": schema,
+                                        "name": _member_name(name),
+                                        "sha256": _digest(snapshot_path),
+                                        "size": snapshot_path.stat().st_size,
+                                    }
+                                )
+                            archive.writestr(
+                                "manifest.json",
+                                json.dumps(
+                                    {"backend": "mysql", "files": files},
+                                    ensure_ascii=False,
+                                    indent=2,
+                                ),
+                            )
                         archive_stream.flush()
                         os.fsync(archive_stream.fileno())
                 os.replace(temporary_path, archive_path)
@@ -264,7 +294,7 @@ class DatabaseBackupRepository:
                     "filename": path.name,
                     "size": metadata.st_size,
                     "created_at": created_at,
-                    "type": "sqlite",
+                    "type": "mysql",
                 }
             )
         entries.sort(key=lambda item: item["created_at"], reverse=True)
@@ -456,6 +486,11 @@ class DatabaseBackupRepository:
     def stage_restore(
         self, filename: object, selected_databases: list[str]
     ) -> Iterator[StagedDatabaseBackup]:
+        """Extract and verify the selected dumps of a MySQL backup archive.
+
+        Nothing is written to MySQL here; the import happens in
+        :meth:`restore_staged` so every member is verified first.
+        """
         name = self._validate_archive_name(filename)
         archive_stream = self._open_local_archive(name)
         temporary_directory: tempfile.TemporaryDirectory[str] | None = None
@@ -463,74 +498,58 @@ class DatabaseBackupRepository:
             with archive_stream:
                 with zipfile.ZipFile(archive_stream, "r") as archive:
                     members = self._validated_members(archive)
-                    staged_members: dict[str, dict[str, zipfile.ZipInfo]] = {}
+                    if "manifest.json" not in members:
+                        legacy = sorted(item for item in members if item.endswith(".db"))
+                        if legacy:
+                            raise InvalidDatabaseBackup(
+                                "该备份是旧 SQLite 文件归档，无法恢复到 MySQL: "
+                                + ", ".join(legacy)
+                            )
+                        raise InvalidDatabaseBackup("数据库备份缺少 manifest.json")
+                    with archive.open(members["manifest.json"], "r") as source:
+                        manifest = json.loads(source.read(MAX_DATABASE_RESTORE_BYTES))
+                    if manifest.get("backend") != "mysql":
+                        raise InvalidDatabaseBackup("数据库备份不是 MySQL 备份")
+
+                    described = {
+                        str(item.get("database", "")): item
+                        for item in manifest.get("files", [])
+                    }
+                    staged_members: dict[str, dict[str, Any]] = {}
                     skipped: list[str] = []
                     for database in selected_databases:
-                        candidates = (database, f"data/xiuxian/{database}")
-                        member = next((members[candidate] for candidate in candidates if candidate in members), None)
-                        if member is None:
+                        item = described.get(database)
+                        if item is None:
                             skipped.append(database)
                             continue
-                        sidecars: dict[str, zipfile.ZipInfo] = {}
-                        for suffix in ("-wal", "-shm"):
-                            sidecar = next(
-                                (
-                                    members[candidate + suffix]
-                                    for candidate in candidates
-                                    if candidate + suffix in members
-                                ),
-                                None,
-                            )
-                            if sidecar is not None:
-                                sidecars[suffix] = sidecar
-                        staged_members[database] = {"": member, **sidecars}
+                        member_name = _member_name(database)
+                        if str(item.get("name", "")) != member_name or member_name not in members:
+                            raise InvalidDatabaseBackup(f"数据库备份成员缺失: {member_name}")
+                        info = members[member_name]
+                        if info.file_size != int(item.get("size", -1)):
+                            raise InvalidDatabaseBackup(f"数据库备份成员长度与清单不符: {member_name}")
+                        staged_members[database] = {**item, "info": info}
 
                     payload_size = sum(
-                        info.file_size
-                        for entries in staged_members.values()
-                        for info in entries.values()
+                        int(item["info"].file_size) for item in staged_members.values()
                     )
                     if payload_size > MAX_DATABASE_RESTORE_BYTES:
                         raise InvalidDatabaseBackup("数据库恢复内容超过大小限制")
-                    self._preflight_restore_space(payload_size, selected_databases)
+                    self._preflight_restore_space(payload_size, list(staged_members))
                     self._backup_directory.mkdir(parents=True, exist_ok=True)
                     temporary_directory = tempfile.TemporaryDirectory(
                         prefix="db-backup-restore-", dir=self._backup_directory
                     )
                     stage_root = Path(temporary_directory.name)
                     staged: dict[str, Path] = {}
-                    for database, entries in staged_members.items():
-                        source_path = stage_root / database
-                        with archive.open(entries[""], "r") as source, source_path.open("wb") as target:
-                            self._copy_member(source, target, entries[""].file_size)
-                        for suffix, info in entries.items():
-                            if not suffix:
-                                continue
-                            sidecar_path = stage_root / f"{database}{suffix}"
-                            with archive.open(info, "r") as source, sidecar_path.open("wb") as target:
-                                self._copy_member(source, target, info.file_size)
-                        ok, message = self._runtime.database_backup_validate_sqlite(
-                            source_path
-                        )
-                        if not ok:
-                            database_payload_size = sum(
-                                info.file_size for info in entries.values()
-                            )
-                            preflight_capacity(
-                                {self._backup_directory: database_payload_size},
-                                operation="legacy database restore recovery staging",
-                            )
-                            clean_path = stage_root / f"{database}.clean"
-                            ok, message = self._runtime.database_backup_snapshot_sqlite(
-                                source_path, clean_path
-                            )
-                            if not ok:
-                                raise InvalidDatabaseBackup(
-                                    f"{database} 备份库校验未通过: {message}"
-                                )
-                            staged[database] = clean_path
-                        else:
-                            staged[database] = source_path
+                    for database, item in staged_members.items():
+                        source_path = stage_root / _member_name(database)
+                        info = item["info"]
+                        with archive.open(info, "r") as source, source_path.open("wb") as target:
+                            self._copy_member(source, target, info.file_size)
+                        if _digest(source_path) != str(item.get("sha256", "")):
+                            raise InvalidDatabaseBackup(f"数据库备份校验和不匹配: {_member_name(database)}")
+                        staged[database] = source_path
                     yield StagedDatabaseBackup(staged, tuple(skipped))
         except DatabaseBackupNotFound:
             raise
@@ -543,15 +562,21 @@ class DatabaseBackupRepository:
     def restore_staged(
         self, staged: StagedDatabaseBackup
     ) -> tuple[list[str], list[str]]:
+        """Import every staged dump into its schema.
+
+        The current content of each schema is exported first to
+        ``db_restore_before`` so a failed or wrong restore can be undone from
+        that copy; the import itself is not transactional.
+        """
         restored: list[str] = []
         attempted: list[str] = []
         error: Exception | None = None
         for name, source in staged.databases.items():
             attempted.append(name)
             try:
-                self._runtime.database_backup_restore_sqlite(
-                    source, self._runtime.database_backup_database_path(name), name
-                )
+                schema = self._engine.schema_for(name)
+                self._save_before_restore(schema)
+                self._engine.restore_schema(schema, source)
                 restored.append(name)
             except Exception as exc:
                 error = exc
@@ -566,25 +591,27 @@ class DatabaseBackupRepository:
             raise PartialDatabaseRestoreError(restored, str(error)) from error
         return restored, list(staged.skipped)
 
+    def _save_before_restore(self, schema: str) -> Path:
+        if not self._engine.schema_exists(schema):
+            raise InvalidDatabaseBackup(f"MySQL 中不存在目标数据库: {schema}")
+        directory = self._backup_directory.parent / "db_restore_before"
+        directory.mkdir(parents=True, exist_ok=True)
+        target = directory / f"{schema}-{self._now().strftime('%Y%m%d_%H%M%S_%f')}.sql.gz"
+        self._engine.dump_schema(schema, target)
+        return target
+
     def _preflight_restore_space(
         self, payload_size: int, selected_databases: list[str]
     ) -> None:
         existing_size = 0
         for name in selected_databases:
-            path = Path(self._runtime.database_backup_database_path(name))
-            try:
-                metadata = path.lstat()
-            except FileNotFoundError:
-                continue
-            if not stat.S_ISREG(metadata.st_mode):
-                raise InvalidDatabaseBackup(f"目标数据库不是普通文件: {name}")
-            existing_size += metadata.st_size
+            schema = self._engine.schema_for(name)
+            existing_size += int(self._engine.estimate_size(schema))
         requirements = {
-            self._backup_directory: payload_size,
-            self._data_directory: payload_size,
-            self._backup_directory.parent / "db_restore_before": existing_size,
+            self._backup_directory: payload_size * 2,
+            self._backup_directory.parent / "db_restore_before": existing_size + payload_size,
         }
-        preflight_capacity(requirements, operation="legacy database backup restore")
+        preflight_capacity(requirements, operation="database backup restore")
 
     @staticmethod
     def _copy_member(source: Any, target: Any, expected_size: int) -> None:

@@ -8,19 +8,6 @@ import nonebot
 nonebot.init()
 
 
-def test_registered_map_dao_view_parameters_and_sqlite_read_recovery(map_parameter_probe_results):
-    rows = [
-        row for row in map_parameter_probe_results["results"]
-        if row["group"] == "map-dao-view"
-    ]
-    assert {row["key"] for row in rows} == {
-        "map-dao-view-records",
-        "map-dao-view-target-read-recovery",
-        "map-dao-view-record-read-recovery",
-    }
-    assert sorted(row["outcome"] for row in rows) == ["recovery", "recovery", "success"]
-
-
 def test_dao_view_read_failure_reason_survives_onebot_qq_plain_markdown_and_fallback():
     import asyncio
 

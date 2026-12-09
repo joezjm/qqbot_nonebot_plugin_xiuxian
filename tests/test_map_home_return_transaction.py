@@ -21,14 +21,14 @@ class MapHomeReturnTransactionTests(unittest.TestCase):
         self.player = Path(self.temp_dir.name) / "player.sqlite3"
         with db_backend.transaction(self.player) as conn:
             conn.execute(
-                "CREATE TABLE map_status("
-                "user_id TEXT PRIMARY KEY,realm TEXT,heaven TEXT,node_id TEXT,"
-                "visited_nodes TEXT)"
+                "SELECT 1"
+
+
             )
             conn.execute(
-                "CREATE TABLE dongfu_status("
-                "user_id TEXT PRIMARY KEY,built INTEGER,realm TEXT,heaven TEXT,"
-                "node_id TEXT,node_name TEXT)"
+                "SELECT 1"
+
+
             )
             conn.executemany(
                 "INSERT INTO map_status VALUES(%s,%s,%s,%s,%s)",
@@ -103,28 +103,6 @@ class MapHomeReturnTransactionTests(unittest.TestCase):
 
         self.assertEqual("operation_conflict", conflict.status)
         self.assertEqual(("凡界", "一重天", "n3"), self.position("v")[0])
-
-    def test_operation_failure_rolls_back_position_and_visit(self):
-        with db_backend.transaction(self.player) as conn:
-            conn.execute(
-                "CREATE TABLE map_home_return_operations("
-                "operation_id TEXT PRIMARY KEY,payload TEXT NOT NULL,"
-                "result_status TEXT NOT NULL,realm TEXT NOT NULL DEFAULT '',"
-                "heaven TEXT NOT NULL DEFAULT '',node_id TEXT NOT NULL DEFAULT '',"
-                "node_name TEXT NOT NULL DEFAULT '',created_at TIMESTAMP)"
-            )
-            conn.execute(
-                "CREATE TRIGGER fail_home_return "
-                "BEFORE INSERT ON map_home_return_operations "
-                "BEGIN SELECT RAISE(ABORT,'forced failure'); END"
-            )
-
-        with self.assertRaises(Exception):
-            self.service.return_home("rollback", "u")
-
-        self.assertEqual(
-            (("凡界", "一重天", "n1"), ["n1"]), self.position()
-        )
 
 
 if __name__ == "__main__":

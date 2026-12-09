@@ -7,11 +7,9 @@ import json
 import os
 from pathlib import Path
 import queue
-import sqlite3
 import sys
 import threading
 from typing import Any
-from uuid import uuid4
 
 from nonebot.log import logger
 from ...paths import get_paths
@@ -41,121 +39,27 @@ def _message_db_config_path() -> Path:
 
 
 @contextmanager
-def _migration_file_lock(target: Path):
-    lock_path = target.with_name(f".{target.name}.migration.lock")
-    lock_path.parent.mkdir(parents=True, exist_ok=True)
-    handle = lock_path.open("a+b")
-    try:
-        if os.name == "nt":
-            import msvcrt
-
-            handle.seek(0)
-            if handle.tell() == 0:
-                handle.write(b"0")
-                handle.flush()
-            handle.seek(0)
-            msvcrt.locking(handle.fileno(), msvcrt.LK_LOCK, 1)
-        else:
-            import fcntl
-
-            fcntl.flock(handle.fileno(), fcntl.LOCK_EX)
-        yield
-    finally:
-        try:
-            if os.name == "nt":
-                import msvcrt
-
-                handle.seek(0)
-                msvcrt.locking(handle.fileno(), msvcrt.LK_UNLCK, 1)
-            else:
-                import fcntl
-
-                fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
-        finally:
-            handle.close()
-
-
-def _sqlite_integrity_check(path: Path) -> None:
-    connection = sqlite3.connect(path)
-    try:
-        result = connection.execute("PRAGMA integrity_check").fetchone()
-    finally:
-        connection.close()
-    if not result or str(result[0]).lower() != "ok":
-        raise RuntimeError(f"SQLite integrity check failed for {path}: {result!r}")
-
-
 def migrate_legacy_message_db(
     legacy_path: str | Path | None = None,
     target_path: str | Path | None = None,
 ) -> Path | None:
-    """将 cwd 下的旧 message.db 一次性迁入统一数据目录。"""
+    """Refuse a leftover SQLite ``message.db``; never copy it anywhere.
+
+    Messages live in the ``message_data`` schema of MySQL.  A legacy file in
+    the working directory means its messages were never imported, so the
+    service must not start on top of it.  Returns ``None`` when no such file
+    exists.  ``target_path`` is accepted for the existing call sites.
+    """
     legacy = Path(legacy_path) if legacy_path is not None else Path.cwd() / "message.db"
-    target = Path(target_path) if target_path is not None else _message_db_path()
     legacy = legacy.resolve(strict=False)
-    target = target.resolve(strict=False)
-    if legacy == target or not legacy.exists():
+    if target_path is not None and legacy == Path(target_path).resolve(strict=False):
         return None
-    if db_backend.get_active_database_backend() == "mysql":
-        raise MessageDatabaseMigrationConflict(
-            "发现旧版 message.db；MySQL 模式不能把它复制到 SQLite 目标库。"
-            "请先用隔离副本完成消息库导入与对账，再启动服务。"
-        )
-
-    with _migration_file_lock(target):
-        for stale in target.parent.glob(f".{target.name}.*.migrating"):
-            try:
-                stale.unlink()
-                logger.warning(f"[message.db] 已清理上次中断遗留的迁移临时文件: {stale}")
-            except OSError as exc:
-                logger.warning(f"[message.db] 无法清理迁移临时文件 {stale}: {exc}")
-        if not legacy.exists():
-            return None
-        if target.exists():
-            raise MessageDatabaseMigrationConflict(
-                f"旧消息数据库与目标数据库同时存在，拒绝覆盖: {legacy} -> {target}"
-            )
-
-        target.parent.mkdir(parents=True, exist_ok=True)
-        temporary = target.with_name(f".{target.name}.{uuid4().hex}.migrating")
-        backup = legacy.with_name(
-            f"{legacy.name}.migrated.{datetime.now().strftime('%Y%m%d%H%M%S')}.bak"
-        )
-        installed = False
-        try:
-            source = sqlite3.connect(legacy)
-            destination = sqlite3.connect(temporary)
-            try:
-                source.backup(destination)
-                destination.commit()
-            finally:
-                destination.close()
-                source.close()
-
-            _sqlite_integrity_check(temporary)
-            os.replace(temporary, target)
-            installed = True
-            os.replace(legacy, backup)
-            for suffix in ("-wal", "-shm"):
-                sidecar = Path(f"{legacy}{suffix}")
-                if sidecar.exists():
-                    try:
-                        os.replace(sidecar, Path(f"{backup}{suffix}"))
-                    except OSError as exc:
-                        logger.warning(
-                            f"[message.db] 旧数据库旁路文件保留在原位置: {sidecar}: {exc}"
-                        )
-        except Exception:
-            temporary.unlink(missing_ok=True)
-            if installed and legacy.exists():
-                target.unlink(missing_ok=True)
-            elif installed and backup.exists() and not legacy.exists():
-                os.replace(backup, legacy)
-                target.unlink(missing_ok=True)
-            raise
-
-        logger.info(f"[message.db] 旧数据库已迁移到统一数据目录，原文件备份为 {backup}")
-        return backup
+    if not legacy.exists():
+        return None
+    raise MessageDatabaseMigrationConflict(
+        "发现旧版 message.db；消息存放在 MySQL 中，不会复制该文件。"
+        "请先用隔离副本完成消息库导入与对账，再启动服务。"
+    )
 
 
 def _env_int(name: str, default: int, minimum: int) -> int:

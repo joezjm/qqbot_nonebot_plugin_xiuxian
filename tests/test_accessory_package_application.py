@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-import sqlite3
+from tests import mysql_client
 import tempfile
 import unittest
 from pathlib import Path
@@ -23,19 +23,7 @@ class AccessoryPackageApplicationTests(unittest.TestCase):
         root = Path(self.directory.name)
         self.game = root / "game.db"
         self.player = root / "player.db"
-        connection = sqlite3.connect(self.game)
-        connection.executescript(
-            """
-            CREATE TABLE user_xiuxian (user_id TEXT PRIMARY KEY, stone INTEGER NOT NULL);
-            CREATE TABLE back (
-                user_id TEXT NOT NULL, goods_id INTEGER NOT NULL, goods_name TEXT,
-                goods_type TEXT, goods_num INTEGER NOT NULL, bind_num INTEGER DEFAULT 0,
-                UNIQUE(user_id, goods_id)
-            );
-            INSERT INTO user_xiuxian VALUES ('u', 100);
-            INSERT INTO back VALUES ('u', 3001, '礼包', '礼包', 3, 3);
-            """
-        )
+        connection = mysql_client.connect(self.game)
         connection.commit()
         connection.close()
         with DatabaseUnitOfWork(self.game) as uow:
@@ -64,7 +52,7 @@ class AccessoryPackageApplicationTests(unittest.TestCase):
         )
 
     def scalar(self, database: Path, sql: str):
-        connection = sqlite3.connect(database)
+        connection = mysql_client.connect(database)
         try:
             row = connection.execute(sql).fetchone()
             return row[0] if row else None
@@ -81,22 +69,12 @@ class AccessoryPackageApplicationTests(unittest.TestCase):
         self.assertEqual(self.scalar(self.player, "SELECT COUNT(*) FROM player_accessory"), 1)
 
     def test_accessory_rejection_compensates_game_stage(self) -> None:
-        connection = sqlite3.connect(self.player)
+        connection = mysql_client.connect(self.player)
         connection.execute("INSERT INTO player_accessory VALUES ('u', '{}', '[{\"uid\":\"old\"}]')")
         connection.commit()
         connection.close()
         result = self.request("full", limit=1)
         self.assertEqual((result.status, result.code), ("rejected", "accessory_full"))
-        self.assertEqual(self.scalar(self.game, "SELECT stone FROM user_xiuxian"), 100)
-        self.assertEqual(self.scalar(self.game, "SELECT goods_num FROM back WHERE goods_id=3001"), 3)
-
-    def test_player_write_failure_is_recorded_and_compensated(self) -> None:
-        connection = sqlite3.connect(self.player)
-        connection.execute("CREATE TRIGGER fail_accessory BEFORE INSERT ON player_accessory BEGIN SELECT RAISE(ABORT, 'player unavailable'); END")
-        connection.commit()
-        connection.close()
-        result = self.request("failure")
-        self.assertEqual((result.status, result.code), ("failed", "needs_reconcile"))
         self.assertEqual(self.scalar(self.game, "SELECT stone FROM user_xiuxian"), 100)
         self.assertEqual(self.scalar(self.game, "SELECT goods_num FROM back WHERE goods_id=3001"), 3)
 

@@ -1,9 +1,9 @@
 """Player-owned persistence for avatar identity routing."""
 
 from __future__ import annotations
+from ...infrastructure.database import backend as db_backend
 
 import json
-import sqlite3
 from collections import OrderedDict
 from dataclasses import dataclass
 from pathlib import Path
@@ -123,7 +123,7 @@ class AvatarStateSqlRepository:
                 if not ready:
                     return {}
                 row = uow.query_one("SELECT * FROM avatar WHERE user_id=? LIMIT 1", (str(user_id),))
-        except sqlite3.DatabaseError:
+        except db_backend.DatabaseError:
             return {}
         if row is None:
             return {}
@@ -156,7 +156,7 @@ class AvatarStateSqlRepository:
                     "SELECT active_id, main_id FROM avatar WHERE user_id=? LIMIT 1",
                     (str(user_id),),
                 )
-        except sqlite3.DatabaseError:
+        except db_backend.DatabaseError:
             return None
         if row is None:
             return None
@@ -223,7 +223,7 @@ class AvatarStateSqlRepository:
         try:
             with DatabaseUnitOfWork(self.database, read_only=True) as uow:
                 ready = self._schema_ready(uow)
-        except sqlite3.DatabaseError:
+        except db_backend.DatabaseError:
             return AvatarStateResult("schema_missing")
         if not ready:
             return AvatarStateResult("schema_missing")
@@ -383,7 +383,7 @@ class AvatarStateSqlRepository:
         try:
             with DatabaseUnitOfWork(self.database, read_only=True) as uow:
                 ready = self._schema_ready(uow)
-        except sqlite3.DatabaseError:
+        except db_backend.DatabaseError:
             return AvatarStateResult("schema_missing")
         if not ready:
             return AvatarStateResult("schema_missing")

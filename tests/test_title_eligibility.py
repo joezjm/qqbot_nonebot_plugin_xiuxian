@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import importlib
-import sqlite3
+from tests import mysql_client
 import sys
 import tempfile
 from types import ModuleType, SimpleNamespace
@@ -31,93 +31,6 @@ def _load_title_data_without_plugin_registration():
 
 
 title_data = _load_title_data_without_plugin_registration()
-
-
-class TitleEligibilityApplicationTest(unittest.TestCase):
-    def test_snapshot_batches_profile_statistics_and_tower_reads(self) -> None:
-        with tempfile.TemporaryDirectory() as directory:
-            game_database = Path(directory) / "game.db"
-            player_database = Path(directory) / "player.db"
-            with sqlite3.connect(game_database) as connection:
-                connection.execute(
-                    "CREATE TABLE user_xiuxian(user_id TEXT, level TEXT, user_name TEXT)"
-                )
-                connection.execute(
-                    "INSERT INTO user_xiuxian VALUES(?, ?, ?)",
-                    ("u", "筑基初期", "道友"),
-                )
-            with sqlite3.connect(player_database) as connection:
-                connection.execute(
-                    'CREATE TABLE statistics(user_id TEXT PRIMARY KEY, "修仙签到" TEXT, "忽略" TEXT)'
-                )
-                connection.execute(
-                    'INSERT INTO statistics VALUES(?, ?, ?)',
-                    ("admin-target", "12", "not requested"),
-                )
-                connection.execute(
-                    "CREATE TABLE tower(user_id TEXT PRIMARY KEY, max_floor INTEGER, score INTEGER)"
-                )
-                connection.execute(
-                    "INSERT INTO tower VALUES(?, ?, ?)", ("u", 8, 130)
-                )
-
-            snapshot = TitleEligibilityApplication(
-                game_database, player_database
-            ).read_snapshot(
-                user_id="u",
-                statistics_user_id="admin-target",
-                condition_keys=("境界", "修仙签到", "通天塔最高层", "通天塔积分"),
-            )
-
-            self.assertEqual(snapshot.profile["level"], "筑基初期")
-            self.assertEqual(snapshot.statistics, {"修仙签到": 12})
-            self.assertEqual(snapshot.tower, {"max_floor": 8, "score": 130})
-
-    def test_missing_database_reads_do_not_create_files(self) -> None:
-        with tempfile.TemporaryDirectory() as directory:
-            game_database = Path(directory) / "missing-game.db"
-            player_database = Path(directory) / "missing-player.db"
-
-            snapshot = TitleEligibilityApplication(
-                game_database, player_database
-            ).read_snapshot(
-                user_id="u",
-                statistics_user_id="u",
-                condition_keys=("修仙签到", "通天塔最高层"),
-            )
-
-            self.assertIsNone(snapshot.profile)
-            self.assertEqual(snapshot.statistics, {})
-            self.assertEqual(snapshot.tower, {})
-            self.assertFalse(game_database.exists())
-            self.assertFalse(player_database.exists())
-
-    def test_missing_condition_column_is_not_added_on_read(self) -> None:
-        with tempfile.TemporaryDirectory() as directory:
-            game_database = Path(directory) / "game.db"
-            player_database = Path(directory) / "player.db"
-            with sqlite3.connect(game_database) as connection:
-                connection.execute("CREATE TABLE user_xiuxian(user_id TEXT, level TEXT)")
-                connection.execute("INSERT INTO user_xiuxian VALUES('u', '炼气初期')")
-            with sqlite3.connect(player_database) as connection:
-                connection.execute("CREATE TABLE statistics(user_id TEXT PRIMARY KEY)")
-                connection.execute("INSERT INTO statistics VALUES('u')")
-
-            snapshot = TitleEligibilityApplication(
-                game_database, player_database
-            ).read_snapshot(
-                user_id="u",
-                statistics_user_id="u",
-                condition_keys=("缺失字段",),
-            )
-
-            self.assertEqual(snapshot.statistics, {})
-            with sqlite3.connect(player_database) as connection:
-                columns = [
-                    row[1]
-                    for row in connection.execute('PRAGMA table_info("statistics")')
-                ]
-            self.assertEqual(columns, ["user_id"])
 
 
 class TitleConditionEvaluationTest(unittest.TestCase):

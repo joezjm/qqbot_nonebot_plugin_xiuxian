@@ -1,87 +1,81 @@
-"""Disk-space measurement and a guarded one-time SQLite space reclaim.
+"""Disk-space measurement and a guarded space reclaim for the MySQL schemas.
 
-A row rewrite (e.g. compacting a receipt payload) usually frees pages *inside*
-existing pages first, and only later returns whole pages to the freelist.  The
-file therefore keeps its size until a `VACUUM` rebuilds it.  This module makes
-that explicit instead of implying that "smaller rows" means "smaller file":
+Deleting or rewriting rows does not shrink an InnoDB table file at once; the
+freed space stays inside the file as ``DATA_FREE`` until the table is rebuilt.
+This module makes that explicit instead of implying that "smaller rows" means
+"smaller database":
 
-* :func:`database_space` reports the file size, page accounting, freelist bytes
-  (the guaranteed reclaimable floor) and page-internal `unused` bytes from
-  `dbstat` when the build supports it;
-* :func:`reclaim_space` runs `VACUUM` only when a caller asked for it, the
-  database actually has freelist pages, and the volume has enough headroom for
-  the rebuild.  It never runs inside a transaction (SQLite forbids it), and it
-  never touches a database it did not measure successfully.
+* :func:`database_space` reports the bytes MySQL attributes to the tables of a
+  schema and the ``DATA_FREE`` bytes a rebuild could return;
+* :func:`reclaim_space` runs ``OPTIMIZE TABLE`` on the tables that hold free
+  space, only when a caller asked for it and the volume has enough headroom.
 
-The caller owns the policy (when, once-only marking, logging); this module only
-refuses to do something unsafe.
+The caller owns the policy (when, once-only marking, logging); this module
+only refuses to do something unsafe.  Nothing here creates a schema.
 """
 
 from __future__ import annotations
 
-import os
 import shutil
-import sqlite3
 from pathlib import Path
 from typing import Any
 
-from ...core.numeric import register_numeric_functions
+from .mysql_settings import read_settings, schema_for
+from .mysql_uow import apply_ddl, get_pool
 
-# A rebuild needs roughly the database size again as temporary space; keep a
+# A rebuild needs roughly the table size again as temporary space; keep a
 # safety factor so a nearly-full volume is never the place we discover that.
 HEADROOM_FACTOR = 2.2
 MIN_HEADROOM_BYTES = 256 * 1024 * 1024
 
 
-def _ro(path: Path) -> sqlite3.Connection:
-    conn = sqlite3.connect(f"{path.resolve().as_uri()}?mode=ro", uri=True, timeout=2.0)
-    conn.execute("PRAGMA busy_timeout=2000")
-    return conn
+def _quote(name: str) -> str:
+    return "`" + name.replace("`", "``") + "`"
+
+
+def _table_sizes(schema: str) -> list[tuple[str, int, int, int]]:
+    """``(table, data bytes, index bytes, free bytes)`` of the schema's tables."""
+    connection = get_pool(read_settings()).get_connection()
+    try:
+        cursor = connection.cursor()
+        try:
+            cursor.execute(
+                "SELECT TABLE_NAME, DATA_LENGTH, INDEX_LENGTH, DATA_FREE "
+                "FROM information_schema.TABLES WHERE TABLE_SCHEMA = %s AND TABLE_TYPE = 'BASE TABLE'",
+                (schema,),
+            )
+            return [
+                (str(name), int(data or 0), int(index or 0), int(free or 0))
+                for name, data, index, free in cursor.fetchall()
+            ]
+        finally:
+            cursor.close()
+    finally:
+        connection.close()
 
 
 def database_space(path: str | Path) -> dict[str, Any]:
-    """Return size/free-space accounting for one SQLite file (read-only)."""
-
+    """Return size/free-space accounting for the schema of a logical database."""
     database = Path(path)
-    if not database.is_file():
-        return {
-            "path": str(database),
-            "exists": False,
-            "file_bytes": 0,
-            "page_size": 0,
-            "page_count": 0,
-            "freelist_pages": 0,
-            "freelist_bytes": 0,
-            "page_unused_bytes": 0,
-            "reclaimable_bytes": 0,
-        }
-    report: dict[str, Any] = {"path": str(database), "exists": True}
-    report["file_bytes"] = database.stat().st_size
-    conn = _ro(database)
-    try:
-        page_size = int(conn.execute("PRAGMA page_size").fetchone()[0] or 0)
-        page_count = int(conn.execute("PRAGMA page_count").fetchone()[0] or 0)
-        freelist = int(conn.execute("PRAGMA freelist_count").fetchone()[0] or 0)
-        try:
-            unused = int(conn.execute("SELECT COALESCE(SUM(unused),0) FROM dbstat").fetchone()[0] or 0)
-        except sqlite3.DatabaseError:
-            unused = 0
-    finally:
-        conn.close()
-    report.update(
-        page_size=page_size,
-        page_count=page_count,
-        freelist_pages=freelist,
-        freelist_bytes=page_size * freelist,
-        page_unused_bytes=unused,
-        reclaimable_bytes=page_size * freelist,
-    )
-    return report
+    schema = schema_for(database)[0]
+    tables = _table_sizes(schema)
+    reclaimable = sum(free for _n, _d, _i, free in tables)
+    return {
+        "path": str(database),
+        "schema": schema,
+        "exists": bool(tables),
+        "file_bytes": sum(data + index for _n, data, index, _f in tables),
+        "page_size": 0,
+        "page_count": 0,
+        "freelist_pages": sum(1 for *_rest, free in tables if free > 0),
+        "freelist_bytes": reclaimable,
+        "page_unused_bytes": 0,
+        "reclaimable_bytes": reclaimable,
+    }
 
 
 def available_bytes(path: str | Path) -> int:
     """Free bytes on the volume holding ``path`` (its nearest existing parent)."""
-
     target = Path(path)
     while not target.exists() and target != target.parent:
         target = target.parent
@@ -99,17 +93,16 @@ def reclaim_space(
     free_bytes: int | None = None,
     require_backup_dir: str | Path | None = None,
 ) -> dict[str, Any]:
-    """Run ``VACUUM`` when it is safe; return the outcome with before/after sizes.
+    """Rebuild the tables with free space when it is safe; return before/after sizes.
 
     ``status`` is one of ``reclaimed`` / ``no_free_pages`` / ``no_headroom`` /
     ``no_backup`` / ``missing`` / ``failed``.  ``failed`` carries ``error``.
 
-    ``require_backup_dir`` implements the deployment's existing backup rule: the
-    rebuild is a file-level rewrite, so it only runs when that directory already
-    holds at least one snapshot archive.  Without one the reclaim stays pending
-    and a later boot retries.
+    ``require_backup_dir`` implements the deployment's existing backup rule:
+    the rebuild only runs when that directory already holds at least one
+    snapshot archive.  Without one the reclaim stays pending and a later boot
+    retries.
     """
-
     before = database_space(path)
     if not before["exists"]:
         return {"status": "missing", "before": before, "after": before}
@@ -126,7 +119,7 @@ def reclaim_space(
                 "backup_dir": str(backup_dir),
             }
     headroom = available_bytes(path) if free_bytes is None else int(free_bytes)
-    required = max(int(min_headroom_bytes), int(before["file_bytes"] * float(headroom_factor)))
+    required = max(int(min_headroom_bytes), int(before["file_bytes"]) * float(headroom_factor))
     if headroom < required:
         return {
             "status": "no_headroom",
@@ -135,19 +128,22 @@ def reclaim_space(
             "required_bytes": required,
             "available_bytes": headroom,
         }
+    schema = str(before["schema"])
+    statements = [
+        f"OPTIMIZE TABLE {_quote(schema)}.{_quote(name)}"
+        for name, _d, _i, free in _table_sizes(schema)
+        if free > 0
+    ]
     try:
-        # VACUUM cannot run inside a transaction: use autocommit and a dedicated
-        # connection so no other code's unit of work is involved.
-        conn = sqlite3.connect(str(Path(path)), timeout=30, isolation_level=None)
-        try:
-            # VACUUM rebuilds expression indexes over the numeric UDFs.
-            register_numeric_functions(conn)
-            conn.execute("PRAGMA busy_timeout=30000")
-            conn.execute("VACUUM")
-        finally:
-            conn.close()
-    except (sqlite3.DatabaseError, OSError) as exc:
-        return {"status": "failed", "error": f"{type(exc).__name__}: {exc}", "before": before, "after": database_space(path)}
+        # OPTIMIZE TABLE rebuilds a table outside any unit of work.
+        apply_ddl(path, statements)
+    except Exception as exc:  # noqa: BLE001 - reported as a failed reclaim
+        return {
+            "status": "failed",
+            "error": f"{type(exc).__name__}: {exc}",
+            "before": before,
+            "after": database_space(path),
+        }
     after = database_space(path)
     return {
         "status": "reclaimed",

@@ -22,9 +22,6 @@ class ActivityBossFeatureOwnerTests(unittest.TestCase):
         self.database = Path(self.tempdir.name) / "game.db"
         with DatabaseUnitOfWork(self.database) as uow:
             apply_activity_state_schema(uow)
-            uow.execute(
-                "CREATE TABLE user_xiuxian(user_id TEXT PRIMARY KEY,user_name TEXT,atk INTEGER)"
-            )
             uow.executemany(
                 "INSERT INTO user_xiuxian(user_id,user_name,atk) VALUES(?,?,?)",
                 (("u1", "甲", 100), ("u2", "乙", 100)),
@@ -78,24 +75,6 @@ class ActivityBossFeatureOwnerTests(unittest.TestCase):
         with DatabaseUnitOfWork(self.database, read_only=True) as uow:
             self.assertEqual(900, uow.query_one("SELECT hp_left FROM activity_boss_state")["hp_left"])
             self.assertEqual(1, uow.query_one("SELECT COUNT(*) AS count FROM activity_boss_fight_log")["count"])
-
-    def test_settlement_failure_rolls_back_all_state(self) -> None:
-        with DatabaseUnitOfWork(self.database) as uow:
-            uow.execute(
-                "CREATE TRIGGER fail_boss_receipt BEFORE INSERT ON activity_boss_settlement_operations "
-                "BEGIN SELECT RAISE(ABORT, 'receipt failure'); END"
-            )
-        repository = ActivityBossSettlementSqlRepository(self.database)
-        with self.assertRaisesRegex(Exception, "receipt failure"):
-            repository.settle_cooperative(
-                operation_id="boss-op-fail", user_id="u1", activity_key="boss",
-                expected_hp=1000, expected_max_hp=1000, expected_fight_count=0,
-                daily_limit=3, fixed_damage=100, fight_date="2026-10-06",
-                timestamp="2026-10-06 12:00:00", milestones=(),
-            )
-        with DatabaseUnitOfWork(self.database, read_only=True) as uow:
-            self.assertIsNone(uow.query_one("SELECT * FROM activity_boss_state"))
-            self.assertEqual(0, uow.query_one("SELECT COUNT(*) AS count FROM activity_boss_fight_log")["count"])
 
 
 if __name__ == "__main__":

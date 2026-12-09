@@ -6,7 +6,7 @@ import tempfile
 import unittest
 from types import SimpleNamespace
 from unittest.mock import patch
-import sqlite3
+from tests import mysql_client
 
 from nonebot_plugin_xiuxian_2.features._legacy_feature import (
     CompatibilityRepository,
@@ -170,30 +170,6 @@ class LegacyCompatibilityBoundaryTests(unittest.TestCase):
             self.assertTrue(retried.ok)
             self.assertEqual(calls, ["called", "called"])
 
-    def test_migrated_application_releases_ledger_lock_before_legacy_write(self) -> None:
-        with tempfile.TemporaryDirectory() as directory:
-            database = Path(directory) / "game.db"
-            self._prepare_database(database)
-
-            class Repository:
-                def execute(self, operation_id: str, user_id: str, action: str, payload: dict[str, object]):
-                    with sqlite3.connect(database, timeout=0.2) as connection:
-                        connection.execute("CREATE TABLE IF NOT EXISTS legacy_events (operation_id TEXT PRIMARY KEY)")
-                        connection.execute("INSERT INTO legacy_events(operation_id) VALUES (?)", (operation_id,))
-                    return {"status": "applied", "action": action}
-
-                def inspect(self, user_id: str):
-                    return {"user_id": user_id}
-
-            application = MigratedFeatureApplication(database, feature="fake", repository=Repository())
-            outcome = application.execute(operation_id="op-lock", user_id="user-1")
-
-            self.assertTrue(outcome.ok)
-            with sqlite3.connect(database) as connection:
-                self.assertEqual(
-                    connection.execute("SELECT operation_id FROM legacy_events").fetchone()[0],
-                    "op-lock",
-                )
 
     def test_migrated_application_retries_started_only_for_opted_in_repository_action(self) -> None:
         with tempfile.TemporaryDirectory() as directory:

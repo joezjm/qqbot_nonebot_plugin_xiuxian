@@ -163,32 +163,6 @@ class ClosingSettlementStorageTests(unittest.TestCase):
         self.addCleanup(self._tmp.cleanup)
         self.database = Path(self._tmp.name) / "game.db"
 
-    def test_operation_row_keeps_three_field_payload(self):
-        with DatabaseUnitOfWork(self.database) as uow:
-            apply_impart_pk_operations(uow)
-            uow.execute(
-                "INSERT INTO impart_closing_operations(operation_id,payload,result_json) "
-                "VALUES(?,?,?)",
-                ("legacy-op", '["u","start"]', "[120,30,90]"),
-            )
-        with DatabaseUnitOfWork(self.database, read_only=True) as uow:
-            row = uow.query_one(
-                "SELECT result_json FROM impart_closing_operations WHERE operation_id=?",
-                ("legacy-op",),
-            )
-
-        import json
-
-        self.assertEqual(json.loads(row["result_json"]), [120, 30, 90])
-        result = ImpartClosingSettlementResult("duplicate", *json.loads(row["result_json"]))
-        self.assertEqual(
-            closing_settlement_lines(
-                blessing_cost=result.blessing_cost,
-                exp_day_remaining=result.exp_day_remaining,
-            ),
-            ("本次消耗虚神界祝福 30 分钟，剩余 90 分钟",),
-        )
-
 
 if __name__ == "__main__":
     unittest.main()

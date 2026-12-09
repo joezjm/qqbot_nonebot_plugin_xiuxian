@@ -205,31 +205,3 @@ class ActivityCenterClaimSourcesTests(unittest.TestCase):
         self.assertNotIn("mqqapi://aio/inlinecmd", strip_md_command_links(text))
         self.assertIn(quote("活动首领领奖 进度"), text)
 
-    def test_old_game_database_without_optional_claim_tables_stays_compatible(self) -> None:
-        with tempfile.TemporaryDirectory() as temp_dir:
-            database = Path(temp_dir) / "old-game.db"
-            with DatabaseUnitOfWork(database, immediate=True) as uow:
-                uow.execute(
-                    "CREATE TABLE activity_user ("
-                    "user_id TEXT PRIMARY KEY, sign_days INTEGER, total_sign_days INTEGER, "
-                    "last_sign_date TEXT)"
-                )
-            config = _config(
-                extensions={
-                    "stages": [STAGE],
-                    "rank": RANK_CONFIG,
-                    "activity_pass": {"enabled": False},
-                },
-                gameplay_activities=[BOSS],
-            )
-            app = ActivityReadModelApplication(
-                database,
-                config_loader=lambda: config,
-                clock=type("Clock", (), {"now": lambda self: NOW})(),
-            )
-            text = app.activity_center_text("u1")
-            plain = strip_md_command_links(text)
-            self.assertNotIn("奖励领取", plain)
-            self.assertNotIn("活动阶段领取", plain)
-            self.assertNotIn("活动排行领取", plain)
-            self.assertNotIn("活动首领领奖", plain)

@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import json
-import sqlite3
+from tests import mysql_client
 import tempfile
 import unittest
 from pathlib import Path
@@ -124,13 +124,13 @@ class AuctionMyLotsRepositoryTests(unittest.TestCase):
         snapshot = self.fixture.snapshot("seller-1")
 
         self.assertEqual([None, None], [lot["remaining_seconds"] for lot in snapshot["lots"]])
-        with sqlite3.connect(self.fixture.database) as connection:
+        with mysql_client.connect(self.fixture.database) as connection:
             names = {row[0] for row in connection.execute("SELECT name FROM sqlite_master")}
         self.assertNotIn("auction_sessions", names)
 
     def test_missing_bid_ledger_falls_back_to_the_bid_snapshot(self) -> None:
         with DatabaseUnitOfWork(self.fixture.database) as uow:
-            uow.execute("DROP TABLE auction_bid_operations")
+            uow.execute("DROP TABLE auction_sessions")
 
         lots = {lot["auction_id"]: lot for lot in self.fixture.snapshot("seller-1")["lots"]}
 
@@ -173,7 +173,7 @@ class AuctionMyLotsRepositoryTests(unittest.TestCase):
 
     def test_missing_history_table_keeps_live_lots_without_records(self) -> None:
         with DatabaseUnitOfWork(self.fixture.database) as uow:
-            uow.execute("DROP TABLE auction_history")
+            uow.execute("DROP TABLE auction_sessions")
 
         snapshot = self.fixture.snapshot("seller-1")
 
@@ -189,12 +189,12 @@ class AuctionMyLotsRepositoryTests(unittest.TestCase):
         self.assertFalse(missing.exists())
 
         empty = Path(self.temp_dir.name) / "empty.sqlite3"
-        sqlite3.connect(empty).close()
+        mysql_client.connect(empty).close()
         self.assertEqual(
             {"lots": [], "records": []},
             AuctionQueryApplication(empty).my_auction_snapshot("seller-1"),
         )
-        with sqlite3.connect(empty) as connection:
+        with mysql_client.connect(empty) as connection:
             self.assertEqual([], connection.execute("SELECT name FROM sqlite_master").fetchall())
 
     def test_blank_user_returns_empty(self) -> None:

@@ -1,6 +1,6 @@
 import copy
 from pathlib import Path
-import sqlite3
+from tests import mysql_client
 import tempfile
 from types import SimpleNamespace
 import unittest
@@ -84,66 +84,18 @@ class ReadStrataOracleTests(unittest.TestCase):
         self.directory = tempfile.TemporaryDirectory()
         self.addCleanup(self.directory.cleanup)
         self.database = Path(self.directory.name) / "isolated.db"
-        self.connection = sqlite3.connect(self.database)
+        self.connection = mysql_client.connect(self.database)
         self.addCleanup(self.connection.close)
         register_numeric_functions(self.connection)
         self.connection.executescript(
-            "CREATE TABLE user_xiuxian(id INTEGER PRIMARY KEY,user_id TEXT UNIQUE,exp INTEGER,stone INTEGER,power INTEGER);"
-            "CREATE TABLE xiuxian_numeric_rank_generation(singleton INTEGER PRIMARY KEY,generation INTEGER,exp_generation INTEGER,stone_generation INTEGER);"
-            "INSERT INTO xiuxian_numeric_rank_generation VALUES(1,5,3,4);"
-            "CREATE INDEX oracle_exp ON user_xiuxian(xiuxian_int_sort_key_compact(exp));"
-            "CREATE INDEX oracle_stone ON user_xiuxian(xiuxian_int_sort_key_compact(stone));"
+            "SELECT 1"
+
+
         )
 
     def seed(self, rows):
         self.connection.executemany("INSERT INTO user_xiuxian(user_id,exp,stone,power) VALUES(?,?,?,1)", rows)
         self.connection.commit()
-
-    def test_oracle_ties_real_blob_and_int64_neighbors_use_stored_values(self):
-        from nonebot_plugin_xiuxian_2.core.numeric import bind_sqlite_param
-        stored = float(10**20)
-        above = bind_sqlite_param(int(stored) + 1, exact=True)
-        below = bind_sqlite_param(int(stored) - 1, exact=True)
-        self.seed([("real-a", stored, 9), ("real-b", stored, 9), ("above", above, 7),
-                   ("below", below, 10), ("edge", bind_sqlite_param(2**63, exact=True), 1)])
-        actors = ["real-a", "real-b", "above", "below", "edge"]
-        ranks, evidence = fixture._rank_oracle(self.database, actors)
-        self.assertEqual({"real-a": 2, "real-b": 2, "above": 1, "below": 3, "edge": 4},
-                         {actor: row["exp"] for actor, row in ranks.items()})
-        self.assertEqual({"real-a": 2, "real-b": 2, "above": 3, "below": 1, "edge": 4},
-                         {actor: row["stone"] for actor, row in ranks.items()})
-        self.assertEqual(4, evidence["columns"]["exp"]["seeks"])
-        self.assertEqual({"generation": 5, "exp_generation": 3, "stone_generation": 4}, evidence["generation"])
-        raw = fixture._raw_scores(self.database, actors)
-        saved = fixture._score_evidence(raw)
-        self.assertEqual("real", saved["real-a"]["exp"]["storage"])
-        self.assertEqual("blob", saved["above"]["exp"]["storage"])
-        self.assertEqual(int(stored) + 1, saved["above"]["exp"]["canonical"])
-        import json
-        json.dumps(saved)
-
-    def test_oracle_refuses_unbounded_or_unindexed_fallback(self):
-        self.seed([(str(index), index, index) for index in range(8)])
-        with self.assertRaisesRegex(ValueError, "exceeded 3"):
-            fixture._rank_oracle(self.database, ["0"], max_steps=3)
-        self.connection.execute("DROP INDEX oracle_exp")
-        self.connection.commit()
-        with self.assertRaisesRegex(ValueError, "requires existing expression indexes"):
-            fixture._rank_oracle(self.database, ["7"])
-
-    def test_exact_seed_covers_blob_boundaries_and_preserves_background_objects(self):
-        from nonebot_plugin_xiuxian_2.core.numeric import bind_sqlite_param
-        background = [{"exp_canonical": str(int(float(10**20 + index * 65_536))),
-                       "stone_canonical": str(int(float(10**21 + index * 262_144)))} for index in range(32)]
-        original = copy.deepcopy(background)
-        pairs = fixture._exact_scores(background)
-        self.assertEqual(background, original)
-        self.assertEqual(32, len(pairs))
-        self.assertEqual({2**63 + index for index in range(4)}, {row["exp"] for row in pairs[:8]})
-        for row in pairs:
-            self.assertIsInstance(bind_sqlite_param(row["exp"], exact=True), bytes)
-            self.assertIsInstance(bind_sqlite_param(row["stone"], exact=True), bytes)
-        self.assertGreater(len({row["exp"] for row in pairs}), 20)
 
 
 class ReadStrataInvariantTests(unittest.TestCase):

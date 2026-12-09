@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
-import sqlite3
+from tests import mysql_client
 import tempfile
 from types import SimpleNamespace
 import unittest
@@ -99,46 +99,6 @@ class ActivityFailureReplyContractTests(unittest.TestCase):
         ):
             result = service.claim_activity_tasks("u")
         self.assertEqual((False, "活动已结束"), result)
-
-    def test_application_ledger_replays_the_structured_rejection(self):
-        class Repository:
-            precision_atomic_actions = frozenset()
-
-            def execute(self, operation_id, user_id, action, request):
-                return {
-                    "status": "rejected",
-                    "reason": "inventory_full",
-                    "subject": "actor",
-                    "message": "背包空间不足，奖励未领取",
-                }
-
-        with tempfile.TemporaryDirectory(prefix="activity-reason-ledger-") as directory:
-            database = f"{directory}/activity.db"
-            with DatabaseUnitOfWork(database, immediate=True) as uow:
-                OperationLedger().ensure_schema(uow)
-            application = ActivityApplication(database, repository=Repository())
-            first = application.execute(
-                operation_id="activity:reason:1",
-                user_id="u",
-                payload={"action": "claim_activity_tasks", "query": "任务"},
-            )
-            second = application.execute(
-                operation_id="activity:reason:1",
-                user_id="u",
-                payload={"action": "claim_activity_tasks", "query": "任务"},
-            )
-            self.assertFalse(first.ok)
-            self.assertFalse(second.ok)
-            self.assertTrue(second.replayed)
-            self.assertEqual(first.data, second.data)
-            with sqlite3.connect(database) as connection:
-                raw = json.loads(
-                    connection.execute(
-                        "SELECT result_json FROM operation_ledger"
-                    ).fetchone()[0]
-                )
-            self.assertEqual("inventory_full", raw["data"]["reason"])
-            self.assertEqual("actor", raw["data"]["subject"])
 
 
 if __name__ == "__main__":

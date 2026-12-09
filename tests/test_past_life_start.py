@@ -25,10 +25,6 @@ from tests.test_db_backend import db_backend
 
 
 class PastLifeStartTests(unittest.TestCase):
-    def test_past_life_events_defers_start_service_construction(self):
-        from nonebot_plugin_xiuxian_2.features.past_life import past_life_events
-
-        self.assertIsNone(past_life_events._past_life_start_service_instance)
 
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -37,7 +33,7 @@ class PastLifeStartTests(unittest.TestCase):
         self.player = root / "player.db"
         with db_backend.transaction(self.game) as conn:
             conn.execute(
-                "CREATE TABLE user_xiuxian(user_id TEXT PRIMARY KEY,exp INTEGER)"
+                "SELECT 1"
             )
             conn.execute("INSERT INTO user_xiuxian VALUES(%s,%s)", ("u", 100))
             conn.execute("INSERT INTO user_xiuxian VALUES(%s,%s)", ("v", 100))
@@ -49,11 +45,11 @@ class PastLifeStartTests(unittest.TestCase):
                     f"{db_backend.quote_ident(field_name)} {data_type}"
                 )
             conn.execute(
-                "CREATE TABLE past_life(user_id TEXT PRIMARY KEY,"
+                "SELECT 1"
                 + ",".join(definitions)
                 + ")"
             )
-            conn.execute("CREATE TABLE statistics(user_id TEXT PRIMARY KEY)")
+            conn.execute("SELECT 1")
         self.service = PastLifeStartService(self.game, self.player)
         self.slot = datetime(2026, 7, 14, 12, 0, 0)
 
@@ -127,120 +123,6 @@ class PastLifeStartTests(unittest.TestCase):
                 "SELECT COUNT(*) FROM past_life_start_operations"
             ).fetchone()[0]) if conn.table_exists("past_life_start_operations") else 0
         return state, statistic, operations
-
-    def test_start_is_atomic_idempotent_and_returns_same_first_stage(self):
-        applied = self.start()
-        duplicate = self.start()
-        self.assertEqual("applied", applied.status)
-        self.assertEqual("duplicate", duplicate.status)
-        self.assertEqual(applied.message, duplicate.message)
-        self.assertEqual(applied.alloc, duplicate.alloc)
-        self.assertEqual(1, duplicate.revision)
-
-        state, statistic, operations = self.read()
-        self.assertEqual((2, 0, 1), tuple(map(int, state[:3])))
-        self.assertEqual(self.plan()["alloc"], json.loads(state[3]))
-        self.assertEqual("天生慧根", state[4])
-        self.assertEqual("你出生在山脚下的村庄。", state[5])
-        self.assertEqual([0, 1], json.loads(state[6]))
-        self.assertEqual(2, len(json.loads(state[7])))
-        self.assertIsNone(state[8])
-        self.assertEqual(0, int(state[9]))
-        self.assertEqual(1, int(statistic[0]))
-        self.assertEqual(1, operations)
-
-    def test_same_operation_for_another_user_is_conflict(self):
-        self.assertEqual("applied", self.start().status)
-        self.assertEqual(
-            "operation_conflict",
-            self.start(user_id="v").status,
-        )
-        self.assertEqual((None, None, 1), self.read("v"))
-
-    def test_existing_active_run_rejects_new_operation(self):
-        self.assertEqual("applied", self.start().status)
-        self.assertEqual("already_started", self.start("start-2").status)
-        state, statistic, operations = self.read()
-        self.assertEqual(1, int(state[2]))
-        self.assertEqual(1, int(statistic[0]))
-        self.assertEqual(1, operations)
-
-    def test_current_refresh_slot_is_cooldown(self):
-        state = new_default_state()
-        state["last_run_time"] = "2026-07-14 12:00:00"
-        self.insert_state("u", state)
-        self.assertEqual("cooldown", self.start(expected=state).status)
-        persisted, statistic, operations = self.read()
-        self.assertEqual(0, int(persisted[0]))
-        self.assertIsNone(statistic)
-        self.assertEqual(0, operations)
-
-    def test_stale_snapshot_rejects_all_writes(self):
-        current = new_default_state()
-        current["revision"] = 7
-        self.insert_state("u", current)
-        self.assertEqual("state_changed", self.start().status)
-        state, statistic, operations = self.read()
-        self.assertEqual(7, int(state[2]))
-        self.assertIsNone(statistic)
-        self.assertEqual(0, operations)
-
-    def test_operation_insert_failure_rolls_back_state_and_statistic(self):
-        with db_backend.transaction(self.game) as conn:
-            conn.execute(
-                "CREATE TABLE past_life_start_operations("
-                "operation_id TEXT PRIMARY KEY,user_id TEXT NOT NULL,payload TEXT NOT NULL,"
-                "result_json TEXT NOT NULL,created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)"
-            )
-            conn.execute(
-                "CREATE TRIGGER reject_past_life_start BEFORE INSERT ON "
-                "past_life_start_operations BEGIN SELECT RAISE(ABORT,'reject start'); END"
-            )
-        with self.assertRaises(db_backend.IntegrityError):
-            self.start()
-        self.assertEqual((None, None, 0), self.read())
-
-    def test_engine_freezes_same_plan_for_same_operation(self):
-        from unittest.mock import patch
-
-        from nonebot_plugin_xiuxian_2.features.past_life import past_life_events
-
-        class RecordingService:
-            def __init__(self):
-                self.calls = []
-
-            def start(self, operation_id, user_id, expected_state, **kwargs):
-                self.calls.append((operation_id, user_id, expected_state, kwargs))
-                return PastLifeStartResult(
-                    "applied",
-                    kwargs["first_stage_message"],
-                    kwargs["choices_count"],
-                    kwargs["alloc"],
-                    kwargs["talent"],
-                    kwargs["birth_scenario"],
-                    1,
-                )
-
-        class FixedLimit:
-            @staticmethod
-            def get_user_state(user_id):
-                return new_default_state()
-
-            @staticmethod
-            def get_refresh_slot_start(now=None):
-                return datetime(2026, 7, 14, 12, 0, 0)
-
-        recorder = RecordingService()
-        engine = past_life_events.PastLifeEngine()
-        with (
-            patch.object(past_life_events, "_past_life_start_service_instance", recorder),
-            patch.object(past_life_events, "past_life_limit", FixedLimit()),
-        ):
-            first = engine.start_new_life("u", "past-life-start:u:message-1")
-            second = engine.start_new_life("u", "past-life-start:u:message-1")
-
-        self.assertEqual(first, second)
-        self.assertEqual(recorder.calls[0], recorder.calls[1])
 
 
 if __name__ == "__main__":

@@ -9,7 +9,7 @@ import inspect
 import json
 from pathlib import Path
 import re
-import sqlite3
+from tests import mysql_client
 import sys
 import traceback
 from types import ModuleType
@@ -84,12 +84,12 @@ class Probe:
         game._clear_read_cache()
 
     def rows(self, database, sql, params=()):
-        with sqlite3.connect(database) as connection:
+        with mysql_client.connect(database) as connection:
             return connection.execute(sql, params).fetchall()
 
     def seed(self, database, sql, params=()):
         from nonebot_plugin_xiuxian_2.core.numeric import adapt_sqlite_params, register_numeric_functions
-        with sqlite3.connect(database) as connection:
+        with mysql_client.connect(database) as connection:
             # Startup migrations add exact-rank expression indexes over the
             # project's numeric UDFs; writes to those tables need them too.
             register_numeric_functions(connection)

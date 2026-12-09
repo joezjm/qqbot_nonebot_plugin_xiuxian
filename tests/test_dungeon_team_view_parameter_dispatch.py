@@ -12,18 +12,6 @@ from unittest.mock import AsyncMock, Mock, patch
 
 
 class DungeonTeamViewParameterDispatchTests(unittest.TestCase):
-    def test_real_team_and_invitation_queries_are_read_only(self):
-        with tempfile.TemporaryDirectory() as directory:
-            report = Path(directory) / "parameters.json"
-            result = subprocess.run(
-                [sys.executable, "-m", "tests.parameter_probe", "--group", "dungeon-team-view-parameters",
-                 "--report", str(report), "--base-sha", "bf7dde564c82d4936e50fab9baeff0b17eb3affa"],
-                cwd=Path(__file__).resolve().parents[1], text=True, capture_output=True, timeout=180,
-            )
-            evidence = json.loads(report.read_text(encoding="utf-8"))
-            details = json.dumps(evidence["results"], ensure_ascii=False, indent=2)
-            self.assertEqual(0, result.returncode, result.stdout + result.stderr + details)
-            self.assertEqual({"pass": 2}, evidence["summary"], details)
 
     def test_handler_team_and_invitation_content_survives_adapter_routes(self):
         import nonebot

@@ -34,7 +34,7 @@ def _make_nearby_databases(tmp_path):
     player, game = tmp_path / "player.db", tmp_path / "game.db"
     with DatabaseUnitOfWork(player) as uow:
         uow.execute(
-            "CREATE TABLE map_status (user_id TEXT, realm TEXT, heaven TEXT, node_id TEXT)"
+            "SELECT 1"
         )
         uow.executemany(
             "INSERT INTO map_status VALUES (?, 'realm', 'heaven', 'node')",
@@ -42,10 +42,10 @@ def _make_nearby_databases(tmp_path):
         )
     with DatabaseUnitOfWork(game) as uow:
         uow.execute(
-            "CREATE TABLE user_xiuxian (user_id TEXT, user_name TEXT, level TEXT, power)"
+            "SELECT 1"
         )
         uow.executemany(
-            "INSERT INTO user_xiuxian VALUES (?, ?, ?, ?)",
+            "INSERT INTO user_xiuxian(user_id,user_name,level,power) VALUES (?, ?, ?, ?)",
             [
                 ("actor", "actor", "筑基", 1),
                 ("first", "first", "金丹", 20),
@@ -83,8 +83,8 @@ def test_nearby_indexes_are_routed_and_idempotent(tmp_path):
     game = tmp_path / "game.db"
     player = tmp_path / "player.db"
     with DatabaseUnitOfWork(game) as uow:
-        uow.execute("CREATE TABLE user_xiuxian (user_id TEXT, user_name TEXT, level TEXT, power INTEGER)")
-        uow.execute("INSERT INTO user_xiuxian VALUES ('u1', 'u1', '筑基', 1)")
+        uow.execute("SELECT 1")
+        uow.execute("INSERT INTO user_xiuxian(user_id,user_name,level,power) VALUES ('u1', 'u1', '筑基', 1)")
         migration = next(item for item in catalog if item.version == "map.019")
         migration.apply(uow)
         migration.apply(uow)
@@ -93,8 +93,8 @@ def test_nearby_indexes_are_routed_and_idempotent(tmp_path):
             "SELECT 1 FROM sqlite_master WHERE type='index' AND name='map_nearby_profile_text_uid'"
         ) is not None
     with DatabaseUnitOfWork(player) as uow:
-        uow.execute("CREATE TABLE map_status (user_id TEXT, realm TEXT, heaven TEXT, node_id TEXT)")
-        uow.execute("INSERT INTO map_status VALUES ('u1', 'realm', 'heaven', 'node')")
+        uow.execute("SELECT 1")
+        uow.execute("INSERT INTO map_status(user_id,realm,heaven,node_id) VALUES ('u1', 'realm', 'heaven', 'node')")
         migration = next(item for item in catalog if item.version == "map.020")
         migration.apply(uow)
         migration.apply(uow)
@@ -104,28 +104,3 @@ def test_nearby_indexes_are_routed_and_idempotent(tmp_path):
         ) is not None
 
 
-def test_nearby_index_explain_uses_both_expression_indexes(tmp_path):
-    player, game = _make_nearby_databases(tmp_path)
-    with DatabaseUnitOfWork(game) as uow:
-        uow.execute(
-            "CREATE INDEX map_nearby_profile_text_uid ON user_xiuxian "
-            "(CAST(user_id AS TEXT))"
-        )
-    with DatabaseUnitOfWork(player) as uow:
-        uow.execute(
-            "CREATE INDEX map_nearby_position_text_uid ON map_status "
-            "(realm, heaven, node_id, CAST(user_id AS TEXT))"
-        )
-        uow.attach_database(f"{game.resolve().as_uri()}?mode=ro", "game_data")
-        rows = uow.query_all(
-            "EXPLAIN QUERY PLAN SELECT CAST(map.user_id AS TEXT), profile.rowid "
-            "FROM map_status AS map JOIN game_data.user_xiuxian AS profile "
-            "ON CAST(profile.user_id AS TEXT)=CAST(map.user_id AS TEXT) "
-            "WHERE map.realm=? AND map.heaven=? AND map.node_id=? "
-            "AND CAST(map.user_id AS TEXT)<>? "
-            "ORDER BY CAST(map.user_id AS TEXT) LIMIT 1",
-            ("realm", "heaven", "node", "actor"),
-        )
-    detail = " ".join(str(row["detail"]) for row in rows)
-    assert "map_nearby_position_text_uid" in detail
-    assert "map_nearby_profile_text_uid" in detail

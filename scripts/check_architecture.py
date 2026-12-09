@@ -144,6 +144,27 @@ def check_no_lifecycle_hooks_outside_bootstrap() -> list[str]:
     return errors
 
 
+def check_no_sqlite_import() -> list[str]:
+    """Reject ``sqlite3`` in the package and the tests: MySQL is the only engine.
+
+    The one-time import tool under ``scripts/sqlite_to_mysql`` is outside these
+    trees on purpose; it is removed once the old files are imported.
+    """
+    errors: list[str] = []
+    for root in (PACKAGE, ROOT / "tests"):
+        for path in sorted(root.rglob("*.py")):
+            if "__pycache__" in path.parts:
+                continue
+            tree = ast.parse(path.read_text(encoding="utf-8"))
+            for node in ast.walk(tree):
+                if isinstance(node, ast.Import):
+                    if any(alias.name.split(".", 1)[0] == "sqlite3" for alias in node.names):
+                        errors.append(f"{path.relative_to(ROOT)} imports sqlite3")
+                elif isinstance(node, ast.ImportFrom) and str(node.module).split(".", 1)[0] == "sqlite3":
+                    errors.append(f"{path.relative_to(ROOT)} imports sqlite3")
+    return errors
+
+
 def check_all_web_endpoints_have_permission() -> list[str]:
     """Ensure every concrete Flask route is present in a permission manifest."""
     try:
@@ -892,6 +913,7 @@ def main() -> int:
             "feature_connections": check_feature_connections(),
             "feature_lifecycle_hooks": check_feature_lifecycle_hooks(),
             "lifecycle_hooks": check_no_lifecycle_hooks_outside_bootstrap(),
+            "sqlite_import": check_no_sqlite_import(),
             "manifest_routes": check_manifest(),
             "runtime_files": check_runtime_files(),
             "refactored_web_templates": check_refactored_web_templates_modular(),

@@ -7,7 +7,7 @@ are exercised against the schema production actually has.
 
 from __future__ import annotations
 
-import sqlite3
+from tests import mysql_client
 import tempfile
 import unittest
 from datetime import datetime
@@ -484,7 +484,7 @@ class XianshiMarketApplicationTests(unittest.TestCase):
     def test_overview_survives_a_broken_market_repository(self) -> None:
         class _Broken:
             def snapshot(self, names, *, days=7):
-                raise sqlite3.Error("boom")
+                raise mysql_client.Error("boom")
 
         application = XianshiMarketApplication(
             self.fixture.database,

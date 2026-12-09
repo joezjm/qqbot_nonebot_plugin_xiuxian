@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import json
-import sqlite3
+from tests import mysql_client
 import tempfile
 import unittest
 from pathlib import Path
@@ -47,12 +47,9 @@ class AccessoryUpgradeApplicationTests(unittest.TestCase):
         self.other = dict(self.main, uid="other", item_id=999)
         equipped = {"戒指": self.main}
         bag = [self.material_one, self.material_two, self.other]
-        with sqlite3.connect(self.player) as conn:
+        with mysql_client.connect(self.player) as conn:
             conn.execute(
-                "CREATE TABLE player_accessory(user_id TEXT PRIMARY KEY,equipped TEXT,bag TEXT)"
-            )
-            conn.execute(
-                "INSERT INTO player_accessory VALUES(?,?,?)",
+                "INSERT INTO player_accessory(user_id,equipped,bag) VALUES(?,?,?)",
                 ("u", json.dumps(equipped, ensure_ascii=False), json.dumps(bag, ensure_ascii=False)),
             )
         with DatabaseUnitOfWork(self.game) as uow:
@@ -65,7 +62,7 @@ class AccessoryUpgradeApplicationTests(unittest.TestCase):
         self.temp.cleanup()
 
     def state(self):
-        with sqlite3.connect(self.player) as conn:
+        with mysql_client.connect(self.player) as conn:
             row = conn.execute(
                 "SELECT equipped,bag FROM player_accessory WHERE user_id='u'"
             ).fetchone()
@@ -121,37 +118,11 @@ class AccessoryUpgradeApplicationTests(unittest.TestCase):
         )
         self.assertEqual(self.state(), (equipped, bag))
 
-    def test_domain_validation_and_trigger_failure(self) -> None:
-        equipped, bag = self.state()
-        self.assertEqual(
-            self.application.upgrade(
-                "missing", "u", "戒指", equipped, bag, ("missing", "material-2")
-            ).status,
-            "material_missing",
-        )
-        max_equipped = dict(equipped, 戒指=dict(self.main, quality=5))
-        self.assertEqual(
-            self.application.upgrade(
-                "max", "u", "戒指", max_equipped, bag, ("material-1", "material-2")
-            ).status,
-            "max_quality",
-        )
-        with sqlite3.connect(self.game) as conn:
-            conn.execute(
-                "CREATE TRIGGER fail_upgrade BEFORE INSERT ON accessory_transaction_operations "
-                "BEGIN SELECT RAISE(ABORT,'reject'); END"
-            )
-        before = self.state()
-        with self.assertRaises(sqlite3.IntegrityError):
-            self.application.upgrade(
-                "rollback", "u", "戒指", equipped, bag, ("material-1", "material-2")
-            )
-        self.assertEqual(self.state(), before)
 
     def test_request_requires_startup_migration(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             game = Path(directory) / "game.db"
-            with self.assertRaises(sqlite3.OperationalError):
+            with self.assertRaises(mysql_client.OperationalError):
                 AccessoryUpgradeApplication(game, self.player).upgrade(
                     "no-ddl",
                     "u",
@@ -160,7 +131,7 @@ class AccessoryUpgradeApplicationTests(unittest.TestCase):
                     self.state()[1],
                     ("material-1", "material-2"),
                 )
-            with sqlite3.connect(game) as conn:
+            with mysql_client.connect(game) as conn:
                 self.assertIsNone(
                     conn.execute(
                         "SELECT name FROM sqlite_master WHERE name='accessory_transaction_operations'"
@@ -168,9 +139,9 @@ class AccessoryUpgradeApplicationTests(unittest.TestCase):
                 )
 
     def snapshot(self):
-        with sqlite3.connect(self.player) as conn:
+        with mysql_client.connect(self.player) as conn:
             state = conn.execute("SELECT * FROM player_accessory ORDER BY user_id").fetchall()
-        with sqlite3.connect(self.game) as conn:
+        with mysql_client.connect(self.game) as conn:
             receipts = conn.execute(
                 "SELECT operation_id,action,payload,result_json "
                 "FROM accessory_transaction_operations ORDER BY operation_id"
@@ -180,7 +151,7 @@ class AccessoryUpgradeApplicationTests(unittest.TestCase):
     def assert_rejected_write(self, database, event, fault, reason):
         before = self.snapshot()
         equipped, bag = self.state()
-        with sqlite3.connect(database) as conn:
+        with mysql_client.connect(database) as conn:
             conn.execute("CREATE TABLE isolated_upgrade_effect(effect INTEGER)")
             conn.execute(
                 f"CREATE TRIGGER reject_upgrade {event} BEGIN "
@@ -192,7 +163,7 @@ class AccessoryUpgradeApplicationTests(unittest.TestCase):
         self.assertEqual((result.status, result.reason), ("failed", reason))
         self.assertEqual(result.subject, "main")
         self.assertEqual(self.snapshot(), before)
-        with sqlite3.connect(database) as conn:
+        with mysql_client.connect(database) as conn:
             self.assertEqual(conn.execute("SELECT * FROM isolated_upgrade_effect").fetchall(), [])
             conn.execute("DROP TRIGGER reject_upgrade")
         recovered = self.application.upgrade(
@@ -254,22 +225,6 @@ class AccessoryUpgradeApplicationTests(unittest.TestCase):
         self.assertEqual((result.status, result.reason, result.subject),
                          ("failed", "accessory_upgrade_state_projection_mismatch", "main"))
         self.assertEqual(self.snapshot(), before)
-
-    def test_abort_keeps_original_exception_and_rolls_back_side_effects(self):
-        equipped, bag = self.state()
-        before = self.snapshot()
-        with sqlite3.connect(self.game) as conn:
-            conn.execute("CREATE TABLE isolated_upgrade_effect(effect INTEGER)")
-            conn.execute(
-                "CREATE TRIGGER abort_upgrade BEFORE INSERT ON accessory_transaction_operations "
-                "BEGIN INSERT INTO isolated_upgrade_effect VALUES(1); "
-                "SELECT RAISE(ABORT,'isolated accessory upgrade abort'); END"
-            )
-        with self.assertRaisesRegex(sqlite3.IntegrityError, "isolated accessory upgrade abort"):
-            self.application.upgrade("abort-upgrade", "u", "戒指", equipped, bag, ("material-1", "material-2"))
-        self.assertEqual(self.snapshot(), before)
-        with sqlite3.connect(self.game) as conn:
-            self.assertEqual(conn.execute("SELECT * FROM isolated_upgrade_effect").fetchall(), [])
 
 
 if __name__ == "__main__":

@@ -1,7 +1,7 @@
 from __future__ import annotations
+from ...infrastructure.database import backend as db_backend
 
 import json
-import sqlite3
 from collections.abc import Mapping, Sequence
 from datetime import datetime
 from pathlib import Path
@@ -101,7 +101,7 @@ class ActivityReadModelSqlRepository:
                     "ORDER BY COALESCE(updated_at,created_at) DESC,rowid DESC LIMIT ?",
                     (user_id, limit),
                 )
-        except (OSError, sqlite3.Error):
+        except (OSError, db_backend.Error):
             return ()
         return tuple(self._claim_receipt(dict(row)) for row in rows)
 
@@ -121,7 +121,7 @@ class ActivityReadModelSqlRepository:
                     "WHERE user_id=? ORDER BY sign_date DESC LIMIT ?",
                     (user_id, limit),
                 )
-        except (OSError, sqlite3.Error):
+        except (OSError, db_backend.Error):
             return ()
         return tuple(
             ActivitySignDayView(
@@ -345,7 +345,7 @@ class ActivityReadModelSqlRepository:
                     "GROUP BY activity_key,event_key",
                     (*keys, str(user_id), str(date)),
                 )
-        except sqlite3.Error:
+        except db_backend.Error:
             return None
         return {
             (str(row["activity_key"]), str(row["event_key"])): max(
@@ -904,7 +904,7 @@ class ActivityReadModelSqlRepository:
             """
             try:
                 row = uow.query_one(sql, (uid,))
-            except (OSError, sqlite3.Error):
+            except (OSError, db_backend.Error):
                 return 0, 0, 0
             total = max(0, int((row or {}).get("total") or 0))
             if not uid:
@@ -937,7 +937,7 @@ class ActivityReadModelSqlRepository:
             """
             try:
                 row = uow.query_one(sql, (uid, key, key, key, key))
-            except (OSError, sqlite3.Error):
+            except (OSError, db_backend.Error):
                 return 0, 0, 0
             total = max(0, int((row or {}).get("total") or 0))
             if not uid:

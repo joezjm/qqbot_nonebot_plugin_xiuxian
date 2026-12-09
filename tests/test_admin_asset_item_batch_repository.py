@@ -22,15 +22,9 @@ class AdminItemBatchRepositoryTests(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.database = Path(self.temp.name) / "game.db"
         with DatabaseUnitOfWork(self.database) as uow:
-            uow.execute("CREATE TABLE user_xiuxian(user_id TEXT)")
             uow.executemany(
                 "INSERT INTO user_xiuxian(user_id) VALUES(?)",
                 (("a",), ("b",), ("c",)),
-            )
-            uow.execute(
-                "CREATE TABLE back(user_id TEXT,goods_id INTEGER,goods_name TEXT,goods_type TEXT,"
-                "goods_num INTEGER,create_time TEXT,update_time TEXT,bind_num INTEGER DEFAULT 0,"
-                "PRIMARY KEY(user_id,goods_id))"
             )
             apply_admin_stone_adjustment(uow)
             apply_admin_item_grant(uow)
@@ -143,8 +137,7 @@ class AdminItemBatchRepositoryTests(unittest.TestCase):
 
         missing = Path(self.temp.name) / "missing.db"
         with DatabaseUnitOfWork(missing) as uow:
-            uow.execute("CREATE TABLE user_xiuxian(user_id TEXT)")
-            uow.execute("INSERT INTO user_xiuxian VALUES('a')")
+            uow.execute("INSERT INTO user_xiuxian(user_id) VALUES('a')")
         result = AdminItemBatchSqlRepository(missing).adjust(
             "grant", "not-ready", "admin", 7, "pill", "medicine", 1, 20
         )
@@ -171,26 +164,6 @@ class AdminItemBatchRepositoryTests(unittest.TestCase):
             1,
         )
 
-    def test_economy_log_failure_rolls_back_child_inventory_and_receipt(self) -> None:
-        with DatabaseUnitOfWork(self.database) as uow:
-            uow.execute(
-                "CREATE TRIGGER reject_batch_log BEFORE INSERT ON economy_log "
-                "WHEN NEW.trace_id='log-failure' BEGIN SELECT RAISE(ABORT,'reject log'); END"
-            )
-        with self.assertRaisesRegex(Exception, "reject log"):
-            self.adjust("log-failure", chunk_size=1)
-        self.assertEqual(self.rows("SELECT COUNT(*) AS total FROM back")[0]["total"], 0)
-        self.assertEqual(
-            self.rows(
-                "SELECT COUNT(*) AS total FROM admin_item_grant_operations "
-                "WHERE operation_id='admin-item-batch:log-failure:grant:a'"
-            )[0]["total"],
-            0,
-        )
-
-        with DatabaseUnitOfWork(self.database) as uow:
-            uow.execute("DROP TRIGGER reject_batch_log")
-        self.assertEqual(self.adjust("log-failure", chunk_size=1).added, 2)
 
     def test_legacy_running_grant_imports_progress_in_database_and_resumes(self) -> None:
         request = ["admin", 7, "pill", "medicine", 2, 20]

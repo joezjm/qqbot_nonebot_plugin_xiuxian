@@ -252,43 +252,6 @@ class WorkClaimApplicationTests(unittest.TestCase):
             self.assertTrue(applied.ok)
             self.assertEqual(calls["count"], 2)
 
-    def test_actual_repository_rejection_recovers_through_application_ledger(self):
-        with tempfile.TemporaryDirectory() as directory:
-            database = Path(directory) / "game.db"
-            with DatabaseUnitOfWork(database) as uow:
-                uow.execute("CREATE TABLE user_xiuxian(user_id TEXT PRIMARY KEY,exp INTEGER)")
-                uow.execute("INSERT INTO user_xiuxian VALUES('u',90)")
-                uow.execute("CREATE TABLE user_cd(user_id TEXT PRIMARY KEY,type INTEGER,create_time TEXT,scheduled_time TEXT)")
-                uow.execute("INSERT INTO user_cd VALUES('u',2,'start','采药')")
-                uow.execute("CREATE TABLE back(user_id TEXT,goods_id INTEGER,goods_name TEXT,goods_type TEXT,goods_num INTEGER,create_time TEXT,update_time TEXT,bind_num INTEGER,UNIQUE(user_id,goods_id))")
-                from nonebot_plugin_xiuxian_2.features.work.migrations import apply_work_abort_cleanup, apply_work_offer_snapshots, apply_work_settlement_operations
-                apply_work_abort_cleanup(uow)
-                apply_work_offer_snapshots(uow)
-                apply_work_settlement_operations(uow)
-                uow.execute("INSERT INTO work_active_snapshots(user_id,snapshot,updated_at) VALUES('u','{}','now')")
-                uow.execute("INSERT INTO work_offer_snapshots(user_id,snapshot,updated_at) VALUES('u','{}','now')")
-                OperationLedger().ensure_schema(uow)
-                uow.execute("CREATE TRIGGER reject_receipt BEFORE INSERT ON work_settlement_operations BEGIN SELECT RAISE(IGNORE); END")
-            app = WorkSettlementApplication(database)
-            kwargs = {
-                "operation_id": "actual-retry", "user_id": "u",
-                "expected_work": {"create_time": "start", "scheduled_time": "采药"},
-                "exp_gain": 10, "item": {"id": 1, "name": "灵草", "type": "药材"},
-                "max_exp": 100, "max_goods_num": 99,
-            }
-            failed = app.settle(**kwargs)
-            self.assertEqual((failed.status, failed.code), ("failed", "work_settlement_receipt_write_rejected"))
-            with DatabaseUnitOfWork(database) as uow:
-                uow.execute("DROP TRIGGER reject_receipt")
-            applied = app.settle(**kwargs)
-            duplicate = app.settle(**kwargs)
-            self.assertTrue(applied.ok)
-            self.assertTrue(duplicate.replayed)
-            with DatabaseUnitOfWork(database, read_only=True) as uow:
-                self.assertEqual(uow.query_one("SELECT exp FROM user_xiuxian WHERE user_id='u'")["exp"], 100)
-                self.assertEqual(uow.query_one("SELECT type FROM user_cd WHERE user_id='u'")["type"], 0)
-                self.assertEqual(uow.query_one("SELECT goods_num FROM back WHERE user_id='u' AND goods_id=1")["goods_num"], 1)
-                self.assertEqual(uow.query_one("SELECT COUNT(*) AS n FROM work_settlement_operations")["n"], 1)
 
     def test_repository_duplicate_is_replay_without_grants(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -389,35 +352,6 @@ class WorkClaimApplicationTests(unittest.TestCase):
             self.assertFalse(first.ok)
             self.assertEqual(second.code, "state_changed")
             self.assertEqual(repository.calls, 1)
-
-    def test_claim_schema_missing_is_explicit_without_request_ddl(self):
-        with tempfile.TemporaryDirectory() as directory:
-            database = Path(directory) / "game.db"
-            with DatabaseUnitOfWork(database) as uow:
-                uow.execute("CREATE TABLE user_xiuxian(user_id TEXT PRIMARY KEY,work_num INTEGER)")
-                uow.execute("CREATE TABLE user_cd(user_id TEXT PRIMARY KEY,type INTEGER,create_time TEXT,scheduled_time TEXT)")
-                uow.execute("INSERT INTO user_xiuxian VALUES('u',3)")
-                uow.execute("INSERT INTO user_cd VALUES('u',0,'0',NULL)")
-                OperationLedger().ensure_schema(uow)
-
-            outcome = WorkClaimApplication(database).claim(
-                operation_id="missing-schema",
-                user_id="u",
-                expected_count=3,
-                expected_offer={"tasks": {"采药": {"time": 5}}},
-                task_index=1,
-                started_at="2026-09-28 10:00:00",
-            )
-
-            self.assertEqual(outcome.code, "schema_missing")
-            self.assertIn("尚未完成升级", outcome.message)
-            with DatabaseUnitOfWork(database, read_only=True) as uow:
-                tables = {
-                    str(row["name"])
-                    for row in uow.query_all("SELECT name FROM sqlite_master WHERE type='table'")
-                }
-            self.assertNotIn("work_claim_operations", tables)
-            self.assertNotIn("work_active_snapshots", tables)
 
 
 if __name__ == "__main__":

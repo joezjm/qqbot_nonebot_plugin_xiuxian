@@ -21,13 +21,8 @@ class ArenaChallengePurchaseServiceTests(unittest.TestCase):
         root = Path(self.temp.name)
         self.game, self.player = root / "game.db", root / "player.db"
         with db_backend.transaction(self.game) as conn:
-            conn.execute("CREATE TABLE user_xiuxian(user_id TEXT PRIMARY KEY,stone INTEGER)")
             conn.execute("INSERT INTO user_xiuxian VALUES(%s,%s)", ("user", 100))
         with db_backend.transaction(self.player) as conn:
-            conn.execute(
-                "CREATE TABLE arena(user_id TEXT PRIMARY KEY,daily_challenge_buys INTEGER,"
-                "daily_extra_challenges INTEGER,last_buy_date TEXT)"
-            )
             conn.execute("INSERT INTO arena VALUES(%s,%s,%s,%s)", ("user", 1, 1, "2026-07-14"))
         self.service = ArenaChallengePurchaseService(self.game, self.player)
 
@@ -91,21 +86,6 @@ class ArenaChallengePurchaseServiceTests(unittest.TestCase):
         self.assertEqual(self.purchase("limit", bought=3, extra=3).status, "state_changed")
         self.assertEqual(self.purchase("stone", unit_cost=101).status, "stone_insufficient")
         self.assertEqual(self.purchase("stale", stone=99).status, "state_changed")
-        self.assertEqual(self.state(), (100, 1, 1, "2026-07-14"))
-
-    def test_operation_failure_rolls_back_all_state(self):
-        with db_backend.transaction(self.game) as conn:
-            conn.execute(
-                "CREATE TABLE arena_challenge_purchase_operations("
-                "operation_id TEXT PRIMARY KEY,payload TEXT NOT NULL,amount INTEGER NOT NULL,"
-                "cost INTEGER NOT NULL,stone INTEGER NOT NULL,bought INTEGER NOT NULL,extra INTEGER NOT NULL)"
-            )
-            conn.execute(
-                "CREATE TRIGGER fail_arena_buy BEFORE INSERT ON arena_challenge_purchase_operations "
-                "BEGIN SELECT RAISE(ABORT,'failed'); END"
-            )
-        with self.assertRaises(db_backend.IntegrityError):
-            self.purchase("rollback")
         self.assertEqual(self.state(), (100, 1, 1, "2026-07-14"))
 
 

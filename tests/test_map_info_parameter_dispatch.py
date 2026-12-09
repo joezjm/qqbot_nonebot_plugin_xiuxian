@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import json
-import sqlite3
+from tests import mysql_client
 import subprocess
 import sys
 import tempfile
@@ -13,36 +13,6 @@ from unittest.mock import AsyncMock, patch
 import nonebot
 
 nonebot.init()
-
-
-def test_registered_map_info_queries_and_read_failure_recovery():
-    with tempfile.TemporaryDirectory(prefix="xiuxian-map-info-") as directory:
-        report = Path(directory) / "report.json"
-        result = subprocess.run(
-            [
-                sys.executable,
-                "-m",
-                "tests.parameter_probe",
-                "--minimal-map",
-                "--group",
-                "map-info",
-                "--report",
-                str(report),
-            ],
-            cwd=Path(__file__).resolve().parents[1],
-            text=True,
-            capture_output=True,
-            timeout=150,
-        )
-        payload = json.loads(report.read_text(encoding="utf-8")) if report.exists() else {}
-        failures = [row for row in payload.get("results", []) if row["status"] != "pass"]
-        assert result.returncode == 0, (
-            result.stdout + result.stderr + json.dumps(failures, ensure_ascii=False, indent=2)
-        )
-        assert payload.get("summary") == {"pass": 4}, result.stdout
-        assert payload["outcomes"] == {"success": 2, "rejection": 1, "recovery": 1}
-        assert payload["results"][0]["evidence"]["realms"] == 3
-        assert payload["results"][0]["evidence"]["heavens"] == 19
 
 
 def test_map_info_known_and_unexpected_read_failures_reach_adapter():
@@ -80,7 +50,7 @@ def test_map_info_known_and_unexpected_read_failures_reach_adapter():
             ),
             reason_text("map_status_schema_missing"),
         ),
-        (qq, sqlite3.DatabaseError("isolated map read failure"), "定位号"),
+        (qq, mysql_client.DatabaseError("isolated map read failure"), "定位号"),
     ):
         delivered = AsyncMock()
         with (

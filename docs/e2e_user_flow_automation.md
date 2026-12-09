@@ -17,7 +17,11 @@
 | 用途 | 目录 / 文件 | 是否进 Git | 说明 |
 |---|---|---|---|
 | **测试工具** | `scripts/e2e/` | 是 | 下表各子项的总目录 |
-| 运行入口 | `scripts/e2e/run.py` | 是 | 全量、单条旅程、分片、断点续跑、对比基线（见第 8 节的五种模式） |
+| 运行入口 | `scripts/e2e/run.py` | 是 | 全量、单条旅程、分片、断点续跑、对比基线（见第 8 节的五种模式）。全量扫描只覆盖修仙逻辑：`features/entertainment`（娱乐帮助菜单）下的指令在扫描前被排除，排除数量记在报告 meta 的 `excluded_entertainment` |
+| **手动启动脚本** | `scripts/e2e/e2e.sh` | 是 | 手动运行入口：`bash scripts/e2e/e2e.sh [journey [KEY] \| climb [最高等级] \| sweep]`，MySQL 连接自动读 `bin/runtime.env` |
+| 聊天场景 | `run.py --scene group\|private\|both` | 是 | 指令以群聊、私聊或两者各一遍的方式发出；`both` 时报告目录带 `-group` / `-private` / `-both` 后缀，扫描报告里有“场景”列。数字 QQ 号走 OneBot 事件，非数字的 openid 走 QQ 官方机器人事件（群聊 = `GROUP_AT_MESSAGE_CREATE`，私聊 = `C2C_MESSAGE_CREATE`） |
+| 单指令复现 | `run.py --only 指令A,指令B` | 是 | 只扫描指定指令（主名或别名），配合 `--scene` 定位群聊/私聊差异 |
+| **帮助入口覆盖** | `run.py --menu [--scene both]`，脚本 `e2e.sh menu` | 是 | `修仙帮助` 的“功能入口”逐项验证：帮助项本身 + 其帮助文本里列出的本模块指令，报告按帮助项给出结果表和未通过明细；清单在 `scripts/e2e/menu.py` 的 `MENU_ENTRIES`，并与线上菜单比对差异。`--only 帮助项` 复跑单项 |
 | 旅程定义 | `scripts/e2e/journeys/*.yaml` | 是 | 每个玩法模块一个文件，一个文件含一条或多条旅程 |
 | 指令归类清单 | `scripts/e2e/command_catalog.yaml` | 是 | 668 条指令的归属（旅程内 / 独立 / 需前置 / 环境依赖 / 管理） |
 | 报错识别规则 | `scripts/e2e/classifiers/` | 是 | 第 7.2 节的类别规则，一类一个文件 |

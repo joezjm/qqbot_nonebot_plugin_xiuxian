@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import asyncio
 import json
-import sqlite3
+from tests import mysql_client
 import unittest
 from unittest.mock import patch
 
@@ -38,7 +38,7 @@ class RegisteredCommandDiagnosticsTests(unittest.IsolatedAsyncioTestCase):
 
         config = activity_config._load_default_config()
         key = config["gameplay_activities"][0]["key"]
-        with sqlite3.connect(self.context.paths.game_db) as conn:
+        with mysql_client.connect(self.context.paths.game_db) as conn:
             conn.execute(
                 "INSERT INTO activity_collect_inventory(activity_key,user_id,word_char,count) "
                 "VALUES(?,'900001','福',6) ON CONFLICT(activity_key,user_id,word_char) DO UPDATE SET count=6",
@@ -51,7 +51,7 @@ class RegisteredCommandDiagnosticsTests(unittest.IsolatedAsyncioTestCase):
             self.assertIn("换字成功", "\n".join(replay["replies"]))
             denied = await self.command("活动换字", text="集字换字 福 运", number=900101)
             self.assertIn("源字【福】不足", "\n".join(denied["replies"]))
-        with sqlite3.connect(self.context.paths.game_db) as conn:
+        with mysql_client.connect(self.context.paths.game_db) as conn:
             tokens = dict(conn.execute(
                 "SELECT word_char,count FROM activity_collect_inventory WHERE activity_key=? AND user_id='900001'",
                 (key,),
@@ -69,7 +69,7 @@ class RegisteredCommandDiagnosticsTests(unittest.IsolatedAsyncioTestCase):
         game._clear_read_cache()
 
     def assets(self):
-        with sqlite3.connect(self.context.paths.game_db) as conn:
+        with mysql_client.connect(self.context.paths.game_db) as conn:
             return conn.execute("SELECT exp,stone FROM user_xiuxian WHERE user_id='900001'").fetchone()
 
     async def command(self, name, *, text=None, scenario="missing", number=900100, expected="pass"):
@@ -153,21 +153,21 @@ class RegisteredCommandDiagnosticsTests(unittest.IsolatedAsyncioTestCase):
         from nonebot_plugin_xiuxian_2.features.tianti_training.repository import TiantiBreakthroughSqlRepository
 
         TiantiBreakthroughSqlRepository(self.context.paths.player_db).ensure_profile("900001")
-        with sqlite3.connect(self.context.paths.player_db) as conn:
+        with mysql_client.connect(self.context.paths.player_db) as conn:
             conn.execute("UPDATE tianti_info SET tianti_hp=1000 WHERE user_id='900001'")
         from nonebot_plugin_xiuxian_2.adapters.nonebot.cooldown import _shutdown_cooldown_runtimes
 
         _shutdown_cooldown_runtimes()
         result = await self.command("冲窍", number=900101)
         self.assertIn("冲窍成功", "\n".join(result["replies"]))
-        with sqlite3.connect(self.context.paths.player_db) as conn:
+        with mysql_client.connect(self.context.paths.player_db) as conn:
             self.assertEqual(int(conn.execute("SELECT tianti_hp FROM tianti_info WHERE user_id='900001'").fetchone()[0]), 900)
 
     async def test_season_rank_reads_weekly_fallback_without_hidden_exception(self):
         from nonebot_plugin_xiuxian_2.features.base.presentation import base_commands as base
 
         week = base.get_current_season("weekly").key
-        with sqlite3.connect(self.context.paths.game_db) as conn:
+        with mysql_client.connect(self.context.paths.game_db) as conn:
             conn.execute("INSERT INTO sect_weekly_goal(sect_id,week_key,goal_key,progress,target) VALUES(1,?,'probe',7,10)", (week,))
         rows = base._get_sect_weekly_rank_fallback()
         self.assertEqual(int(rows[0]["total_progress"]), 7)
@@ -185,7 +185,7 @@ class RegisteredCommandDiagnosticsTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("请输入正确指令", "\n".join(result["replies"]))
 
     async def test_auction_quota_uses_the_feature_queue(self):
-        with sqlite3.connect(self.context.paths.trade_db) as conn:
+        with mysql_client.connect(self.context.paths.trade_db) as conn:
             conn.execute("INSERT INTO auction_player_upload VALUES(?,?,?,?,?)", ("900001", 1, "诊断拍品", 600000, "诊断道友"))
         result = await self.command("拍卖活动")
         self.assertIn("等待区1/", "\n".join(result["replies"]))
@@ -213,7 +213,7 @@ class RegisteredCommandDiagnosticsTests(unittest.IsolatedAsyncioTestCase):
     async def test_xianshi_rejects_missing_listing_and_success_replays_once(self):
         result = await self.command("仙肆购买", text="仙肆购买 absent")
         self.assertIn("未找到仙肆ID", "\n".join(result["replies"]))
-        with sqlite3.connect(self.context.paths.game_db) as conn:
+        with mysql_client.connect(self.context.paths.game_db) as conn:
             conn.execute("INSERT INTO xianshi_item(id,user_id,goods_id,name,type,price,quantity) VALUES('probe','900002',20032,'启明石','特殊道具',100,1)")
         result = await self.command("仙肆购买", text="仙肆购买 probe 1", number=900101)
         self.assertIn("成功", "\n".join(result["replies"]))

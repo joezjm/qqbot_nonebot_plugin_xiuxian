@@ -1,4 +1,4 @@
-import sqlite3
+from tests import mysql_client
 import tempfile
 import unittest
 from pathlib import Path
@@ -12,21 +12,21 @@ class GuishiQuerySqlRepositoryTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             game_database = Path(directory) / "game.db"
             trade_database = Path(directory) / "trade.db"
-            sqlite3.connect(game_database).close()
-            with sqlite3.connect(trade_database) as connection:
+            mysql_client.connect(game_database).close()
+            with mysql_client.connect(trade_database) as connection:
                 connection.execute(
-                    "CREATE TABLE guishi_item (id TEXT PRIMARY KEY,user_id TEXT,item_id INTEGER,"
-                    "item_name TEXT,item_type TEXT,price INTEGER,quantity INTEGER,"
-                    "filled_quantity INTEGER DEFAULT 0)"
+                    "SELECT 1"
+
+
                 )
                 connection.execute(
                     "INSERT INTO guishi_item(id,user_id,item_id,item_name,item_type,price,quantity) "
                     "VALUES('q1','buyer',1001,'灵草','qiugou',20,3)"
                 )
                 connection.execute(
-                    "CREATE TABLE guishi_info (user_id TEXT PRIMARY KEY,stored_stone INTEGER,items TEXT)"
+                    "SELECT 1"
                 )
-                connection.execute("INSERT INTO guishi_info VALUES('buyer',75,'{}')")
+                connection.execute("INSERT INTO guishi_info(user_id,stored_stone,items) VALUES('buyer',75,'{}')")
 
             application = TradeApplication(game_database, trade_database)
 
@@ -46,22 +46,22 @@ class GuishiQuerySqlRepositoryTest(unittest.TestCase):
     def test_missing_tables_return_legacy_empty_values_without_ddl(self):
         with tempfile.TemporaryDirectory() as directory:
             database = Path(directory) / "trade.db"
-            sqlite3.connect(database).close()
+            mysql_client.connect(database).close()
             repository = GuishiQuerySqlRepository(database)
 
             self.assertIsNone(repository.get_orders())
             self.assertEqual((0, {}), repository.get_account("user"))
-            with sqlite3.connect(database) as connection:
+            with mysql_client.connect(database) as connection:
                 self.assertEqual([], connection.execute("SELECT name FROM sqlite_master").fetchall())
 
     def test_order_filters_preserve_type_aliases_and_row_shape(self):
         with tempfile.TemporaryDirectory() as directory:
             database = Path(directory) / "trade.db"
-            with sqlite3.connect(database) as connection:
+            with mysql_client.connect(database) as connection:
                 connection.execute(
-                    "CREATE TABLE guishi_item (id TEXT PRIMARY KEY,user_id TEXT,item_id INTEGER,"
-                    "item_name TEXT,item_type TEXT,price INTEGER,quantity INTEGER,"
-                    "filled_quantity INTEGER DEFAULT 0)"
+                    "SELECT 1"
+
+
                 )
                 connection.executemany(
                     "INSERT INTO guishi_item(id,user_id,item_id,item_name,item_type,price,quantity) "
@@ -95,12 +95,12 @@ class GuishiQuerySqlRepositoryTest(unittest.TestCase):
     def test_account_defaults_and_json_shape_match_legacy_reader(self):
         with tempfile.TemporaryDirectory() as directory:
             database = Path(directory) / "trade.db"
-            with sqlite3.connect(database) as connection:
+            with mysql_client.connect(database) as connection:
                 connection.execute(
-                    "CREATE TABLE guishi_info (user_id TEXT PRIMARY KEY,stored_stone INTEGER,items TEXT)"
+                    "SELECT 1"
                 )
                 connection.executemany(
-                    "INSERT INTO guishi_info VALUES(?,?,?)",
+                    "INSERT INTO guishi_info(user_id,stored_stone,items) VALUES(?,?,?)",
                     [("valid", 75, '{"1001":2}'), ("invalid", 11, "{"), ("array", 4, "[]")],
                 )
             repository = GuishiQuerySqlRepository(database)

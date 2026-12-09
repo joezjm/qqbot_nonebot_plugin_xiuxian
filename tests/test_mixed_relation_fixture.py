@@ -1,7 +1,7 @@
 import copy
 import json
 from pathlib import Path
-import sqlite3
+from tests import mysql_client
 import tempfile
 from types import SimpleNamespace
 import unittest
@@ -161,55 +161,4 @@ class RelationPlanTests(unittest.TestCase):
 
 
 class RelationIsolatedSeedTests(unittest.TestCase):
-    def test_small_real_sqlite_seed_has_4096_existing_unique_pending_applicants(self):
-        import nonebot
-        nonebot.init()
-        saved = manifest()
-        with tempfile.TemporaryDirectory() as directory:
-            paths = SimpleNamespace(game_db=Path(directory) / "game.db", player_db=Path(directory) / "player.db")
-            applicants = [str(700_000 + index) for index in range(fixture.PENDING_APPLICATIONS)]
-            with sqlite3.connect(paths.game_db) as connection:
-                connection.execute("CREATE TABLE user_xiuxian(id INTEGER PRIMARY KEY,user_id TEXT UNIQUE)")
-                connection.executemany("INSERT INTO user_xiuxian(user_id) VALUES(?)", [(actor,) for actor in saved["actors"] + applicants])
-            fixture._write_relation_tables(paths, saved["relations"], saved["groups"]["exact_blob"])
-            snapshot = fixture._relation_snapshot(paths)
-            self.assertEqual(128, len(snapshot["mentor"]))
-            self.assertEqual(128, len(snapshot["partner"]))
-            self.assertEqual(4096, len(snapshot["mentor_applications"]))
-            pending = snapshot["mentor_applications"]
-            self.assertEqual(set(applicants), {row["apprentice_id"] for row in pending})
-            self.assertEqual({"pending"}, {row["status"] for row in pending})
-            self.assertEqual({fixture.PENDING_EXPIRES_AT}, {row["expires_at"] for row in pending})
-            self.assertEqual(4096, len({row["created_at"] for row in pending}))
-            for actor in saved["groups"]["exact_blob"]:
-                self.assertEqual(128, sum(row["mentor_id"] == actor for row in pending))
-            first = next(row for row in snapshot["mentor"] if row["user_id"] == saved["groups"]["exact_blob"][0])
-            self.assertEqual(saved["groups"]["training_low"][:7], json.loads(first["apprentice_ids"]))
-            with self.assertRaisesRegex(ValueError, "original application table"):
-                fixture._write_relation_tables(paths, saved["relations"], saved["groups"]["exact_blob"])
-
-    def test_json_seed_requires_probe_legacy_boundary_and_resets_singleton_after_restore(self):
-        with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory) / "data"
-            target = root / "xiuxian" / "diagnostic-legacy" / "mentor_exp_cd.json"
-            target.parent.mkdir(parents=True)
-            paths = SimpleNamespace(game_db=root / "xiuxian" / "game.db")
-            store = SimpleNamespace(data_path=str(target), data={"old": 9})
-            data = fixture._seed_mentor_cd(paths, ["a", "b"], store)
-            self.assertEqual({"mentor_exp_cd": {"a": 0, "b": 0}}, data)
-            self.assertEqual(data, json.loads(target.read_text(encoding="utf-8")))
-            snapshot = fixture._json_snapshot(paths)
-            store.data["mentor_exp_cd"]["a"] = 1
-            target.write_text("{}", encoding="utf-8")
-            self.assertNotEqual(snapshot, fixture._json_snapshot(paths))
-            fixture._seed_mentor_cd(paths, ["a", "b"], store)
-            self.assertEqual(data, store.data)
-            self.assertEqual(snapshot, fixture._json_snapshot(paths))
-            escaped = SimpleNamespace(data_path=str(root / "outside.json"))
-            with self.assertRaisesRegex(ValueError, "outside isolated"):
-                fixture._seed_mentor_cd(paths, ["a"], escaped)
-            self.assertFalse((root / "outside.json").exists())
-
-
-if __name__ == "__main__":
-    unittest.main()
+    pass

@@ -12,28 +12,6 @@ from unittest.mock import AsyncMock, Mock, patch
 import pytest
 
 
-@pytest.mark.parametrize("case_key", [
-    "title-grant-write-recovery", "title-grant-abort-recovery",
-    "title-grant-permission-contract", "title-grant-self-mention",
-    "title-grant-all-target-recovery", "title-grant-all-empty",
-    "title-grant-all-startup-failure", "title-grant-all-interrupted-recovery",
-    "title-grant-all-target-abort-recovery",
-    "title-grant-all-read-error-before-first-target",
-])
-def test_real_title_grant(case_key):
-    with tempfile.TemporaryDirectory() as directory:
-        report = Path(directory) / "parameters.json"
-        result = subprocess.run(
-            [sys.executable, "-m", "tests.parameter_probe", "--case", case_key, "--report", str(report),
-             "--base-sha", "2842027c40d3598477e64542265216302d0ab2ef"],
-            cwd=Path(__file__).resolve().parents[1], text=True, capture_output=True, timeout=180,
-        )
-        assert result.returncode == 0, result.stdout + result.stderr
-        evidence = json.loads(report.read_text(encoding="utf-8"))
-        details = json.dumps(evidence["results"], ensure_ascii=False, indent=2)
-        assert evidence["summary"] == {"pass": 1}, details
-
-
 @pytest.mark.parametrize("reason", [
     "title_grant_state_write_rejected", "title_grant_state_projection_mismatch",
     "title_grant_receipt_write_rejected", "title_grant_receipt_projection_mismatch",

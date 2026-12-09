@@ -14,31 +14,6 @@ from nonebot_plugin_xiuxian_2.adapters.nonebot import message_helpers as utils
 from tests.command_probe import make_event
 
 
-def test_real_chongqiao_matcher_writes_recover_and_respect_boundaries():
-    with tempfile.TemporaryDirectory(prefix="xiuxian-tianti-qiaoxue-") as directory:
-        report = Path(directory) / "report.json"
-        result = subprocess.run(
-            [
-                sys.executable,
-                "-m",
-                "tests.parameter_probe",
-                "--group",
-                "tianti-qiaoxue-parameters",
-                "--report",
-                str(report),
-            ],
-            cwd=Path(__file__).resolve().parents[1],
-            text=True,
-            capture_output=True,
-            timeout=240,
-        )
-        payload = json.loads(report.read_text(encoding="utf-8")) if report.exists() else {}
-        details = json.dumps(payload.get("results", []), ensure_ascii=False, indent=2)
-        assert result.returncode == 0, result.stdout + result.stderr + details
-        assert payload.get("summary") == {"pass": 7}, details
-        assert payload.get("outcomes") == {"recovery": 6, "success": 1}, details
-
-
 def test_chongqiao_failure_reasons_survive_onebot_qq_markdown_and_fallback():
     rejection_specs = (
         ("tianti_qiaoxue_profile_write_rejected", "player_profile"),

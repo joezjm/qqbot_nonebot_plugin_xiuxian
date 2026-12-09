@@ -1,8 +1,8 @@
 from __future__ import annotations
+from ...infrastructure.database import backend as db_backend
 
 from ...core.numeric import as_int_like
 import json
-import sqlite3
 from dataclasses import dataclass
 from pathlib import Path
 from threading import RLock
@@ -182,7 +182,7 @@ class PetEggUseSqlRepository:
                                 str(skill.get("skill_id", "") or "") or None, now, now,
                             ),
                         )
-                except sqlite3.IntegrityError as exc:
+                except db_backend.IntegrityError as exc:
                     # UNIQUE(user_id, uid): the pre-rolled pet UID is already owned.
                     # Roll the batch back so no egg is consumed and no receipt is
                     # written, and report a typed status the command can explain.

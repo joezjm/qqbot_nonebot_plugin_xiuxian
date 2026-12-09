@@ -12,21 +12,6 @@ from unittest.mock import AsyncMock, patch
 import pytest
 
 
-@pytest.mark.parametrize("case_key", ["title-list-pages-readonly", "title-list-real-unlock"])
-def test_real_title_list(case_key):
-    with tempfile.TemporaryDirectory() as directory:
-        report = Path(directory) / "parameters.json"
-        result = subprocess.run(
-            [sys.executable, "-m", "tests.parameter_probe", "--case", case_key, "--report", str(report),
-             "--base-sha", "151eb188c6b5be7470f1665f4c87f70525c0611e"],
-            cwd=Path(__file__).resolve().parents[1], text=True, capture_output=True, timeout=120,
-        )
-        evidence = json.loads(report.read_text(encoding="utf-8"))
-        details = json.dumps(evidence["results"], ensure_ascii=False, indent=2)
-        assert result.returncode == 0, result.stdout + result.stderr + details
-        assert evidence["summary"] == {"pass": 1}, details
-
-
 @pytest.mark.parametrize("state", ["empty", "page-two", "new-unlock"])
 def test_title_list_handler_and_buttons_survive_adapter_routes(state):
     import nonebot

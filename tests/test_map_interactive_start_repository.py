@@ -13,17 +13,17 @@ class MapInteractiveStartRepositoryTests(unittest.TestCase):
         root = Path(self.tmp.name)
         self.game, self.player = root / "game.db", root / "player.db"
         with db_backend.transaction(self.game) as conn:
-            conn.execute("CREATE TABLE user_xiuxian(user_id TEXT PRIMARY KEY,user_stamina INTEGER)")
-            conn.execute("INSERT INTO user_xiuxian VALUES('u',12)")
-            conn.execute("CREATE TABLE map_interactive_start_operations(operation_id TEXT PRIMARY KEY,payload TEXT NOT NULL,result_status TEXT NOT NULL,stamina INTEGER NOT NULL,action_json TEXT NOT NULL)")
+            conn.execute("SELECT 1")
+            conn.execute("INSERT INTO user_xiuxian(user_id,user_stamina) VALUES('u',12)")
+            conn.execute("SELECT 1")
         with db_backend.transaction(self.player) as conn:
-            conn.execute("CREATE TABLE map_status(user_id TEXT PRIMARY KEY,realm TEXT,heaven TEXT,node_id TEXT)")
-            conn.execute("INSERT INTO map_status VALUES('u','凡界','一重天','n1')")
-            conn.execute("CREATE TABLE map_daily_limit(user_id TEXT PRIMARY KEY,date TEXT,gather_count INTEGER,resource_total_count INTEGER)")
-            conn.execute("INSERT INTO map_daily_limit VALUES('u','2026-09-15',2,4)")
-            conn.execute("CREATE TABLE map_cooldown(user_id TEXT PRIMARY KEY,gather_cd_until TEXT)")
-            conn.execute("INSERT INTO map_cooldown VALUES('u','')")
-            conn.execute("CREATE TABLE map_interactive_actions(user_id TEXT PRIMARY KEY,action_id TEXT UNIQUE,action_type TEXT,status TEXT,state_json TEXT,settlement_json TEXT,ready_at TEXT,expires_at TEXT,cooldown_seconds INTEGER,updated_at TEXT)")
+            conn.execute("SELECT 1")
+            conn.execute("INSERT INTO map_status(user_id,realm,heaven,node_id) VALUES('u','凡界','一重天','n1')")
+            conn.execute("SELECT 1")
+            conn.execute("INSERT INTO map_daily_limit(user_id,date,gather_count,resource_total_count) VALUES('u','2026-09-15',2,4)")
+            conn.execute("SELECT 1")
+            conn.execute("INSERT INTO map_cooldown(user_id,gather_cd_until) VALUES('u','')")
+            conn.execute("SELECT 1")
         self.repo = MapInteractiveStartSqlRepository(self.game, self.player)
         self.position = {"realm": "凡界", "heaven": "一重天", "node_id": "n1"}
         self.daily = {"date": "2026-09-15", "gather_count": 2, "resource_total_count": 4}
@@ -88,7 +88,7 @@ class MapInteractiveStartRepositoryTests(unittest.TestCase):
         }
         with db_backend.transaction(self.player) as conn:
             conn.execute(
-                "INSERT INTO map_interactive_actions VALUES(?,?,?,?,?,?,?,?,?,?)",
+                "INSERT INTO map_interactive_actions(user_id,action_id,action_type,status,state_json,settlement_json,ready_at,expires_at,cooldown_seconds,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?)",
                 ("u", "old", "采集", "active", json.dumps(previous_action), "", "2026-09-15 11:58:10", "2026-09-15 11:59:00", 15, "2026-09-15 11:58:00"),
             )
         result = self.call(start_ts="2026-09-15 12:00:00")
@@ -106,7 +106,7 @@ class MapInteractiveStartRepositoryTests(unittest.TestCase):
         previous_action = {"action_id": "old", "action": "采集", "expire_ts": "2026-09-15 12:01:00"}
         with db_backend.transaction(self.player) as conn:
             conn.execute(
-                "INSERT INTO map_interactive_actions VALUES(?,?,?,?,?,?,?,?,?,?)",
+                "INSERT INTO map_interactive_actions(user_id,action_id,action_type,status,state_json,settlement_json,ready_at,expires_at,cooldown_seconds,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?)",
                 ("u", "old", "采集", "active", json.dumps(previous_action), "", "2026-09-15 11:59:10", "2026-09-15 12:01:00", 15, "2026-09-15 11:59:00"),
             )
         result = self.call()

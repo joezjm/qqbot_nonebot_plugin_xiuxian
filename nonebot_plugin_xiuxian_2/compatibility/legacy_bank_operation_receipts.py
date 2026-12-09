@@ -1,40 +1,32 @@
 from __future__ import annotations
+from ..infrastructure.database import backend as db_backend
 
-import sqlite3
-from contextlib import closing
 from pathlib import Path
 from typing import Any
 
 
 class LegacyBankOperationReceiptRepository:
-    """Read old bank replay receipts without creating or changing schema."""
+    """Read migrated bank replay receipts without creating or changing schema."""
 
     def __init__(self, database: str | Path) -> None:
         self.database = Path(database)
 
     def _read(self, table: str, operation_id: str, columns: tuple[str, ...]) -> dict[str, Any] | None:
         operation_id = str(operation_id).strip()
-        if not operation_id or not self.database.is_file():
+        if not operation_id:
             return None
-        uri = f"{self.database.resolve().as_uri()}?mode=ro"
-        with closing(sqlite3.connect(uri, uri=True)) as connection:
-            connection.row_factory = sqlite3.Row
-            exists = connection.execute(
-                "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (table,)
-            ).fetchone()
-            if exists is None:
-                return None
-            available = {
-                str(row["name"])
-                for row in connection.execute(f'PRAGMA table_info("{table}")')
-            }
-            if not set(columns).issubset(available):
-                return None
-            selected = ",".join(columns)
-            row = connection.execute(
-                f'SELECT {selected} FROM "{table}" WHERE operation_id=?', (operation_id,)
-            ).fetchone()
-            return None if row is None else dict(row)
+        if not db_backend.table_exists(self.database, table):
+            return None
+        available = {name.lower() for name in db_backend.column_names(self.database, table)}
+        if not {column.lower() for column in columns}.issubset(available):
+            return None
+        selected = ",".join(db_backend.quote_ident(column) for column in columns)
+        row = db_backend.query_one(
+            self.database,
+            f"SELECT {selected} FROM {db_backend.quote_ident(table)} WHERE operation_id=?",
+            (operation_id,),
+        )
+        return None if row is None else dict(row)
 
     def get_deposit_result(self, operation_id: str) -> dict[str, Any] | None:
         row = self._read(

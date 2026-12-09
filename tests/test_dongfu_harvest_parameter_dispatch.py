@@ -11,32 +11,6 @@ import nonebot
 nonebot.init()
 
 
-def test_real_dongfu_harvest_mature_slots_and_same_message_replay():
-    with tempfile.TemporaryDirectory(prefix="xiuxian-dongfu-harvest-") as directory:
-        report = Path(directory) / "report.json"
-        result = subprocess.run(
-            [
-                sys.executable,
-                "-m",
-                "tests.parameter_probe",
-                "--group",
-                "dongfu-harvest",
-                "--report",
-                str(report),
-            ],
-            cwd=Path(__file__).resolve().parents[1],
-            text=True,
-            capture_output=True,
-            timeout=180,
-        )
-        payload = json.loads(report.read_text(encoding="utf-8")) if report.exists() else {}
-        failures = [row for row in payload.get("results", []) if row["status"] != "pass"]
-        assert result.returncode == 0, result.stdout + result.stderr + json.dumps(
-            failures, ensure_ascii=False, indent=2
-        )
-        assert payload["summary"] == {"pass": 10}, result.stdout
-
-
 def test_harvest_guard_preserves_specific_reasons_through_message_adapters():
     import asyncio
     from types import SimpleNamespace

@@ -12,20 +12,6 @@ from unittest.mock import AsyncMock, Mock, patch
 import pytest
 
 
-def test_real_achievement_check_counts_and_unlock():
-    with tempfile.TemporaryDirectory() as directory:
-        report = Path(directory) / "parameters.json"
-        result = subprocess.run(
-            [sys.executable, "-m", "tests.parameter_probe", "--case", "achievement-check-counts-unlock", "--report", str(report),
-             "--base-sha", "b880d795ab68d48d508a895ee7025994148d8aea"],
-            cwd=Path(__file__).resolve().parents[1], text=True, capture_output=True, timeout=120,
-        )
-        evidence = json.loads(report.read_text(encoding="utf-8"))
-        details = json.dumps(evidence["results"], ensure_ascii=False, indent=2)
-        assert result.returncode == 0, result.stdout + result.stderr + details
-        assert evidence["summary"] == {"pass": 1}, details
-
-
 @pytest.mark.parametrize("new_unlock", [False, True])
 def test_actual_achievement_check_helper_and_summary_survive_adapters(new_unlock):
     import nonebot

@@ -136,32 +136,33 @@ class UpdateManagerAdapterTests(unittest.TestCase):
             self.assertEqual((plugin_root / "features/boss/presentation/boss_info.json").read_text(), '{"hp":103}')
             self.assertEqual((paths.data / "version.txt").read_text(), "v2.0.0")
 
-    def test_plugin_backup_sqlite_restore_stages_on_destination_filesystem(self) -> None:
+    def test_plugin_backup_refuses_a_sqlite_file_instead_of_restoring_it(self) -> None:
         with tempfile.TemporaryDirectory(prefix="updater-sqlite-restore-") as directory:
             root = Path(directory)
             source = root / "staged" / "player.db"
             source.parent.mkdir()
-            source.write_bytes(b"archive snapshot")
+            source.write_bytes(b"SQLite format 3")
             target = root / "data" / "xiuxian" / "player.db"
-            observations: list[Path] = []
 
-            def snapshot(source_path: Path, clean_path: Path):
-                observations.append(clean_path.parent.parent)
-                clean_path.write_bytes(source_path.read_bytes())
-                return True, ""
+            with self.assertRaises(ValueError) as caught:
+                self.manager.restore_plugin_backup_database(source, target, "player.db")
 
-            self.manager._snapshot_sqlite_db = snapshot
-            self.manager._backup_current_db_before_restore = Mock()
-            self.manager._close_database_handles = Mock()
-            self.manager._remove_sqlite_sidecars = Mock()
+            self.assertIn("不会恢复到 MySQL", str(caught.exception))
+            self.assertFalse(target.exists())
 
-            self.manager.restore_plugin_backup_database(source, target, "player.db")
+    def test_plugin_backup_imports_a_schema_export_into_mysql(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="updater-mysql-restore-") as directory:
+            source = Path(directory) / "player.db.sql.gz"
+            source.write_bytes(b"export")
+            target = Path(directory) / "data" / "xiuxian" / "player.db"
+            engine = Mock()
+            with patch(
+                "nonebot_plugin_xiuxian_2.infrastructure.database.mysql_dump.MySQLDumpEngine",
+                return_value=engine,
+            ):
+                self.manager.restore_plugin_backup_database(source, target, "player.db")
 
-            self.assertEqual(observations, [target.parent])
-            self.assertEqual(target.read_bytes(), b"archive snapshot")
-            self.manager._backup_current_db_before_restore.assert_called_once_with(
-                target, "player.db"
-            )
+            engine.restore_schema.assert_called_once_with("player_data", source)
 
     def test_plugin_backup_cloud_compatibility_methods_delegate_to_feature_owner(self) -> None:
         cloud_application = Mock()

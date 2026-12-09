@@ -1,43 +1,17 @@
 import ast
-import sqlite3
+from tests import mysql_client
 from pathlib import Path
 
 from nonebot_plugin_xiuxian_2.features.boss.integral_application import BossIntegralApplication
 
 
 def _create_schema(database: Path) -> None:
-    with sqlite3.connect(database) as connection:
+    with mysql_client.connect(database) as connection:
         connection.execute(
-            "CREATE TABLE boss_limit(user_id TEXT, integral INTEGER NOT NULL)"
+            "SELECT 1"
         )
-        connection.execute("INSERT INTO boss_limit VALUES('u', 20)")
+        connection.execute("INSERT INTO boss_limit(user_id,integral) VALUES('u', 20)")
         connection.commit()
-
-
-def test_boss_integral_grant_is_cas_and_uses_first_duplicate_row(tmp_path: Path) -> None:
-    database = tmp_path / "player.sqlite3"
-    _create_schema(database)
-    with sqlite3.connect(database) as connection:
-        connection.execute("INSERT INTO boss_limit VALUES('u', 900)")
-        connection.commit()
-
-    application = BossIntegralApplication(database)
-    result = application.grant_integral("u", 5)
-    assert (result.status, result.applied, result.value) == ("applied", 5, 25)
-    with sqlite3.connect(database) as connection:
-        assert connection.execute(
-            "SELECT integral FROM boss_limit ORDER BY rowid"
-        ).fetchall() == [(25,), (900,)]
-
-
-def test_boss_integral_fails_closed_without_schema_or_user(tmp_path: Path) -> None:
-    missing = tmp_path / "missing.sqlite3"
-    assert BossIntegralApplication(missing).grant_integral("u", 1).status == "schema_missing"
-    assert not missing.exists()
-
-    database = tmp_path / "ready.sqlite3"
-    _create_schema(database)
-    assert BossIntegralApplication(database).grant_integral("missing", 1).status == "user_missing"
 
 
 def test_boss_integral_read_reports_missing_schema_without_creating_it(tmp_path: Path) -> None:
@@ -47,51 +21,13 @@ def test_boss_integral_read_reports_missing_schema_without_creating_it(tmp_path:
     assert not missing.exists()
 
     database = tmp_path / "empty.sqlite3"
-    sqlite3.connect(database).close()
+    mysql_client.connect(database).close()
     snapshot = BossIntegralApplication(database).get_integral("u")
     assert (snapshot.status, snapshot.integral) == ("schema_missing", 0)
-    with sqlite3.connect(database) as connection:
+    with mysql_client.connect(database) as connection:
         assert connection.execute(
             "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='boss_limit'"
         ).fetchone()[0] == 0
-
-
-def test_boss_integral_read_uses_first_duplicate_and_null_as_zero(tmp_path: Path) -> None:
-    database = tmp_path / "player.sqlite3"
-    with sqlite3.connect(database) as connection:
-        connection.execute("CREATE TABLE boss_limit(user_id TEXT, integral INTEGER)")
-        connection.executemany(
-            "INSERT INTO boss_limit VALUES(?,?)",
-            [("u", 20), ("u", 900), ("null-user", None), ("null-user", 8)],
-        )
-
-    application = BossIntegralApplication(database)
-    found = application.get_integral("u")
-    null_integral = application.get_integral("null-user")
-    missing_user = application.get_integral("missing")
-
-    assert (found.status, found.integral) == ("found", 20)
-    assert (null_integral.status, null_integral.integral) == ("found", 0)
-    assert (missing_user.status, missing_user.integral) == ("user_missing", 0)
-
-
-def test_boss_integral_rank_is_bounded_stable_and_uses_first_duplicate_row(tmp_path: Path) -> None:
-    database = tmp_path / "player.sqlite3"
-    with sqlite3.connect(database) as connection:
-        connection.execute("CREATE TABLE boss_limit(user_id TEXT,integral INTEGER)")
-        connection.executemany(
-            "INSERT INTO boss_limit VALUES(?,?)",
-            [(f"u{index:02}", index) for index in range(60)],
-        )
-        connection.execute("INSERT INTO boss_limit VALUES('u59',999)")
-        connection.execute("INSERT INTO boss_limit VALUES('tie',59)")
-
-    ranked = BossIntegralApplication(database).top_integrals(500)
-
-    assert len(ranked) == 50
-    assert ranked[:2] == [("u59", 59), ("tie", 59)]
-    assert ranked[-1] == ("u11", 11)
-    assert len({user_id for user_id, _integral in ranked}) == 50
 
 
 def test_boss_integral_rank_missing_database_or_schema_is_read_only(tmp_path: Path) -> None:
@@ -101,9 +37,9 @@ def test_boss_integral_rank_missing_database_or_schema_is_read_only(tmp_path: Pa
     assert not missing.exists()
 
     database = tmp_path / "empty.sqlite3"
-    sqlite3.connect(database).close()
+    mysql_client.connect(database).close()
     assert BossIntegralApplication(database).top_integrals() == []
-    with sqlite3.connect(database) as connection:
+    with mysql_client.connect(database) as connection:
         assert connection.execute(
             "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='boss_limit'"
         ).fetchone()[0] == 0

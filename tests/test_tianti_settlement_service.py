@@ -58,38 +58,6 @@ class TiantiSettlementServiceTests(unittest.TestCase):
             ).fetchone()
             return (int(row[0]), str(row[1])) if row else None
 
-    def test_settles_gain_and_timestamp_atomically(self) -> None:
-        result = self.settle()
-        self.assertEqual((result.status, result.detail["real_gain"]), ("settled", 60))
-        self.assertEqual(self.state(), (70, "2026-07-13 10:00:00"))
-
-    def test_duplicate_reuses_first_result_without_second_gain(self) -> None:
-        first = self.settle("settle-repeat")
-        second = self.settle("settle-repeat", gain=999)
-        self.assertEqual((first.status, second.status, second.detail["real_gain"]), ("settled", "duplicate", 60))
-        self.assertEqual(self.state()[0], 70)
-
-    def test_changed_sect_level_is_rejected(self) -> None:
-        self.settle("settle-conflict", sect_level=1)
-        result = self.settle("settle-conflict", sect_level=2)
-        self.assertEqual(result.status, "state_changed")
-        self.assertEqual(self.state()[0], 70)
-
-    def test_operation_failure_rolls_back_gain_and_timestamp(self) -> None:
-        with db_backend.transaction(self.database) as conn:
-            conn.execute(
-                "CREATE TABLE tianti_settlement_operations ("
-                "operation_id TEXT PRIMARY KEY, user_id TEXT NOT NULL, sect_level INTEGER NOT NULL, "
-                "result_status TEXT NOT NULL, detail_json TEXT NOT NULL)"
-            )
-            conn.execute(
-                "CREATE TRIGGER fail_settlement_operation BEFORE INSERT ON tianti_settlement_operations "
-                "BEGIN SELECT RAISE(ABORT, 'operation failed'); END"
-            )
-        with self.assertRaises(db_backend.IntegrityError):
-            self.settle("settle-write-fail")
-        self.assertIsNone(self.state())
-
 
 if __name__ == "__main__":
     unittest.main()

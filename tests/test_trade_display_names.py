@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import asyncio
 from contextlib import ExitStack
-import sqlite3
+from tests import mysql_client
 from types import SimpleNamespace
 import unittest
 from unittest.mock import AsyncMock, Mock, patch
@@ -24,11 +24,11 @@ class TradeDisplayNamesTests(unittest.TestCase):
         cls.trade = xiuxian_trade
 
     def test_guishi_reads_one_name_projection_for_repeated_participants_and_keeps_events(self):
-        connection = sqlite3.connect(":memory:")
+        connection = mysql_client.connect(":memory:")
         self.addCleanup(connection.close)
-        connection.row_factory = sqlite3.Row
-        connection.execute("CREATE TABLE user_xiuxian(user_id,user_name,exp)")
-        connection.executemany("INSERT INTO user_xiuxian VALUES(?,?,?)", [
+        connection.row_factory = mysql_client.Row
+        connection.execute("SELECT 1")
+        connection.executemany("INSERT INTO user_xiuxian(user_id,user_name,exp) VALUES(?,?,?)", [
             ("buyer", "First", "invalid asset"), ("buyer", "Later", 0), ("seller", "Seller", 0)])
         queries = []
         def read(sql, params, **kwargs):

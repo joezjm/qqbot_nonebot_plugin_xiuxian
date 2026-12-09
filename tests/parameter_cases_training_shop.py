@@ -49,7 +49,7 @@ def integrity_check(probe):
 def clear_player_state(probe, user_id="900001"):
     player = probe.context.paths.player_db
     probe.seed(player, "DELETE FROM training_state_operations WHERE user_id=?", (user_id,))
-    probe.seed(player, "DELETE FROM training WHERE user_id=?", (user_id,))
+    probe.seed(player, "DELETE FROM training_state_operations WHERE user_id=?", (user_id,))
 
 
 def seed_training(probe, user_id, *, points, weekly_purchases):

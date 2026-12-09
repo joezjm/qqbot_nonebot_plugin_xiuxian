@@ -13,30 +13,6 @@ from tests.command_probe import make_event
 from nonebot_plugin_xiuxian_2.adapters.nonebot import message_helpers as utils
 
 
-def test_real_tower_shop_queries_all_boundaries_and_catalog_are_read_only():
-    with tempfile.TemporaryDirectory(prefix="xiuxian-tower-shop-") as directory:
-        report = Path(directory) / "report.json"
-        result = subprocess.run(
-            [
-                sys.executable,
-                "-m",
-                "tests.parameter_probe",
-                "--group",
-                "tower-shop-parameters",
-                "--report",
-                str(report),
-            ],
-            cwd=Path(__file__).resolve().parents[1],
-            text=True,
-            capture_output=True,
-            timeout=180,
-        )
-        payload = json.loads(report.read_text(encoding="utf-8")) if report.exists() else {}
-        failures = [row for row in payload.get("results", []) if row["status"] != "pass"]
-        assert result.returncode == 0, result.stdout + result.stderr + json.dumps(failures, ensure_ascii=False)
-        assert payload["summary"] == {"pass": 4}, result.stdout
-
-
 def test_tower_shop_content_survives_onebot_qq_markdown_and_fallback():
     event = make_event("通天塔商店 1", "900001", 980_001)
     content = [

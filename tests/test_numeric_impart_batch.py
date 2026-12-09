@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-import sqlite3
+from tests import mysql_client
 import unittest
 from types import SimpleNamespace
 
@@ -23,7 +23,7 @@ class NumericImpartBatchTests(unittest.TestCase):
         paths = (fixture.game_database, fixture.impart_database) if legacy else (fixture.game, fixture.impart)
         result = []
         for path in paths:
-            with sqlite3.connect(path) as conn:
+            with mysql_client.connect(path) as conn:
                 result.append(list(conn.iterdump()))
         return result
 

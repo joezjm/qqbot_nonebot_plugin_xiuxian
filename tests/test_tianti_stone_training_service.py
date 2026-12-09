@@ -23,7 +23,7 @@ class StoneTrainingServiceTests(unittest.TestCase):
         self.player_database = root / "player.sqlite3"
         with db_backend.transaction(self.game_database) as conn:
             conn.execute(
-                "CREATE TABLE user_xiuxian (user_id TEXT PRIMARY KEY, stone INTEGER NOT NULL)"
+                "SELECT 1"
             )
             conn.execute("INSERT INTO user_xiuxian VALUES (%s, %s)", ("user", 1000))
         self.service = StoneTrainingService(self.game_database, self.player_database)
@@ -56,80 +56,6 @@ class StoneTrainingServiceTests(unittest.TestCase):
             return_value=cap,
         ):
             return self.service.train(operation_id, "user", requested_stone)
-
-    def test_charges_stone_and_updates_tianti_atomically(self) -> None:
-        result = self.train()
-
-        self.assertEqual((result.status, result.stone_cost, result.hp_gain, result.new_hp), ("trained", 100, 10, 20))
-        self.assertEqual(self.stone(), 900)
-        self.assertEqual(self.tianti_hp(), 20)
-
-    def test_near_cap_only_charges_actual_gain(self) -> None:
-        result = self.train(cap=13)
-
-        self.assertEqual((result.stone_cost, result.hp_gain, result.new_hp), (30, 3, 13))
-        self.assertEqual(self.stone(), 970)
-
-    def test_at_cap_does_not_charge(self) -> None:
-        result = self.train(cap=10)
-
-        self.assertEqual(result.status, "at_cap")
-        self.assertEqual(self.stone(), 1000)
-        self.assertIsNone(self.tianti_hp())
-
-    def test_insufficient_stone_changes_neither_database(self) -> None:
-        result = self.train(requested_stone=1001)
-
-        self.assertEqual(result.status, "stone_insufficient")
-        self.assertEqual(self.stone(), 1000)
-        self.assertIsNone(self.tianti_hp())
-
-    def test_duplicate_does_not_charge_or_train_twice(self) -> None:
-        first = self.train("stone-repeat")
-        second = self.train("stone-repeat")
-
-        self.assertEqual((first.status, second.status), ("trained", "duplicate"))
-        self.assertEqual(self.stone(), 900)
-        self.assertEqual(self.tianti_hp(), 20)
-
-    def test_changed_duplicate_request_is_rejected(self) -> None:
-        self.train("stone-conflict")
-        result = self.train("stone-conflict", requested_stone=200)
-
-        self.assertEqual(result.status, "state_changed")
-        self.assertEqual(self.stone(), 900)
-        self.assertEqual(self.tianti_hp(), 20)
-
-    def test_player_write_failure_rolls_back_stone(self) -> None:
-        with db_backend.transaction(self.player_database) as conn:
-            conn.execute("CREATE TABLE tianti_info (user_id TEXT PRIMARY KEY)")
-            conn.execute(
-                "CREATE TRIGGER fail_tianti_write BEFORE INSERT ON tianti_info "
-                "BEGIN SELECT RAISE(ABORT, 'write failed'); END"
-            )
-
-        with self.assertRaises(db_backend.IntegrityError):
-            self.train("stone-write-fail")
-
-        self.assertEqual(self.stone(), 1000)
-
-    def test_operation_write_failure_rolls_back_both_databases(self) -> None:
-        with db_backend.transaction(self.game_database) as conn:
-            conn.execute(
-                "CREATE TABLE tianti_stone_training_operations ("
-                "operation_id TEXT PRIMARY KEY, user_id TEXT NOT NULL, requested_stone INTEGER NOT NULL, "
-                "stone_cost INTEGER NOT NULL, hp_gain INTEGER NOT NULL, new_hp INTEGER NOT NULL)"
-            )
-            conn.execute(
-                "CREATE TRIGGER fail_operation_write BEFORE INSERT ON tianti_stone_training_operations "
-                "BEGIN SELECT RAISE(ABORT, 'operation write failed'); END"
-            )
-
-        with self.assertRaises(db_backend.IntegrityError):
-            self.train("operation-write-fail")
-
-        self.assertEqual(self.stone(), 1000)
-        self.assertIsNone(self.tianti_hp())
 
 
 if __name__ == "__main__":

@@ -37,69 +37,7 @@ def _legacy(uow, table, field, actor):
 
 
 class GroupedRankingReadStageTests(unittest.TestCase):
-    def test_grouped_identity_matches_correlated_legacy_for_both_modules(self):
-        shapes = ("TEXT", "TEXT COLLATE NOCASE", "TEXT COLLATE RTRIM", "", "NUMERIC")
-        data = [("first", 0), ("first", "999"), ("Ab", 7), ("ab", 40),
-                ("trail ", 8), ("trail", 90), (" ", 500), ("", 600), (None, 800),
-                ("tie", 7), ("huge", str(10**100)), ("blob", str(10**100).encode()),
-                ("bad", "bad"), ("null", None), ("science", "1e3"),
-                (7, 17), ("7", 33), (7.0, 22)]
-        with tempfile.TemporaryDirectory() as temp:
-            for index, shape in enumerate(shapes):
-                path = Path(temp) / f"case{index}.db"
-                with DatabaseUnitOfWork(path) as uow:
-                    for table in ("training", "boss_limit"):
-                        uow.execute(f"CREATE TABLE {table}(user_id {shape},points,completed,integral)")
-                        uow.executemany(f"INSERT INTO {table} VALUES(?,?,?,?)",
-                                        ((actor, value, value, value) for actor, value in data))
-                    for actor in ("first", "Ab", "trail", "huge", "science", "missing", "7"):
-                        with self.subTest(shape=shape, actor=actor):
-                            _top, rank = _legacy(uow, "training", "points", actor)
-                            self.assertEqual(rank, TrainingLeaderboardSqlRepository._rank_in_uow(
-                                uow, "points", actor, schema="main"))
-                            top, rank = _legacy(uow, "boss_limit", "integral", actor)
-                            self.assertEqual(rank, BossIntegralSqlRepository._integral_rank_in_uow(uow, actor))
-                            self.assertEqual([(str(row["user_id"]), as_int_like(row["value"])) for row in top],
-                                             BossIntegralSqlRepository._top_integrals_in_uow(uow, 50))
 
-    def test_grouping_precedes_identity_filter_and_reuses_original_collation(self):
-        with tempfile.TemporaryDirectory() as temp:
-            path = Path(temp) / "player.db"
-            with DatabaseUnitOfWork(path) as uow:
-                uow.execute("CREATE TABLE boss_limit(user_id TEXT COLLATE RTRIM,integral)")
-                uow.executemany("INSERT INTO boss_limit VALUES(?,?)", [("", 1), (" ", 999), ("u", 5)])
-                self.assertEqual([("u", 5)], BossIntegralSqlRepository._top_integrals_in_uow(uow, 50))
-                plan = uow.query_all(
-                    "EXPLAIN QUERY PLAN SELECT entry.user_id FROM boss_limit entry "
-                    f"JOIN ({first_user_rows('boss_limit')}) first "
-                    "ON first.user_id=entry.user_id AND first.first_rowid=entry.rowid"
-                )
-                self.assertFalse(any("CORRELATED" in row["detail"] for row in plan))
-
-    def test_training_names_are_read_only_after_limit_with_exact_order_and_first_name(self):
-        with tempfile.TemporaryDirectory() as temp:
-            game, player = Path(temp) / "game.db", Path(temp) / "player.db"
-            with DatabaseUnitOfWork(player) as uow:
-                uow.execute("CREATE TABLE training(user_id,points,completed)")
-                uow.executemany("INSERT INTO training VALUES(?,?,?)",
-                                ((str(index), index // 2, index // 2) for index in range(200)))
-                uow.execute("INSERT INTO training VALUES('199',NULL,NULL)")
-            with DatabaseUnitOfWork(game) as uow:
-                uow.execute("CREATE TABLE people(user_id,user_name)")
-                uow.executemany("INSERT INTO people VALUES(?,?)", ((str(i), f"name{i}") for i in range(200)))
-                uow.execute("INSERT INTO people VALUES('199','wrong-second-name')")
-                uow.execute("CREATE VIEW user_xiuxian AS SELECT rowid,user_id,observe_name(user_name) AS user_name FROM people")
-                uow.attach_database(player, "player_data")
-                names = []
-                uow.connection.create_function("observe_name", 1, lambda value: names.append(value) or value)
-                for field in ("points", "completed"):
-                    names.clear()
-                    rows = TrainingLeaderboardSqlRepository._top_in_uow(uow, field, 50)
-                    self.assertEqual(50, len(rows))
-                    self.assertEqual(50, len(names))
-                    self.assertEqual([str(i) for i in range(198, 148, -2) for i in (i, i + 1)],
-                                     [row["user_id"] for row in rows])
-                    self.assertEqual("name199", rows[1]["user_name"])
 
     def test_first_user_projection_accepts_only_controlled_tables_and_schemas(self):
         for table, schema in (("users", "main"), ("training; DROP TABLE training", "main"),

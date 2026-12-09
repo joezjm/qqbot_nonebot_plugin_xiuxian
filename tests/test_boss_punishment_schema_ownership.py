@@ -89,7 +89,7 @@ class FailClosedTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             database = Path(temp) / "game.db"
             with db_backend.transaction(database) as conn:
-                conn.execute("CREATE TABLE world_boss_state(state_key TEXT PRIMARY KEY)")
+                conn.execute("SELECT 1")
             result = WorldBossPunishmentSqlRepository(database).punish("op2", "all", 0, [])
             self.assertEqual(result.status, SCHEMA_MISSING)
             with db_backend.connection(database) as conn:

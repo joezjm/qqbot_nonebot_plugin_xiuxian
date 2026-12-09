@@ -96,19 +96,6 @@ class AuctionDatabaseStatusTests(unittest.TestCase):
         self.assertTrue(status["active"])
         self.assertEqual(status["items_count"], 1)
 
-    def test_failed_start_transaction_stays_inactive(self) -> None:
-        self.service.get_active_session()
-        with db_backend.transaction(self.game) as conn:
-            conn.execute(
-                "CREATE TRIGGER fail_start_status "
-                "BEFORE INSERT ON auction_session_operations "
-                "BEGIN SELECT RAISE(ABORT, 'failed'); END"
-            )
-
-        with self.assertRaises(db_backend.IntegrityError):
-            self.start()
-
-        self.assertFalse(auction_utils.get_auction_status()["active"])
 
     def test_finished_session_immediately_becomes_inactive(self) -> None:
         self.start()

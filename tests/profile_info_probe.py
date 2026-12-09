@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import asyncio
 import json
-import sqlite3
+from tests import mysql_client
 from pathlib import Path
 from unittest.mock import patch
 
@@ -12,7 +12,7 @@ from tests.command_probe import install_boundary, isolate_source, inventory, pre
 
 
 def database_projection(database: Path, *, ignore_activity_time: bool = False):
-    with sqlite3.connect(database) as connection:
+    with mysql_client.connect(database) as connection:
         tables = connection.execute(
             "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' "
             "ORDER BY name"
@@ -177,7 +177,7 @@ async def main() -> None:
     assert database_projection(context.paths.player_db) == player_before
     assert database_projection(context.paths.impart_db) == impart_before
 
-    with sqlite3.connect(context.paths.impart_db) as connection:
+    with mysql_client.connect(context.paths.impart_db) as connection:
         connection.execute(
             "INSERT INTO xiuxian_impart(user_id,impart_atk_per) VALUES('900001',0.25)"
         )
@@ -192,9 +192,6 @@ async def main() -> None:
     assert "攻击力: 446" in buffed_reply, buffed_reply
     assert database_projection(context.paths.impart_db) == impart_with_bonus
 
-    player.conn.execute(
-        "CREATE TABLE natal_treasure(user_id TEXT PRIMARY KEY,form INTEGER,name TEXT,level INTEGER)"
-    )
     player.conn.execute(
         "INSERT INTO natal_treasure(user_id,form,name,level) VALUES('900001',1,'隔离法宝',3)"
     )
@@ -255,9 +252,9 @@ async def main() -> None:
             result = super().__enter__()
             if Path(self.database).resolve() == Path(context.paths.game_db).resolve():
                 self.connection.set_authorizer(
-                    lambda action, table, *_: sqlite3.SQLITE_DENY
-                    if action == sqlite3.SQLITE_READ and table == "user_xiuxian"
-                    else sqlite3.SQLITE_OK
+                    lambda action, table, *_: mysql_client.SQLITE_DENY
+                    if action == mysql_client.SQLITE_READ and table == "user_xiuxian"
+                    else mysql_client.SQLITE_OK
                 )
             return result
 
@@ -294,9 +291,9 @@ async def main() -> None:
             result = super().__enter__()
             if Path(self.database).resolve() == Path(context.paths.player_db).resolve():
                 self.connection.set_authorizer(
-                    lambda action, table, *_: sqlite3.SQLITE_DENY
-                    if action == sqlite3.SQLITE_READ and table == "natal_treasure"
-                    else sqlite3.SQLITE_OK
+                    lambda action, table, *_: mysql_client.SQLITE_DENY
+                    if action == mysql_client.SQLITE_READ and table == "natal_treasure"
+                    else mysql_client.SQLITE_OK
                 )
             return result
 
@@ -334,9 +331,9 @@ async def main() -> None:
             result = super().__enter__()
             if Path(self.database).resolve() == Path(context.paths.impart_db).resolve():
                 self.connection.set_authorizer(
-                    lambda action, table, *_: sqlite3.SQLITE_DENY
-                    if action == sqlite3.SQLITE_READ and table == "xiuxian_impart"
-                    else sqlite3.SQLITE_OK
+                    lambda action, table, *_: mysql_client.SQLITE_DENY
+                    if action == mysql_client.SQLITE_READ and table == "xiuxian_impart"
+                    else mysql_client.SQLITE_OK
                 )
             return result
 

@@ -1,7 +1,7 @@
 """Run the nearby-player display through its registered OneBot matcher."""
 
 import logging
-import sqlite3
+from tests import mysql_client
 import traceback
 from unittest.mock import patch
 
@@ -123,9 +123,9 @@ def register(case):
                 super().__enter__()
                 if self.database.resolve() == database and state["deny"]:
                     self.connection.set_authorizer(
-                        lambda action, table, *_: sqlite3.SQLITE_DENY
-                        if action == sqlite3.SQLITE_READ and table == state["table"]
-                        else sqlite3.SQLITE_OK
+                        lambda action, table, *_: mysql_client.SQLITE_DENY
+                        if action == mysql_client.SQLITE_READ and table == state["table"]
+                        else mysql_client.SQLITE_OK
                     )
                 return self
 

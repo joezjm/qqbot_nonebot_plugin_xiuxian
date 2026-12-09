@@ -59,8 +59,6 @@ def _seed_natal(paths, actors):
             "SELECT user_id FROM avatar ORDER BY user_id LIMIT ?", (NATAL_ROWS + 1,))]
         if len(owners) != NATAL_ROWS or not set(actors) <= set(owners):
             raise ValueError("natal display seed needs exactly 8192 existing avatar owners")
-        uow.execute("CREATE TABLE IF NOT EXISTS natal_treasure("
-                    "user_id TEXT PRIMARY KEY,form INTEGER,name TEXT,level INTEGER)")
         uow.executemany(
             "INSERT INTO natal_treasure(user_id,form,name,level) VALUES(?,1,?,?) "
             "ON CONFLICT(user_id) DO UPDATE SET form=excluded.form,name=excluded.name,level=excluded.level",

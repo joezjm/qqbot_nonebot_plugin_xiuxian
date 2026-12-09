@@ -13,8 +13,7 @@ class AdminItemRepositoryTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             db = Path(temp) / "game.db"
             with db_backend.transaction(db) as conn:
-                conn.execute("CREATE TABLE back(user_id TEXT,goods_id INTEGER,goods_name TEXT,goods_type TEXT,goods_num INTEGER,bind_num INTEGER,PRIMARY KEY(user_id,goods_id))")
-                conn.execute("INSERT INTO back VALUES('u',1,'旧','物品',2,0)")
+                conn.execute("INSERT INTO back(user_id,goods_id,goods_name,goods_type,goods_num,bind_num) VALUES('u',1,'旧','物品',2,0)")
             with DatabaseUnitOfWork(db) as uow:
                 apply_admin_item_grant(uow)
             repo = AdminItemSqlRepository(db)
@@ -27,8 +26,7 @@ class AdminItemRepositoryTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             db = Path(temp) / "game.db"
             with db_backend.transaction(db) as conn:
-                conn.execute("CREATE TABLE back(user_id TEXT,goods_id INTEGER,goods_name TEXT,goods_type TEXT,goods_num INTEGER,bind_num INTEGER,PRIMARY KEY(user_id,goods_id))")
-                conn.execute("INSERT INTO back VALUES('u',1,'旧','物品',2,0)")
+                conn.execute("INSERT INTO back(user_id,goods_id,goods_name,goods_type,goods_num,bind_num) VALUES('u',1,'旧','物品',2,0)")
 
             result = AdminItemSqlRepository(db).grant("i1", "op", "u", 1, "物品", "物品", 3, 2, 99)
             self.assertEqual(result.status, "schema_missing")

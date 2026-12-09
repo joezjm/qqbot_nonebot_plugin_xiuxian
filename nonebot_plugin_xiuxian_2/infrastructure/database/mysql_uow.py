@@ -13,9 +13,9 @@ Differences the code relies on, and how they are preserved:
   (``GET_LOCK``) per schema, in sorted order so two multi-schema transactions
   cannot deadlock on the locks themselves. Named locks survive ``COMMIT``
   (verified in step 0), so they are released in ``__exit__``.
-* MySQL DDL commits implicitly (verified in step 0). The only DDL this class
-  issues is ``CREATE DATABASE IF NOT EXISTS`` for a writable schema that does
-  not exist yet, always *before* the transaction starts.
+* MySQL DDL commits implicitly (verified in step 0). This class issues no
+  DDL at all: it only selects a schema with ``USE``, always *before* the
+  transaction starts, and a schema that does not exist fails there.
 * Parameters bind as ``?`` through a prepared cursor. Values beyond
   ``DECIMAL(65,0)`` are refused client side first: the driver raises an
   unspecific ``SystemError`` for them (verified in step 0).
@@ -23,9 +23,12 @@ Differences the code relies on, and how they are preserved:
 
 from __future__ import annotations
 
+import math
 import re
 import threading
+import weakref
 from contextlib import contextmanager
+from decimal import Decimal
 from pathlib import Path
 from typing import Any, Iterator, Mapping
 
@@ -52,6 +55,9 @@ _IGNORED_PRAGMAS = frozenset(
 _decimal_max = 10 ** 65 - 1
 _INT64_MAX = 2 ** 63 - 1
 _INT64_MIN = -(2 ** 63)
+# A decimal bind carries at most 35 integer digits. Above it the server clamps
+# the value silently (1e300 came back as 1e65), so such a float is refused.
+_exact_float_limit = 10 ** 35
 
 
 class DDLNotAllowedError(RuntimeError):
@@ -270,8 +276,15 @@ class _Session:
 
     def __init__(self, cnx, unit=None) -> None:
         self.cnx = cnx
-        self._unit = unit
+        # A weak reference: the unit owns this session. A strong one would make
+        # a unit/session reference cycle, and a cycle is only collected by the
+        # cyclic GC, so an abandoned unit would keep its session and locks.
+        self._unit_ref = weakref.ref(unit) if unit is not None else None
         self.row_factory = None
+
+    @property
+    def _unit(self):
+        return self._unit_ref() if self._unit_ref is not None else None
 
     def cursor(self) -> _SessionCursor:
         return _SessionCursor(self._unit)
@@ -365,6 +378,8 @@ def adapt_mysql_param(value: Any) -> Any:
     and ``DECIMAL(65,0)`` are sent as decimal strings, which MySQL converts
     exactly. Anything wider than the widest column is refused before binding.
     """
+    if isinstance(value, float):
+        return _adapt_float(value)
     if isinstance(value, bool) or not isinstance(value, int):
         return value
     if value > _decimal_max or value < -_decimal_max:
@@ -372,6 +387,22 @@ def adapt_mysql_param(value: Any) -> Any:
     if value > _INT64_MAX or value < _INT64_MIN:
         return str(value)
     return value
+
+
+def _adapt_float(value: float) -> Any:
+    """Bind a Python float so MySQL receives all 64 bits of it.
+
+    The driver's prepared cursor sends ``float`` as a 4-byte ``FLOAT``:
+    1794219600.123456 reached a DOUBLE column as 1794219648.0, and the
+    read-back checks of committed writes then reported a rejected write. A
+    ``Decimal`` built from the shortest round-trip text is sent as an exact
+    decimal and converted by the server without loss.
+    """
+    if not math.isfinite(value):
+        return value
+    if abs(value) >= _exact_float_limit:
+        raise ValueError("float value exceeds the exact DOUBLE binding range")
+    return Decimal(repr(value))
 
 
 # ---------------------------------------------------------------------------
@@ -405,6 +436,13 @@ def get_pool(settings: dict[str, Any]):
         # The application SQL uses ``||`` for concatenation and double quotes
         # for identifiers, exactly as SQLite does.
         options["sql_mode"] = mysql_rewrite.SESSION_SQL_MODE
+        # rowcount of an UPDATE must count matched rows, as in SQLite, not only
+        # rows whose values changed; the repositories guard optimistic writes
+        # with ``rowcount != 1`` and a no-op update (e.g. 灵庄结算 with no
+        # interest) must not look like a lost race.
+        from mysql.connector.constants import ClientFlag
+
+        options["client_flags"] = ClientFlag.get_default() | ClientFlag.FOUND_ROWS
         _pool = MySQLConnectionPool(
             pool_name="xiuxian", pool_size=pool_size(), pool_reset_session=True, **options
         )
@@ -476,12 +514,13 @@ def install_functions(cnx, schema: str) -> None:
 
 
 def apply_ddl(database: str | Path, statements: Any) -> None:
-    """Run schema statements outside any transaction: the migration channel.
+    """Run schema statements outside any transaction.
 
     A unit of work refuses DDL (MySQL commits implicitly on DDL). This helper
-    is the one place that creates tables, columns and indexes: the startup
-    migration and tests use it. It opens its own connection, creates the
-    schema when needed and runs every statement to completion.
+    runs statements to completion on its own connection; it selects the schema
+    and never creates it.  It is reserved for the schema step and maintenance
+    (``OPTIMIZE TABLE``); tests must not call it, because tests never create
+    or change tables.
     """
     _require_driver()
     settings = read_settings()
@@ -489,7 +528,7 @@ def apply_ddl(database: str | Path, statements: Any) -> None:
     cnx = get_pool(settings).get_connection()
     try:
         plain = cnx.cursor()
-        plain.execute(f"CREATE DATABASE IF NOT EXISTS `{schema}` CHARACTER SET utf8mb4")
+        # The schema exists before the plugin runs; a missing one fails on USE.
         plain.execute(f"USE `{schema}`")
         plain.close()
         install_functions(cnx, schema)
@@ -603,6 +642,17 @@ class MySQLUnitOfWork:
             self.connection = None
         return False
 
+    def __del__(self) -> None:
+        # A unit that was entered but never exited (a caller that raises
+        # before its ``with``, or keeps no reference) holds a pooled session
+        # and its named locks. Give both back once the unit is unreachable.
+        if getattr(self, "connection", None) is None:
+            return
+        try:
+            self.__exit__(RuntimeError, RuntimeError("unit of work was not exited"), None)
+        except Exception:  # noqa: BLE001 - nothing useful to do during cleanup
+            pass
+
     def _release_all(self, cnx) -> None:
         """Release named locks, then give the connection back to the pool."""
         try:
@@ -623,8 +673,8 @@ class MySQLUnitOfWork:
                 pass
 
     def _ensure_schema(self, cnx, schema: str) -> None:
+        """Select the schema; it is never created on demand."""
         plain = cnx.cursor()
-        plain.execute(f"CREATE DATABASE IF NOT EXISTS `{schema}` CHARACTER SET utf8mb4")
         plain.execute(f"USE `{schema}`")
         plain.close()
 
@@ -873,6 +923,11 @@ class MySQLUnitOfWork:
         # handled by the unit of work itself.
         if head.startswith("PRAGMA"):
             return self._pragma(text)
+        return self._installed_schema_ddl(sql, params)
+
+    def _installed_schema_ddl(self, sql, params: Any):
+        text = str(sql)
+        """Schema statements of installed schemas, then the plain statement path."""
         target = compat.create_table(text)
         if target is not None:
             return self._ensure_object("table", target, text)
@@ -890,6 +945,11 @@ class MySQLUnitOfWork:
                 "schema changes are made by the migration step only, never inside a "
                 f"unit of work: {text.strip()[:80]}"
             )
+        return self._plain_statement(sql, params)
+
+    def _plain_statement(self, sql, params: Any):
+        text = str(sql)
+        head = text.lstrip().upper()
         if compat.sqlite_master_target(text):
             text = compat.rewrite_sqlite_master(text, self.schema, self._resolve)
         # SQLite-only functions and insert forms become their MySQL forms.

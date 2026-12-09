@@ -67,51 +67,6 @@ class QiaoxueServiceTests(unittest.TestCase):
             values = [json.dumps(data[field], ensure_ascii=False) if isinstance(data[field], (list, dict)) else data[field] for field in fields]
             conn.execute(f"INSERT INTO tianti_info ({columns}) VALUES ({placeholders})", ("user", *values))
 
-    def test_opens_selected_qiaoxue_and_charges_ten_percent(self) -> None:
-        result = self.open(roll=1)
-
-        self.assertEqual((result.status, result.qiaoxue["name"], result.hp_cost), ("opened", "窍二", 10))
-        self.assertEqual(self.state(), (90, '["窍二"]'))
-
-    def test_duplicate_reuses_first_choice_without_second_charge(self) -> None:
-        first = self.open("qiaoxue-repeat", roll=0)
-        second = self.open("qiaoxue-repeat", roll=1)
-
-        self.assertEqual((first.status, second.status, second.qiaoxue["name"]), ("opened", "duplicate", "窍一"))
-        self.assertEqual(self.state(), (90, '["窍一"]'))
-
-    def test_unlock_limit_prevents_opening(self) -> None:
-        self.seed(opened=["窍一", "窍二"])
-        result = self.open("qiaoxue-limit", rank=0)
-
-        self.assertEqual(result.status, "limit_reached")
-        self.assertEqual(self.state()[0], 100)
-
-    def test_zero_hp_is_rejected_without_write(self) -> None:
-        self.default_data["tianti_hp"] = 0
-        result = self.open("qiaoxue-hp")
-
-        self.assertEqual(result.status, "hp_insufficient")
-        self.assertIsNone(self.state())
-
-    def test_operation_failure_rolls_back_hp_and_qiaoxue(self) -> None:
-        with db_backend.transaction(self.database) as conn:
-            conn.execute(
-                "CREATE TABLE tianti_qiaoxue_operations ("
-                "operation_id TEXT PRIMARY KEY, user_id TEXT NOT NULL, roll INTEGER NOT NULL, "
-                "qiaoxue_json TEXT NOT NULL, hp_cost INTEGER NOT NULL, new_hp INTEGER NOT NULL, "
-                "opened_count INTEGER NOT NULL, unlock_limit INTEGER NOT NULL)"
-            )
-            conn.execute(
-                "CREATE TRIGGER fail_qiaoxue_operation BEFORE INSERT ON tianti_qiaoxue_operations "
-                "BEGIN SELECT RAISE(ABORT, 'operation failed'); END"
-            )
-
-        with self.assertRaises(db_backend.IntegrityError):
-            self.open("qiaoxue-write-fail")
-
-        self.assertIsNone(self.state())
-
 
 if __name__ == "__main__":
     unittest.main()

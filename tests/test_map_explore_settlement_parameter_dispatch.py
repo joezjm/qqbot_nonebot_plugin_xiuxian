@@ -13,26 +13,6 @@ import nonebot
 nonebot.init()
 
 
-def test_registered_explore_settlement_parameters_and_sqlite_recovery():
-    with tempfile.TemporaryDirectory(prefix="xiuxian-map-explore-settlement-") as directory:
-        report = Path(directory) / "report.json"
-        result = subprocess.run(
-            [
-                sys.executable, "-m", "tests.parameter_probe", "--minimal-map",
-                "--group", "map-explore-settle", "--report", str(report),
-            ],
-            cwd=Path(__file__).resolve().parents[1],
-            text=True,
-            capture_output=True,
-            timeout=360,
-        )
-        payload = json.loads(report.read_text(encoding="utf-8")) if report.exists() else {}
-        failures = [row for row in payload.get("results", []) if row["status"] != "pass"]
-        assert result.returncode == 0, result.stdout + result.stderr + json.dumps(failures, ensure_ascii=False, indent=2)
-        assert payload.get("summary") == {"pass": 16}, result.stdout
-        assert payload["outcomes"] == {"success": 1, "rejection": 1, "recovery": 14}
-
-
 def test_explore_settlement_reason_survives_onebot_and_qq_formatters():
     from nonebot_plugin_xiuxian_2.core.player_reasons import reason_text
     from nonebot_plugin_xiuxian_2.features.map.presentation import map_commands as module

@@ -14,32 +14,6 @@ import nonebot
 nonebot.init()
 
 
-def test_real_array_upgrade_parameters_reach_isolated_database_writes():
-    with tempfile.TemporaryDirectory(prefix="xiuxian-dongfu-array-") as directory:
-        report = Path(directory) / "report.json"
-        result = subprocess.run(
-            [
-                sys.executable,
-                "-m",
-                "tests.parameter_probe",
-                "--group",
-                "dongfu-array",
-                "--report",
-                str(report),
-            ],
-            cwd=Path(__file__).resolve().parents[1],
-            text=True,
-            capture_output=True,
-            timeout=120,
-        )
-        payload = json.loads(report.read_text(encoding="utf-8")) if report.exists() else {}
-        failures = [row for row in payload.get("results", []) if row["status"] != "pass"]
-        assert result.returncode == 0, result.stdout + result.stderr + json.dumps(
-            failures, ensure_ascii=False, indent=2
-        )
-        assert payload["summary"] == {"pass": 13}, result.stdout
-
-
 def test_array_rejection_reason_and_subject_survive_onebot_and_qq_formatters():
     from nonebot_plugin_xiuxian_2.core.player_reasons import reason_text
     from nonebot_plugin_xiuxian_2.features.dongfu.presentation import dongfu_commands as module

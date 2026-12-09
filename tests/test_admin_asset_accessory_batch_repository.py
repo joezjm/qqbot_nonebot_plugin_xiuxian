@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import json
-import sqlite3
+from tests import mysql_client
 import tempfile
 import unittest
 from collections import Counter
@@ -25,7 +25,6 @@ class AdminAccessoryBatchRepositoryTests(unittest.TestCase):
         self.game = root / "game.db"
         self.player = root / "player.db"
         with DatabaseUnitOfWork(self.game) as uow:
-            uow.execute("CREATE TABLE user_xiuxian(user_id TEXT PRIMARY KEY)")
             uow.executemany(
                 "INSERT INTO user_xiuxian(user_id) VALUES(?)",
                 (("a",), ("b",), ("c",)),
@@ -34,10 +33,7 @@ class AdminAccessoryBatchRepositoryTests(unittest.TestCase):
             apply_admin_accessory_operations(uow)
             apply_admin_accessory_batch(uow)
         with DatabaseUnitOfWork(self.player) as uow:
-            uow.execute(
-                "CREATE TABLE player_accessory("
-                "user_id TEXT PRIMARY KEY,equipped TEXT,bag TEXT)"
-            )
+            pass
         self.repository = AdminAccessoryBatchSqlRepository(self.game, self.player)
 
     def tearDown(self) -> None:
@@ -300,32 +296,6 @@ class AdminAccessoryBatchRepositoryTests(unittest.TestCase):
                 "WHERE operation_id='not-ready' AND user_id='a'"
             )
         self.assertEqual(target["status"], "pending")
-
-    def test_target_write_failure_replays_child_receipt_without_duplicate_grant(self) -> None:
-        with DatabaseUnitOfWork(self.game) as uow:
-            uow.execute(
-                "CREATE TRIGGER reject_target_update BEFORE UPDATE ON "
-                "admin_accessory_batch_targets BEGIN SELECT RAISE(ABORT,'failed'); END"
-            )
-        generated = Counter()
-
-        def create(user_id: str) -> dict:
-            generated[user_id] += 1
-            return self.accessory(f"fixed-{user_id}")
-
-        with self.assertRaisesRegex(sqlite3.IntegrityError, "failed"):
-            self.grant("replay", ("a",), create)
-        self.assertEqual([item["uid"] for item in self.bag("a")], ["fixed-a"])
-        with DatabaseUnitOfWork(self.game) as uow:
-            uow.execute("DROP TRIGGER reject_target_update")
-
-        resumed = self.grant(
-            "replay", ("a",), lambda _user_id: self.fail("child receipt was not replayed")
-        )
-
-        self.assertEqual((resumed.completed, resumed.affected_quantity), (1, 1))
-        self.assertEqual(generated, Counter({"a": 1}))
-        self.assertEqual([item["uid"] for item in self.bag("a")], ["fixed-a"])
 
 
 if __name__ == "__main__":

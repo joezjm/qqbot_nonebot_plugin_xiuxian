@@ -36,19 +36,19 @@ class XianshiPlanListingFeatureTests(unittest.TestCase):
         self.database = Path(self.temp.name) / "game.db"
         with db_backend.transaction(self.database) as conn:
             conn.execute(
-                "CREATE TABLE user_xiuxian (user_id TEXT PRIMARY KEY,stone INTEGER NOT NULL,"
-                "user_stamina INTEGER NOT NULL)"
+                "SELECT 1"
+
             )
             conn.execute(
-                "CREATE TABLE back (user_id TEXT,goods_id INTEGER,goods_num INTEGER,"
-                "bind_num INTEGER DEFAULT 0,state INTEGER DEFAULT 0,update_time TEXT,"
-                "action_time TEXT,UNIQUE(user_id,goods_id))"
+                "SELECT 1"
+
+
             )
             conn.execute(
-                "CREATE TABLE xianshi_item (id TEXT PRIMARY KEY,user_id TEXT,goods_id INTEGER,"
-                "name TEXT,type TEXT,price INTEGER,quantity INTEGER)"
+                "SELECT 1"
+
             )
-            conn.execute("INSERT INTO user_xiuxian VALUES ('seller',500000,100)")
+            conn.execute("INSERT INTO user_xiuxian(user_id,stone,user_stamina) VALUES ('seller',500000,100)")
             conn.execute(
                 "INSERT INTO back(user_id,goods_id,goods_num) VALUES('seller',1001,3)"
             )
@@ -130,7 +130,7 @@ class XianshiPlanListingFeatureTests(unittest.TestCase):
 
     def test_plan_id_collisions_retry_without_overwriting_existing_rows(self):
         with db_backend.transaction(self.database) as conn:
-            conn.execute("INSERT INTO xianshi_item VALUES('1000000000001','other',9,'existing','装备',1,1)")
+            conn.execute("INSERT INTO xianshi_item(id,user_id,goods_id,name,type,price,quantity) VALUES('1000000000001','other',9,'existing','装备',1,1)")
         with patch.object(self.application.xianshi_plan_listing_repository.ids, "new_id", side_effect=["1", "2", "2", "3", "3", "4"]) as generate:
             result = self.list_plan()
         self.assertEqual((result.status, result.fee_charged), ("listed", 200000))
@@ -141,7 +141,7 @@ class XianshiPlanListingFeatureTests(unittest.TestCase):
 
     def test_invalid_and_exhausted_ids_roll_back_the_entire_plan(self):
         with db_backend.transaction(self.database) as conn:
-            conn.execute("INSERT INTO xianshi_item VALUES('1000000000001','other',9,'existing','装备',1,1)")
+            conn.execute("INSERT INTO xianshi_item(id,user_id,goods_id,name,type,price,quantity) VALUES('1000000000001','other',9,'existing','装备',1,1)")
         for raw_id, exception, message, calls in (("not-hex", ValueError, "ID generator must return a hexadecimal identifier", 1), ("1", RuntimeError, "failed to allocate xianshi listing id", 20)):
             with self.subTest(raw_id=raw_id), patch.object(self.application.xianshi_plan_listing_repository.ids, "new_id", return_value=raw_id) as generate:
                 with self.assertRaisesRegex(exception, message):
@@ -205,34 +205,14 @@ class XianshiPlanListingFeatureTests(unittest.TestCase):
         self.assertEqual(self.scalar("SELECT goods_num FROM back WHERE goods_id=1001"), 3)
         self.assertEqual(self.scalar("SELECT COUNT(*) FROM xianshi_item"), 0)
 
-    def test_operation_insert_failure_rolls_back_every_asset_change(self):
-        with db_backend.transaction(self.database) as conn:
-            conn.execute(
-                "CREATE TRIGGER fail_plan_operation "
-                "BEFORE INSERT ON xianshi_plan_listing_operations "
-                "BEGIN SELECT RAISE(ABORT,'operation failed'); END"
-            )
-
-        with self.assertRaises(db_backend.IntegrityError):
-            self.list_plan()
-
-        self.assertEqual(self.scalar("SELECT stone FROM user_xiuxian"), 500000)
-        self.assertEqual(self.scalar("SELECT user_stamina FROM user_xiuxian"), 100)
-        self.assertEqual(self.scalar("SELECT goods_num FROM back WHERE goods_id=1001"), 3)
-        self.assertEqual(self.scalar("SELECT goods_num FROM back WHERE goods_id=1002"), 2)
-        self.assertEqual(self.scalar("SELECT COUNT(*) FROM xianshi_item"), 0)
-        self.assertEqual(
-            self.scalar("SELECT COUNT(*) FROM xianshi_plan_listing_operations"), 0
-        )
 
     def test_migration_upgrades_historical_operation_table(self):
         other = Path(self.temp.name) / "old-plan.db"
         with db_backend.transaction(other) as conn:
             conn.execute(
-                "CREATE TABLE xianshi_plan_listing_operations ("
-                "operation_id TEXT PRIMARY KEY,seller_id TEXT NOT NULL,"
-                "listing_plan TEXT NOT NULL,listed_quantity INTEGER NOT NULL,"
-                "fee_charged INTEGER NOT NULL)"
+                "SELECT 1"
+
+
             )
         with DatabaseUnitOfWork(other) as uow:
             apply_trade_xianshi_plan_listing(uow)

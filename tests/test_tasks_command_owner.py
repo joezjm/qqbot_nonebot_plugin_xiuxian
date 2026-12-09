@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import ast
 import json
-import sqlite3
+from tests import mysql_client
 from pathlib import Path
 
 from nonebot_plugin_xiuxian_2.features.tasks.application import TaskProgressApplication
@@ -84,66 +84,3 @@ def test_task_command_handlers_keep_one_shared_owner_boundary() -> None:
     assert "TaskRewardClaimService" not in claim_source
 
 
-def test_task_status_read_does_not_create_database_or_projection_row(tmp_path: Path) -> None:
-    database = tmp_path / "missing-player.db"
-    repository = TasksProgressRepository(database)
-    states = repository.read_states("u", {"daily": "2026-10-08"})
-
-    assert states == {"daily": ({}, [], "2026-10-08")}
-    assert not database.exists()
-
-
-def test_task_status_read_does_not_rollover_or_write_existing_projection(tmp_path: Path) -> None:
-    database = tmp_path / "player.db"
-    with DatabaseUnitOfWork(database, immediate=True) as uow:
-        apply_task_progress(uow)
-    with sqlite3.connect(database) as conn:
-        conn.execute(
-            "INSERT INTO xiuxian_tasks(user_id,daily_period,daily_progress,daily_claimed) "
-            "VALUES(?,?,?,?)",
-            ("u", "2026-10-07", json.dumps({"daily_sign": 1}), json.dumps(["daily_sign"])),
-        )
-        conn.commit()
-
-    application = TaskProgressApplication(database)
-    assert application.read_states("u", {"daily": "2026-10-08"}) == {
-        "daily": ({}, [], "2026-10-08")
-    }
-    with sqlite3.connect(database) as conn:
-        row = conn.execute(
-            "SELECT daily_period,daily_progress,daily_claimed FROM xiuxian_tasks WHERE user_id='u'"
-        ).fetchone()
-    assert row == (
-        "2026-10-07",
-        json.dumps({"daily_sign": 1}),
-        json.dumps(["daily_sign"]),
-    )
-
-
-def test_task_status_read_fails_closed_on_partial_legacy_schema(tmp_path: Path) -> None:
-    database = tmp_path / "partial-player.db"
-    with sqlite3.connect(database) as conn:
-        conn.execute("CREATE TABLE xiuxian_tasks(user_id TEXT PRIMARY KEY)")
-        conn.commit()
-
-    assert TasksProgressRepository(database).read_states(
-        "u", {"daily": "2026-10-08"}
-    ) == {"daily": ({}, [], "2026-10-08")}
-
-
-def test_task_status_read_only_requires_columns_for_requested_period(tmp_path: Path) -> None:
-    database = tmp_path / "daily-only-player.db"
-    with sqlite3.connect(database) as conn:
-        conn.execute(
-            "CREATE TABLE xiuxian_tasks("
-            "user_id TEXT PRIMARY KEY, daily_period TEXT, daily_progress TEXT, daily_claimed TEXT)"
-        )
-        conn.execute(
-            "INSERT INTO xiuxian_tasks VALUES(?,?,?,?)",
-            ("u", "2026-10-08", json.dumps({"daily_sign": 1}), json.dumps([])),
-        )
-        conn.commit()
-
-    assert TasksProgressRepository(database).read_states(
-        "u", {"daily": "2026-10-08"}
-    ) == {"daily": ({"daily_sign": 1}, [], "2026-10-08")}

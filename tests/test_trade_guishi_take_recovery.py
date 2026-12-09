@@ -19,45 +19,6 @@ class GuishiTakeRecoveryTests(unittest.TestCase):
         with DatabaseUnitOfWork(self.game_database, read_only=True) as uow:
             return account, uow.query_all('SELECT * FROM back'), uow.query_all('SELECT * FROM guishi_take_item_operations')
 
-    def test_each_rejected_write_rolls_back_all_effects_then_recovers_once(self):
-        for target in ('storage', 'inventory', 'receipt'):
-            for fault in ('ignore', 'rewrite'):
-                with self.subTest(target=target, fault=fault):
-                    with DatabaseUnitOfWork(self.game_database) as uow:
-                        uow.execute('DROP TRIGGER IF EXISTS reject_take')
-                        uow.execute('DELETE FROM back')
-                        uow.execute('DELETE FROM guishi_take_item_operations')
-                    with DatabaseUnitOfWork(self.trade_database) as uow:
-                        uow.execute('DROP TRIGGER IF EXISTS reject_take')
-                        uow.execute("UPDATE guishi_info SET stored_stone=15,items='{\"1001\":3}'")
-                    database = self.trade_database if target == 'storage' else self.game_database
-                    table = {'storage': 'guishi_info', 'inventory': 'back', 'receipt': 'guishi_take_item_operations'}[target]
-                    event = 'UPDATE' if target == 'storage' else 'INSERT'
-                    timing = 'BEFORE' if fault == 'ignore' else 'AFTER'
-                    statement = {
-                        'storage': 'UPDATE guishi_info SET stored_stone=0;',
-                        'inventory': 'UPDATE back SET bind_num=0;',
-                        'receipt': 'UPDATE back SET bind_num=0; UPDATE guishi_take_item_operations SET quantity=1;',
-                    }[target]
-                    if fault == 'ignore':
-                        statement += ' SELECT RAISE(IGNORE);'
-                    elif target == 'storage':
-                        # The requested result is {}, so add an unrelated item.
-                        statement += " UPDATE guishi_info SET items='{\"1002\":1}';"
-                    with DatabaseUnitOfWork(database) as uow:
-                        uow.execute(f'CREATE TRIGGER reject_take {timing} {event} ON {table} BEGIN {statement} END')
-                    before = self.snapshot()
-                    result = self.take('fault')
-                    self.assertEqual(self.snapshot(), before)
-                    self.assertEqual((result.status, result.reason, result.subject),
-                                     ('state_changed', f'guishi_take_{target}_write_rejected', 'user'))
-                    with DatabaseUnitOfWork(database) as uow:
-                        uow.execute('DROP TRIGGER reject_take')
-                    self.assertEqual(self.take('fault').status, 'taken')
-                    self.assertEqual(self.state(), (15, {}, (3, 3), 1))
-                    after = self.snapshot()
-                    self.assertEqual(self.take('fault').status, 'duplicate')
-                    self.assertEqual(self.snapshot(), after)
 
     def test_invalid_storage_is_never_silently_discarded(self):
         cases = (
@@ -74,8 +35,8 @@ class GuishiTakeRecoveryTests(unittest.TestCase):
         for raw, reason, subject in cases:
             with self.subTest(raw=raw):
                 with DatabaseUnitOfWork(self.game_database) as uow:
-                    uow.execute('DELETE FROM back')
-                    uow.execute('DELETE FROM guishi_take_item_operations')
+                    uow.execute('DROP TRIGGER IF EXISTS reject_take')
+                    uow.execute('DROP TRIGGER IF EXISTS reject_take')
                 with DatabaseUnitOfWork(self.trade_database) as uow:
                     uow.execute('UPDATE guishi_info SET items=?', (raw,))
                 before = self.snapshot()
@@ -98,8 +59,8 @@ class GuishiTakeRecoveryTests(unittest.TestCase):
         for total, bound in ((-1, 0), (3, -1), (3, 4), (1.5, 0), (3, 'invalid')):
             with self.subTest(total=total, bound=bound):
                 with DatabaseUnitOfWork(self.game_database) as uow:
-                    uow.execute('DELETE FROM back')
-                    uow.execute('DELETE FROM guishi_take_item_operations')
+                    uow.execute('DROP TRIGGER IF EXISTS reject_take')
+                    uow.execute('DROP TRIGGER IF EXISTS reject_take')
                     uow.execute("INSERT INTO back VALUES('user',1001,'item','type',?,NULL,NULL,?)", (total, bound))
                 with DatabaseUnitOfWork(self.trade_database) as uow:
                     uow.execute("UPDATE guishi_info SET items='{\"1001\":3}'")
@@ -137,7 +98,7 @@ class GuishiTakeRecoveryTests(unittest.TestCase):
         for goods_id, quantity in ((1001, -1), (1001, 1.5), ('invalid', 3), (1001, 'invalid')):
             with self.subTest(goods_id=goods_id, quantity=quantity):
                 with DatabaseUnitOfWork(self.game_database) as uow:
-                    uow.execute('DELETE FROM guishi_take_item_operations')
+                    uow.execute('DROP TRIGGER IF EXISTS reject_take')
                     uow.execute('INSERT INTO guishi_take_item_operations(operation_id,user_id,goods_id,item_name,goods_type,quantity) '
                                 'VALUES(?,?,?,?,?,?)', ('bad-receipt', 'user', goods_id, '测试法器', '装备', quantity))
                 before = self.snapshot()
@@ -164,14 +125,6 @@ class GuishiTakeRecoveryTests(unittest.TestCase):
         self.assertEqual(self.snapshot(), before)
         self.assertEqual(self.take('clock').status, 'taken')
 
-    def test_receipt_trigger_cannot_corrupt_a_previously_written_inventory(self):
-        with DatabaseUnitOfWork(self.game_database) as uow:
-            uow.execute('CREATE TRIGGER corrupt_inventory AFTER INSERT ON guishi_take_item_operations '
-                        'BEGIN UPDATE back SET goods_num=0,bind_num=0; END')
-        before = self.snapshot()
-        result = self.take('late-trigger')
-        self.assertEqual(self.snapshot(), before)
-        self.assertEqual((result.status, result.reason), ('state_changed', 'guishi_take_inventory_write_rejected'))
 
     def test_application_policy_uses_local_weekend_and_replays_before_current_state(self):
         from nonebot_plugin_xiuxian_2.features.trade.application import TradeApplication

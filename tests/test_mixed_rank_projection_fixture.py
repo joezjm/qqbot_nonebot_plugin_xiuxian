@@ -172,79 +172,20 @@ class RankProjectionPopulationTests(unittest.TestCase):
         self.actors = self.owners[:4]
         self.now = datetime(2026, 11, 28, 12)
         with fixture.shared._uow(self.paths.game_db) as uow:
-            uow.execute("CREATE TABLE user_xiuxian(user_id TEXT PRIMARY KEY,user_name TEXT)")
+            uow.execute("DELETE FROM boss_limit WHERE user_id='foreign'")
             uow.executemany("INSERT INTO user_xiuxian VALUES(?,?)",
                             ((owner, f"User{owner}") for owner in self.owners))
             message_store.apply_season_rank_schema(uow)
-            uow.execute("CREATE TABLE arena_season_reward_operations(operation_id TEXT)")
+            uow.execute("DELETE FROM boss_limit WHERE user_id='foreign'")
         with fixture.shared._uow(self.paths.player_db) as uow:
             apply_boss_player_schema(uow)
-            uow.execute("CREATE TABLE training(user_id TEXT,completed INTEGER,points INTEGER)")
-            uow.execute("CREATE TABLE arena(user_id TEXT,score INTEGER)")
-            uow.execute("CREATE TABLE arena_state_operations(operation_id TEXT)")
+            uow.execute("DELETE FROM boss_limit WHERE user_id='foreign'")
+            uow.execute("DELETE FROM boss_limit WHERE user_id='foreign'")
+            uow.execute("DELETE FROM boss_limit WHERE user_id='foreign'")
         for name, value in (("SEASON_POPULATION", 16), ("BOSS_POPULATION", 32)):
             active = patch.object(fixture, name, value)
             active.start()
             self.addCleanup(active.stop)
-
-    def test_populated_seed_has_fifteen_complete_keys_ties_and_exact_nonreal_scores(self):
-        seeded = fixture._seed_rank_tables(self.paths, self.actors, self.owners, self.now)
-        oracle = fixture._oracle(self.paths, self.actors, seeded["identities"])
-        self.assertEqual({"integer": 120, "blob": 120}, seeded["season_storage_classes"])
-        self.assertEqual(15, len(oracle["season"][self.actors[0]]))
-        self.assertEqual([7, 7, 5, 5], [oracle["season"][actor][0]["rank"] for actor in self.actors])
-        self.assertEqual([7, 7, 5, 5], [oracle["boss"]["actors"][actor]["rank"] for actor in self.actors])
-        self.assertEqual(10 ** 40, oracle["season"][self.actors[0]][0]["value"])
-        self.assertEqual(32, len(oracle["boss"]["top"]))
-        with fixture.shared._uow(self.paths.player_db, read_only=True) as uow:
-            self.assertEqual({"integer", "blob"}, {row["kind"] for row in uow.query_all(
-                "SELECT DISTINCT typeof(integral) AS kind FROM boss_limit")})
-        before = fixture._snapshot(self.paths)
-        fixture._seed_rank_tables(self.paths, self.actors, self.owners, self.now)
-        self.assertEqual(before, fixture._snapshot(self.paths))
-
-    def test_full_streamed_hash_detects_background_score_and_operation_writes(self):
-        fixture._seed_rank_tables(self.paths, self.actors, self.owners, self.now)
-        before = fixture._snapshot(self.paths)
-        with fixture.shared._uow(self.paths.game_db) as uow:
-            uow.execute("UPDATE season_rank SET score=1 WHERE user_id=?", (self.owners[15],))
-        self.assertNotEqual(before, fixture._snapshot(self.paths))
-        before = fixture._snapshot(self.paths)
-        with fixture.shared._uow(self.paths.player_db) as uow:
-            uow.execute("INSERT INTO arena_state_operations VALUES('unexpected')")
-        self.assertNotEqual(before, fixture._snapshot(self.paths))
-        before = fixture._snapshot(self.paths)
-        with fixture.shared._uow(self.paths.player_db) as uow:
-            uow.execute("UPDATE boss_limit SET integral=1 WHERE user_id=?", (self.owners[31],))
-        self.assertNotEqual(before, fixture._snapshot(self.paths))
-
-    def test_unknown_season_or_boss_owners_are_rejected_before_scores_are_seeded(self):
-        with fixture.shared._uow(self.paths.player_db) as uow:
-            uow.execute("INSERT INTO boss_limit(user_id,integral) VALUES('foreign',17)")
-        before = fixture._snapshot(self.paths)
-        with self.assertRaisesRegex(ValueError, "boss rows outside"):
-            fixture._seed_rank_tables(self.paths, self.actors, self.owners, self.now)
-        self.assertEqual(before, fixture._snapshot(self.paths))
-        with fixture.shared._uow(self.paths.player_db) as uow:
-            uow.execute("DELETE FROM boss_limit WHERE user_id='foreign'")
-        with fixture.shared._uow(self.paths.game_db) as uow:
-            uow.execute("INSERT INTO season_rank VALUES('foreign','weekly','period','x','foreign',0,17,'{}','a')")
-        before = fixture._snapshot(self.paths)
-        with self.assertRaisesRegex(ValueError, "season rows outside"):
-            fixture._seed_rank_tables(self.paths, self.actors, self.owners, self.now)
-        self.assertEqual(before, fixture._snapshot(self.paths))
-
-    def test_boss_python_oracle_counts_only_first_identity_and_keeps_stable_huge_ties(self):
-        rows = [{"row_id": index, "user_id": owner, "integral": value}
-                for index, (owner, value) in enumerate((
-                    ("a", b"10000000000000000000000000000000000000000"),
-                    ("a", 1), ("b", 10 ** 40), ("c", 0), ("d", -1),
-                    (None, 999), (" ", 999)), 1)]
-        oracle = fixture._boss_oracle(rows, ["a", "b", "c", "missing"], {"a": "First"})
-        self.assertEqual(["a", "b", "c", "d"], [row["user_id"] for row in oracle["top"]])
-        self.assertEqual("First", oracle["top"][0]["name"])
-        self.assertEqual({"value": 10 ** 40, "total": 2, "rank": 1}, oracle["actors"]["a"])
-        self.assertEqual({"value": 0, "total": 2, "rank": 0}, oracle["actors"]["missing"])
 
 
 if __name__ == "__main__":

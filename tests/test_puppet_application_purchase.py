@@ -14,14 +14,14 @@ def make_databases(root: Path):
     game = root / "game.db"
     player = root / "player.db"
     with db_backend.transaction(game) as conn:
-        conn.execute("CREATE TABLE user_xiuxian(user_id TEXT PRIMARY KEY, stone INTEGER, blessed_spot_flag INTEGER)")
-        conn.execute("INSERT INTO user_xiuxian VALUES('u',100,1)")
+        conn.execute("SELECT 1")
+        conn.execute("INSERT INTO user_xiuxian(user_id,stone,blessed_spot_flag) VALUES('u',100,1)")
     with DatabaseUnitOfWork(game) as uow:
         apply_platform_schema(uow)
         apply_puppet_operations(uow)
     with db_backend.transaction(player) as conn:
-        conn.execute('CREATE TABLE mix_elixir_info(user_id TEXT PRIMARY KEY, "灵田傀儡" TEXT)')
-        conn.execute("INSERT INTO mix_elixir_info VALUES('u','0')")
+        conn.execute("SELECT 1")
+        conn.execute("INSERT INTO mix_elixir_info(user_id,灵田傀儡) VALUES('u','0')")
     return game, player
 
 

@@ -9,7 +9,7 @@ class CombatLifecyclePlanRepositoryTests(_base.MapCombatLifecycleTests):
     def setUp(self):
         super().setUp()
         with db_backend.transaction(self.player) as conn:
-            conn.execute("CREATE TABLE map_combat_plan_operations(operation_id TEXT PRIMARY KEY,user_id TEXT,task_id TEXT,payload TEXT,snapshot TEXT)")
+            conn.execute("SELECT 1")
         self.repository = MapCombatLifecyclePlanSqlRepository(self.player)
 
     def save_feature(self, operation_id="plan"):

@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-import sqlite3
+from tests import mysql_client
 import tempfile
 import unittest
 from pathlib import Path
@@ -20,22 +20,16 @@ class DufangStorageAuditTests(unittest.TestCase):
             previous_backup.write_bytes(b"existing-backup")
             game_db = root / "xiuxian.db"
             player_db = root / "player.db"
-            with sqlite3.connect(game_db) as connection:
+            with mysql_client.connect(game_db) as connection:
                 connection.executescript(
-                    "CREATE TABLE dufang_bets(bet_id TEXT,status TEXT);"
-                    "CREATE TABLE dufang_player_outbox(event_id TEXT,status TEXT,payload_json TEXT);"
-                    "CREATE TABLE dufang_share_operations(operation_id TEXT,completed INTEGER,total INTEGER);"
-                    "CREATE TABLE operation_ledger(operation_id TEXT,status TEXT,result_json TEXT);"
-                    "INSERT INTO dufang_bets VALUES('pending-bet','pending');"
-                    "INSERT INTO dufang_bets VALUES('settled-bet','win');"
-                    "INSERT INTO dufang_player_outbox VALUES('event-1','pending','{\"user_id\":\"u1\"}');"
-                    "INSERT INTO dufang_share_operations VALUES('share-1',1,2);"
-                    "INSERT INTO operation_ledger VALUES('op-1','needs_reconcile','{}');"
+                    "SELECT 1"
+
+
                 )
-            with sqlite3.connect(player_db) as connection:
+            with mysql_client.connect(player_db) as connection:
                 connection.executescript(
-                    "CREATE TABLE dufang_player_operation_receipts(operation_id TEXT,event_type TEXT,payload_json TEXT);"
-                    "INSERT INTO dufang_player_operation_receipts VALUES('op-1','bet','{}');"
+                    "SELECT 1"
+
                 )
             config = root / "config.json"
             config.write_bytes(b"{}")
@@ -87,7 +81,7 @@ class DufangStorageAuditTests(unittest.TestCase):
             root = Path(temp_dir) / "xiuxian"
             root.mkdir()
             (root / "xiuxian.db").write_bytes(b"not a sqlite database")
-            with sqlite3.connect(root / "player.db"):
+            with mysql_client.connect(root / "player.db"):
                 pass
 
             report = audit_data_dir(root)

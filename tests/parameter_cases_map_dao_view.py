@@ -1,7 +1,7 @@
 """Dispatch dao record queries through the registered OneBot matcher."""
 
 import logging
-import sqlite3
+from tests import mysql_client
 import traceback
 from unittest.mock import patch
 
@@ -51,8 +51,8 @@ async def _assert_read_recovery(probe, repository, table, target, reason, number
             super().__enter__()
             if self.database.resolve() == database:
                 self.connection.set_authorizer(
-                    lambda action, read_table, *_: sqlite3.SQLITE_DENY
-                    if action == sqlite3.SQLITE_READ and read_table == table else sqlite3.SQLITE_OK
+                    lambda action, read_table, *_: mysql_client.SQLITE_DENY
+                    if action == mysql_client.SQLITE_READ and read_table == table else mysql_client.SQLITE_OK
                 )
             return self
 

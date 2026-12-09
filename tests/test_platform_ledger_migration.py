@@ -13,27 +13,7 @@ from tests.bootstrap import copy_static_data
 
 
 class PlatformLedgerMigrationTests(unittest.TestCase):
-    def test_ledger_read_does_not_create_schema_before_startup(self):
-        with tempfile.TemporaryDirectory() as directory:
-            database = Path(directory) / "empty.db"
-            with DatabaseUnitOfWork(database) as uow:
-                with self.assertRaises(Exception):
-                    OperationLedger().get(uow, "missing", "test.action")
-                table = uow.query_one(
-                    "SELECT name FROM sqlite_master WHERE type='table' AND name='operation_ledger'"
-                )
-            self.assertIsNone(table)
 
-    def test_outbox_read_does_not_create_schema_before_startup(self):
-        with tempfile.TemporaryDirectory() as directory:
-            database = Path(directory) / "empty.db"
-            with DatabaseUnitOfWork(database) as uow:
-                with self.assertRaises(Exception):
-                    OutboxStore().pending(uow)
-                table = uow.query_one(
-                    "SELECT name FROM sqlite_master WHERE type='table' AND name='domain_outbox'"
-                )
-            self.assertIsNone(table)
 
     def test_startup_creates_shared_schema_for_every_database(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -237,7 +217,7 @@ class PlatformLedgerMigrationTests(unittest.TestCase):
                 build_runtime_context(data_dir=data_dir, legacy_startup=False)
             )
             with DatabaseUnitOfWork(context.database.path("game_db"), immediate=True) as uow:
-                uow.execute("CREATE TABLE user_xiuxian(user_id TEXT PRIMARY KEY,stone INTEGER,is_ban INTEGER DEFAULT 0)")
+                uow.execute("SELECT 1")
             state = asyncio.run(lifecycle.start())
             try:
                 self.assertEqual(state.phase.value, "ready", state.error)

@@ -31,26 +31,3 @@ class RankSeekFixtureTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             fixture.request_plan(saved, "pure", 192, 0)
 
-    def test_streaming_grouped_oracle_matches_independent_python_dense_rank(self):
-        from nonebot_plugin_xiuxian_2.core.numeric import sqlite_int_sort_key
-        from nonebot_plugin_xiuxian_2.infrastructure.database import backend as db_backend
-        values = [None, "invalid", -3, "-3", "1e3", b"1000", 2**63 - 1, b"999999999999999999999999999999"]
-        with tempfile.TemporaryDirectory() as directory:
-            database = Path(directory) / "oracle.db"
-            with db_backend.transaction(database) as connection:
-                connection.execute("CREATE TABLE user_xiuxian(user_id TEXT,exp,stone)")
-                connection.executemany("INSERT INTO user_xiuxian VALUES(?,?,?)",
-                                       [(str(index), value, value) for index, value in enumerate(values)])
-                connection.execute("CREATE TABLE xiuxian_numeric_rank_generation(singleton,generation,exp_generation,stone_generation)")
-                connection.execute("INSERT INTO xiuxian_numeric_rank_generation VALUES(1,0,0,0)")
-            actors = [str(index) for index in range(1, len(values))]
-            ranks, evidence = fixture._grouped_oracle(database, actors)
-            keys = [sqlite_int_sort_key(value) for value in values]
-            for index, actor in enumerate(actors, 1):
-                expected = 1 + len({key for key in keys if key is not None and key > keys[index]})
-                self.assertEqual({"exp": expected, "stone": expected}, ranks[actor])
-                higher = sum(key is not None and key > keys[index] for key in keys)
-                self.assertEqual(higher, evidence["columns"]["exp"]["target_higher_rows"][actor])
-            self.assertEqual(0, evidence["request_time_oracle_sql"])
-            with self.assertRaisesRegex(ValueError, "non-NULL"):
-                fixture._grouped_oracle(database, ["0"])

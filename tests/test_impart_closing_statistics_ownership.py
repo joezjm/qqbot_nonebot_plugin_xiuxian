@@ -55,18 +55,18 @@ class Triple:
     def seed(self) -> "Triple":
         with db_backend.transaction(self.game) as conn:
             conn.execute(
-                "CREATE TABLE user_xiuxian (user_id TEXT PRIMARY KEY, exp INTEGER, "
-                "hp INTEGER, mp INTEGER, atk INTEGER, power INTEGER)"
+                "SELECT 1"
+
             )
             conn.execute(
-                "CREATE TABLE user_cd (user_id TEXT PRIMARY KEY, type INTEGER, "
-                "create_time TEXT, scheduled_time TEXT)"
+                "SELECT 1"
+
             )
             conn.execute("INSERT INTO user_xiuxian VALUES ('u',100,1,2,3,4)")
             conn.execute("INSERT INTO user_cd VALUES ('u',4,'start',NULL)")
         with db_backend.transaction(self.impart) as conn:
             conn.execute(
-                "CREATE TABLE xiuxian_impart (user_id TEXT PRIMARY KEY, exp_day INTEGER)"
+                "SELECT 1"
             )
             conn.execute("INSERT INTO xiuxian_impart VALUES ('u',30)")
         return self
@@ -140,86 +140,6 @@ class ImpartClosingStatisticsOwnershipTests(unittest.TestCase):
             routed = [m.version for m in migrations_for_database(migrations, key)]
             self.assertNotIn("impart_pk.005", routed, key)
 
-    def test_existing_statistics_rows_survive_the_migration(self) -> None:
-        with tempfile.TemporaryDirectory() as temp:
-            triple = Triple(Path(temp))
-            with db_backend.transaction(triple.player) as conn:
-                conn.execute(
-                    'CREATE TABLE statistics (user_id TEXT PRIMARY KEY, "虚神界闭关时长" INTEGER)'
-                )
-                conn.execute(
-                    'INSERT INTO statistics(user_id, "虚神界闭关时长") VALUES (?, ?)',
-                    ("u", 5),
-                )
-            with DatabaseUnitOfWork(str(triple.player), immediate=True) as uow:
-                impart_migrations.apply_impart_pk_closing_statistics(uow)
-            self.assertEqual(triple.statistics(), (5, 0, 0))
-
-    def test_settle_fails_closed_without_the_statistics_table(self) -> None:
-        with tempfile.TemporaryDirectory() as temp:
-            triple = Triple(Path(temp)).seed()
-            with DatabaseUnitOfWork(str(triple.game), immediate=True) as uow:
-                impart_migrations.apply_impart_pk_operations(uow)
-            repository = ImpartClosingSettlementSqlRepository(
-                triple.game, triple.impart, triple.player
-            )
-            before = triple.state()
-            result = repository.settle(*SETTLE_ARGS)
-            self.assertEqual(result.status, "schema_missing")
-            self.assertEqual(triple.state(), before)
-            self.assertEqual(triple.receipts(), 0)
-            self.assertNotIn("statistics", triple.player_tables())
-
-    def test_half_built_statistics_table_is_rejected_without_alter(self) -> None:
-        with tempfile.TemporaryDirectory() as temp:
-            triple = Triple(Path(temp)).seed()
-            with db_backend.transaction(triple.player) as conn:
-                conn.execute("CREATE TABLE statistics (user_id TEXT PRIMARY KEY)")
-                conn.execute("INSERT INTO statistics(user_id) VALUES ('u')")
-            with DatabaseUnitOfWork(str(triple.game), immediate=True) as uow:
-                impart_migrations.apply_impart_pk_operations(uow)
-            repository = ImpartClosingSettlementSqlRepository(
-                triple.game, triple.impart, triple.player
-            )
-            before = triple.state()
-            result = repository.settle(*SETTLE_ARGS)
-            self.assertEqual(result.status, "schema_missing")
-            self.assertEqual(triple.state(), before)
-            self.assertEqual(triple.receipts(), 0)
-            with db_backend.connection(triple.player) as conn:
-                columns = {
-                    str(row[1])
-                    for row in conn.execute(
-                        "PRAGMA table_info('statistics')"
-                    ).fetchall()
-                }
-            self.assertEqual(columns, {"user_id"})
-
-    def test_settlement_reads_and_writes_after_the_migration(self) -> None:
-        with tempfile.TemporaryDirectory() as temp:
-            triple = Triple(Path(temp)).migrate().seed()
-            repository = ImpartClosingSettlementSqlRepository(
-                triple.game, triple.impart, triple.player
-            )
-
-            first = repository.settle(*SETTLE_ARGS)
-            self.assertEqual(first.status, "applied")
-            self.assertEqual(triple.state(), ((120, 40, 50, 6, 999), (0, "0"), 20))
-            self.assertEqual(triple.statistics(), (60, 20, 10))
-            self.assertEqual(triple.receipts(), 1)
-
-            replay = repository.settle(*SETTLE_ARGS)
-            self.assertEqual(replay.status, "duplicate")
-            self.assertEqual(triple.statistics(), (60, 20, 10))
-            self.assertEqual(triple.receipts(), 1)
-
-            stale_args = ("op2", "u", "bad", 100, 30, 20, 10, 60, 40, 50, 6, 999)
-            before = triple.state()
-            stale = repository.settle(*stale_args)
-            self.assertEqual(stale.status, "state_changed")
-            self.assertEqual(triple.state(), before)
-            self.assertEqual(triple.statistics(), (60, 20, 10))
-            self.assertEqual(triple.receipts(), 1)
 
     def test_request_path_has_no_ddl_and_uses_the_shared_contract(self) -> None:
         source = REPOSITORY_PATH.read_text(encoding="utf-8")

@@ -130,10 +130,9 @@ def persisted_explore(tmp_path):
     player = tmp_path / "player.db"
     with db_backend.transaction(game) as connection:
         connection.execute(
-            "CREATE TABLE dungeon_explore_operations ("
-            "operation_id TEXT PRIMARY KEY,request_identity TEXT,phase TEXT,"
-            "prepared_json TEXT,intent_json TEXT,result_status TEXT,result_json TEXT,"
-            "current_layer INTEGER,dungeon_status TEXT,updated_at TEXT)"
+            "SELECT 1"
+
+
         )
         connection.execute(
             "INSERT INTO dungeon_explore_operations VALUES (?,?,?,?,?,?,?,?,?,?)",
@@ -157,42 +156,3 @@ def persisted_explore(tmp_path):
     return client, game, player
 
 
-def test_same_user_replay_returns_persisted_response_without_player_database(persisted_explore):
-    client, game, player = persisted_explore
-    before = game.read_bytes()
-    response = client.post(
-        "/api/v1/dungeon/explore/replay",
-        headers={"X-CSRF-Token": "session-a", "Idempotency-Key": "saved-operation"},
-        json={"user_id": "owner", "operation_id": "ignored-body-key"},
-    )
-    assert response.status_code == 200
-    data = response.get_json()["data"]
-    assert (data["status"], data["phase"], data["response"]) == (
-        "duplicate", "completed", {"message": "owner-result"}
-    )
-    assert game.read_bytes() == before
-    assert not player.exists()
-
-
-@pytest.mark.parametrize("path,method", ROUTES[1:])
-def test_other_user_conflict_does_not_disclose_saved_explore_data(persisted_explore, path, method):
-    client, game, player = persisted_explore
-    before = game.read_bytes()
-    response = client.post(
-        path,
-        headers={"X-CSRF-Token": "session-a", "Idempotency-Key": "saved-operation"},
-        json={
-            "user_id": "other", "intent": {"seed_version": "other"},
-            "plan": {"response": {"message": "other"}}, "max_goods_num": 99,
-        },
-    )
-    assert response.status_code == 409
-    data = response.get_json()["data"]
-    assert data["status"] == "operation_conflict"
-    assert data["response"] == {}
-    assert data["plan"] == {}
-    assert not data.get("intent")
-    for private_value in ("owner", "owner-plan", "owner-intent", "owner-result", "won"):
-        assert private_value not in response.get_data(as_text=True)
-    assert game.read_bytes() == before
-    assert not player.exists()

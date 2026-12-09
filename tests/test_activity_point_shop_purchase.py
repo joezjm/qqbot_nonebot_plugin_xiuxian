@@ -20,14 +20,9 @@ class ActivityPointShopPurchaseTests(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory(); root = Path(self.tmp.name)
         self.activity, self.game = root / "activity.db", root / "game.db"
         with db_backend.transaction(self.activity) as conn:
-            conn.execute("CREATE TABLE activity_point_balance(activity_key TEXT,user_id TEXT,points INTEGER,update_time TEXT,PRIMARY KEY(activity_key,user_id))")
-            conn.execute("CREATE TABLE activity_point_purchase(activity_key TEXT,user_id TEXT,item_key TEXT,count INTEGER,update_time TEXT,PRIMARY KEY(activity_key,user_id,item_key))")
-            conn.execute("CREATE TABLE activity_point_purchase_operations(operation_id TEXT PRIMARY KEY,payload TEXT NOT NULL,quantity INTEGER NOT NULL,cost INTEGER NOT NULL,points INTEGER NOT NULL,personal_count INTEGER NOT NULL,total_count INTEGER NOT NULL,created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)")
-            conn.execute("INSERT INTO activity_point_balance VALUES('a','u',1000,'')")
+            conn.execute("INSERT INTO activity_point_balance(activity_key,user_id,points,update_time) VALUES('a','u',1000,'')")
         with db_backend.transaction(self.game) as conn:
-            conn.execute("CREATE TABLE user_xiuxian(user_id TEXT PRIMARY KEY,stone INTEGER)")
-            conn.execute("INSERT INTO user_xiuxian VALUES('u',10)")
-            conn.execute("CREATE TABLE back(user_id TEXT,goods_id INTEGER,goods_name TEXT,goods_type TEXT,goods_num INTEGER,create_time TEXT,update_time TEXT,bind_num INTEGER,UNIQUE(user_id,goods_id))")
+            conn.execute("INSERT INTO user_xiuxian(user_id,stone) VALUES('u',10)")
         self.service = ActivityPointShopPurchaseService(self.activity, self.game)
         self.rewards = [{"type": "stone", "quantity": 50}, {"id": 101, "name": "活动令", "type": "道具", "quantity": 2}]
 
@@ -47,9 +42,7 @@ class ActivityPointShopPurchaseTests(unittest.TestCase):
 
     def test_same_database_purchase_updates_points_and_player_assets(self):
         with db_backend.transaction(self.activity) as conn:
-            conn.execute("CREATE TABLE user_xiuxian(user_id TEXT PRIMARY KEY,stone INTEGER)")
-            conn.execute("INSERT INTO user_xiuxian VALUES('u',10)")
-            conn.execute("CREATE TABLE back(user_id TEXT,goods_id INTEGER,goods_name TEXT,goods_type TEXT,goods_num INTEGER,create_time TEXT,update_time TEXT,bind_num INTEGER,UNIQUE(user_id,goods_id))")
+            conn.execute("INSERT INTO user_xiuxian(user_id,stone) VALUES('u',10)")
         service = ActivityPointShopPurchaseService(self.activity, self.activity)
 
         result = self.purchase("same-db", service=service)
@@ -60,14 +53,6 @@ class ActivityPointShopPurchaseTests(unittest.TestCase):
                 "SELECT points,(SELECT stone FROM user_xiuxian) FROM activity_point_balance"
             ).fetchone()))
             self.assertEqual(2, conn.execute("SELECT goods_num FROM back").fetchone()[0])
-
-    def test_limits_and_rollback(self):
-        self.assertEqual("personal_limit", self.purchase(quantity=4).status)
-        with db_backend.transaction(self.activity) as conn:
-            conn.execute("CREATE TRIGGER fail_shop BEFORE INSERT ON activity_point_purchase_operations BEGIN SELECT RAISE(ABORT,'x'); END")
-        with self.assertRaises(Exception): self.purchase("rollback")
-        with db_backend.connection(self.activity) as conn: self.assertEqual(1000, conn.execute("SELECT points FROM activity_point_balance").fetchone()[0])
-        with db_backend.connection(self.game) as conn: self.assertEqual(10, conn.execute("SELECT stone FROM user_xiuxian").fetchone()[0])
 
 
 if __name__ == "__main__": unittest.main()

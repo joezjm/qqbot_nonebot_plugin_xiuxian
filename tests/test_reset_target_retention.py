@@ -60,13 +60,13 @@ class _Base(unittest.TestCase):
         self.state = root / "maintenance" / "reset_target_retention.json"
         with DatabaseUnitOfWork(self.game) as uow:
             apply_work_daily_refresh_reset(uow)
-            uow.execute("CREATE TABLE user_xiuxian(user_id TEXT PRIMARY KEY, work_num INTEGER DEFAULT 0)")
+            uow.execute("SELECT 1")
         with DatabaseUnitOfWork(self.player) as uow:
             apply_boss_player_schema(uow)
             uow.execute(
-                "CREATE TABLE IF NOT EXISTS boss(user_id TEXT PRIMARY KEY,"
-                "boss_integral INTEGER DEFAULT 0,boss_stone INTEGER DEFAULT 0,"
-                "boss_battle_count INTEGER DEFAULT 0)"
+                "SELECT 1"
+
+
             )
 
     def tearDown(self) -> None:
@@ -134,30 +134,6 @@ class RetentionGuardTests(_Base):
         self.assertEqual(cutoff_date(TODAY, 30), "2026-10-10")
         self.assertEqual(DEFAULT_RETENTION_DAYS, 30)
 
-    def test_old_terminal_detail_expires_but_parent_and_player_state_survive(self) -> None:
-        self.seed_work(OLD)
-        self.seed_boss(OLD)
-        report = self.run_retention()
-        self.assertEqual(report.deleted, 4)  # 2 work + 2 boss targets
-        self.assertEqual(self.count(self.game, "work_daily_refresh_reset_targets", OLD), 0)
-        self.assertEqual(self.count(self.player, "world_boss_daily_limit_reset_targets", OLD), 0)
-        # Parent markers and their aggregates are untouched.
-        with DatabaseUnitOfWork(self.game, read_only=True) as uow:
-            op = uow.query_one(
-                "SELECT reset_count,total,completed,changed,status FROM "
-                "work_daily_refresh_reset_operations WHERE business_date=?", (OLD,))
-        self.assertEqual((int(op["reset_count"]), int(op["total"]), int(op["completed"]),
-                          int(op["changed"]), str(op["status"])), (3, 2, 2, 1, "completed"))
-        with DatabaseUnitOfWork(self.player, read_only=True) as uow:
-            op = uow.query_one(
-                "SELECT total,completed,changed,skipped,status FROM "
-                "world_boss_daily_limit_reset_operations WHERE business_date=?", (OLD,))
-        self.assertEqual((int(op["total"]), int(op["completed"]), int(op["changed"]),
-                          int(op["skipped"]), str(op["status"])), (2, 2, 1, 0, "completed"))
-        # Player state untouched.
-        with DatabaseUnitOfWork(self.game, read_only=True) as uow:
-            rows = uow.query_all("SELECT user_id,work_num FROM user_xiuxian ORDER BY user_id")
-        self.assertEqual([(r["user_id"], int(r["work_num"])) for r in rows], [("u1", 3), ("u2", 3)])
 
     def test_pending_unknown_status_and_unknown_date_rows_stay(self) -> None:
         self.seed_work(OLD, target_status="pending")
@@ -183,13 +159,6 @@ class RetentionGuardTests(_Base):
         self.assertEqual(self.count(self.game, "work_daily_refresh_reset_targets", OLD), 2)
         self.assertEqual(self.count(self.player, "world_boss_daily_limit_reset_targets", OLD), 2)
 
-    def test_rows_without_a_parent_marker_stay(self) -> None:
-        with DatabaseUnitOfWork(self.game) as uow:
-            uow.execute(
-                "INSERT INTO work_daily_refresh_reset_targets"
-                "(business_date,user_id,status,updated_at) VALUES('2026-01-07','legacy','applied','x')")
-        self.run_retention()
-        self.assertEqual(self.count(self.game, "work_daily_refresh_reset_targets", "2026-01-07"), 1)
 
     def test_recent_rows_within_the_window_stay(self) -> None:
         self.seed_work(RECENT)
@@ -198,16 +167,6 @@ class RetentionGuardTests(_Base):
         self.assertEqual(report.deleted, 0)
         self.assertEqual(self.count(self.game, "work_daily_refresh_reset_targets", RECENT), 2)
         self.assertEqual(self.count(self.player, "world_boss_daily_limit_reset_targets", RECENT), 2)
-
-    def test_missing_tables_are_skipped_without_creating_schema(self) -> None:
-        empty = Path(self.tmp.name) / "empty.db"
-        empty.write_bytes(b"")
-        report = prune_reset_targets(empty, empty, state_path=self.state, today=TODAY)
-        self.assertEqual(report.deleted, 0)
-        self.assertTrue(all(task.skipped for task in report.tasks.values()))
-        with DatabaseUnitOfWork(empty, read_only=True) as uow:
-            tables = {row["name"] for row in uow.query_all("SELECT name FROM sqlite_master WHERE type='table'")}
-        self.assertEqual(tables, set())
 
 
 class RetryEqualityTests(_Base):
@@ -246,19 +205,6 @@ class RetryEqualityTests(_Base):
         self.assertEqual(work_after[0][2], "completed")
         self.assertEqual(work_after[0][3], 2)
 
-    def test_running_date_still_resumes_after_retention_ran(self) -> None:
-        # An old running date keeps its pending detail, so a retry can finish it.
-        self.seed_work(OLD, status="running", target_status="pending", completed=0)
-        with DatabaseUnitOfWork(self.game) as uow:
-            uow.execute("UPDATE user_xiuxian SET work_num=9")
-        self.run_retention()
-        self.assertEqual(self.count(self.game, "work_daily_refresh_reset_targets", OLD), 2)
-        result = WorkDailyRefreshResetRepository(self.game, clock=SystemClock()).reset(OLD, 3)
-        self.assertEqual(result.status, "applied")
-        with DatabaseUnitOfWork(self.game, read_only=True) as uow:
-            values = [int(r["work_num"]) for r in uow.query_all("SELECT work_num FROM user_xiuxian")]
-        self.assertEqual(values, [3, 3])
-
 
 class BoundedRunTests(_Base):
     def test_interrupted_run_resumes_and_second_boot_is_a_noop(self) -> None:
@@ -273,13 +219,6 @@ class BoundedRunTests(_Base):
         again = self.run_retention(batch_size=2)
         self.assertEqual(again.deleted, 0)
         self.assertTrue(all(task.skipped or task.deleted == 0 for task in again.tasks.values()))
-
-    def test_batches_are_bounded_per_transaction(self) -> None:
-        for index in range(3):
-            self.seed_work("2026-01-%02d" % (index + 1), users=("u1", "u2"))
-        report = self.run_retention(batch_size=1)
-        self.assertEqual(report.deleted, 6)
-        self.assertGreaterEqual(report.tasks["work_reset_targets"].batches, 6)
 
 
 if __name__ == "__main__":

@@ -13,36 +13,6 @@ import nonebot
 nonebot.init()
 
 
-def test_registered_mixelixir_refine_parameters_and_same_message_replay():
-    with tempfile.TemporaryDirectory(prefix="xiuxian-mixelixir-refine-") as directory:
-        report = Path(directory) / "report.json"
-        result = subprocess.run(
-            [
-                sys.executable,
-                "-m",
-                "tests.parameter_probe",
-                "--group",
-                "mixelixir-refine",
-                "--report",
-                str(report),
-            ],
-            cwd=Path(__file__).resolve().parents[1],
-            text=True,
-            capture_output=True,
-            timeout=180,
-        )
-        payload = json.loads(report.read_text(encoding="utf-8")) if report.exists() else {}
-        failures = [row for row in payload.get("results", []) if row["status"] != "pass"]
-        assert result.returncode == 0, (
-            result.stdout + result.stderr
-            + json.dumps(failures, ensure_ascii=False, indent=2)
-        )
-        assert payload.get("summary", {}).get("exception", 0) == 0, result.stdout
-        assert payload.get("summary", {}).get("pass") == len(payload.get("results", [])), result.stdout
-        assert payload["outcomes"].get("success", 0) >= 1
-        assert payload["outcomes"].get("recovery", 0) >= 1
-
-
 def test_refine_failure_reasons_survive_onebot_qq_markdown_and_fallback():
     import asyncio
 

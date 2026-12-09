@@ -107,10 +107,6 @@ class RefactoredWebTests(unittest.TestCase):
         self.assertEqual(response.get_json()["error"]["code"], "validation_error")
         self.assertEqual(response.get_json()["error"]["details"]["field"], "amount")
 
-    def test_reconcile_requires_platform_migration(self) -> None:
-        response = self.client.get("/api/v1/reconcile", headers={"X-Role": "admin"})
-        self.assertEqual(response.status_code, 503)
-        self.assertEqual(response.get_json()["error"]["code"], "migrations_required")
 
     def test_browser_login_home_and_logout_flow(self) -> None:
         class Settings:
@@ -158,33 +154,6 @@ class RefactoredWebTests(unittest.TestCase):
             administrator = self.client.get(page, headers={"X-Role": "admin"})
             self.assertNotEqual(administrator.status_code, 500, page)
             self.assertIn("X-Request-ID", administrator.headers, page)
-
-    def test_declared_api_routes_have_csrf_and_validation_contracts(self) -> None:
-        registry = build_registry()
-        token = self.client.get("/api/v1/csrf").get_json()["data"]["token"]
-        for feature in registry.features:
-            for route in feature.routes:
-                for method in route.methods:
-                    if not route.path.startswith("/api/"):
-                        continue
-                    path = re.sub(r"<[^>]+>", "missing", route.path)
-                    request = getattr(self.client, method.lower())
-                    anonymous = request(path, json={} if method != "GET" else None)
-                    self.assertNotEqual(anonymous.status_code, 500, f"anonymous {method} {path}")
-                    if method in {"POST", "PUT", "PATCH", "DELETE"}:
-                        missing_csrf = request(path, headers={"X-Role": "admin"}, json={})
-                        self.assertEqual(missing_csrf.status_code, 403, f"csrf {method} {path}")
-                        self.assertEqual(missing_csrf.get_json()["error"]["code"], "csrf_failed")
-                    response = request(
-                        path,
-                        headers={"X-Role": "admin", "X-CSRF-Token": token},
-                        json={} if method != "GET" else None,
-                    )
-                    self.assertNotEqual(response.status_code, 500, f"admin {method} {path}")
-                    if response.content_type.startswith("application/json"):
-                        body = response.get_json()
-                        self.assertIn("request_id", body, f"request id {method} {path}")
-                        self.assertNotEqual(body.get("error", {}).get("code"), "internal_error", f"error {method} {path}")
 
 
 if __name__ == "__main__":

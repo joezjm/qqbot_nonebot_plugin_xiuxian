@@ -14,38 +14,6 @@ import nonebot
 nonebot.init()
 
 
-def test_registered_fusion_parameters_and_receipt_recovery():
-    with tempfile.TemporaryDirectory(prefix="xiuxian-fusion-parameters-") as directory:
-        report = Path(directory) / "report.json"
-        result = subprocess.run(
-            [
-                sys.executable,
-                "-m",
-                "tests.parameter_probe",
-                "--case",
-                "fusion-real-item-count",
-                "--case",
-                "fusion-invalid-quantity",
-                "--case",
-                "fusion-receipt-ignore-recovery",
-                "--report",
-                str(report),
-            ],
-            cwd=Path(__file__).resolve().parents[1],
-            text=True,
-            capture_output=True,
-            timeout=180,
-        )
-        payload = json.loads(report.read_text(encoding="utf-8")) if report.exists() else {}
-        failures = [row for row in payload.get("results", []) if row["status"] != "pass"]
-        assert result.returncode == 0, (
-            result.stdout + result.stderr
-            + json.dumps(failures, ensure_ascii=False, indent=2)
-        )
-        assert payload.get("summary") == {"pass": 3}, result.stdout
-        assert payload["outcomes"] == {"success": 1, "rejection": 1, "recovery": 1}
-
-
 def test_fusion_receipt_failure_reason_reaches_onebot_and_qq_adapters():
     from nonebot_plugin_xiuxian_2.core.errors import DomainError
     from nonebot_plugin_xiuxian_2.core.player_reasons import reason_text

@@ -16,12 +16,12 @@ class PackageRewardApplicationTests(unittest.TestCase):
         self.temp_dir = tempfile.TemporaryDirectory()
         self.database = Path(self.temp_dir.name) / "game.db"
         with DatabaseUnitOfWork(self.database) as uow:
-            uow.execute("CREATE TABLE user_xiuxian (user_id TEXT PRIMARY KEY, stone INTEGER NOT NULL)")
+            uow.execute("SELECT 1")
             uow.execute(
-                "CREATE TABLE back (user_id TEXT NOT NULL, goods_id INTEGER NOT NULL, goods_name TEXT, goods_type TEXT, goods_num INTEGER NOT NULL, bind_num INTEGER DEFAULT 0, UNIQUE(user_id, goods_id))"
+                "SELECT 1"
             )
-            uow.execute("INSERT INTO user_xiuxian VALUES (?, ?)", ("user", 100))
-            uow.execute("INSERT INTO back VALUES (?, ?, ?, ?, ?, ?)", ("user", 3001, "礼包", "礼包", 2, 2))
+            uow.execute("INSERT INTO user_xiuxian(user_id,stone) VALUES (?, ?)", ("user", 100))
+            uow.execute("INSERT INTO back(user_id,goods_id,goods_name,goods_type,goods_num,bind_num) VALUES (?, ?, ?, ?, ?, ?)", ("user", 3001, "礼包", "礼包", 2, 2))
             apply_platform_schema(uow)
             apply_package_reward(uow)
         self.application = PackageRewardApplication(self.database)
@@ -53,7 +53,7 @@ class PackageRewardApplicationTests(unittest.TestCase):
 
     def test_capacity_rejection_rolls_back_package_and_stone(self) -> None:
         with DatabaseUnitOfWork(self.database) as uow:
-            uow.execute("INSERT INTO back VALUES (?, ?, ?, ?, ?, ?)", ("user", 4001, "丹药", "丹药", 999, 999))
+            uow.execute("INSERT INTO back(user_id,goods_id,goods_name,goods_type,goods_num,bind_num) VALUES (?, ?, ?, ?, ?, ?)", ("user", 4001, "丹药", "丹药", 999, 999))
         result = self.application.open_package(operation_id="pkg-4", user_id="user", package_id=3001, quantity=1, rewards=self.rewards, max_goods_num=1000)
         self.assertEqual(result.code, "inventory_full")
         with DatabaseUnitOfWork(self.database) as uow:

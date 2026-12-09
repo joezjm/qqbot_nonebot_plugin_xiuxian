@@ -69,6 +69,11 @@ def _load_feature_plugins_if_initialized() -> None:
         return
 
     configure_paths_from_nonebot(driver.config)
+    # MySQL is the only engine: fail at startup, naming the missing variables,
+    # instead of starting a Bot whose first database call would fail.
+    from .infrastructure.database.backend import initialize_backend
+
+    initialize_backend()
     if getattr(driver, "_xiuxian_feature_plugins_loaded", False):
         return
     from .bootstrap.entrypoints import feature_plugin_modules

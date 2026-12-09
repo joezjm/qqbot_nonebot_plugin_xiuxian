@@ -1,5 +1,5 @@
 """Probe the read-only player statistics command through its live handler."""
-import sqlite3
+from tests import mysql_client
 
 from tests.parameter_cases_team_leave import integrity
 from tests.parameter_cases_team_view import database_projection
@@ -123,9 +123,9 @@ def register(case):
         assert before_value == [(17,)], before_value
 
         def deny_statistics_read(action, table, _column, _database, _source):
-            if action == sqlite3.SQLITE_READ and table == "statistics":
-                return sqlite3.SQLITE_DENY
-            return sqlite3.SQLITE_OK
+            if action == mysql_client.SQLITE_READ and table == "statistics":
+                return mysql_client.SQLITE_DENY
+            return mysql_client.SQLITE_OK
 
         player.conn._raw.set_authorizer(deny_statistics_read)
         try:

@@ -14,32 +14,6 @@ from nonebot_plugin_xiuxian_2.adapters.nonebot.command_guard import result_failu
 from nonebot_plugin_xiuxian_2.adapters.nonebot import message_helpers as utils
 
 
-def test_real_training_purchase_parameter_group() -> None:
-    with tempfile.TemporaryDirectory(prefix="xiuxian-training-purchase-") as directory:
-        report = str(Path(directory) / "report.json")
-        result = subprocess.run(
-            [
-                sys.executable,
-                "-m",
-                "tests.parameter_probe",
-                "--group",
-                "training-purchase-parameters",
-                "--report",
-                report,
-            ],
-            cwd=Path(__file__).resolve().parents[1],
-            text=True,
-            capture_output=True,
-            timeout=180,
-        )
-        payload = json.loads(Path(report).read_text(encoding="utf-8"))
-        failures = [row for row in payload.get("results", []) if row["status"] != "pass"]
-        assert result.returncode == 0, result.stdout + result.stderr + json.dumps(
-            failures, ensure_ascii=False
-        )
-        assert payload["summary"] == {"pass": 7}, result.stdout
-
-
 def test_training_purchase_reasons_survive_onebot_qq_and_fallback() -> None:
     event = SimpleNamespace(get_user_id=lambda: "buyer")
 

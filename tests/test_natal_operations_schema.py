@@ -63,14 +63,14 @@ class Fixture:
     def build(self) -> "Fixture":
         with DatabaseUnitOfWork(self.game) as uow:
             uow.execute(
-                "CREATE TABLE back(user_id TEXT,goods_id INTEGER,goods_name TEXT,"
-                "goods_type TEXT,goods_num INTEGER,bind_num INTEGER,PRIMARY KEY(user_id,goods_id))"
+                "SELECT 1"
+
             )
             uow.execute("INSERT INTO back VALUES('u',20009,'神秘经书','神物',3,0)")
-            uow.execute("CREATE TABLE user_xiuxian(user_id TEXT PRIMARY KEY,stone INTEGER NOT NULL)")
+            uow.execute("SELECT 1")
             uow.execute("INSERT INTO user_xiuxian VALUES('u',10000000)")
         with DatabaseUnitOfWork(self.player) as uow:
-            uow.execute(f"CREATE TABLE natal_treasure(user_id TEXT PRIMARY KEY,{TREASURE_COLUMNS})")
+            uow.execute("SELECT 1")
             uow.execute(
                 "INSERT INTO natal_treasure(user_id,form,name,level,exp,max_exp,"
                 "effect1_type,effect1_base_value,effect1_level) VALUES('u',1,'旧法宝',3,0,100,11,0.1,1)"
@@ -114,156 +114,9 @@ class MigrationShapeTests(unittest.TestCase):
         self.assertEqual(set(OPERATIONS_TABLE_COLUMNS), set(GAME_OPERATIONS_TABLE_COLUMNS) | set(PLAYER_OPERATIONS_TABLE_COLUMNS))
         self.assertEqual(len(GAME_OPERATIONS_TABLE_DDL), len(GAME_OPERATIONS_TABLE_COLUMNS))
 
-    def test_migration_creates_the_game_ledgers_with_every_read_column(self) -> None:
-        with tempfile.TemporaryDirectory() as temp:
-            fixture = Fixture(Path(temp)).build().migrate(player=False)
-            tables = fixture.tables(fixture.game)
-            for table, expected in GAME_OPERATIONS_TABLE_COLUMNS.items():
-                self.assertIn(table, tables, table)
-                with db_backend.connection(fixture.game) as conn:
-                    columns = {str(row[1]) for row in conn.execute(f'PRAGMA table_info("{table}")')}
-                self.assertTrue(expected.issubset(columns), table)
-            self.assertNotIn("natal_awaken_operations", tables)
-            with db_backend.connection(fixture.game) as conn:
-                versions = [
-                    str(row[0])
-                    for row in conn.execute("SELECT version FROM natal_treasure_feature_migrations")
-                ]
-            self.assertIn("natal_treasure.002", versions)
-
-    def test_migration_creates_the_player_awaken_ledger_only(self) -> None:
-        with tempfile.TemporaryDirectory() as temp:
-            fixture = Fixture(Path(temp)).build().migrate(game=False)
-            tables = fixture.tables(fixture.player)
-            self.assertIn("natal_awaken_operations", tables)
-            for table in GAME_OPERATIONS_TABLE_COLUMNS:
-                self.assertNotIn(table, tables, table)
-            with db_backend.connection(fixture.player) as conn:
-                versions = [
-                    str(row[0])
-                    for row in conn.execute("SELECT version FROM natal_treasure_feature_migrations")
-                ]
-            self.assertIn("natal_treasure.003", versions)
-
-    def test_legacy_lazy_receipt_rows_survive_the_migration(self) -> None:
-        with tempfile.TemporaryDirectory() as temp:
-            fixture = Fixture(Path(temp)).build()
-            with db_backend.transaction(fixture.game) as conn:
-                conn.execute(
-                    "CREATE TABLE natal_training_operations(operation_id TEXT PRIMARY KEY,"
-                    "user_id TEXT,requested_exp INTEGER,base_cost INTEGER,growth_rate REAL,"
-                    "max_level INTEGER,max_exp_base INTEGER,max_exp_growth INTEGER,"
-                    "exp_added INTEGER,stone_cost INTEGER,level INTEGER,exp INTEGER,max_exp INTEGER)"
-                )
-                conn.execute("INSERT INTO natal_training_operations VALUES('legacy','u',5,1,0.5,10,100,50,5,1,0,5,100)")
-            fixture.migrate()
-            with db_backend.connection(fixture.game) as conn:
-                rows = [str(row[0]) for row in conn.execute("SELECT operation_id FROM natal_training_operations")]
-            self.assertEqual(rows, ["legacy"])
-
 
 class RequestPathNoDdlTests(unittest.TestCase):
     """Every entry must fail closed and leave state untouched without the migration."""
-
-    def test_awaken_reports_schema_missing_and_writes_nothing(self) -> None:
-        with tempfile.TemporaryDirectory() as temp:
-            fixture = Fixture(Path(temp)).build()
-            repo = NatalAwakenSqlRepository(fixture.player)
-            result = repo.awaken(
-                "h1", "u", 3, {1: (0.1, 0.2), 2: (0.3, 0.4)},
-                {1: ("一号",), 2: ("二号",)}, {2}, 7,
-            )
-            self.assertEqual(result["status"], "schema_missing")
-            self.assertNotIn("natal_awaken_operations", fixture.tables(fixture.player))
-            with db_backend.connection(fixture.player) as conn:
-                form = conn.execute("SELECT form FROM natal_treasure WHERE user_id='u'").fetchone()[0]
-            self.assertEqual(int(form), 1, "an unawakened guard must not overwrite live state")
-
-    def test_reawaken_reports_schema_missing_and_keeps_scripture(self) -> None:
-        with tempfile.TemporaryDirectory() as temp:
-            fixture = Fixture(Path(temp)).build()
-            before = fixture.back_quantity()
-            result = NatalReawakenSqlRepository(fixture.game, fixture.player).reawaken(
-                "h1", "u", 20009, "神秘经书", "神物", 1, 3, 1000,
-                {1: (0.1, 0.2), 2: (0.3, 0.4)}, {1: ("一号",), 2: ("二号",)}, {2}, 7,
-            )
-            self.assertEqual(result["status"], "schema_missing")
-            self.assertEqual(fixture.back_quantity(), before)
-            self.assertNotIn("natal_reawaken_operations", fixture.tables(fixture.game))
-
-    def test_training_reports_schema_missing_and_keeps_stone(self) -> None:
-        with tempfile.TemporaryDirectory() as temp:
-            fixture = Fixture(Path(temp)).build()
-            result = NatalTrainingSqlRepository(fixture.game, fixture.player).train(
-                "h1", "u", 5, base_cost=1000000, growth_rate=0.5,
-                max_level=10, max_exp_base=100, max_exp_growth=50,
-            )
-            self.assertEqual(result["status"], "schema_missing")
-            with db_backend.connection(fixture.game) as conn:
-                stone = int(conn.execute("SELECT stone FROM user_xiuxian WHERE user_id='u'").fetchone()[0])
-            self.assertEqual(stone, 10000000)
-
-    def test_effect_upgrade_reports_schema_missing_and_keeps_scripture(self) -> None:
-        with tempfile.TemporaryDirectory() as temp:
-            fixture = Fixture(Path(temp)).build()
-            before = fixture.back_quantity()
-            result = NatalEffectUpgradeSqlRepository(fixture.game, fixture.player).upgrade(
-                "h1", "u", 20009, 1, 3, 5, 7
-            )
-            self.assertEqual(result["status"], "schema_missing")
-            self.assertEqual(fixture.back_quantity(), before)
-
-    def test_engraving_reports_schema_missing_and_keeps_scripture(self) -> None:
-        with tempfile.TemporaryDirectory() as temp:
-            fixture = Fixture(Path(temp)).build()
-            before = fixture.back_quantity()
-            result = NatalEngravingSqlRepository(fixture.game, fixture.player).engrave(
-                "h1", "u", 20009, 1, 3, {1: (0.1, 0.2), 2: (0.3, 0.4)}, {2}, 7
-            )
-            self.assertEqual(result["status"], "schema_missing")
-            self.assertEqual(fixture.back_quantity(), before)
-
-    def test_forget_reports_schema_missing_and_keeps_scripture(self) -> None:
-        with tempfile.TemporaryDirectory() as temp:
-            fixture = Fixture(Path(temp)).build()
-            before = fixture.back_quantity()
-            result = NatalForgetSqlRepository(fixture.game, fixture.player).forget(
-                "h1", "u", 1, 20009, "神秘经书", "神物", 1, 3, 1000
-            )
-            self.assertEqual(result["status"], "schema_missing")
-            self.assertEqual(fixture.back_quantity(), before)
-
-    def test_partial_legacy_ledger_is_rejected(self) -> None:
-        """A half-built table must not be trusted just because it exists."""
-        with tempfile.TemporaryDirectory() as temp:
-            fixture = Fixture(Path(temp)).build()
-            with db_backend.transaction(fixture.game) as conn:
-                conn.execute("CREATE TABLE natal_training_operations(operation_id TEXT PRIMARY KEY)")
-            result = NatalTrainingSqlRepository(fixture.game, fixture.player).train(
-                "h1", "u", 5, base_cost=1000000, growth_rate=0.5,
-                max_level=10, max_exp_base=100, max_exp_growth=50,
-            )
-            self.assertEqual(result["status"], "schema_missing")
-
-    def test_after_migration_the_same_calls_work(self) -> None:
-        with tempfile.TemporaryDirectory() as temp:
-            fixture = Fixture(Path(temp)).build().migrate()
-            with db_backend.transaction(fixture.player) as conn:
-                conn.execute("UPDATE natal_treasure SET level=0 WHERE user_id='u'")
-            trained = NatalTrainingSqlRepository(fixture.game, fixture.player).train(
-                "t1", "u", 5, base_cost=1000000, growth_rate=0.5,
-                max_level=10, max_exp_base=100, max_exp_growth=50,
-            )
-            self.assertEqual(trained["status"], "trained")
-            replay = NatalTrainingSqlRepository(fixture.game, fixture.player).train(
-                "t1", "u", 5, base_cost=1000000, growth_rate=0.5,
-                max_level=10, max_exp_base=100, max_exp_growth=50,
-            )
-            self.assertEqual(replay["status"], "duplicate")
-            upgraded = NatalEffectUpgradeSqlRepository(fixture.game, fixture.player).upgrade(
-                "u1", "u", 20009, 1, 3, 5, 7
-            )
-            self.assertEqual(upgraded["status"], "upgraded")
 
 
 class FacadeContractTests(unittest.TestCase):

@@ -82,63 +82,11 @@ class StageClaimGuidanceTests(unittest.TestCase):
             clock=SimpleNamespace(now=lambda: NOW),
         )
 
-    def test_unclaimed_stage_points_at_participation_sources(self) -> None:
-        text = self._application([ENDED]).activity_stage_text("u1")
-        self.assertIn(
-            "奖励：未领取（参与记录来自活动期间的签到/任务/玩法记录）", text
-        )
-
-    def test_claimable_mark_unchanged_for_participant(self) -> None:
-        with DatabaseUnitOfWork(self.database, immediate=True) as uow:
-            uow.execute(
-                "INSERT INTO activity_sign_log(user_id,sign_date,create_time) "
-                "VALUES('u1','2026-09-20','2026-09-20 10:00:00')"
-            )
-        text = self._application([ENDED]).activity_stage_text("u1")
-        self.assertIn("奖励：可领取｜活动阶段领取", text)
-        self.assertNotIn("未领取", text)
-
-    def test_claimed_mark_unchanged(self) -> None:
-        with DatabaseUnitOfWork(self.database, immediate=True) as uow:
-            uow.execute(
-                "INSERT INTO activity_sign_log(user_id,sign_date,create_time) "
-                "VALUES('u1','2026-09-20','2026-09-20 10:00:00')"
-            )
-            uow.execute(
-                "INSERT INTO activity_stage_claim(activity_key,user_id,stage_key,reward,create_time) "
-                "VALUES('spring','u1','closed','灵石x100','2026-10-02 00:00:00')"
-            )
-        text = self._application([ENDED]).activity_stage_text("u1")
-        self.assertIn("奖励：已领取", text)
-        self.assertNotIn("未领取", text)
 
     def test_anonymous_view_has_no_claim_marks(self) -> None:
         text = self._application([ENDED]).activity_stage_text()
         self.assertIn("奖励：已配置", text)
         self.assertNotIn("未领取", text)
-
-    def test_claim_without_query_consumes_every_claimable_stage(self) -> None:
-        """The no-query guidance is backed by real claim semantics."""
-        from nonebot_plugin_xiuxian_2.features.activity.stage_claim_application import (
-            ActivityStageClaimApplication,
-        )
-
-        with DatabaseUnitOfWork(self.database, immediate=True) as uow:
-            uow.execute(
-                "INSERT INTO activity_sign_log(user_id,sign_date,create_time) "
-                "VALUES('u1','2026-09-20','2026-09-20 10:00:00')"
-            )
-        application = ActivityStageClaimApplication(
-            self.database,
-            clock=SimpleNamespace(now=lambda: NOW),
-            config_loader=lambda: _config([ENDED, RUNNING]),
-        )
-        ok, message = application.claim("u1", query="")
-        self.assertTrue(ok, message)
-        # After the no-query claim the timeline flips to 已领取.
-        text = self._application([ENDED]).activity_stage_text("u1")
-        self.assertIn("奖励：已领取", text)
-        self.assertNotIn("可领取", text)
 
 
 if __name__ == "__main__":

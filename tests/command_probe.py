@@ -17,7 +17,7 @@ import json
 import os
 from pathlib import Path
 import shutil
-import sqlite3
+from tests import mysql_client
 import re
 import sys
 import time
@@ -155,7 +155,7 @@ def install_boundary(root: Path, *, allowed_sockets: tuple[str, ...] = (),
                 target = Path(path)
                 if target == Path(os.devnull):
                     return
-        elif event == "sqlite3.connect":
+        elif event == "mysql_client.connect":
             database = str(args[0])
             if database != ":memory:":
                 database_path = Path(database.removeprefix("file:").split("?", 1)[0]).resolve()
@@ -420,8 +420,8 @@ class FixtureSnapshot:
 
             self.json_stores = [(store, deepcopy(store.data)) for store in (mentor_exp_cd, impart_pk)]
         for path in root.rglob("*.db"):
-            memory = sqlite3.connect(":memory:")
-            with sqlite3.connect(path) as source:
+            memory = mysql_client.connect(":memory:")
+            with mysql_client.connect(path) as source:
                 source.backup(memory)
             self.databases[path] = memory
 
@@ -448,7 +448,7 @@ class FixtureSnapshot:
                 if hasattr(manager, attribute):
                     getattr(manager, attribute).clear()
         for path, memory in self.databases.items():
-            with sqlite3.connect(path) as target:
+            with mysql_client.connect(path) as target:
                 deadline = time.monotonic() + 2
 
                 def progress(status, remaining, total):
@@ -479,9 +479,82 @@ def make_event(text, uid, number, *, event_type="group"):
     })
 
 
+def is_openid(uid) -> bool:
+    """A non-numeric id is a QQ official-bot openid (channel/C2C/group), not a OneBot QQ number."""
+    return not str(uid).isdigit()
+
+
+def reply_text(value) -> str:
+    """A captured QQ outgoing message as readable text.
+
+    QQ MessageSegment has no __str__, so str(message) is a repr of every
+    segment; text segments are kept, anything else (markdown, keyboard, image)
+    becomes a short [type] marker.
+    """
+    # A QQ API payload model such as MessageMarkdown / MessageArk carries its
+    # text in a ``content`` field.
+    if not isinstance(value, (str, bytes)) and hasattr(value, "content"):
+        return str(getattr(value, "content") or "")
+    try:
+        segments = list(value)
+    except TypeError:
+        return str(value)
+    if not segments or all(not hasattr(segment, "type") for segment in segments):
+        return str(value)
+    parts = []
+    for segment in segments:
+        kind = getattr(segment, "type", "?")
+        data = getattr(segment, "data", None) or {}
+        if kind == "text" and isinstance(data, dict):
+            parts.append(str(data.get("text", "")))
+        else:
+            parts.append(f"[{kind}]")
+    return "".join(parts)
+
+
+QQ_BOT_ID = "900000"
+QQ_TEST_GROUP = "e2e-probe-group"
+# The scene every run_case uses unless told otherwise ("group" or "private").
+DEFAULT_SCENE = "group"
+
+
+def make_qq_event(text, uid, number, *, event_type="group"):
+    """A QQ official-bot event (vendored ``nonebot.adapters.qq``) for an openid account.
+
+    group  -> GROUP_AT_MESSAGE_CREATE (群聊 @ 机器人)
+    private -> C2C_MESSAGE_CREATE (私聊)
+    """
+    from nonebot.adapters.qq import C2CMessageCreateEvent, GroupAtMessageCreateEvent
+
+    if event_type == "group":
+        return GroupAtMessageCreateEvent(
+            id=f"e2e-{number}", content=text, timestamp=str(number),
+            author={"id": str(uid), "member_openid": str(uid), "username": "诊断道友"},
+            group_id=QQ_TEST_GROUP, group_openid=QQ_TEST_GROUP)
+    if event_type == "private":
+        return C2CMessageCreateEvent(
+            id=f"e2e-{number}", content=text, timestamp=str(number),
+            author={"id": str(uid), "user_openid": str(uid), "username": "诊断道友"})
+    raise ValueError(f"unsupported probe event type: {event_type}")
+
+
+def make_qq_bot():
+    """A QQ official-bot Bot bound to the live driver; its network transport is never used."""
+    import nonebot
+    from nonebot.adapters.qq import Adapter, Bot
+    from nonebot.adapters.qq.config import BotInfo
+    from nonebot.adapters.qq.models import User
+
+    adapter = Adapter.__new__(Adapter)
+    adapter.driver = nonebot.get_driver()
+    bot = Bot(adapter, QQ_BOT_ID, BotInfo(id=QQ_BOT_ID, token="probe", secret="probe"))
+    bot._self_info = User(id=QQ_BOT_ID, bot=True)
+    return bot
+
+
 async def run_case(
     entry, scenario, number, *, input_text=None, actor=None, timeout=8,
-    event_type="group",
+    event_type=None,
 ):
     import nonebot
     from nonebot.adapters.onebot.v11 import Adapter, Bot
@@ -497,21 +570,32 @@ async def run_case(
     if scenario == "admin_missing":
         uid = "900003"
     uid = actor or uid
+    if event_type is None:
+        event_type = DEFAULT_SCENE
+    if event_type not in {"group", "private"}:
+        raise ValueError(f"unsupported probe event type: {event_type}")
     argument = " 1" if scenario == "argument" else ""
     text = input_text if input_text is not None else entry["command"] + argument
-    if event_type == "group":
-        event = make_event(text, uid, number)
+    if not is_openid(uid):
+        event = make_event(text, uid, number) if event_type == "group" \
+            else make_event(text, uid, number, event_type=event_type)
+        bot = Bot(Adapter(nonebot.get_driver()), "900000")
     else:
-        event = make_event(text, uid, number, event_type=event_type)
-    bot = Bot(Adapter(nonebot.get_driver()), "900000")
+        event = make_qq_event(text, uid, number, event_type=event_type)
+        bot = make_qq_bot()
     replies, errors, logs, blocked = [], [], [], []
 
     async def call_api(api, **data):
         if api.startswith("send_"):
             replies.append(str(data.get("message", data)))
             return {"message_id": number}
-        if api in {"get_group_info", "get_group_member_info", "get_stranger_info"}:
+        if not is_openid(uid) and api in {"get_group_info", "get_group_member_info", "get_stranger_info"}:
             return {"group_id": 900100, "user_id": int(uid), "nickname": "诊断道友", "card": "", "role": "owner", "group_name": "诊断群"}
+        if is_openid(uid) and api.startswith("post_"):
+            replies.append(reply_text(data.get("content") or data.get("markdown") or data.get("ark") or data))
+            return {"id": f"e2e-reply-{len(replies)}", "timestamp": str(number)}
+        if is_openid(uid) and api in {"get_group_member_info", "get_c2c_member_info"}:
+            return {"user_id": str(uid), "nickname": "诊断道友"}
         blocked.append(f"Bot API fixture missing: {api}")
         raise ProbeBlocked(blocked[-1])
 
@@ -583,7 +667,13 @@ async def run_case(
         async with AsyncExitStack() as stack:
             # Keep the real permission, rule, dependencies, matcher and handler path.
             with patch.object(type(bot), "call_api", transport), patch.object(MessageGatewayAdapter, "send", checked_gateway):
-                from nonebot.message import _check_matcher
+                from nonebot.message import _apply_event_preprocessors, _check_matcher
+                if is_openid(uid):
+                    # A QQ event reaches matchers only after the plugin's event bridge
+                    # normalised it (user_id / message / scene), exactly as live.
+                    if not await _apply_event_preprocessors(bot=bot, event=event, state=state, stack=stack,
+                                                           dependency_cache={}):
+                        _CURRENT_EVENT.set(event)
                 matched = await _check_matcher(entry["matcher"], bot, event, state, stack, {})
                 if matched:
                     try:

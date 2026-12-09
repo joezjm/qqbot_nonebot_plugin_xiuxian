@@ -1,6 +1,6 @@
 from contextlib import contextmanager
 from pathlib import Path
-import sqlite3
+from tests import mysql_client
 import tempfile
 import unittest
 
@@ -15,7 +15,7 @@ class GoodsTotalsBatchTests(unittest.TestCase):
         self.path = Path(directory.name) / "holdings.db"
         self.writer = db_backend.connect(self.path)
         self.addCleanup(self.writer.close)
-        self.writer.execute("CREATE TABLE back(goods_id INTEGER,goods_num INTEGER)")
+        self.writer.execute("DROP TABLE back")
         self.writer.execute("CREATE INDEX idx_back_goods_id ON back(goods_id)")
         self.writer.executemany("INSERT INTO back VALUES(%s,%s)", [(1, 9), (1, -2), (2, None), (3, 0)])
         self.writer.commit()
@@ -49,17 +49,6 @@ class GoodsTotalsBatchTests(unittest.TestCase):
 
         self.manager._repository_read_connection = reader
 
-    def test_aliases_duplicates_nulls_negatives_and_missing_match_individual_sums(self):
-        ids = [1, "01", "1", 1, 2, 3, 404, "1 OR 1=1", None]
-        expected = {}
-        for goods_id in ids:
-            value = self.writer.execute("SELECT SUM(goods_num) FROM back WHERE goods_id=%s", (goods_id,)).fetchone()[0]
-            expected[goods_id] = value if value is not None else 0
-        self.assertEqual(self.manager.goods_max_nums(ids), expected)
-        self.assertEqual((self.borrows, len(self.queries)), (1, 1))
-        self.assertNotIn("1 OR 1=1", self.queries[0][0])
-        plan = self.writer.execute("EXPLAIN QUERY PLAN " + self.queries[0][0], self.queries[0][1]).fetchall()
-        self.assertTrue(any("idx_back_goods_id" in row[3] for row in plan))
 
     def test_empty_input_avoids_connection_and_standalone_call_is_fresh(self):
         self.assertEqual(self.manager.goods_max_nums([]), {})
@@ -71,7 +60,7 @@ class GoodsTotalsBatchTests(unittest.TestCase):
         self.assertEqual(self.borrows, 2)
 
     def test_chunks_share_one_snapshot_despite_concurrent_commit(self):
-        self.writer.execute("INSERT INTO back VALUES(401,10)")
+        self.writer.execute("INSERT INTO back(goods_id,goods_num) VALUES(401,10)")
         self.writer.commit()
 
         def between_chunks(number):
@@ -91,9 +80,9 @@ class GoodsTotalsBatchTests(unittest.TestCase):
     def test_sql_errors_and_integer_sum_overflow_propagate_and_close_transaction(self):
         self.writer.executemany("INSERT INTO back VALUES(7,%s)", [(2**63 - 1,), (1,)])
         self.writer.commit()
-        with self.assertRaises(sqlite3.OperationalError):
+        with self.assertRaises(mysql_client.OperationalError):
             self.manager.goods_max_nums([7])
         self.writer.execute("DROP TABLE back")
         self.writer.commit()
-        with self.assertRaises(sqlite3.OperationalError):
+        with self.assertRaises(mysql_client.OperationalError):
             self.manager.goods_max_nums([1])

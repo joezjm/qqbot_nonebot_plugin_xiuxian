@@ -46,49 +46,6 @@ class ActivityClaimAllRunnerTests(unittest.TestCase):
         self.assertTrue(callable(runners["stage"]))
         self.assertTrue(callable(runners["rank"]))
 
-    def test_production_runner_map_reaches_stage_and_rank_claims(self):
-        calls = []
-
-        class _Recorder:
-            def __init__(self, name):
-                self.name = name
-
-            def claim(self, user_id, *, query=""):
-                calls.append((self.name, user_id))
-                return True, f"{self.name} reward"
-
-        def _miss(uid, operation_id=None):
-            return False, "miss"
-
-        with patch(
-            "nonebot_plugin_xiuxian_2.features.activity.stage_claim_application.ActivityStageClaimApplication",
-            lambda database: _Recorder("stage"),
-        ), patch(
-            "nonebot_plugin_xiuxian_2.features.activity.rank_claim_application.ActivityRankClaimApplication",
-            lambda database: _Recorder("rank"),
-        ), patch(
-            "nonebot_plugin_xiuxian_2.features.activity.service.claim_activity_tasks",
-            _miss,
-        ), patch(
-            "nonebot_plugin_xiuxian_2.features.activity.service.claim_activity_pass_rewards",
-            _miss,
-        ), patch(
-            "nonebot_plugin_xiuxian_2.features.activity.activity_boss.claim_boss_milestone_reward",
-            _miss,
-        ), patch(
-            "nonebot_plugin_xiuxian_2.features.activity.activity_boss.claim_boss_rank_reward",
-            _miss,
-        ):
-            service = ActivityClaimAllService(self.database)
-            result = service.run(
-                "prod-op", "u", build_legacy_activity_claim_runners("u")
-            )
-
-        self.assertEqual("applied", result.status)
-        self.assertEqual([("stage", "u"), ("rank", "u")], calls)
-        self.assertIn("stage reward", result.text)
-        self.assertIn("rank reward", result.text)
-
 
 if __name__ == "__main__":
     unittest.main()

@@ -16,8 +16,8 @@ class MapStatusQueryRepositoryTests(unittest.TestCase):
         self.database = Path(self.tmp.name) / "player.db"
         with db_backend.transaction(self.database) as conn:
             conn.execute(
-                "CREATE TABLE map_status ("
-                "user_id TEXT PRIMARY KEY, realm TEXT, heaven TEXT, node_id TEXT, visited_nodes TEXT)"
+                "SELECT 1"
+
             )
             conn.execute(
                 "INSERT INTO map_status VALUES ('u','凡界','一重天','n1',?)",
@@ -53,9 +53,9 @@ class MapStatusQueryRepositoryTests(unittest.TestCase):
         with db_backend.transaction(self.database) as conn:
             conn.execute("DROP TABLE map_status")
             conn.execute(
-                "CREATE TABLE map_status (user_id TEXT PRIMARY KEY,realm TEXT,heaven TEXT,node_id TEXT)"
+                "SELECT 1"
             )
-            conn.execute("INSERT INTO map_status VALUES ('u','凡界','一重天','n1')")
+            conn.execute("INSERT INTO map_status(user_id,realm,heaven,node_id) VALUES ('u','凡界','一重天','n1')")
         result = self.repository.get("u")
         self.assertEqual(result["visited_nodes"], [])
 

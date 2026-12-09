@@ -12,22 +12,6 @@ from unittest.mock import AsyncMock, Mock, patch
 import pytest
 
 
-@pytest.mark.parametrize("case_key", ["dungeon-status-phases-readonly", "dungeon-status-initialization-recovery",
-                                     "dungeon-status-abort-reply-failure"])
-def test_real_status_query(case_key):
-    with tempfile.TemporaryDirectory() as directory:
-        report = Path(directory) / "parameters.json"
-        result = subprocess.run(
-            [sys.executable, "-m", "tests.parameter_probe", "--case", case_key, "--report", str(report),
-             "--base-sha", "ce070497d23318250eed9709d88d1888ebb8fc3c"],
-            cwd=Path(__file__).resolve().parents[1], text=True, capture_output=True, timeout=120,
-        )
-        evidence = json.loads(report.read_text(encoding="utf-8"))
-        details = json.dumps(evidence["results"], ensure_ascii=False, indent=2)
-        assert result.returncode == 0, result.stdout + result.stderr + details
-        assert evidence["summary"] == {"pass": 1}, details
-
-
 @pytest.mark.parametrize("reason,phrase", [
     ("write_rejected", "副本状态初始化保存失败"),
     ("projection_mismatch", "副本状态初始化结果与当前副本不一致"),

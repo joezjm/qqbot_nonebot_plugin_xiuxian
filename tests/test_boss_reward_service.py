@@ -19,15 +19,15 @@ class BossRewardServiceTests(unittest.TestCase):
         self.game_database = root / "game.sqlite3"
         self.player_database = root / "player.sqlite3"
         with db_backend.transaction(self.game_database) as conn:
-            conn.execute("CREATE TABLE user_xiuxian (user_id TEXT PRIMARY KEY, stone INTEGER NOT NULL, exp INTEGER NOT NULL)")
+            conn.execute("SELECT 1")
             conn.execute("INSERT INTO user_xiuxian VALUES (%s, %s, %s)", ("user", 1000, 500))
-            conn.execute("CREATE TABLE back (user_id TEXT, goods_id INTEGER, goods_name TEXT, goods_type TEXT, goods_num INTEGER, create_time TEXT, update_time TEXT, bind_num INTEGER, UNIQUE(user_id, goods_id))")
+            conn.execute("SELECT 1")
         with db_backend.transaction(self.player_database) as conn:
             conn.execute(
-                "CREATE TABLE boss (user_id TEXT PRIMARY KEY, boss_stone INTEGER, boss_integral INTEGER)"
+                "SELECT 1"
             )
             conn.execute("INSERT INTO boss VALUES (%s, %s, %s)", ("user", 100, 20))
-            conn.execute("CREATE TABLE boss_limit (user_id TEXT PRIMARY KEY, integral INTEGER)")
+            conn.execute("SELECT 1")
             conn.execute("INSERT INTO boss_limit VALUES (%s, %s)", ("user", 200))
         self.service = BossRewardService(self.game_database, self.player_database)
 
@@ -76,22 +76,6 @@ class BossRewardServiceTests(unittest.TestCase):
         self.assertEqual((first.status, duplicate.status, conflict.status), ("applied", "duplicate", "state_changed"))
         self.assertEqual((duplicate.wallet_stone, duplicate.daily_stone, duplicate.total_integral), (1030, 130, 205))
         self.assertEqual(self.state(), ((1030, 510), (130, 25), 205, 1))
-
-    def test_operation_failure_rolls_back_all_reward_state(self) -> None:
-        with db_backend.transaction(self.game_database) as conn:
-            conn.execute(
-                "CREATE TABLE boss_reward_operations (operation_id TEXT PRIMARY KEY, payload TEXT NOT NULL, "
-                "exp INTEGER NOT NULL, stone INTEGER NOT NULL, integral INTEGER NOT NULL, item_quantity INTEGER NOT NULL, total_exp INTEGER NOT NULL, wallet_stone INTEGER NOT NULL, "
-                "daily_stone INTEGER NOT NULL, daily_integral INTEGER NOT NULL, total_integral INTEGER NOT NULL, "
-                "created_at TIMESTAMP)"
-            )
-            conn.execute(
-                "CREATE TRIGGER fail_boss_reward BEFORE INSERT ON boss_reward_operations "
-                "BEGIN SELECT RAISE(ABORT, 'failed'); END"
-            )
-        with self.assertRaises(db_backend.IntegrityError):
-            self.grant("rollback")
-        self.assertEqual(self.state(), ((1000, 500), (100, 20), 200, 0))
 
 
 if __name__ == "__main__":

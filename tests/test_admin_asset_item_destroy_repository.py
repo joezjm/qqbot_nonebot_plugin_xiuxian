@@ -13,10 +13,8 @@ class AdminItemDestroyRepositoryTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             db = Path(temp) / "game.db"
             with db_backend.transaction(db) as conn:
-                conn.execute("CREATE TABLE user_xiuxian(user_id TEXT PRIMARY KEY)")
-                conn.execute("INSERT INTO user_xiuxian VALUES('u')")
-                conn.execute("CREATE TABLE back(user_id TEXT,goods_id INTEGER,goods_name TEXT,goods_type TEXT,goods_num INTEGER,bind_num INTEGER,update_time TEXT,UNIQUE(user_id,goods_id))")
-                conn.execute("INSERT INTO back VALUES('u',10,'丹药','丹药',5,4,'')")
+                conn.execute("INSERT INTO user_xiuxian(user_id) VALUES('u')")
+                conn.execute("INSERT INTO back(user_id,goods_id,goods_name,goods_type,goods_num,bind_num,update_time) VALUES('u',10,'丹药','丹药',5,4,'')")
             with DatabaseUnitOfWork(db) as uow:
                 apply_admin_stone_adjustment(uow)
                 apply_admin_item_destroy(uow)
@@ -33,10 +31,8 @@ class AdminItemDestroyRepositoryTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             db = Path(temp) / "game.db"
             with db_backend.transaction(db) as conn:
-                conn.execute("CREATE TABLE user_xiuxian(user_id TEXT PRIMARY KEY)")
-                conn.execute("INSERT INTO user_xiuxian VALUES('u')")
-                conn.execute("CREATE TABLE back(user_id TEXT,goods_id INTEGER,goods_name TEXT,goods_type TEXT,goods_num INTEGER,bind_num INTEGER,update_time TEXT,UNIQUE(user_id,goods_id))")
-                conn.execute("INSERT INTO back VALUES('u',10,'丹药','丹药',5,4,'')")
+                conn.execute("INSERT INTO user_xiuxian(user_id) VALUES('u')")
+                conn.execute("INSERT INTO back(user_id,goods_id,goods_name,goods_type,goods_num,bind_num,update_time) VALUES('u',10,'丹药','丹药',5,4,'')")
 
             result = AdminItemDestroySqlRepository(db).destroy(
                 "d1", "admin", "u", 10, "丹药", "丹药", 2, 5

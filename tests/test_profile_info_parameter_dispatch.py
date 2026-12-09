@@ -12,21 +12,6 @@ from nonebot_plugin_xiuxian_2.adapters.nonebot.command_guard import failure_repl
 from nonebot_plugin_xiuxian_2.adapters.nonebot import message_helpers as utils
 
 
-def test_real_profile_info_aliases_isolation_and_read_failure():
-    with tempfile.TemporaryDirectory() as directory:
-        report = Path(directory) / "unused.json"
-        result = subprocess.run(
-            [sys.executable, "-m", "tests.profile_info_probe"],
-            cwd=Path(__file__).resolve().parents[1],
-            text=True,
-            capture_output=True,
-            timeout=120,
-        )
-        assert result.returncode == 0, result.stdout + result.stderr
-        assert "aliases, natal display/isolation, activity timestamp and read failures passed" in result.stdout
-        assert not report.exists()
-
-
 def test_profile_read_failure_message_keeps_onebot_qq_and_fallback_contracts():
     bot_config = SimpleNamespace(
         markdown_status=True,

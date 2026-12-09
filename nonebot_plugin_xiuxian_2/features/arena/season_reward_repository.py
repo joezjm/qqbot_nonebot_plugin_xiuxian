@@ -1,7 +1,7 @@
 from __future__ import annotations
+from ...infrastructure.database import backend as db_backend
 
 import json
-import sqlite3
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Mapping, Sequence
@@ -147,7 +147,7 @@ class ArenaSeasonRewardRepository:
                     "ORDER BY season_key DESC,rowid DESC LIMIT ?",
                     (user_id, limit),
                 )
-        except (OSError, sqlite3.Error):
+        except (OSError, db_backend.Error):
             return ()
         return tuple(self._settlement(row) for row in rows)
 

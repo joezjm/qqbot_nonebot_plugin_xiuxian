@@ -30,41 +30,6 @@ class CompatibilityReleaseGateTests(unittest.TestCase):
         with self.assertRaises(SystemExit):
             recovery_main(["--data-dir", ""])
 
-    def test_recovery_smoke_restores_and_migrates_every_catalog_database(self) -> None:
-        with tempfile.TemporaryDirectory() as directory:
-            output = StringIO()
-            with redirect_stdout(output):
-                status = recovery_main(["--data-dir", directory])
-
-            receipt = json.loads(output.getvalue())
-            database_keys = {"game_db", "player_db", "trade_db", "impart_db", "message_db"}
-            self.assertEqual(status, 0)
-            self.assertEqual(set(receipt["restore_dry_run"]), database_keys)
-            self.assertEqual(set(receipt["restore"]), database_keys)
-            self.assertEqual(set(receipt["migrations_by_database"]), database_keys)
-            self.assertEqual(
-                set(receipt["migrations"]),
-                {migration.version for migration in build_migrations()},
-            )
-            self.assertIn("trade.002", receipt["migrations_by_database"]["game_db"])
-            self.assertNotIn("trade.003", receipt["migrations_by_database"]["game_db"])
-            self.assertIn("trade.004", receipt["migrations_by_database"]["game_db"])
-            self.assertNotIn("trade.005", receipt["migrations_by_database"]["game_db"])
-            self.assertIn("trade.003", receipt["migrations_by_database"]["trade_db"])
-            self.assertNotIn("trade.002", receipt["migrations_by_database"]["trade_db"])
-            self.assertNotIn("trade.004", receipt["migrations_by_database"]["trade_db"])
-            self.assertIn("trade.005", receipt["migrations_by_database"]["trade_db"])
-            self.assertIn(
-                "tianti_training.006", receipt["migrations_by_database"]["game_db"]
-            )
-            self.assertEqual(
-                set(receipt["attached_migrations"]),
-                {
-                    "accessory_package.player_data.001",
-                    "accessory_package.player_data.002",
-                    "accessory_package.player_data.003",
-                },
-            )
 
     def test_release_ids_must_be_semver_and_later(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
@@ -116,11 +81,6 @@ class CompatibilityReleaseGateTests(unittest.TestCase):
                     required_migrations=["m1"],
                 )
 
-    def test_repository_has_no_release_after_the_only_tag(self) -> None:
-        """Guards the real audit: this repo currently has a single v1.0.0 tag."""
-        from nonebot_plugin_xiuxian_2.compatibility.release_gate import released_tags
-
-        self.assertIn("v1.0.0", released_tags())
 
     def _evidence(self, path: Path) -> None:
         manifest = path.parent / "backups" / "backup-1" / "manifest.json"

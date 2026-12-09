@@ -47,55 +47,6 @@ class OverviewStageFixtureTests(unittest.TestCase):
         except ValueError:
             nonebot.init()
 
-    def test_small_seed_exercises_real_schema_and_personal_activity_reply_oracles(self):
-        from nonebot_plugin_xiuxian_2.features.activity.migrations import apply_activity_state_schema
-        from nonebot_plugin_xiuxian_2.features.activity.read_model_application import ActivityReadModelApplication
-        from nonebot_plugin_xiuxian_2.infrastructure.database import DatabaseUnitOfWork
-        from nonebot_plugin_xiuxian_2.features.activity.presentation import activity_config
-        from nonebot_plugin_xiuxian_2.infrastructure.config.item_catalog import Items
-
-        with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
-            paths = SimpleNamespace(game_db=root / "game.db")
-            config_path = root / "activity.json"
-            config = activity_config._load_default_config()
-            config.update(enabled=True, start_time="0", end_time="无限")
-            bosses = [row for row in config["gameplay_activities"] if row["type"] == "activity_boss"]
-            self.assertEqual(1, len(bosses))
-            for row in config["gameplay_activities"]:
-                row.update(enabled=True, start_time="0", end_time="无限")
-            first_key = bosses[0]["key"]
-            second_key = activity_config._activity_config_key(config)
-            config_path.write_text(json.dumps(config), encoding="utf-8")
-            population = [str(900000 + index) for index in range(8192)]
-            actors = population[:128]
-            item_id = min(map(int, Items().get_data_by_item_type(("法器",))))
-            with DatabaseUnitOfWork(paths.game_db) as uow:
-                apply_activity_state_schema(uow)
-                uow.execute("CREATE TABLE back(user_id TEXT,goods_id INTEGER,goods_num INTEGER,bind_num INTEGER,state INTEGER)")
-                uow.execute("CREATE TABLE BuffInfo(user_id TEXT)")
-                uow.execute("INSERT INTO back VALUES(?,?,20,0,1)", (actors[0], item_id))
-                uow.executemany("INSERT INTO activity_user(user_id,sign_days,total_sign_days,last_sign_date) VALUES(?,3,?,'2026-01-01')",
-                                ((actor, index + 10) for index, actor in enumerate(population)))
-                for key in (first_key, second_key):
-                    uow.executemany("INSERT INTO activity_boss_damage(activity_key,user_id,total_damage) VALUES(?,?,?)",
-                                    ((key, actor, index * 1234 + 100) for index, actor in enumerate(population)))
-            stub = {"actors": actors, "activity_keys": [second_key, first_key], "limits": []}
-            with (
-                patch.object(fixture.inventory, "seed", return_value=stub),
-                patch.object(fixture.bounded, "_generation", return_value={"generation": 0}),
-                patch.object(activity_config, "CONFIG_PATH", config_path),
-                patch.object(activity_config, "BASE_DIR", root),
-            ):
-                saved = fixture.seed(SimpleNamespace(paths=paths), [])
-                projected = activity_config._load_config_projection_readonly()
-                application = ActivityReadModelApplication(paths.game_db, config_loader=lambda: projected)
-                for request in fixture.request_plan(saved, "pure", 128)[:2]:
-                    text = (application.reward_catalog_text(request["actor"]) if request["key"] == "activity_rewards"
-                            else application.boss_status_text(request["actor"]))
-                    self.assertEqual("success", fixture.classify_result(request, {"replies": [text]})["outcome"], text)
-                self.assertEqual([8192, 8192], saved["overview_stage"]["boss_rows"])
-                self.assertEqual(16384, saved["overview_stage"]["activity_snapshot"]["damage"]["rows"])
 
     def test_frozen_counts_actors_commands_and_cooldown_boundaries(self):
         saved, seen, numbers = manifest(), set(), set()

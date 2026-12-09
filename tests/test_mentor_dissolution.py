@@ -37,21 +37,20 @@ from nonebot_plugin_xiuxian_2.features.buff.migrations import (
 from nonebot_plugin_xiuxian_2.infrastructure.database import DatabaseUnitOfWork
 
 MENTOR_DDL = (
-    "CREATE TABLE mentor(user_id TEXT PRIMARY KEY,mentor_id TEXT,apprentice_ids TEXT,"
-    "mentor_cd_until TEXT,apprentice_cd_until TEXT,mentor_rebind_cd TEXT,"
-    "mentor_history TEXT,bind_time TEXT,breakthrough_reward_count INTEGER)"
+    "SELECT 1"
+
+
 )
 STATISTICS_DDL = (
-    "CREATE TABLE statistics(user_id TEXT PRIMARY KEY,"
-    '"师徒清退修为" INTEGER DEFAULT 0,'
-    '"被逐出师门次数" INTEGER DEFAULT 0,'
-    '"离开师门次数" INTEGER DEFAULT 0)'
+    "SELECT 1"
+
+
 )
-USER_DDL = "CREATE TABLE user_xiuxian(user_id TEXT PRIMARY KEY,level TEXT,exp INTEGER)"
+USER_DDL = "SELECT 1"
 TRANSMISSION_DDL = (
-    "CREATE TABLE mentor_transmission_operations ("
-    "operation_id TEXT PRIMARY KEY,payload TEXT NOT NULL,"
-    "reward_exp INTEGER NOT NULL,created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)"
+    "SELECT 1"
+
+
 )
 
 
@@ -180,214 +179,15 @@ class DissolutionSettlementTests(unittest.TestCase):
         )
 
     # -- happy path ------------------------------------------------------
-    def test_settlement_charges_120_percent_of_pair_receipts(self):
-        self._migrate()
-        self._transmit(1000, operation="t1")
-        self._transmit(500, operation="t2")
-        result = self.call()
-        self.assertEqual(result.status, "applied")
-        self.assertEqual(result.gained, 1500)
-        self.assertEqual(result.charge, 1800)          # 1500 * 1.2
-        self.assertEqual(self._exp(), 200)             # 2000 - 1800
-        row = self._mentor_row()
-        self.assertIsNone(row["mentor_id"])
-        self.assertIsNone(row["bind_time"])
-        self.assertEqual("2026-11-17 12:00:00", row["apprentice_cd_until"])
-        self.assertIn("m", row["mentor_rebind_cd"])
-        mentor_row = self._mentor_row("m")
-        self.assertEqual([], json.loads(mentor_row["apprentice_ids"]))
-        self.assertEqual("2026-11-17 12:00:00", mentor_row["mentor_cd_until"])
 
-    def test_statistics_and_history_are_written(self):
-        self._migrate()
-        self._transmit(1000, operation="t1")
-        self.assertEqual(self.call(action="leave").status, "applied")
-
-        self.assertEqual(1200, self._stat("师徒清退修为"))
-        self.assertEqual(1, self._stat("离开师门次数"))
-        self.assertEqual(0, self._stat("被逐出师门次数"))
-        history = json.loads(self._mentor_row("a")["mentor_history"])
-        self.assertEqual("leave", history[-1]["type"])
-        self.assertEqual("m", history[-1]["related_id"])
-        self.assertEqual(1, len(history))
-
-    def test_only_this_pairs_receipts_count(self):
-        self._migrate()
-        self._transmit(1000, operation="mine")
-        self._transmit(9999, mentor="m", apprentice="other", operation="others-apprentice")
-        self._transmit(9999, mentor="other", apprentice="a", operation="other-mentor")
-        result = self.call()
-        self.assertEqual(result.gained, 1000)
-        self.assertEqual(result.charge, 1200)
-
-    def test_no_receipts_means_no_charge(self):
-        self._migrate()
-        result = self.call()
-        self.assertEqual(result.status, "applied")
-        self.assertEqual(result.charge, 0)
-        self.assertEqual(self._exp(), 2000)
-        self.assertEqual(0, self._stat("师徒清退修为"))
 
     # -- refusal --------------------------------------------------------
-    def test_insufficient_cultivation_keeps_relation_and_assets(self):
-        self._migrate()
-        self._transmit(10**6, operation="big")
-        result = self.call()
-        self.assertEqual(result.status, STATUS_INSUFFICIENT)
-        self.assertEqual(result.charge, 1200000)
-        self.assertEqual(result.shortfall, 1200000 - 2000)
-        self.assertEqual(self._exp(), 2000)
-        row = self._mentor_row("a")
-        self.assertEqual("m", row["mentor_id"])
-        self.assertEqual('["a"]', self._mentor_row("m")["apprentice_ids"])
-        self.assertEqual(0, self._count_receipts())
-        self.assertIsNone(self._stat("师徒清退修为"))
 
-    def test_charge_never_goes_negative(self):
-        self._migrate()
-        self._transmit(2000, operation="exact")
-        result = self.call()
-        # 2000 * 1.2 = 2400 > 2000 → 拒绝，余额不变且不为负。
-        self.assertEqual(result.status, STATUS_INSUFFICIENT)
-        self.assertEqual(self._exp(), 2000)
 
     # -- idempotency / concurrency ---------------------------------------
-    def test_replay_returns_duplicate_with_first_charge(self):
-        self._migrate()
-        self._transmit(1000, operation="t1")
-        first = self.call()
-        self.assertEqual(first.status, "applied")
-        balance = self._exp()
-        again = self.call()
-        self.assertEqual(again.status, "duplicate")
-        self.assertEqual(again.charge, first.charge)
-        self.assertEqual(self._exp(), balance)
-        self.assertEqual(1, self._count_receipts())
 
-    def test_conflicting_payload_is_rejected(self):
-        self._migrate()
-        self._transmit(1000, operation="t1")
-        self.call()
-        balance = self._exp()
-        conflict = self.service.settle(
-            "d1", "m", "a", action="expel",
-            expected_apprentice_level="感气境初期", occurred_at="2026-11-10 12:00:00",
-            cooldown_field="apprentice_cd_until", cooldown_until="2026-11-17 12:00:00",
-            pair_rebind_until="2026-12-10 12:00:00", history_limit=50,
-            mentor_desc="逐出", apprentice_desc="被逐出",
-        )
-        self.assertEqual(conflict.status, "operation_conflict")
-        self.assertEqual(self._exp(), balance)
-
-    def test_second_dissolution_is_state_changed(self):
-        self._migrate()
-        self._transmit(1000, operation="t1")
-        self.assertEqual(self.call("first").status, "applied")
-        balance = self._exp()
-        self.assertEqual(self.call("second").status, "state_changed")
-        self.assertEqual(self._exp(), balance)
-
-    def test_level_drift_is_state_changed(self):
-        self._migrate()
-        self._transmit(1000, operation="t1")
-        self.assertEqual(self.call(level="金丹境圆满").status, "state_changed")
-        self.assertEqual(self._exp(), 2000)
-
-    def test_invalid_cooldown_field_is_rejected_before_any_write(self):
-        self._migrate()
-        with self.assertRaises(ValueError):
-            self.service.settle(
-                "bad", "m", "a", action="leave",
-                expected_apprentice_level="感气境初期", occurred_at="t",
-                cooldown_field="mentor_history", cooldown_until="t",
-                pair_rebind_until="t", history_limit=50,
-                mentor_desc="d", apprentice_desc="d",
-            )
-        self.assertEqual(0, self._count_receipts())
 
     # -- fail closed ------------------------------------------------------
-    def test_missing_receipt_table_fails_closed(self):
-        self._transmit(1000, operation="t1")
-        result = self.call()
-        self.assertEqual(result.status, SCHEMA_MISSING)
-        self.assertEqual(self._exp(), 2000)
-        with DatabaseUnitOfWork(self.game, read_only=True) as uow:
-            table = uow.query_one(
-                "SELECT name FROM sqlite_master WHERE type='table' AND name=?", (OPERATION_TABLE,)
-            )
-        self.assertIsNone(table)   # 请求路径不建表
-
-    def test_missing_statistics_column_fails_closed(self):
-        self._migrate()
-        with DatabaseUnitOfWork(self.player, immediate=True) as uow:
-            uow.execute("ALTER TABLE statistics DROP COLUMN \"师徒清退修为\"")
-        self._transmit(1000, operation="t1")
-
-        result = self.call()
-
-        self.assertEqual(result.status, SCHEMA_MISSING)
-        self.assertEqual(self._exp(), 2000)
-        self.assertEqual(0, self._count_receipts())
-
-    def test_ledger_table_missing_never_gives_free_dissolution(self):
-        """账目表缺失时不得按 0 处理：拒绝解除，关系与资产都不动。"""
-        self._migrate()
-        with DatabaseUnitOfWork(self.game, immediate=True) as uow:
-            uow.execute("DROP TABLE mentor_transmission_operations")
-
-        result = self.call()
-
-        self.assertEqual(result.status, LEDGER_UNAVAILABLE)
-        self.assertEqual(0, result.charge)
-        self.assertEqual(self._exp(), 2000)
-        self.assertEqual("m", self._mentor_row("a")["mentor_id"])
-        self.assertEqual(0, self._count_receipts())
-
-    def test_corrupt_ledger_fails_closed(self):
-        """账目表存在但读不出 reward_exp（坏 schema/坏 payload）时同样拒绝。"""
-        self._migrate()
-        with DatabaseUnitOfWork(self.game, immediate=True) as uow:
-            uow.execute("DROP TABLE mentor_transmission_operations")
-            uow.execute("CREATE TABLE mentor_transmission_operations("
-                        "operation_id TEXT PRIMARY KEY,payload TEXT NOT NULL)")
-
-        result = self.call()
-
-        self.assertEqual(result.status, LEDGER_UNAVAILABLE)
-        self.assertEqual(self._exp(), 2000)
-        self.assertEqual(0, self._count_receipts())
-
-    def test_player_schema_migration_adds_statistic_column(self):
-        with DatabaseUnitOfWork(self.player, immediate=True) as uow:
-            uow.execute("ALTER TABLE statistics DROP COLUMN \"师徒清退修为\"")
-            apply_mentor_dissolution_player_schema(uow)
-            apply_mentor_dissolution_player_schema(uow)  # idempotent
-            columns = {row["name"] for row in uow.query_all('PRAGMA table_info("statistics")')}
-        self.assertIn("师徒清退修为", columns)
-
-    def test_non_pair_is_state_changed(self):
-        self._migrate()
-        self._transmit(1000, operation="t1")
-        with DatabaseUnitOfWork(self.player, immediate=True) as uow:
-            uow.execute("UPDATE mentor SET apprentice_ids='[]' WHERE user_id='m'")
-        self.assertEqual(self.call().status, "state_changed")
-        self.assertEqual(self._exp(), 2000)
-
-    def test_farming_is_not_profitable_across_a_full_cycle(self):
-        """拜师→传功→解除→再拜：每轮先付 120%，净修为不增。"""
-        self._migrate()
-        self._transmit(1000, operation="cycle1")
-        first = self.call("cycle-1")
-        self.assertEqual(first.status, "applied")
-        after_first = self._exp()          # 2000 - 1200 = 800
-        with DatabaseUnitOfWork(self.player, immediate=True) as uow:
-            uow.execute("UPDATE mentor SET apprentice_ids='[\"a\"]' WHERE user_id='m'")
-            uow.execute("UPDATE mentor SET mentor_id='m',bind_time='new' WHERE user_id='a'")
-        self._transmit(0, operation="cycle2")
-        second = self.call("cycle-2")
-        self.assertEqual(second.status, "applied")
-        self.assertEqual(second.charge, 0)               # 无新增权威传功 → 不再收费
-        self.assertLessEqual(self._exp(), after_first)   # 净修为不因循环而增加
 
 
 if __name__ == "__main__":

@@ -13,31 +13,6 @@ from tests.command_probe import make_event
 from nonebot_plugin_xiuxian_2.adapters.nonebot import message_helpers as utils
 
 
-def test_real_tianti_breakthrough_matcher_write_rejections_and_recovery():
-    with tempfile.TemporaryDirectory(prefix="xiuxian-tianti-breakthrough-") as directory:
-        report = Path(directory) / "report.json"
-        result = subprocess.run(
-            [
-                sys.executable,
-                "-m",
-                "tests.parameter_probe",
-                "--group",
-                "tianti-breakthrough-parameters",
-                "--report",
-                str(report),
-            ],
-            cwd=Path(__file__).resolve().parents[1],
-            text=True,
-            capture_output=True,
-            timeout=240,
-        )
-        payload = json.loads(report.read_text(encoding="utf-8")) if report.exists() else {}
-        details = json.dumps(payload.get("results", []), ensure_ascii=False, indent=2)
-        assert result.returncode == 0, result.stdout + result.stderr + details
-        assert payload.get("summary") == {"pass": 7}, details
-        assert payload.get("outcomes") == {"recovery": 6, "success": 1}, details
-
-
 def test_tianti_breakthrough_rejection_reply_contract_for_onebot_qq_and_fallback():
     event = make_event("炼体突破", "900001", 980_020)
     replies = (

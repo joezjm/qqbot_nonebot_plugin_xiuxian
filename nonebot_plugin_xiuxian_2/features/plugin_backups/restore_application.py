@@ -13,7 +13,7 @@ from .schemas import ARCHIVE_NAME_PATTERN as _BACKUP_VERSION_RE
 
 
 class PluginBackupRestoreRuntime(Protocol):
-    def plugin_backup_sqlite_database_names(self) -> list[str]: ...
+    def plugin_backup_database_names(self) -> list[str]: ...
 
     def restore_plugin_backup_database(
         self, source: Path, target: Path, database_name: str
@@ -41,7 +41,7 @@ class PluginBackupRestoreApplication:
 
     def restore_backup(self, filename: str) -> tuple[bool, str]:
         try:
-            database_names = set(self._runtime.plugin_backup_sqlite_database_names())
+            database_names = set(self._runtime.plugin_backup_database_names())
             restored_databases: list[str] = []
             with self._repository.stage_backup(filename, database_names) as staged:
                 if staged.data_root is not None:
@@ -80,7 +80,7 @@ class PluginBackupRestoreRuntimeAdapter:
         self._restore_database = restore_database
         self._after_restore = after_restore
 
-    def plugin_backup_sqlite_database_names(self) -> list[str]:
+    def plugin_backup_database_names(self) -> list[str]:
         return self._database_names()
 
     def restore_plugin_backup_database(

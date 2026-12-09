@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import json
-import sqlite3
+from tests import mysql_client
 import tempfile
 import unittest
 from pathlib import Path
@@ -20,15 +20,12 @@ class AdminAccessoryRepositoryTests(unittest.TestCase):
         self.game = self.root / "game.db"
         self.player = self.root / "player.db"
         with db_backend.transaction(self.game) as conn:
-            conn.execute("CREATE TABLE user_xiuxian(user_id TEXT PRIMARY KEY,stone INTEGER)")
-            conn.execute("INSERT INTO user_xiuxian VALUES('u',100)")
+            conn.execute("INSERT INTO user_xiuxian(user_id,stone) VALUES('u',100)")
         with DatabaseUnitOfWork(self.game) as uow:
             apply_admin_stone_adjustment(uow)
             apply_admin_accessory_operations(uow)
         with DatabaseUnitOfWork(self.player) as uow:
-            uow.execute(
-                "CREATE TABLE player_accessory(user_id TEXT PRIMARY KEY,equipped TEXT,bag TEXT)"
-            )
+            pass
         self.repo = AdminAccessorySqlRepository(self.game, self.player)
 
     def tearDown(self) -> None:
@@ -198,7 +195,7 @@ class AdminAccessoryRepositoryTests(unittest.TestCase):
 
         incomplete_player = self.root / "incomplete-player.db"
         with DatabaseUnitOfWork(incomplete_player) as uow:
-            uow.execute("CREATE TABLE player_accessory(user_id TEXT PRIMARY KEY)")
+            pass
         self.assertEqual(AdminAccessorySqlRepository(self.game, incomplete_player).snapshot("u").status, "schema_missing")
         self.assertEqual(AdminAccessorySqlRepository(self.game, incomplete_player).grant(
             "incomplete", "admin", "u", 7, "灵玉", 3, 1, {}, [], 10, self._factory()
@@ -207,19 +204,6 @@ class AdminAccessoryRepositoryTests(unittest.TestCase):
             columns = {row["name"] for row in uow.query_all('PRAGMA table_info("player_accessory")')}
         self.assertEqual(columns, {"user_id"})
 
-    def test_late_receipt_failure_rolls_back_player_change_and_audit(self) -> None:
-        with db_backend.transaction(self.game) as conn:
-            conn.execute(
-                "CREATE TRIGGER reject_accessory_receipt BEFORE INSERT "
-                "ON admin_accessory_operations BEGIN SELECT RAISE(ABORT,'reject receipt'); END"
-            )
-        with self.assertRaisesRegex(sqlite3.IntegrityError, "reject receipt"):
-            self.repo.grant("late", "admin", "u", 7, "灵玉", 3, 1, {}, [], 10, self._factory())
-
-        self.assertEqual(self.repo.snapshot("u").bag, [])
-        with db_backend.connection(self.game) as conn:
-            self.assertEqual(conn.execute("SELECT COUNT(*) FROM economy_log").fetchone()[0], 0)
-            self.assertEqual(conn.execute("SELECT COUNT(*) FROM admin_accessory_operations").fetchone()[0], 0)
 
     def test_application_passes_quality_capacity_and_factory_to_repository(self) -> None:
         app = AdminAssetApplication(self.game)

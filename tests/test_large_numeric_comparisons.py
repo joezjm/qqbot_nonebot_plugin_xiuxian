@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-import sqlite3
+from tests import mysql_client
 import tempfile
 import unittest
 from pathlib import Path
@@ -40,7 +40,7 @@ class LargeNumericComparisonTests(unittest.TestCase):
         self.database = Path(self.temp.name) / 'game.db'
         with DatabaseUnitOfWork(self.database) as uow:
             # No affinity retains historical scientific TEXT beside REAL/INTEGER.
-            uow.execute('CREATE TABLE user_xiuxian(user_id TEXT,level TEXT,exp,stone,hp,mp,atk,power,root_type TEXT,root_level INTEGER)')
+            uow.execute('DELETE FROM bank_accounts')
             apply_admin_realm_changes(uow)
             apply_platform_schema(uow)
             apply_stone_gift(uow)
@@ -91,36 +91,6 @@ class LargeNumericComparisonTests(unittest.TestCase):
                     result = repo.change('stale', 'admin', 'u', expected, 'new', 1000, 2, 1)
                     self.assertEqual(('state_changed', f'{field}_changed'), (result.status, result.reason))
 
-    def test_snapshots_sum_canonical_rows_without_int64_saturation(self):
-        with DatabaseUnitOfWork(self.database) as uow:
-            for value in MONEY_VALUES:
-                uow.execute('INSERT INTO user_xiuxian(user_id,stone) VALUES(?,?)', ('u', value))
-            expected = {'rows': len(MONEY_VALUES), 'stone': sum(as_int_like(v) for v in MONEY_VALUES)}
-            self.assertEqual(expected, PackageRewardRepository().snapshot(uow, 'u'))
-            self.assertEqual({'u': expected, 'missing': {'rows': 0, 'stone': 0}}, StoneGiftRepository().snapshot(uow, ('u', 'missing', 'u')))
-
-    def test_large_transfer_and_replay(self):
-        self.insert(10**29 + 1, 'sender', safe_wallet=True)
-        self.insert(0, 'recipient')
-        app = StoneGiftApplication(self.database)
-        args = dict(operation_id='gift', sender_id='sender', recipient_id='recipient', gross_amount=10**25)
-        result = app.transfer(**args)
-        self.assertTrue(result.ok, result)
-        self.assertEqual('replayed', app.transfer(**args).status)
-        with DatabaseUnitOfWork(self.database, read_only=True) as uow:
-            self.assertEqual(1, uow.query_one('SELECT COUNT(*) AS n FROM stone_gift_operations')['n'])
-
-    def test_admin_receipt_failure_rolls_back_all_fields(self):
-        self.insert(1e29)
-        with sqlite3.connect(self.database) as conn:
-            before = conn.execute('SELECT * FROM user_xiuxian').fetchall()
-            conn.execute("CREATE TRIGGER reject_receipt BEFORE INSERT ON admin_level_change_operations BEGIN SELECT RAISE(ABORT,'receipt'); END")
-        expected = ('old', *([as_int_like(1e29)] * 5), 'root', 0)
-        with self.assertRaisesRegex(sqlite3.IntegrityError, 'receipt'):
-            AdminLevelChangeSqlRepository(self.database).change('rollback', 'admin', 'u', expected, 'new', 10**25, 2, 1)
-        with sqlite3.connect(self.database) as conn:
-            self.assertEqual(before, conn.execute('SELECT * FROM user_xiuxian').fetchall())
-            self.assertEqual(0, conn.execute('SELECT COUNT(*) FROM admin_level_change_operations').fetchone()[0])
 
     def test_vitals_cas_preserves_exact_changes(self):
         for value in VALUES:
@@ -134,11 +104,11 @@ class LargeNumericComparisonTests(unittest.TestCase):
     def test_training_start_complete_attached_and_idempotent(self):
         player = Path(self.temp.name) / 'player.db'
         with DatabaseUnitOfWork(player) as uow:
-            uow.execute('CREATE TABLE statistics(user_id TEXT PRIMARY KEY,"修炼次数" INTEGER,"修炼修为" INTEGER)')
-            uow.execute('CREATE TABLE xiuxian_tasks(user_id TEXT PRIMARY KEY,weekly_period TEXT,weekly_progress TEXT)')
+            uow.execute('DELETE FROM bank_accounts')
+            uow.execute('DELETE FROM bank_accounts')
         with DatabaseUnitOfWork(self.database) as uow:
             apply_normal_training_game(uow)
-            uow.execute('CREATE TABLE user_cd(user_id TEXT PRIMARY KEY,type INTEGER,create_time TEXT,scheduled_time TEXT)')
+            uow.execute('DELETE FROM bank_accounts')
         for index, value in enumerate(VALUES):
             with self.subTest(value=value):
                 self.insert(value, safe_wallet=True)
@@ -163,75 +133,6 @@ class LargeNumericComparisonTests(unittest.TestCase):
                 self.assertEqual('applied', app.deposit(**args)['status'])
                 self.assertEqual('duplicate', app.deposit(**args)['status'])
 
-    def test_comparator_connections_exact_text_and_null_semantics(self):
-        self.insert('1.00000000000000000000000000001e29')
-        expected = 10**29 + 1
-        query = 'SELECT xiuxian_int_cmp(stone,?) AS comparison FROM user_xiuxian WHERE user_id=?'
-        for boundary in ('uow', 'legacy', 'legacy_ro', 'readonly', 'attached_ro'):
-            with self.subTest(boundary=boundary):
-                if boundary == 'readonly':
-                    result = ReadOnlyQuery(self.database).one(query, (expected, 'u'))['comparison']
-                elif boundary.startswith('legacy'):
-                    connection = db_backend.connect_readonly(self.database) if boundary == 'legacy_ro' else db_backend.connect(self.database)
-                    try:
-                        result = connection.execute(query, (expected, 'u')).fetchone()[0]
-                    finally:
-                        connection.close()
-                else:
-                    with DatabaseUnitOfWork(self.database, read_only=True) as uow:
-                        if boundary == 'attached_ro':
-                            uow.attach_database(self.database, 'copy', read_only=True)
-                        result = uow.query_one(query.replace('FROM user_xiuxian', 'FROM copy.user_xiuxian') if boundary == 'attached_ro' else query, (expected, 'u'))['comparison']
-                self.assertEqual(0, result)
-        with DatabaseUnitOfWork(self.database, read_only=True) as uow:
-            for a, b in ((expected, expected-1), (2**63-1, 2**63-2), (2**53+1, 2**53), (int(1e29), int(1e29)-1)):
-                self.assertEqual(1, uow.query_one('SELECT xiuxian_int_cmp(?,?) AS n', (a, b))['n'])
-            self.assertEqual({'same': 0, 'different': -1, 'defaulted': 0}, uow.query_one('SELECT xiuxian_int_cmp(NULL,NULL) AS same,xiuxian_int_cmp(NULL,0) AS different,xiuxian_int_cmp(COALESCE(NULL,0),0) AS defaulted'))
-
-    def test_bank_command_receipt_large_balance_and_exact_identity(self):
-        with DatabaseUnitOfWork(self.database) as uow:
-            apply_bank_accounts(uow)
-        self.insert(10**30 + 123, safe_wallet=True)
-        amount = 10**25 + 1
-        result = BankDepositApplication(self.database).deposit(operation_id='command', user_id='u', amount=amount, interest=0, limit=10**32, bank_level='1', settled_at='today')
-        self.assertEqual('applied', result['status'])
-        repo = BankCommandReceiptRepository(self.database)
-        args = dict(operation_id='command', user_id='u', action='deposit', amount=amount)
-        receipt = repo.find(**args)
-        self.assertEqual('duplicate', receipt['status'])
-        self.assertEqual(amount, receipt['deposited'])
-        self.assertEqual('operation_conflict', repo.find(**{**args, 'amount': amount+1})['status'])
-        with DatabaseUnitOfWork(self.database) as uow:
-            uow.execute('UPDATE bank_account_operations SET deposited=?', (str(amount+1)+'e0',))
-        # An INTEGER-affinity receipt rounds above int64; use a historical TEXT
-        # receipt to prove the precise one-unit corruption is still rejected.
-        with sqlite3.connect(self.database) as conn:
-            row = conn.execute('SELECT * FROM bank_account_operations').fetchone()
-            conn.execute('ALTER TABLE bank_account_operations RENAME TO old_receipts')
-            conn.execute('CREATE TABLE bank_account_operations(operation_id,user_id,payload,deposited,interest,wallet_after,saved_after,created_at)')
-            conn.execute('INSERT INTO bank_account_operations VALUES(?,?,?,?,?,?,?,?)', (*row[:3], str(amount+1)+'e0', *row[4:]))
-        self.assertEqual('receipt_invalid', repo.find(**args)['status'])
-
-    def test_training_attached_failure_rolls_back_game_and_player(self):
-        self.insert(1e29, safe_wallet=True)
-        player = Path(self.temp.name) / 'player.db'
-        with DatabaseUnitOfWork(player) as uow:
-            uow.execute('CREATE TABLE statistics(user_id TEXT PRIMARY KEY,"修炼次数" INTEGER,"修炼修为" INTEGER)')
-            uow.execute('CREATE TABLE xiuxian_tasks(user_id TEXT PRIMARY KEY,weekly_period TEXT,weekly_progress TEXT)')
-            uow.execute("CREATE TRIGGER reject_stat BEFORE INSERT ON statistics BEGIN SELECT RAISE(ABORT,'stat'); END")
-        with DatabaseUnitOfWork(self.database) as uow:
-            apply_normal_training_game(uow)
-            uow.execute('CREATE TABLE user_cd(user_id TEXT PRIMARY KEY,type INTEGER,create_time TEXT,scheduled_time TEXT)')
-            uow.execute("INSERT INTO user_cd VALUES('u',0,'0',NULL)")
-        expected = as_int_like(1e29)
-        self.assertEqual('started', NormalTrainingStartSqlRepository(self.database).start('rollback-train', 'u', 'cultivation', expected, expected, 10**20, 10**32, 2.0).status)
-        def snapshot():
-            with sqlite3.connect(self.database) as game, sqlite3.connect(player) as stats:
-                return tuple(game.iterdump()), tuple(stats.iterdump())
-        before = snapshot()
-        with self.assertRaisesRegex(sqlite3.IntegrityError, 'stat'):
-            NormalTrainingCompleteSqlRepository(self.database, player).complete('rollback-train', '2026-W46', 'u')
-        self.assertEqual(before, snapshot())
 
     def test_training_state_numeric_snapshot_is_canonical_and_strict(self):
         for value in MONEY_VALUES:

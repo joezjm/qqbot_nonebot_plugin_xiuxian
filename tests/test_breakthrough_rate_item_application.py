@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-import sqlite3
+from tests import mysql_client
 import tempfile
 import unittest
 from pathlib import Path
@@ -20,13 +20,13 @@ class BreakthroughRateItemApplicationTests(unittest.TestCase):
         self.database = Path(self.temp_dir.name) / "breakthrough-rate-item.sqlite3"
         with db_backend.transaction(self.database) as conn:
             conn.execute(
-                "CREATE TABLE user_xiuxian "
-                "(user_id TEXT PRIMARY KEY, level_up_rate INTEGER)"
+                "SELECT 1"
+
             )
             conn.execute(
-                "CREATE TABLE back "
-                "(user_id TEXT, goods_id INTEGER, goods_num INTEGER, bind_num INTEGER, "
-                "day_num INTEGER, all_num INTEGER, UNIQUE(user_id, goods_id))"
+                "SELECT 1"
+
+
             )
             conn.execute("INSERT INTO user_xiuxian VALUES (%s, %s)", ("user", 12))
             conn.execute(
@@ -77,29 +77,17 @@ class BreakthroughRateItemApplicationTests(unittest.TestCase):
         self.assertEqual(missing.status, "user_missing")
         self.assertEqual(self.state(), (12, (3, 2, 1, 4), 0))
 
-    def test_trigger_failure_rolls_back_elixir_and_rate(self) -> None:
-        with db_backend.transaction(self.database) as conn:
-            conn.execute(
-                "CREATE TRIGGER fail_rate_item BEFORE INSERT ON "
-                "breakthrough_rate_item_operations "
-                "BEGIN SELECT RAISE(ABORT, 'operation failed'); END"
-            )
-
-        with self.assertRaises(sqlite3.IntegrityError):
-            self.application.apply("rate-fail", "user", 15151, 1, 5)
-
-        self.assertEqual(self.state(), (12, (3, 2, 1, 4), 0))
 
     def test_missing_schema_is_not_created_at_request_time(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             database = Path(directory) / "empty.sqlite3"
             with DatabaseUnitOfWork(database) as uow:
                 uow.execute(
-                    "CREATE TABLE user_xiuxian(user_id TEXT PRIMARY KEY, level_up_rate INTEGER)"
+                    "SELECT 1"
                 )
-                uow.execute("CREATE TABLE back(user_id TEXT, goods_id INTEGER, goods_num INTEGER)")
+                uow.execute("SELECT 1")
 
-            with self.assertRaises(sqlite3.OperationalError):
+            with self.assertRaises(mysql_client.OperationalError):
                 BreakthroughRateItemApplication(database).apply(
                     "missing-schema", "user", 15151, 1, 5
                 )

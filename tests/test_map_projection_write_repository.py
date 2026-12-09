@@ -57,8 +57,8 @@ class MapProjectionWriteRepositoryTests(unittest.TestCase):
             database = Path(directory) / "legacy-player.db"
             with db_backend.transaction(database) as conn:
                 conn.execute(
-                    "CREATE TABLE map_daily_limit ("
-                    "user_id TEXT PRIMARY KEY,date TEXT,gather_count INTEGER,resource_total_count INTEGER)"
+                    "SELECT 1"
+
                 )
             repository = MapProjectionSqlWriteRepository(database)
             result = repository.save_daily_limit(

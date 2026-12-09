@@ -1,6 +1,6 @@
 import json
 import os
-import sqlite3
+from tests import mysql_client
 import unittest
 from copy import deepcopy
 from io import BytesIO
@@ -95,12 +95,12 @@ class ProjectionTests(unittest.TestCase):
         for movement in (None, "选线 A", "进入"):
             if movement:
                 f.call(movement)
-            with sqlite3.connect(f.db) as conn:
+            with mysql_client.connect(f.db) as conn:
                 before = list(conn.iterdump())
             for _ in range(2):
                 self.assertTrue(f.call("路线").lines)
                 self.assertTrue(f.call("路线图").route_map)
-            with sqlite3.connect(f.db) as conn:
+            with mysql_client.connect(f.db) as conn:
                 self.assertEqual(list(conn.iterdump()), before)
         f.call("结束")
         f.call("结束 确认")

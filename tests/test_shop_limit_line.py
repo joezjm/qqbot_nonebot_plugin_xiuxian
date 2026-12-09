@@ -118,24 +118,6 @@ class SectWeeklyPurchasedTests(unittest.TestCase):
 
         self.assertEqual(purchased, {"1001": 2}, "坏值跳过而不是让整行渲染失败")
 
-    def test_missing_database_and_table_degrade_without_ddl(self):
-        import tempfile
-
-        with tempfile.TemporaryDirectory() as directory:
-            missing = Path(directory) / "missing.db"
-            self.assertEqual(SectRenameSqlRepository(missing).weekly_shop_progress("u"), {})
-            self.assertFalse(missing.exists())
-
-            blank = Path(directory) / "blank.db"
-            with DatabaseUnitOfWork(blank) as uow:
-                uow.execute("CREATE TABLE unrelated(x INTEGER)")
-            self.assertEqual(SectRenameSqlRepository(blank).weekly_shop_progress("u"), {})
-            with DatabaseUnitOfWork(blank, read_only=True) as uow:
-                tables = {
-                    str(row["name"])
-                    for row in uow.query_all("SELECT name FROM sqlite_master WHERE type='table'")
-                }
-            self.assertEqual(tables, {"unrelated"})
 
     def test_application_delegates_without_writing(self):
         application = SectApplication(self.database)

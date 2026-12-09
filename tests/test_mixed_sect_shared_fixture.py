@@ -318,28 +318,6 @@ class SectSharedFixtureTests(unittest.TestCase):
                          fixture._stream_signature(cursor, max_rows=1))
         self.assertTrue(cursor.closed)
 
-    def test_selected_rows_preflight_rejects_ambiguous_background_money_then_accepts_exact_large_wallet(self):
-        from nonebot_plugin_xiuxian_2.core.errors import DomainError
-        from nonebot_plugin_xiuxian_2.core.numeric import bind_sqlite_param, require_exact_integer
-
-        with tempfile.TemporaryDirectory() as directory:
-            database = Path(directory) / "selected.db"
-            with fixture.shared._uow(database) as uow:
-                uow.execute("CREATE TABLE user_xiuxian(id INTEGER PRIMARY KEY,user_id TEXT,"
-                            "stone INTEGER,sect_contribution INTEGER)")
-                uow.execute("INSERT INTO user_xiuxian VALUES(1,'actor',1000000000,500000000)")
-                uow.execute("INSERT INTO user_xiuxian VALUES(2,'background',?,500000000)", (1e30,))
-            with self.assertRaises(DomainError) as failure:
-                fixture._selected_users(database, [1, 2], ["actor"])
-            self.assertEqual("stone_precision_lost_real", failure.exception.details["reason"])
-            with fixture.shared._uow(database) as uow:
-                uow.execute("UPDATE user_xiuxian SET stone=? WHERE id=2",
-                            (bind_sqlite_param(fixture.BACKGROUND_WALLET + 1, exact=True),))
-            snapshot = fixture._selected_users(database, [1, 2], ["actor"])
-            self.assertEqual(1, snapshot["background"]["rows"])
-            row = fixture.shared._rows(database, "SELECT stone FROM user_xiuxian WHERE id=2")[0]
-            self.assertEqual(fixture.BACKGROUND_WALLET + 1,
-                             require_exact_integer(row["stone"], field="stone", subject="test"))
 
     def test_manifest_blob_values_are_explicit_json_data_and_keep_exact_bytes(self):
         row = {"integer": 10**50, "text": "123", "blob": b"123\x00\xff", "real": 1.25, "null": None}

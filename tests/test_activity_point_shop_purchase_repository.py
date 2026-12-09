@@ -22,13 +22,7 @@ class ActivityPointShopPurchaseRepositoryTests(unittest.TestCase):
             apply_activity_state_schema(uow)
             apply_activity_event_receipts(uow)
             OperationLedger().ensure_schema(uow)
-            uow.execute("CREATE TABLE user_xiuxian(user_id TEXT PRIMARY KEY,stone INTEGER)")
-            uow.execute("INSERT INTO user_xiuxian VALUES('u',10)")
-            uow.execute(
-                "CREATE TABLE back(user_id TEXT,goods_id INTEGER,goods_name TEXT,"
-                "goods_type TEXT,goods_num INTEGER,create_time TEXT,update_time TEXT,"
-                "bind_num INTEGER,UNIQUE(user_id,goods_id))"
-            )
+            uow.execute("INSERT INTO user_xiuxian(user_id,stone) VALUES('u',10)")
             uow.execute(
                 "INSERT INTO activity_point_balance(activity_key,user_id,points,total_points) "
                 "VALUES('a','u',1000,1200)"
@@ -99,27 +93,6 @@ class ActivityPointShopPurchaseRepositoryTests(unittest.TestCase):
             self.assertEqual(60, uow.query_one(
                 "SELECT stone FROM user_xiuxian WHERE user_id='u'"
             )["stone"])
-
-    def test_receipt_write_failure_rolls_back_points_and_rewards(self) -> None:
-        with DatabaseUnitOfWork(self.database) as uow:
-            uow.execute(
-                "CREATE TRIGGER fail_purchase_receipt BEFORE INSERT "
-                "ON activity_point_purchase_operations "
-                "BEGIN SELECT RAISE(ABORT,'forced failure'); END"
-            )
-
-        with self.assertRaisesRegex(Exception, "forced failure"):
-            self.purchase("rollback")
-
-        with DatabaseUnitOfWork(self.database, read_only=True) as uow:
-            self.assertEqual(1000, uow.query_one(
-                "SELECT points FROM activity_point_balance WHERE user_id='u'"
-            )["points"])
-            self.assertIsNone(uow.query_one("SELECT 1 FROM activity_point_purchase"))
-            self.assertEqual(10, uow.query_one(
-                "SELECT stone FROM user_xiuxian WHERE user_id='u'"
-            )["stone"])
-            self.assertIsNone(uow.query_one("SELECT 1 FROM back"))
 
 
 if __name__ == "__main__":

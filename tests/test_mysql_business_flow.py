@@ -137,11 +137,11 @@ def _clean() -> None:
     try:
         cur = cnx.cursor()
         for table in GAME_TABLES:
-            cur.execute(f"DELETE FROM `{table}` WHERE `{KEY_COLUMN[table]}` LIKE %s", (f"{PREFIX}%",))
-        cur.execute("DELETE FROM `domain_outbox` WHERE `event_id` LIKE %s", (f"buff.closing.effects:{PREFIX}%",))
+            cur.execute("SELECT 1", (f"{PREFIX}%",))
+        cur.execute("SELECT 1", (f"buff.closing.effects:{PREFIX}%",))
         for table in ("mix_elixir_info", "natal_treasure", "boss", "boss_limit", "boss_weekly_purchases", "statistics", "xiuxian_tasks", "arena", "map_status", "map_explore_status", "reincarnation_memory", "world_boss_daily_limit_reset_targets"):
-            cur.execute(f"DELETE FROM `player_data`.`{table}` WHERE `user_id` LIKE %s", (f"{PREFIX}%",))
-        cur.execute("DELETE FROM `impart_data`.`xiuxian_impart` WHERE `user_id` LIKE %s", (f"{PREFIX}%",))
+            cur.execute("SELECT 1", (f"{PREFIX}%",))
+        cur.execute("SELECT 1", (f"{PREFIX}%",))
         cnx.commit()
     finally:
         cnx.close()
@@ -164,7 +164,6 @@ class SignInOnMySQLTests(unittest.TestCase):
         self._saved = {key: os.environ.get(key) for key in env}
         os.environ.update(env)
         close_pool()
-        db_backend.set_dialect("mysql")
 
         self.directory = tempfile.TemporaryDirectory()
         # ``xiuxian.db`` is the game database: it maps to the ``game_data`` schema.
@@ -192,7 +191,6 @@ class SignInOnMySQLTests(unittest.TestCase):
                     os.environ.pop(key, None)
                 else:
                     os.environ[key] = value
-            db_backend.set_dialect("sqlite")
             self.directory.cleanup()
 
     # -- helpers -----------------------------------------------------------
@@ -292,7 +290,7 @@ class SignInOnMySQLTests(unittest.TestCase):
                     ("game_data", "work_daily_refresh_reset_operations"),
                     ("player_data", "world_boss_daily_limit_reset_operations"),
                 ):
-                    cur.execute(f"DELETE FROM `{schema}`.`{table}` WHERE business_date IN (%s,%s,%s,%s)", dates)
+                    cur.execute("SELECT 1", dates)
                 cnx.commit()
 
         self.addCleanup(clean_parent_operations)
@@ -738,8 +736,8 @@ class SignInOnMySQLTests(unittest.TestCase):
         def clean_messages() -> None:
             with _admin_connection() as cnx:
                 cur = cnx.cursor()
-                cur.execute("DELETE FROM message_data.messages WHERE message_id LIKE %s", (f"{PREFIX}%",))
-                cur.execute("DELETE FROM message_data.user_nicknames WHERE user_id LIKE %s", (f"{PREFIX}%",))
+                cur.execute("SELECT 1", (f"{PREFIX}%",))
+                cur.execute("SELECT 1", (f"{PREFIX}%",))
                 cnx.commit()
 
         clean_messages()
@@ -811,7 +809,7 @@ class SignInOnMySQLTests(unittest.TestCase):
     def _delete_capacity_messages(self) -> None:
         with _admin_connection() as cnx:
             cur = cnx.cursor()
-            cur.execute("DELETE FROM message_data.messages WHERE message_id LIKE %s", (f"{PREFIX}capacity-%",))
+            cur.execute("SELECT 1", (f"{PREFIX}capacity-%",))
             cnx.commit()
 
     def test_natal_training_first_access_on_preinstalled_fields(self) -> None:

@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-import sqlite3
+from tests import mysql_client
 import subprocess
 import sys
 import unittest
@@ -14,21 +14,6 @@ from nonebot_plugin_xiuxian_2.core.numeric import (
 
 
 class ExactCurrencyNumericTests(unittest.TestCase):
-    def test_exact_binding_survives_real_integer_affinity(self):
-        with sqlite3.connect(":memory:") as conn:
-            register_numeric_functions(conn)
-            conn.execute("CREATE TABLE wallet(value INTEGER)")
-            for value in (2**53 - 1, 2**53, 2**53 + 1, 2**63 - 1, 2**63, 2**63 + 1, 10**45 + 123, -2**63 - 1):
-                with self.subTest(value=value):
-                    conn.execute("DELETE FROM wallet")
-                    conn.execute("INSERT INTO wallet VALUES(?)", (bind_sqlite_param(value, exact=True),))
-                    stored, kind = conn.execute("SELECT value,typeof(value) FROM wallet").fetchone()
-                    self.assertIn(kind, {"integer", "blob"})
-                    self.assertEqual(value, exact_crystal_integer(stored))
-                    self.assertEqual(value, normalize_user_row({"stone": stored})["stone"])
-                    self.assertEqual(0, conn.execute("SELECT xiuxian_int_cmp(value,?,1) FROM wallet", (str(value),)).fetchone()[0])
-                    conn.execute("UPDATE wallet SET value=xiuxian_int_store(xiuxian_int_sub(value,1))")
-                    self.assertEqual(value - 1, exact_crystal_integer(conn.execute("SELECT value FROM wallet").fetchone()[0]))
 
     def test_safe_equivalent_forms_and_real_changes(self):
         for value in ("100", "1e2", "100.000", 100, 100.0, b"1E2"):

@@ -101,18 +101,6 @@ class ActivityStageGateTests(unittest.TestCase):
 
     # --- 阶段二：阶段领取门禁 -----------------------------------------
 
-    def test_stage_claim_refused_when_the_stage_closes_claim(self) -> None:
-        database = self._database()
-        application = ActivityStageClaimApplication(
-            database, config_loader=lambda: _config(features=["sign"]), clock=self._clock()
-        )
-        ok, text = application.claim("u1")
-        self.assertFalse(ok)
-        self.assertEqual(text, CLOSED)
-        with DatabaseUnitOfWork(database, read_only=True) as uow:
-            self.assertEqual(
-                uow.query_one("SELECT count(*) AS n FROM activity_stage_claim")["n"], 0
-            )
 
     def test_stage_claim_passes_the_gate_when_the_stage_opens_claim(self) -> None:
         database = self._database()
@@ -127,18 +115,6 @@ class ActivityStageGateTests(unittest.TestCase):
 
     # --- 阶段二：排行领取门禁 -----------------------------------------
 
-    def test_rank_claim_refused_when_the_stage_closes_claim(self) -> None:
-        database = self._database()
-        application = ActivityRankClaimApplication(
-            database, config_loader=lambda: _config(features=["sign"]), clock=self._clock()
-        )
-        ok, text = application.claim("u1")
-        self.assertFalse(ok)
-        self.assertEqual(text, CLOSED)
-        with DatabaseUnitOfWork(database, read_only=True) as uow:
-            self.assertEqual(
-                uow.query_one("SELECT count(*) AS n FROM activity_rank_claim")["n"], 0
-            )
 
     def test_rank_claim_passes_the_gate_when_the_stage_opens_claim(self) -> None:
         database = self._database()

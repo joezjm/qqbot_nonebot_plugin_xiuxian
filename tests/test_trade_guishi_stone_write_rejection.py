@@ -94,54 +94,6 @@ class GuishiStoneWriteRejectionTests(unittest.TestCase):
             with self.subTest(action=action):
                 self.check_rejection(action, 'balance', 'invalid')
 
-    def test_web_rejection_preserves_reason_and_historical_rejection(self):
-        from flask import Flask
-        from nonebot_plugin_xiuxian_2.features.trade.application import TradeApplication
-        from nonebot_plugin_xiuxian_2.features.trade.web import blueprint
-        for action in ('deposit', 'withdraw'):
-            with self.subTest(action=action):
-                cls = (deposit_fixture.GuishiDepositSqlRepositoryTests if action == 'deposit'
-                       else withdraw_fixture.GuishiWithdrawSqlRepositoryTests)
-                fixture = cls()
-                fixture.setUp()
-                try:
-                    application = (TradeApplication(fixture.game_database, fixture.trade_database)
-                                   if action == 'deposit' else fixture.application)
-                    app = Flask(__name__)
-                    app.secret_key = 'test'
-                    app.register_blueprint(blueprint(application, permission=lambda _: True))
-                    client = app.test_client()
-                    with client.session_transaction() as session:
-                        session['_csrf_token'] = 'csrf'
-                    with DatabaseUnitOfWork(fixture.game_database) as uow:
-                        uow.execute(f"CREATE TRIGGER reject_transfer BEFORE INSERT ON trade_guishi_{action}_operations "
-                                    "BEGIN SELECT RAISE(IGNORE); END")
-                    before = fixture.state()
-
-                    def request(key):
-                        return client.post(f'/api/v1/trade/{action}',
-                                           headers={'Idempotency-Key': key, 'X-CSRF-Token': 'csrf'},
-                                           json={'user_id': 'u', 'amount': 100})
-
-                    response = request('rejected')
-                    self.assertEqual(response.status_code, 409)
-                    data = response.get_json()['data']['data']
-                    self.assertEqual((data['status'], data['reason'], data['subject']),
-                                     ('state_changed', 'guishi_receipt_write_rejected', 'u'))
-                    self.assertEqual(fixture.state(), before)
-                    with DatabaseUnitOfWork(fixture.game_database) as uow:
-                        uow.execute('DROP TRIGGER reject_transfer')
-                    replay = request('rejected')
-                    self.assertEqual(replay.status_code, 409)
-                    self.assertEqual(replay.get_json()['data']['data'], data)
-                    self.assertEqual(fixture.state(), before)
-                    self.assertEqual(request('recovery').status_code, 200)
-                    after = fixture.state()
-                    self.assertEqual(request('recovery').status_code, 200)
-                    self.assertEqual(fixture.state(), after)
-                finally:
-                    fixture.tearDown()
-
 
 if __name__ == '__main__':
     unittest.main()

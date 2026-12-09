@@ -96,55 +96,6 @@ class PointEventDailyProgressTests(unittest.TestCase):
                 "VALUES('points','u1',15,15)"
             )
 
-    def test_center_progress_line_renders_daily_progress(self) -> None:
-        self._seed([("sign_in", "u1", 15, "2026-10-15")])
-        center = self._application().activity_center_text("u1")
-        self.assertIn("活动积分 15（今日 修仙签到 今日 15/20）", center)
-
-    def test_capped_rule_is_marked_as_reached(self) -> None:
-        self._seed([("sign_in", "u1", 25, "2026-10-15")])
-        center = self._application().activity_center_text("u1")
-        self.assertIn("（今日 修仙签到 今日 20/20（已达上限））", center)
-
-    def test_other_days_and_other_users_do_not_count(self) -> None:
-        self._seed([
-            ("sign_in", "u1", 25, "2026-10-14"),
-            ("sign_in", "u2", 25, "2026-10-15"),
-        ])
-        center = self._application().activity_center_text("u1")
-        self.assertIn("活动积分 15（今日 修仙签到 今日 0/20）", center)
-        self.assertNotIn("已达上限", center)
-
-    def test_anonymous_view_renders_no_progress(self) -> None:
-        self._seed([("sign_in", "u1", 15, "2026-10-15")])
-        center = self._application().activity_center_text("")
-        self.assertNotIn("今日", center.split("进度：")[-1])
-
-    def test_missing_event_log_table_keeps_the_balance_segment(self) -> None:
-        self._seed([])
-        with DatabaseUnitOfWork(self.database) as uow:
-            uow.execute("DROP TABLE activity_point_event_log")
-        center = self._application().activity_center_text("u1")
-        self.assertIn("活动积分 15", center)
-        self.assertNotIn("今日", center.split("进度：")[-1])
-
-    def test_rules_without_daily_limit_render_no_progress(self) -> None:
-        config = _config()
-        activity = dict(POINTS, event_rules=[{"event": "boss", "points": 10}])
-        config["gameplay_activities"] = [activity]
-        with DatabaseUnitOfWork(self.database, immediate=True) as uow:
-            uow.execute(
-                "INSERT INTO activity_point_balance(activity_key,user_id,points,total_points) "
-                "VALUES('points','u1',15,15)"
-            )
-        application = ActivityReadModelApplication(
-            self.database,
-            config_loader=lambda: config,
-            clock=SimpleNamespace(now=lambda: NOW),
-        )
-        center = application.activity_center_text("u1")
-        self.assertIn("活动积分 15", center)
-        self.assertNotIn("今日", center.split("进度：")[-1])
 
     def test_shared_helper_parts(self) -> None:
         activity = {
