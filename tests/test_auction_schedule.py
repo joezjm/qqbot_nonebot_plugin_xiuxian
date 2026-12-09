@@ -160,8 +160,12 @@ def test_active_session_without_lots_does_not_report_success(auction, callback):
     with DatabaseUnitOfWork(auction.game) as uow:
         uow.execute('DELETE FROM auction_current')
     event = asyncio.run(fire(getattr(trade, callback)))
-    assert event.code == EVENT_JOB_ERROR and 'auction_items_missing' in str(event.exception)
-    assert result.session_id in str(event.exception)
+    if callback == 'recover_orphan_auction_on_startup':
+        # Dirty auction data is logged and skipped: startup must not be aborted.
+        assert event.code == EVENT_JOB_EXECUTED, str(event.exception)
+    else:
+        assert event.code == EVENT_JOB_ERROR and 'auction_items_missing' in str(event.exception)
+        assert result.session_id in str(event.exception)
 
 
 def test_web_bid_uses_server_clock_not_supplied_past_timestamp(auction):
@@ -185,20 +189,21 @@ def test_web_bid_uses_server_clock_not_supplied_past_timestamp(auction):
         assert uow.query_one('SELECT stone FROM user_xiuxian')['stone'] == 1000
 
 
-def test_startup_failure_reaches_lifecycle_bridge_and_retries(auction):
+def test_startup_reconcile_failure_is_skipped_and_lifecycle_continues(auction):
+    from nonebot_plugin_xiuxian_2.features.trade.auction_jobs import (
+        get_auction_job_failure_count, reset_auction_job_failure_counts,
+    )
+
     result = start_session(auction)
     with DatabaseUnitOfWork(auction.game) as uow:
         uow.execute("UPDATE auction_sessions SET status='broken'")
+    reset_auction_job_failure_counts()
     with patch.object(legacy, '_startup', [trade.recover_orphan_auction_on_startup]), \
             patch.object(legacy, '_shutdown', []), patch.object(legacy, '_started', False):
-        with pytest.raises(Exception, match='auction_session_missing'):
-            asyncio.run(legacy.run_legacy_startup())
-        assert legacy._started is False
-        with DatabaseUnitOfWork(auction.game) as uow:
-            uow.execute("UPDATE auction_sessions SET status='active'")
+        # The reconcile error is logged, not raised: the Bot still comes up.
         asyncio.run(legacy.run_legacy_startup())
         assert legacy._started is True
-    assert auction.start.get_active_session()['session_id'] == result.session_id
+        assert get_auction_job_failure_count("startup_reconcile") == 1
 
 
 def test_previous_finished_start_receipt_is_error_not_empty_auction(auction):

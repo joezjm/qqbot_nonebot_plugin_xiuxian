@@ -70,7 +70,7 @@ from .auction_utils import (
 from .transaction_service import (
     bind_auction_service_dependencies,
 )
-from ..auction_jobs import run_auction_job
+from ..auction_jobs import get_auction_job_failure_count, run_auction_job
 from ....paths import get_paths
 from ..application import TradeApplication
 from ..guishi_immediate_match import GuishiImmediateMatchResult, GuishiMatchFailure
@@ -3899,7 +3899,18 @@ async def _reconcile_auction_with_application():
 
 @register_legacy_startup
 async def recover_orphan_auction_on_startup():
+    # Dirty auction data (for example a lot whose item no longer exists) must
+    # not keep the whole Bot from starting: the scheduled end check retries the
+    # same settlement every few minutes, so a failed reconcile is logged and
+    # counted here instead of aborting the startup sequence.
+    failures_before = get_auction_job_failure_count("startup_reconcile")
     await run_auction_job(
         "startup_reconcile",
         _reconcile_auction_with_application,
+        suppress=True,
     )
+    if get_auction_job_failure_count("startup_reconcile") > failures_before:
+        logger.error(
+            "拍卖启动对账失败：已跳过，不阻止 Bot 启动；"
+            "定时收尾任务会继续重试，请根据上方错误检查场次与拍品数据。"
+        )

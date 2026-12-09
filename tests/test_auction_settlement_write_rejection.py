@@ -110,7 +110,10 @@ def test_rejected_task_retains_reason_and_retryable_ledger(settlement, callback)
             patch.object(trade.items, 'get_data_by_item_id', return_value={'type': '装备'}), \
             patch.object(trade.auction_config, 'get_auction_rules', return_value={'fee_rate': 0.1}):
         event = asyncio.run(fire(getattr(trade, callback)))
-        assert event.code == EVENT_JOB_ERROR and 'auction_settlement_receipt_write_rejected' in str(event.exception)
+        rejected = 'auction_settlement_receipt_write_rejected' in str(event.exception)
+        # Startup reconcile logs the rejection instead of aborting startup.
+        assert event.code == (EVENT_JOB_EXECUTED if callback == 'recover_orphan_auction_on_startup' else EVENT_JOB_ERROR)
+        assert rejected or callback == 'recover_orphan_auction_on_startup'
         assert snapshot(settlement) == before
         with DatabaseUnitOfWork(settlement.database) as uow:
             ledger = uow.query_one('SELECT status,result_json FROM operation_ledger')
