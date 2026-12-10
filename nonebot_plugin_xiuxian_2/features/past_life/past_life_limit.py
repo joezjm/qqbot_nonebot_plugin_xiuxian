@@ -1,7 +1,7 @@
 """
 前尘往事 - 状态管理
 """
-from nonebot_plugin_xiuxian_2.infrastructure.database import backend as db_backend
+from ...infrastructure.database import backend as db_backend
 import json
 from datetime import datetime, timedelta
 from pathlib import Path

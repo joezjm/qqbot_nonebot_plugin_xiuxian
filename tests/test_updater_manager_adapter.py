@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from nonebot_plugin_xiuxian_2.infrastructure.database.mysql_settings import schema_for
+
 import tempfile
 import tarfile
 import unittest
@@ -162,7 +164,7 @@ class UpdateManagerAdapterTests(unittest.TestCase):
             ):
                 self.manager.restore_plugin_backup_database(source, target, "player.db")
 
-            engine.restore_schema.assert_called_once_with("player_data", source)
+            engine.restore_schema.assert_called_once_with(schema_for("player.db")[0], source)
 
     def test_plugin_backup_cloud_compatibility_methods_delegate_to_feature_owner(self) -> None:
         cloud_application = Mock()

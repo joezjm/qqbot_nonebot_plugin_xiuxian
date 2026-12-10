@@ -3946,6 +3946,7 @@
     "nonebot_plugin_xiuxian_2/features/compensation/presentation/compensation_data/invitation_data/invitation_records.json",
     "nonebot_plugin_xiuxian_2/features/compensation/presentation/compensation_data/invitation_data/invitation_rewards.json",
     "nonebot_plugin_xiuxian_2/features/entertainment/presentation/mod/data/music_config.json",
+    "nonebot_plugin_xiuxian_2/infrastructure/database/schemas.json",
     "nonebot_plugin_xiuxian_2/resources/messages/按钮模板/修仙帮助.json",
     "nonebot_plugin_xiuxian_2/resources/messages/按钮模板/修炼.json"
   ],

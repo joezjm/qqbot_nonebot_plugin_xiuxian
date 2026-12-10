@@ -17,6 +17,7 @@ import os
 
 os.environ.setdefault("XIUXIAN_MYSQL_SCHEMA_PREFIX", "test_")
 
+import ast
 import pathlib
 import re
 
@@ -51,13 +52,47 @@ def _tables_written_by_code() -> list[tuple[str, str]]:
     return sorted(set(_written_tables()))
 
 
+INSERT_INTO = re.compile(r"\bINSERT\s+(?:OR\s+\w+\s+)?INTO\s+(?:\{\s*(\w+)\s*\}|([\w.]+))")
+
+
+def _insert_targets(path: pathlib.Path) -> set[str]:
+    """Tables a module inserts into, by literal name or by a module constant.
+
+    ``INSERT INTO {NEWAPI_HISTORY_TABLE}(...)`` names its table through a
+    constant; without resolving it the table never counts as written and rows
+    an earlier test left in it survive into the next test's startup.
+    """
+    try:
+        source = path.read_text(encoding="utf-8")
+        tree = ast.parse(source)
+    except (OSError, SyntaxError, ValueError):
+        return set()
+    constants = {
+        node.targets[0].id: node.value.value
+        for node in tree.body
+        if isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name)
+        and isinstance(node.value, ast.Constant) and isinstance(node.value.value, str)
+    }
+    # implicitly concatenated literals read as one for this scan only
+    joined = re.sub(r"[\"']\s*f?[\"']", "", source)
+    names: set[str] = set()
+    for constant, literal in INSERT_INTO.findall(joined):
+        name = literal or constants.get(constant, "")
+        # ``INSERT INTO auction_trade.auction_player_upload``: an ATTACH alias
+        # or schema before the table; the table is the last part
+        name = name.split(".")[-1]
+        if name.isidentifier():
+            names.add(name)
+    return names
+
+
 def _written_tables() -> dict[str, set[str]]:
     """table -> schemas, for every table the package inserts into."""
     if "all" not in _written_cache:
         names: set[str] = set()
         for path in PACKAGE_ROOT.rglob("*.py"):
             if "__pycache__" not in path.parts:
-                names.update(WRITTEN.findall(path.read_text(encoding="utf-8")))
+                names.update(_insert_targets(path))
         located: dict[str, set[str]] = {}
         if names:
             connection = _connect()
@@ -86,7 +121,7 @@ def _package_tables(package: str) -> set[str]:
             candidates += sorted(directory.rglob("*.py"))
         for path in candidates:
             if path.is_file() and "__pycache__" not in path.parts:
-                names.update(WRITTEN.findall(path.read_text(encoding="utf-8")))
+                names.update(_insert_targets(path))
         _written_cache[package] = names
     return _written_cache[package]
 

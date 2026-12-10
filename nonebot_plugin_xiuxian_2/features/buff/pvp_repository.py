@@ -1,7 +1,7 @@
 """Feature-owned persistence for normal player-versus-player settlement."""
 
 from __future__ import annotations
-from nonebot_plugin_xiuxian_2.infrastructure.database import backend as db_backend
+from ...infrastructure.database import backend as db_backend
 
 from ...core.numeric import as_int_like
 

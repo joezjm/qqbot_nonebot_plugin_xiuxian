@@ -7,6 +7,8 @@ The helpers talk to the MySQL instance named by ``XIUXIAN_MYSQL_USER`` and
 
 from __future__ import annotations
 
+from nonebot_plugin_xiuxian_2.infrastructure.database.mysql_settings import MySQLNotConfigured, schema_prefix
+
 import os
 import unittest
 from pathlib import Path
@@ -28,8 +30,8 @@ class BackendSelectionTests(unittest.TestCase):
             self.assertEqual(db_backend.get_active_database_backend(), "mysql")
 
     def test_logical_database_name_maps_to_a_mysql_schema(self) -> None:
-        self.assertEqual(db_backend.schema_name("xiuxian.db"), "game_data")
-        self.assertEqual(db_backend.schema_name(Path("/tmp/xiuxian.db")), "game_data")
+        self.assertEqual(db_backend.schema_name("xiuxian.db"), schema_prefix() + "game_data")
+        self.assertEqual(db_backend.schema_name(Path("/tmp/xiuxian.db")), schema_prefix() + "game_data")
 
     def test_missing_configuration_is_reported_not_replaced_by_a_file_database(self) -> None:
         cleared = {

@@ -3170,7 +3170,7 @@ class SourceQualityTests(unittest.TestCase):
         self.assertIn('uow.attach_database(self.player_database, "player_data")', repository)
         self.assertIn("dungeon_explore_operations", repository)
         self.assertIn("UPDATE user_xiuxian SET hp=?", repository)
-        self.assertIn("UPDATE player_data.player_dungeon_status SET current_layer=?", repository)
+        self.assertIn("UPDATE {db_backend.PLAYER_DATA}.player_dungeon_status SET current_layer=?", repository)
 
     def test_training_completion_freezes_plan_before_cross_database_transaction(self) -> None:
         root = (Path(__file__).resolve().parents[1]) / 'nonebot_plugin_xiuxian_2/features/training'

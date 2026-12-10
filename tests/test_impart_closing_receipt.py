@@ -131,7 +131,7 @@ class ClosingReceiptWiringTests(unittest.TestCase):
         repository = _read("features/impart_pk/closing_settlement_repository.py")
 
         self.assertIn(
-            "uow.execute('UPDATE impart_data.xiuxian_impart SET exp_day=exp_day-? "
+            "uow.execute(f'UPDATE {db_backend.IMPART_DATA}.xiuxian_impart SET exp_day=exp_day-? "
             "WHERE rowid=? AND user_id=? AND xiuxian_int_cmp(exp_day,?)=0 AND xiuxian_int_cmp(exp_day,?)>=0',"
             "(blessing_cost,effective_state_row_id(impart),user_id,expected_exp_day,blessing_cost))",
             repository,

@@ -1,7 +1,7 @@
 """Explicit rollback service for the pre-feature accessory package path."""
 
 from __future__ import annotations
-from nonebot_plugin_xiuxian_2.infrastructure.database import backend as db_backend
+from ..infrastructure.database import backend as db_backend
 
 import json
 from contextlib import closing

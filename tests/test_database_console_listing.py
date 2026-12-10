@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from nonebot_plugin_xiuxian_2.infrastructure.database.mysql_settings import schema_for, schema_prefix
+
 import unittest
 from unittest.mock import patch
 
@@ -42,11 +44,11 @@ class DatabaseConsoleListingTests(unittest.TestCase):
         self.assertEqual(PLAYER, tables["游戏数据库"]["tables"])
         self.assertEqual(TRADE, tables["交易数据库"]["tables"])
         # The legacy activity split files were folded into the main schema.
-        self.assertEqual("mysql:game_data", tables["主数据库"]["label"])
-        self.assertEqual("mysql:game_data", tables["活动配置事件数据库"]["label"])
-        self.assertEqual("mysql:impart_data", tables["虚神界数据库"]["label"])
-        self.assertEqual("mysql:player_data", tables["游戏数据库"]["label"])
-        self.assertEqual("mysql:trade_data", tables["交易数据库"]["label"])
+        self.assertEqual(f"mysql:{schema_for('xiuxian.db')[0]}", tables["主数据库"]["label"])
+        self.assertEqual(f"mysql:{schema_for('xiuxian.db')[0]}", tables["活动配置事件数据库"]["label"])
+        self.assertEqual(f"mysql:{schema_for('xiuxian_impart.db')[0]}", tables["虚神界数据库"]["label"])
+        self.assertEqual(f"mysql:{schema_for('player.db')[0]}", tables["游戏数据库"]["label"])
+        self.assertEqual(f"mysql:{schema_for('trade.db')[0]}", tables["交易数据库"]["label"])
         # ``path`` must stay the logical database: the table view resolves through it.
         self.assertIs(web_core.DATABASE, tables["主数据库"]["path"])
         self.assertIs(web_core.DATABASE, tables["活动配置事件数据库"]["path"])

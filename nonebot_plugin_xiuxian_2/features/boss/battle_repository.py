@@ -1,5 +1,5 @@
 from __future__ import annotations
-from nonebot_plugin_xiuxian_2.infrastructure.database import backend as db_backend
+from ...infrastructure.database import backend as db_backend
 from ...core.numeric import as_int_like
 from dataclasses import replace as _reason_replace
 from ...core.snapshot_reason import first_difference

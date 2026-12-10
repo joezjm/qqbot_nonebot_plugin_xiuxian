@@ -146,9 +146,9 @@ def test_admin_impart_stone_uses_impart_balance_with_game_startup_receipt():
     assert 'Migration("admin_asset.008", "admin_impart_stone_operations", apply_admin_impart_stone_operations)' in plugin
     assert 'migration_version="admin_asset.013"' in manifest
     assert "def apply_admin_impart_stone_operations(" in migrations
-    assert "impart_data.xiuxian_impart" in repository
+    assert "{db_backend.IMPART_DATA}.xiuxian_impart" in repository
     assert "user_xiuxian SET stone" not in repository
-    assert "impart_data.statistics" not in repository
+    assert "{db_backend.PLAYER_DATA}.statistics" not in repository
     assert "CREATE TABLE" not in repository
     assert "ALTER TABLE" not in repository
     assert "admin_asset_application.snapshot_impart_stone(" in handler
@@ -169,7 +169,7 @@ def test_admin_accessory_single_adjustment_is_feature_owned_and_migrated():
     assert "def apply_admin_accessory_operations(" in migrations
     assert "AdminAccessorySqlRepository" in application
     assert "AdminAccessoryAdjustmentService" not in application
-    assert "player_data.player_accessory" in repository
+    assert "{db_backend.PLAYER_DATA}.player_accessory" in repository
     assert "CREATE TABLE" not in repository
     assert "ALTER TABLE" not in repository
     assert "admin_accessory_operations" in repository

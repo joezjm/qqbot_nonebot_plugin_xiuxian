@@ -10,7 +10,7 @@
 """
 
 from __future__ import annotations
-from nonebot_plugin_xiuxian_2.infrastructure.database import backend as db_backend
+from ...infrastructure.database import backend as db_backend
 
 import json
 from dataclasses import dataclass

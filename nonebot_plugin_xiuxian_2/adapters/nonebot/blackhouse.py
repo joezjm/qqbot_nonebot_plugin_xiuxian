@@ -32,7 +32,7 @@ def is_user_blackhoused(user_id: str | None) -> bool:
     try:
         return _application().is_user_blackhoused(uid)
     except Exception as exc:
-        logger.warning("blackhouse lookup failed closed: {}", type(exc).__name__)
+        logger.warning("blackhouse lookup failed closed: {}: {}", type(exc).__name__, exc)
         return True
 
 
@@ -54,7 +54,7 @@ def is_users_blackhoused(user_ids: Iterable[str | None]) -> dict[str, bool]:
         known.update(_application().blackhouse_statuses(missing))
         return {user_id: bool(known.get(user_id, True)) for user_id in normalized}
     except Exception as exc:
-        logger.warning("blackhouse batch lookup failed closed: {}", type(exc).__name__)
+        logger.warning("blackhouse batch lookup failed closed: {}: {}", type(exc).__name__, exc)
         return {user_id: True for user_id in normalized}
 
 

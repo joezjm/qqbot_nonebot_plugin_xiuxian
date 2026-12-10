@@ -260,7 +260,7 @@ def test_reset_recall_and_settle_handlers_reach_their_feature_application_owners
         node for node in service_tree.body
         if isinstance(node, ast.FunctionDef) and node.name == "_increment_stat"
     )
-    assert "player_data.statistics" in ast.unparse(increment_stat)
+    assert "{db_backend.PLAYER_DATA}.statistics" in ast.unparse(increment_stat)
 
 
 def test_memory_display_uses_feature_reader_while_transactions_own_writes():
@@ -300,7 +300,7 @@ def test_memory_display_uses_feature_reader_while_transactions_own_writes():
     recall_service = services["LunhuiRecallService"]
     recall_method = next(node for node in recall_service.body if isinstance(node, ast.FunctionDef) and node.name == "recall")
     recall_source = ast.unparse(recall_method)
-    assert "UPDATE player_data.reincarnation_memory" in recall_source
+    assert "UPDATE {db_backend.PLAYER_DATA}.reincarnation_memory" in recall_source
     settlement_service = services["LunhuiSettlementService"]
     settle_method = next(node for node in settlement_service.body if isinstance(node, ast.FunctionDef) and node.name == "settle")
     assert any(
@@ -311,7 +311,7 @@ def test_memory_display_uses_feature_reader_while_transactions_own_writes():
         for call in _calls(settle_method)
     )
     assert _has_call(recall_method, "_increment_stat")
-    assert "UPDATE player_data.reincarnation_memory" in ast.unparse(recall_method)
+    assert "UPDATE {db_backend.PLAYER_DATA}.reincarnation_memory" in ast.unparse(recall_method)
 
 
 def test_entry_commands_share_the_ephemeral_confirmation_invite_owner():

@@ -1,5 +1,5 @@
 from __future__ import annotations
-from nonebot_plugin_xiuxian_2.infrastructure.database import backend as db_backend
+from ...infrastructure.database import backend as db_backend
 
 from ...core.errors import DomainError
 from ...core.numeric import as_int_like, crystal_precision_reason
