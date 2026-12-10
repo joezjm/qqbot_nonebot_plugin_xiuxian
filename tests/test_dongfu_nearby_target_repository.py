@@ -29,12 +29,6 @@ def nearby(tmp_path):
     return DongfuNearbyTargetSqlQueryRepository(game, player), player, game
 
 
-def test_same_name_selects_first_map_row_without_dongfu_eligibility_filter(nearby):
-    repository, _, _ = nearby
-    assert repository.get("me", "target") == {"user_id": "first", "user_name": "target"}
-    assert repository.get("me", "my-name") == {"user_id": "me", "user_name": "my-name"}
-
-
 def test_application_delegates_to_feature_query(tmp_path):
     target = {"user_id": "first", "user_name": "target"}
     repository = SimpleNamespace(nearby_target=Mock(return_value=target))

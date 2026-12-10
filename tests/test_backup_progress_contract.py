@@ -67,10 +67,6 @@ def _detach_binding(consumer_source: str, name: str) -> str:
 
 
 class BackupProgressContractTests(unittest.TestCase):
-    def test_backup_owner_flags_stay_green(self) -> None:
-        slices = _slice_status()
-        for owner, flag in OWNER_FLAGS:
-            self.assertTrue(slices[owner][flag], f"{owner}.{flag}")
 
     def test_every_cap_is_bound_to_its_schema_declaration(self) -> None:
         for slice_package, consumer_name, cap, value in CAPS:

@@ -1,4 +1,5 @@
 from __future__ import annotations
+from nonebot_plugin_xiuxian_2.infrastructure.database import backend as db_backend
 
 from ...core.numeric import as_int_like, require_exact_integer, bind_sqlite_param
 
@@ -386,7 +387,7 @@ class TrainingEventSqlRepository:
             player_tables = {
                 str(row["name"])
                 for row in uow.query_all(
-                    "SELECT name FROM player_data.sqlite_master WHERE type='table'"
+                    f"SELECT name FROM {db_backend.PLAYER_DATA}.sqlite_master WHERE type='table'"
                 )
             }
             required_game_tables = {"user_xiuxian", "back", "training_event_operations"}
@@ -398,7 +399,7 @@ class TrainingEventSqlRepository:
                 return {"status": "schema_missing", "message": "训练玩家 schema 尚未迁移。"}
             stats_columns = {
                 str(row["name"])
-                for row in uow.query_all("PRAGMA player_data.table_info(statistics)")
+                for row in uow.query_all(f"PRAGMA {db_backend.PLAYER_DATA}.table_info(statistics)")
             }
             if "历练次数" not in stats_columns:
                 return {"status": "schema_missing", "message": "训练统计 schema 尚未迁移。"}
@@ -461,7 +462,7 @@ class TrainingEventSqlRepository:
 
             current = uow.query_one(
                 "SELECT progress,last_time,points,completed,max_progress,last_event,weekly_purchases "
-                "FROM player_data.training WHERE user_id=?",
+                f"FROM {db_backend.PLAYER_DATA}.training WHERE user_id=?",
                 (user_id,),
             )
             if current is None or not self._state_matches(current, expected_state):
@@ -486,7 +487,7 @@ class TrainingEventSqlRepository:
 
             assignments = ",".join(f'"{field}"=?' for field in self._FIELDS)
             changed = uow.execute(
-                f"UPDATE player_data.training SET {assignments} WHERE user_id=?",
+                f"UPDATE {db_backend.PLAYER_DATA}.training SET {assignments} WHERE user_id=?",
                 tuple(self._state_value(field, state.get(field)) for field in self._FIELDS) + (user_id,),
             )
             if changed.rowcount != 1:
@@ -510,8 +511,8 @@ class TrainingEventSqlRepository:
                     columns=columns,
                 )
             uow.execute(
-                'INSERT INTO player_data.statistics(user_id,"历练次数") VALUES(?,1) '
-                'ON CONFLICT(user_id) DO UPDATE SET "历练次数"=COALESCE(player_data.statistics."历练次数",0)+1',
+                f'INSERT INTO {db_backend.PLAYER_DATA}.statistics(user_id,"历练次数") VALUES(?,1) '
+                f'ON CONFLICT(user_id) DO UPDATE SET "历练次数"=COALESCE({db_backend.PLAYER_DATA}.statistics."历练次数",0)+1',
                 (user_id,),
             )
             message = str(state.get("last_event", ""))

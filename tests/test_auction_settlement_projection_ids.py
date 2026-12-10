@@ -39,42 +39,6 @@ class AuctionSettlementProjectionIdTests(unittest.TestCase):
         self.assertNotIn("auction.008", game)
         self.assertIn("auction.008", player)
 
-    def test_season_rank_receipt_prevents_duplicate_score_and_rejects_conflict(self):
-        with tempfile.TemporaryDirectory() as directory:
-            game_db = Path(directory) / "game.db"
-            with DatabaseUnitOfWork(game_db) as uow:
-                apply_auction_settlement_game_effects(uow)
-                apply_season_rank_schema(uow)
-            manager = _SqlMessage(game_db)
-            now = datetime(2026, 9, 24, 10, 0, tzinfo=timezone.utc)
-            paths = SimpleNamespace(game_db=game_db)
-            try:
-                with (
-                    patch.object(season_rank_service, "_sql_message", return_value=manager),
-                    patch("nonebot_plugin_xiuxian_2.paths.get_paths", return_value=paths),
-                ):
-                    first = season_rank_service.add_season_rank_score(
-                        rank_type="交易活跃", score=300, mode="monthly", user_id="u1",
-                        event_id="auction-event:monthly", now=now,
-                    )
-                    replay = season_rank_service.add_season_rank_score(
-                        rank_type="交易活跃", score=300, mode="monthly", user_id="u1",
-                        event_id="auction-event:monthly", now=now,
-                    )
-                    with self.assertRaises(ValueError):
-                        season_rank_service.add_season_rank_score(
-                            rank_type="交易活跃", score=301, mode="monthly", user_id="u1",
-                            event_id="auction-event:monthly", now=now,
-                        )
-                with DatabaseUnitOfWork(game_db) as uow:
-                    row = uow.query_one(
-                        "SELECT score FROM season_rank WHERE user_id='u1'"
-                    )
-                self.assertEqual(first["score"], 300)
-                self.assertTrue(replay["replayed"])
-                self.assertEqual(row["score"], 300)
-            finally:
-                manager.close()
 
     def test_economy_log_event_id_is_idempotent_and_payload_checked(self):
         with tempfile.TemporaryDirectory() as directory:

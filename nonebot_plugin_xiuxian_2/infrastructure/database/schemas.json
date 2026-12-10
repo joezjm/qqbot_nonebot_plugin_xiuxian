@@ -1,0 +1,10 @@
+{
+  "schemas": {
+    "xiuxian.db": "game_data",
+    "player.db": "player_data",
+    "trade.db": "trade_data",
+    "xiuxian_impart.db": "impart_data",
+    "message.db": "message_data"
+  },
+  "default": "game_data"
+}

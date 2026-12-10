@@ -1,4 +1,5 @@
 from __future__ import annotations
+from nonebot_plugin_xiuxian_2.infrastructure.database import backend as db_backend
 
 import json
 from contextlib import closing
@@ -45,7 +46,7 @@ class SectWeeklyRewardClaimService:
             "created_at TEXT NOT NULL)"
         )
         conn.execute(
-            "CREATE TABLE IF NOT EXISTS player_data.boss_limit ("
+            f"CREATE TABLE IF NOT EXISTS {db_backend.PLAYER_DATA}.boss_limit ("
             "user_id TEXT PRIMARY KEY,integral INTEGER DEFAULT 0)"
         )
 
@@ -228,7 +229,7 @@ class SectWeeklyRewardClaimService:
                     (totals["sect_scale"], totals["sect_materials"], sect_id),
                 )
                 conn.execute(
-                    "INSERT INTO player_data.boss_limit(user_id,integral) VALUES(%s,xiuxian_int_store(%s,'boss_integral','actor')) "
+                    f"INSERT INTO {db_backend.PLAYER_DATA}.boss_limit(user_id,integral) VALUES(%s,xiuxian_int_store(%s,'boss_integral','actor')) "
                     "ON CONFLICT(user_id) DO UPDATE SET integral=COALESCE(integral,0)+EXCLUDED.integral",
                     (user_id, totals["boss_integral"]),
                 )

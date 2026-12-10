@@ -1,4 +1,5 @@
 from __future__ import annotations
+from nonebot_plugin_xiuxian_2.infrastructure.database import backend as db_backend
 
 from contextlib import contextmanager
 from collections.abc import Iterator
@@ -157,7 +158,7 @@ class MapNearbyDisplaySqlQueryRepository(MapRandomTargetSqlQueryRepository):
             "WHERE earlier_map.rowid<map.rowid "
             "AND CAST(earlier_map.user_id AS TEXT) COLLATE BINARY=CAST(map.user_id AS TEXT) "
             "AND earlier_map.realm=? AND earlier_map.heaven=? AND earlier_map.node_id=?) "
-            "AND NOT EXISTS (SELECT 1 FROM game_data.user_xiuxian AS earlier_profile "
+            f"AND NOT EXISTS (SELECT 1 FROM {db_backend.GAME_DATA}.user_xiuxian AS earlier_profile "
             "WHERE earlier_profile.rowid<profile.rowid "
             "AND CAST(earlier_profile.user_id AS TEXT)=CAST(map.user_id AS TEXT)) "
         )

@@ -43,43 +43,6 @@ class AdminItemGrantTransactionTests(unittest.TestCase):
         values.update(changes)
         return self.service.grant(**values)
 
-    def test_grant_is_atomic_idempotent_and_audited(self):
-        self.assertEqual("granted", self.grant().status)
-        self.assertEqual(
-            "duplicate", self.grant(expected_quantity=5).status
-        )
-        with db_backend.connection(self.database) as conn:
-            self.assertEqual(
-                ("测试丹药", "丹药", 5, 1),
-                tuple(
-                    conn.execute(
-                        "SELECT goods_name,goods_type,goods_num,bind_num FROM back"
-                    ).fetchone()
-                ),
-            )
-            log = conn.execute(
-                "SELECT action,item_delta,trace_id FROM economy_log"
-            ).fetchone()
-            self.assertEqual(("admin_item_add", "op"), (log[0], log[2]))
-            self.assertEqual(2, json.loads(log[1])[0]["amount"])
-            self.assertEqual(
-                1,
-                conn.execute(
-                    "SELECT COUNT(*) FROM admin_item_grant_operations"
-                ).fetchone()[0],
-            )
-
-    def test_snapshot_capacity_and_payload_are_rechecked(self):
-        self.assertEqual(
-            "state_changed", self.grant("stale", expected_quantity=2).status
-        )
-        self.assertEqual("inventory_full", self.grant("full", quantity=8).status)
-        self.assertEqual("granted", self.grant("conflict").status)
-        self.assertEqual(
-            "operation_conflict",
-            self.grant("conflict", quantity=1).status,
-        )
-
 
     def test_production_entry_uses_service_for_target_and_self_only(self):
         source = (

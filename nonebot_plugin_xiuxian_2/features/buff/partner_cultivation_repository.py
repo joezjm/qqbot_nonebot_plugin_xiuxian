@@ -1,4 +1,5 @@
 from __future__ import annotations
+from nonebot_plugin_xiuxian_2.infrastructure.database import backend as db_backend
 
 import json
 from dataclasses import dataclass
@@ -211,7 +212,7 @@ class PartnerCultivationSqlRepository:
 
             if expected_target_protection is not None:
                 status = uow.query_one(
-                    "SELECT two_exp_protect FROM player_data.status WHERE user_id=?",
+                    f"SELECT two_exp_protect FROM {db_backend.PLAYER_DATA}.status WHERE user_id=?",
                     (user_id_2,),
                 )
                 actual = self._protection(status["two_exp_protect"] if status else "off")
@@ -221,7 +222,7 @@ class PartnerCultivationSqlRepository:
             if invite_id:
                 invite = uow.query_one(
                     "SELECT inviter_id,target_id,count,status,expires_at "
-                    "FROM player_data.partner_cultivation_invites WHERE invite_id=?",
+                    f"FROM {db_backend.PLAYER_DATA}.partner_cultivation_invites WHERE invite_id=?",
                     (invite_id,),
                 )
                 if invite is None:
@@ -241,7 +242,7 @@ class PartnerCultivationSqlRepository:
                 (user_id_2, usage_snapshot_2),
             ):
                 usage = uow.query_one(
-                    "SELECT used_count FROM player_data.partner_two_exp_usage WHERE user_id=?",
+                    f"SELECT used_count FROM {db_backend.PLAYER_DATA}.partner_two_exp_usage WHERE user_id=?",
                     (user_id,),
                 )
                 current = int(usage["used_count"]) if usage is not None else 0
@@ -266,7 +267,7 @@ class PartnerCultivationSqlRepository:
                     (user_id_2, user_id_1, expected_affection_2),
                 ):
                     relation = uow.query_one(
-                        "SELECT partner_id,affection FROM player_data.partner WHERE user_id=?",
+                        f"SELECT partner_id,affection FROM {db_backend.PLAYER_DATA}.partner WHERE user_id=?",
                         (user_id,),
                     )
                     if relation is None:
@@ -310,22 +311,22 @@ class PartnerCultivationSqlRepository:
                     )
 
                 previous_stat = uow.query_one(
-                    'SELECT "双修次数" AS value FROM player_data.statistics WHERE user_id=?',
+                    f'SELECT "双修次数" AS value FROM {db_backend.PLAYER_DATA}.statistics WHERE user_id=?',
                     (user_id,),
                 )
                 expected_stat = _integer_like(previous_stat["value"] if previous_stat else 0) + used_count
                 stat = uow.execute(
-                    'UPDATE player_data.statistics SET "双修次数"=COALESCE("双修次数",0)+? '
+                    f'UPDATE {db_backend.PLAYER_DATA}.statistics SET "双修次数"=COALESCE("双修次数",0)+? '
                     "WHERE user_id=?",
                     (used_count, user_id),
                 )
                 if stat.rowcount == 0 and previous_stat is None:
                     stat = uow.execute(
-                        'INSERT INTO player_data.statistics(user_id,"双修次数") VALUES(?,?)',
+                        f'INSERT INTO {db_backend.PLAYER_DATA}.statistics(user_id,"双修次数") VALUES(?,?)',
                         (user_id, used_count),
                     )
                 saved_stat = uow.query_one(
-                    'SELECT "双修次数" AS value FROM player_data.statistics WHERE user_id=?',
+                    f'SELECT "双修次数" AS value FROM {db_backend.PLAYER_DATA}.statistics WHERE user_id=?',
                     (user_id,),
                 )
                 if stat.rowcount != 1 or saved_stat is None or _integer_like(saved_stat["value"]) != expected_stat:
@@ -341,7 +342,7 @@ class PartnerCultivationSqlRepository:
                     (user_id_2, expected_affection_2, affection_2),
                 ):
                     changed = uow.execute(
-                        "UPDATE player_data.partner SET affection=? "
+                        f"UPDATE {db_backend.PLAYER_DATA}.partner SET affection=? "
                         "WHERE user_id=? AND xiuxian_int_cmp(COALESCE(affection,0),?)=0",
                         (expected + increase, user_id, expected),
                     )
@@ -355,7 +356,7 @@ class PartnerCultivationSqlRepository:
                             },
                         )
                     saved = uow.query_one(
-                        "SELECT affection FROM player_data.partner WHERE user_id=?",
+                        f"SELECT affection FROM {db_backend.PLAYER_DATA}.partner WHERE user_id=?",
                         (user_id,),
                     )
                     if saved is None or _integer_like(saved["affection"]) != expected + increase:
@@ -374,16 +375,16 @@ class PartnerCultivationSqlRepository:
             ):
                 if expected == 0:
                     usage = uow.query_one(
-                        "SELECT 1 AS present FROM player_data.partner_two_exp_usage WHERE user_id=?",
+                        f"SELECT 1 AS present FROM {db_backend.PLAYER_DATA}.partner_two_exp_usage WHERE user_id=?",
                         (user_id,),
                     )
                     if usage is None:
                         uow.execute(
-                            "INSERT INTO player_data.partner_two_exp_usage(user_id,used_count) VALUES(?,?)",
+                            f"INSERT INTO {db_backend.PLAYER_DATA}.partner_two_exp_usage(user_id,used_count) VALUES(?,?)",
                             (user_id, used_count),
                         )
                         saved = uow.query_one(
-                            "SELECT used_count FROM player_data.partner_two_exp_usage WHERE user_id=?",
+                            f"SELECT used_count FROM {db_backend.PLAYER_DATA}.partner_two_exp_usage WHERE user_id=?",
                             (user_id,),
                         )
                         if saved is None or int(saved["used_count"]) != used_count:
@@ -394,12 +395,12 @@ class PartnerCultivationSqlRepository:
                             )
                         continue
                 changed = uow.execute(
-                    "UPDATE player_data.partner_two_exp_usage SET used_count=used_count+?,"
+                    f"UPDATE {db_backend.PLAYER_DATA}.partner_two_exp_usage SET used_count=used_count+?,"
                     "updated_at=CURRENT_TIMESTAMP WHERE user_id=? AND used_count=?",
                     (used_count, user_id, expected),
                 )
                 saved = uow.query_one(
-                    "SELECT used_count FROM player_data.partner_two_exp_usage WHERE user_id=?",
+                    f"SELECT used_count FROM {db_backend.PLAYER_DATA}.partner_two_exp_usage WHERE user_id=?",
                     (user_id,),
                 )
                 if changed.rowcount != 1 or saved is None or int(saved["used_count"]) != expected + used_count:
@@ -411,12 +412,12 @@ class PartnerCultivationSqlRepository:
 
             if invite_id:
                 changed = uow.execute(
-                    "UPDATE player_data.partner_cultivation_invites SET status='accepted',"
+                    f"UPDATE {db_backend.PLAYER_DATA}.partner_cultivation_invites SET status='accepted',"
                     "resolved_at=? WHERE invite_id=? AND status='pending'",
                     (now_timestamp, invite_id),
                 )
                 saved_invite = uow.query_one(
-                    "SELECT status,resolved_at FROM player_data.partner_cultivation_invites WHERE invite_id=?",
+                    f"SELECT status,resolved_at FROM {db_backend.PLAYER_DATA}.partner_cultivation_invites WHERE invite_id=?",
                     (invite_id,),
                 )
                 if (

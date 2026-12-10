@@ -1,4 +1,5 @@
 from __future__ import annotations
+from nonebot_plugin_xiuxian_2.infrastructure.database import backend as db_backend
 import json
 from dataclasses import dataclass
 from datetime import datetime
@@ -67,7 +68,7 @@ class PastLifeFinalSettlementSqlRepository:
                 if str(old_user_id) == user_id:
                     return PastLifeFinalResult('duplicate',json.loads(old['result_json']))
                 return PastLifeFinalResult('operation_conflict',{})
-            user=uow.query_one('SELECT exp,stone FROM user_xiuxian WHERE user_id=?',(user_id,)); row=uow.query_one('SELECT * FROM player_data.past_life WHERE user_id=?',(user_id,))
+            user=uow.query_one('SELECT exp,stone FROM user_xiuxian WHERE user_id=?',(user_id,)); row=uow.query_one(f'SELECT * FROM {db_backend.PLAYER_DATA}.past_life WHERE user_id=?',(user_id,))
             if user is None or row is None:return PastLifeFinalResult('user_missing',{})
             current=self._normalize(dict(row))
             for f,v in dict(expected_state).items():
@@ -79,5 +80,5 @@ class PastLifeFinalSettlementSqlRepository:
                 existing=uow.query_one('SELECT goods_num FROM back WHERE user_id=? AND goods_id=?',(user_id,item['id']))
                 if existing:uow.execute('UPDATE back SET goods_name=?,goods_type=?,goods_num=MIN(COALESCE(goods_num,0)+?,?),update_time=? WHERE user_id=? AND goods_id=?',(item['name'],item['type'],item['num'],self.max_goods_num,completed_at,user_id,item['id']))
                 else:uow.execute('INSERT INTO back(user_id,goods_id,goods_name,goods_type,goods_num,create_time,update_time) VALUES(?,?,?,?,?,?,?)',(user_id,item['id'],item['name'],item['type'],min(item['num'],self.max_goods_num),completed_at,completed_at))
-            cols={str(r['name']) for r in uow.query_all('PRAGMA player_data.table_info(past_life)')}; fields=[f for f in FIELDS if f in cols]; uow.execute('UPDATE player_data.past_life SET '+','.join(f'"{f}"=?' for f in fields)+' WHERE user_id=?',(*[self._encode(f,persisted.get(f)) for f in fields],user_id))
+            cols={str(r['name']) for r in uow.query_all(f'PRAGMA {db_backend.PLAYER_DATA}.table_info(past_life)')}; fields=[f for f in FIELDS if f in cols]; uow.execute(f'UPDATE {db_backend.PLAYER_DATA}.past_life SET '+','.join(f'"{f}"=?' for f in fields)+' WHERE user_id=?',(*[self._encode(f,persisted.get(f)) for f in fields],user_id))
             rewards={'exp':exp_reward,'stone':stone_reward,'points':achievement_points,'item':item}; uow.execute('INSERT INTO past_life_final_operations(operation_id,user_id,payload,result_json) VALUES(?,?,?,?)',(operation_id,user_id,payload,self._canon(rewards))); uow.execute("INSERT INTO economy_log(user_id,source,action,stone_delta,exp_delta,item_delta,detail,trace_id,created_at) VALUES(?,?,?,xiuxian_int_store(?,'stone_delta','actor'),?,?,?,?,?)",(user_id,'past_life','past_life_final',stone_reward,exp_reward,self._canon([item] if item else []),self._canon({'ending':ending_name,'score':score}),operation_id,completed_at)); return PastLifeFinalResult('applied',rewards)

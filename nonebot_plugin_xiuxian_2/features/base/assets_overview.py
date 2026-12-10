@@ -9,6 +9,7 @@
 """
 
 from __future__ import annotations
+from nonebot_plugin_xiuxian_2.infrastructure.database import backend as db_backend
 
 from ...core.numeric import as_int_like
 
@@ -194,7 +195,7 @@ class PlayerAssetsOverviewApplication:
             for name in ("rank", "score", "honor_points")
         )
         row = uow.query_one(
-            f"SELECT {selected} FROM player_data.arena WHERE user_id=?", (user_id,)
+            f"SELECT {selected} FROM {db_backend.PLAYER_DATA}.arena WHERE user_id=?", (user_id,)
         )
         if row is None:
             return result

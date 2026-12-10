@@ -1,4 +1,5 @@
 from __future__ import annotations
+from nonebot_plugin_xiuxian_2.infrastructure.database import backend as db_backend
 
 import json
 from dataclasses import dataclass
@@ -93,7 +94,7 @@ class PartnerTokenUseSqlRepository:
                 )
 
             usage = uow.query_one(
-                "SELECT used_count FROM player_data.partner_two_exp_usage WHERE user_id=?",
+                f"SELECT used_count FROM {db_backend.PLAYER_DATA}.partner_two_exp_usage WHERE user_id=?",
                 (user_id,),
             )
             if usage is not None and int(usage["used_count"]) != expected_used_count:
@@ -126,12 +127,12 @@ class PartnerTokenUseSqlRepository:
 
             if usage is None:
                 uow.execute(
-                    "INSERT INTO player_data.partner_two_exp_usage(user_id,used_count) VALUES(?,?)",
+                    f"INSERT INTO {db_backend.PLAYER_DATA}.partner_two_exp_usage(user_id,used_count) VALUES(?,?)",
                     (user_id, new_used_count),
                 )
             else:
                 changed = uow.execute(
-                    "UPDATE player_data.partner_two_exp_usage SET used_count=? "
+                    f"UPDATE {db_backend.PLAYER_DATA}.partner_two_exp_usage SET used_count=? "
                     "WHERE user_id=? AND used_count=?",
                     (new_used_count, user_id, expected_used_count),
                 )

@@ -1,4 +1,5 @@
 from __future__ import annotations
+from nonebot_plugin_xiuxian_2.infrastructure.database import backend as db_backend
 
 from ...core.errors import DomainError
 
@@ -82,7 +83,7 @@ class ImpartPrayerSqlRepository:
                 return ImpartPrayerResult("schema_missing")
             player_columns = {
                 str(row[1])
-                for row in uow.execute("PRAGMA player_data.table_info(statistics)").fetchall()
+                for row in uow.execute(f"PRAGMA {db_backend.PLAYER_DATA}.table_info(statistics)").fetchall()
             }
             if not {"user_id", *PRAYER_STATISTICS_COLUMNS}.issubset(player_columns):
                 return ImpartPrayerResult("schema_missing")
@@ -104,7 +105,7 @@ class ImpartPrayerSqlRepository:
                 (user_id, item_id),
             )
             impart_user = uow.query_one(
-                "SELECT 1 FROM impart_data.xiuxian_impart WHERE user_id=?",
+                f"SELECT 1 FROM {db_backend.IMPART_DATA}.xiuxian_impart WHERE user_id=?",
                 (user_id,),
             )
             if impart_user is None:
@@ -134,14 +135,14 @@ class ImpartPrayerSqlRepository:
             existing = {
                 str(row["card_name"]): int(row["quantity"])
                 for row in uow.execute(
-                    "SELECT card_name,quantity FROM impart_data.impart_cards WHERE user_id=?",
+                    f"SELECT card_name,quantity FROM {db_backend.IMPART_DATA}.impart_cards WHERE user_id=?",
                     (user_id,),
                 ).fetchall()
             }
             increments = Counter(cards)
             for card_name, amount in increments.items():
                 uow.execute(
-                    "INSERT INTO impart_data.impart_cards(user_id,card_name,quantity) VALUES(?,?,?) "
+                    f"INSERT INTO {db_backend.IMPART_DATA}.impart_cards(user_id,card_name,quantity) VALUES(?,?,?) "
                     "ON CONFLICT(user_id,card_name) DO UPDATE SET "
                     "quantity=impart_cards.quantity+excluded.quantity",
                     (user_id, card_name, amount),
@@ -161,7 +162,7 @@ class ImpartPrayerSqlRepository:
                 for column in PRAYER_STATISTICS_COLUMNS
             )
             uow.execute(
-                f"INSERT INTO player_data.statistics(user_id,{stat_fields}) VALUES(?,{stat_values}) "
+                f"INSERT INTO {db_backend.PLAYER_DATA}.statistics(user_id,{stat_fields}) VALUES(?,{stat_values}) "
                 f"ON CONFLICT(user_id) DO UPDATE SET {stat_updates}",
                 (user_id, *deltas),
             )

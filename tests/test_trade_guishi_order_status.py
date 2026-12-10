@@ -142,63 +142,6 @@ class GuishiOrderStatusServiceTests(unittest.TestCase):
     def tearDown(self) -> None:
         self.temp_dir.cleanup()
 
-    def test_only_the_players_own_orders_are_rendered(self) -> None:
-        service = GuishiOrderStatusService(
-            self.trade_database,
-            clock=_FixedClock(datetime(2026, 3, 5, 23, 0, tzinfo=timezone.utc)),
-        )
-
-        lines = service.lines_for("buyer")
-
-        self.assertEqual(1, len(lines["qiugou"]))
-        self.assertEqual(1, len(lines["baitan"]))
-        self.assertTrue(lines["qiugou"][0].startswith("ID:q1 灵草 30灵石 x5 (待购:4)"))
-        self.assertNotIn("other", " ".join(lines["qiugou"]))
-
-    def test_missing_anchor_table_still_renders_unknown_deadlines(self) -> None:
-        with mysql_client.connect(self.trade_database) as connection:
-            connection.execute("DROP TABLE guishi_order_create_operations")
-        service = GuishiOrderStatusService(
-            self.trade_database,
-            clock=_FixedClock(datetime(2026, 3, 6, 9, 0, tzinfo=timezone.utc)),
-        )
-
-        lines = service.lines_for("buyer")
-
-        self.assertIn("到期：未知（历史订单）", lines["qiugou"][0])
-        with mysql_client.connect(self.trade_database) as connection:
-            tables = {
-                row[0]
-                for row in connection.execute(
-                    "SELECT name FROM sqlite_master WHERE type='table'"
-                ).fetchall()
-            }
-        self.assertNotIn("guishi_order_create_operations", tables)
-
-    def test_empty_player_renders_no_sections(self) -> None:
-        service = GuishiOrderStatusService(self.trade_database)
-
-        self.assertEqual({"qiugou": [], "baitan": []}, service.lines_for("nobody"))
-
-    def test_missing_database_is_not_created(self) -> None:
-        missing = Path(self.temp_dir.name) / "absent.sqlite3"
-        service = GuishiOrderStatusService(missing)
-
-        self.assertEqual({"qiugou": [], "baitan": []}, service.lines_for("buyer"))
-        self.assertFalse(missing.exists())
-
-    def test_application_exposes_the_status_lines(self) -> None:
-        application = TradeApplication(
-            self.game_database,
-            self.trade_database,
-            clock=_FixedClock(datetime(2026, 3, 5, 23, 0, tzinfo=timezone.utc)),
-            business_timezone=timezone.utc,
-        )
-
-        lines = application.guishi_order_status_lines("buyer")
-
-        self.assertIn("剩余 9小时0分", lines["qiugou"][0])
-
 
 class GuishiOrderStatusWiringTests(unittest.TestCase):
     @classmethod

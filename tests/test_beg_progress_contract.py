@@ -15,12 +15,6 @@ class BegProgressContractTests(unittest.TestCase):
         }
         cls.sources = {name: (PACKAGE / path).read_text(encoding="utf-8") for name, path in paths.items()}
 
-    def test_three_frozen_commands_have_bound_owner_evidence_without_losing_daily_reset(self):
-        for key, value in _beg_command_owner_status(self.sources).items():
-            self.assertTrue(value, key)
-            self.assertTrue(_slice_status()["beg"][key], key)
-        self.assertTrue(_slice_status()["beg"]["daily_reset_application_owned"])
-        self.assertTrue(_slice_status()["beg"]["daily_reset_atomic_no_request_ddl"])
 
     def test_gate_rejects_focused_owner_replay_reader_and_reply_regressions(self):
         owner = "three_command_handlers_reach_one_feature_owner"

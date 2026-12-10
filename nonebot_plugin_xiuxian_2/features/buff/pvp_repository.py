@@ -1,6 +1,7 @@
 """Feature-owned persistence for normal player-versus-player settlement."""
 
 from __future__ import annotations
+from nonebot_plugin_xiuxian_2.infrastructure.database import backend as db_backend
 
 from ...core.numeric import as_int_like
 
@@ -226,12 +227,12 @@ class NormalPvpSqlRepository:
                 loser_id = opponent_id if winner_id == challenger_id else challenger_id
                 for user_id, column in ((winner_id, "切磋胜利"), (loser_id, "切磋失败")):
                     changed = uow.execute(
-                        f'UPDATE player_data.statistics SET "{column}"=COALESCE("{column}",0)+1 WHERE user_id=?',
+                        f'UPDATE {db_backend.PLAYER_DATA}.statistics SET "{column}"=COALESCE("{column}",0)+1 WHERE user_id=?',
                         (user_id,),
                     )
                     if changed.rowcount == 0:
                         uow.execute(
-                            f'INSERT INTO player_data.statistics(user_id,"{column}") VALUES(?,1)',
+                            f'INSERT INTO {db_backend.PLAYER_DATA}.statistics(user_id,"{column}") VALUES(?,1)',
                             (user_id,),
                         )
 

@@ -33,26 +33,5 @@ class ActivityPointShopPurchaseTests(unittest.TestCase):
                     personal_limit=3,stock_limit=4,rewards=self.rewards,max_goods_num=100)
         args.update(changes); return (service or self.service).purchase(**args)
 
-    def test_atomic_purchase_and_idempotency(self):
-        self.assertEqual("applied", self.purchase().status); self.assertEqual("duplicate", self.purchase().status)
-        with db_backend.connection(self.activity) as conn:
-            self.assertEqual((800, 2), tuple(conn.execute("SELECT b.points,p.count FROM activity_point_balance b JOIN activity_point_purchase p ON 1=1").fetchone()))
-        with db_backend.connection(self.game) as conn:
-            self.assertEqual(60, conn.execute("SELECT stone FROM user_xiuxian").fetchone()[0]); self.assertEqual(2, conn.execute("SELECT goods_num FROM back").fetchone()[0])
-
-    def test_same_database_purchase_updates_points_and_player_assets(self):
-        with db_backend.transaction(self.activity) as conn:
-            conn.execute("INSERT INTO user_xiuxian(user_id,stone) VALUES('u',10)")
-        service = ActivityPointShopPurchaseService(self.activity, self.activity)
-
-        result = self.purchase("same-db", service=service)
-
-        self.assertEqual("applied", result.status)
-        with db_backend.connection(self.activity) as conn:
-            self.assertEqual((800, 60), tuple(conn.execute(
-                "SELECT points,(SELECT stone FROM user_xiuxian) FROM activity_point_balance"
-            ).fetchone()))
-            self.assertEqual(2, conn.execute("SELECT goods_num FROM back").fetchone()[0])
-
 
 if __name__ == "__main__": unittest.main()

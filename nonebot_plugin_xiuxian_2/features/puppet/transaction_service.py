@@ -1,4 +1,5 @@
 from __future__ import annotations
+from nonebot_plugin_xiuxian_2.infrastructure.database import backend as db_backend
 
 import json
 from contextlib import closing
@@ -163,8 +164,8 @@ class PuppetOperationService:
                     return PuppetOperation("blessed_spot_missing", user_id, action)
 
                 player = conn.execute(
-                    """
-                    SELECT "灵田傀儡" FROM player_data."mix_elixir_info"
+                    f"""
+                    SELECT "灵田傀儡" FROM {db_backend.PLAYER_DATA}."mix_elixir_info"
                     WHERE user_id=%s
                     """,
                     (user_id,),
@@ -228,8 +229,8 @@ class PuppetOperationService:
                         stone_cost,
                     )
                 updated = conn.execute(
-                    """
-                    UPDATE player_data."mix_elixir_info" SET "灵田傀儡"=%s
+                    f"""
+                    UPDATE {db_backend.PLAYER_DATA}."mix_elixir_info" SET "灵田傀儡"=%s
                     WHERE user_id=%s AND CAST(COALESCE("灵田傀儡", 0) AS INTEGER)=%s
                     """,
                     (str(current_level), user_id, previous_level),
@@ -446,9 +447,9 @@ class PuppetHarvestService:
                     return PuppetHarvest("puppet_disabled", user_id)
 
                 elixir = conn.execute(
-                    """
+                    f"""
                     SELECT "收取时间", "收取等级", "灵田数量", "药材速度", "灵田傀儡"
-                    FROM player_data."mix_elixir_info" WHERE user_id=%s
+                    FROM {db_backend.PLAYER_DATA}."mix_elixir_info" WHERE user_id=%s
                     """,
                     (user_id,),
                 ).fetchone()
@@ -508,8 +509,8 @@ class PuppetHarvestService:
                         return PuppetHarvest("inventory_full", user_id, rewards=rewards)
 
                 updated_time = conn.execute(
-                    """
-                    UPDATE player_data."mix_elixir_info" SET "收取时间"=%s
+                    f"""
+                    UPDATE {db_backend.PLAYER_DATA}."mix_elixir_info" SET "收取时间"=%s
                     WHERE user_id=%s AND "收取时间"=%s
                     """,
                     (now_text, user_id, elixir[0]),

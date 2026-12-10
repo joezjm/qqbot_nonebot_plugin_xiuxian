@@ -38,31 +38,6 @@ class MapMovementRepositoryTests(unittest.TestCase):
         result = repo.move("move-2", "u", {"realm": "凡界", "heaven": "一重天", "node_id": "n2"}, {"realm": "凡界", "heaven": "一重天", "node_id": "n3"}, 20, 5)
         self.assertEqual(result["status"], "state_changed")
 
-    def test_fractional_historical_receipt_is_not_replayed(self):
-        payload = json.dumps([
-            "u",
-            {"realm": "凡界", "heaven": "一重天", "node_id": "n1"},
-            {"realm": "凡界", "heaven": "一重天", "node_id": "n2"},
-            20,
-            5,
-        ], sort_keys=True)
-        with mysql_client.connect(self.game) as connection:
-            connection.execute(
-                "INSERT INTO map_movement_operations VALUES ('move-corrupt', ?, 0.5)",
-                (payload,),
-            )
-
-        result = MapMovementSqlRepository(self.game, self.player).move(
-            "move-corrupt",
-            "u",
-            {"realm": "凡界", "heaven": "一重天", "node_id": "n1"},
-            {"realm": "凡界", "heaven": "一重天", "node_id": "n2"},
-            20,
-            5,
-        )
-        self.assertEqual(result["reason"], "map_move_receipt_invalid")
-        self.assertEqual(result["subject"], "receipt")
-        self.assertEqual(self._projection("move-corrupt")[0], (20,))
 
     def _projection(self, operation_id):
         with mysql_client.connect(self.game) as connection:

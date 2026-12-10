@@ -1,6 +1,7 @@
 """Explicit rollback service for the pre-feature accessory package path."""
 
 from __future__ import annotations
+from nonebot_plugin_xiuxian_2.infrastructure.database import backend as db_backend
 
 import json
 from contextlib import closing
@@ -55,19 +56,19 @@ class AccessoryPackageService:
             """
         )
         conn.execute(
-            "CREATE TABLE IF NOT EXISTS player_data.player_accessory "
+            f"CREATE TABLE IF NOT EXISTS {db_backend.PLAYER_DATA}.player_accessory "
             "(user_id TEXT PRIMARY KEY, equipped TEXT, bag TEXT)"
         )
         columns = {
             str(row[1])
             for row in conn.execute(
-                "PRAGMA player_data.table_info(player_accessory)"
+                f"PRAGMA {db_backend.PLAYER_DATA}.table_info(player_accessory)"
             ).fetchall()
         }
         if "equipped" not in columns:
-            conn.execute("ALTER TABLE player_data.player_accessory ADD COLUMN equipped TEXT")
+            conn.execute(f"ALTER TABLE {db_backend.PLAYER_DATA}.player_accessory ADD COLUMN equipped TEXT")
         if "bag" not in columns:
-            conn.execute("ALTER TABLE player_data.player_accessory ADD COLUMN bag TEXT")
+            conn.execute(f"ALTER TABLE {db_backend.PLAYER_DATA}.player_accessory ADD COLUMN bag TEXT")
 
     @staticmethod
     def _decode_rewards(payload: str) -> tuple[PackageReward, ...]:
@@ -162,7 +163,7 @@ class AccessoryPackageService:
                     return result("item_insufficient")
 
                 accessory_row = conn.execute(
-                    "SELECT equipped, bag FROM player_data.player_accessory WHERE user_id=%s",
+                    f"SELECT equipped, bag FROM {db_backend.PLAYER_DATA}.player_accessory WHERE user_id=%s",
                     (user_id,),
                 ).fetchone()
                 equipped = self._load_equipped(accessory_row[0]) if accessory_row else {}
@@ -232,7 +233,7 @@ class AccessoryPackageService:
                 equipped_json = json.dumps(equipped, ensure_ascii=False)
                 bag_json = json.dumps(bag, ensure_ascii=False)
                 conn.execute(
-                    "INSERT INTO player_data.player_accessory (user_id, equipped, bag) "
+                    f"INSERT INTO {db_backend.PLAYER_DATA}.player_accessory (user_id, equipped, bag) "
                     "VALUES (%s, %s, %s) ON CONFLICT (user_id) DO UPDATE SET "
                     "equipped=EXCLUDED.equipped, bag=EXCLUDED.bag",
                     (user_id, equipped_json, bag_json),

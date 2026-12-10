@@ -1,4 +1,5 @@
 from __future__ import annotations
+from nonebot_plugin_xiuxian_2.infrastructure.database import backend as db_backend
 
 import json
 from dataclasses import dataclass
@@ -56,7 +57,7 @@ class DongfuInfiltrateSuccessSqlRepository:
     @classmethod
     def _verify_state(cls, uow: DatabaseUnitOfWork, user_id: str, expected: dict, subject: str) -> None:
         row = uow.query_one(
-            "SELECT * FROM player_data.dongfu_status WHERE user_id=?", (user_id,)
+            f"SELECT * FROM {db_backend.PLAYER_DATA}.dongfu_status WHERE user_id=?", (user_id,)
         )
         if row is None or row != expected:
             cls._reject(f"{subject}_projection_mismatch", subject)
@@ -164,11 +165,11 @@ class DongfuInfiltrateSuccessSqlRepository:
                         "state_changed", reason="user_missing", subject="visitor"
                     )
                 visitor = uow.query_one(
-                    "SELECT * FROM player_data.dongfu_status WHERE user_id=?",
+                    f"SELECT * FROM {db_backend.PLAYER_DATA}.dongfu_status WHERE user_id=?",
                     (visitor_id,),
                 )
                 target = uow.query_one(
-                    "SELECT * FROM player_data.dongfu_status WHERE user_id=?",
+                    f"SELECT * FROM {db_backend.PLAYER_DATA}.dongfu_status WHERE user_id=?",
                     (target_id,),
                 )
                 if visitor is None or int(visitor["built"] or 0) != 1:
@@ -256,7 +257,7 @@ class DongfuInfiltrateSuccessSqlRepository:
                 mode_count += 1
                 expected_visitor.update(infiltrate_date=day, **{mode_field: mode_count})
                 changed = uow.execute(
-                    f"UPDATE player_data.dongfu_status SET infiltrate_date=?,{mode_field}=? WHERE user_id=?",
+                    f"UPDATE {db_backend.PLAYER_DATA}.dongfu_status SET infiltrate_date=?,{mode_field}=? WHERE user_id=?",
                     (day, mode_count, visitor_id),
                 )
                 if changed.rowcount != 1:
@@ -273,7 +274,7 @@ class DongfuInfiltrateSuccessSqlRepository:
                     plant_slots=self._canonical(slots),
                 )
                 changed = uow.execute(
-                    "UPDATE player_data.dongfu_status SET intrude_date=?,intrude_count=?,"
+                    f"UPDATE {db_backend.PLAYER_DATA}.dongfu_status SET intrude_date=?,intrude_count=?,"
                     "patrol_guard=MAX(patrol_guard-?,0),plant_slots=? WHERE user_id=?",
                     (day, intrude_count, consume_guard, expected_target["plant_slots"], target_id),
                 )

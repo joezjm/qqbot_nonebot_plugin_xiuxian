@@ -1,4 +1,5 @@
 from __future__ import annotations
+from nonebot_plugin_xiuxian_2.infrastructure.database import backend as db_backend
 
 from ...core.numeric import as_int_like
 import json
@@ -164,21 +165,21 @@ class NormalTrainingCompleteSqlRepository:
         fields = tuple(field for field, _ in amounts)
         assignments = ",".join(f'"{field}"=COALESCE("{field}",0)+?' for field in fields)
         changed = uow.execute(
-            f"UPDATE player_data.statistics SET {assignments} WHERE user_id=?",
+            f"UPDATE {db_backend.PLAYER_DATA}.statistics SET {assignments} WHERE user_id=?",
             tuple(amount for _, amount in amounts) + (user_id,),
         )
         if changed.rowcount == 0:
             names = ",".join(f'"{field}"' for field in fields)
             placeholders = ",".join("?" for _ in range(len(fields) + 1))
             uow.execute(
-                f"INSERT INTO player_data.statistics(user_id,{names}) VALUES({placeholders})",
+                f"INSERT INTO {db_backend.PLAYER_DATA}.statistics(user_id,{names}) VALUES({placeholders})",
                 (user_id,) + tuple(amount for _, amount in amounts),
             )
 
     @staticmethod
     def _increment_weekly_task(uow: DatabaseUnitOfWork, user_id: str, task_period: str) -> None:
         row = uow.query_one(
-            "SELECT weekly_period,weekly_progress FROM player_data.xiuxian_tasks WHERE user_id=?",
+            f"SELECT weekly_period,weekly_progress FROM {db_backend.PLAYER_DATA}.xiuxian_tasks WHERE user_id=?",
             (user_id,),
         )
         progress = {}
@@ -192,12 +193,12 @@ class NormalTrainingCompleteSqlRepository:
         )
         encoded = json.dumps(progress, ensure_ascii=False, separators=(",", ":"))
         changed = uow.execute(
-            "UPDATE player_data.xiuxian_tasks SET weekly_period=?,weekly_progress=? WHERE user_id=?",
+            f"UPDATE {db_backend.PLAYER_DATA}.xiuxian_tasks SET weekly_period=?,weekly_progress=? WHERE user_id=?",
             (task_period, encoded, user_id),
         )
         if changed.rowcount == 0:
             uow.execute(
-                "INSERT INTO player_data.xiuxian_tasks(user_id,weekly_period,weekly_progress) VALUES(?,?,?)",
+                f"INSERT INTO {db_backend.PLAYER_DATA}.xiuxian_tasks(user_id,weekly_period,weekly_progress) VALUES(?,?,?)",
                 (user_id, task_period, encoded),
             )
 

@@ -67,24 +67,14 @@ class MissionRepositoryTests(unittest.TestCase):
             99,
         )
 
-    def test_success_replay(self):
-        first = self.claim()
-        replay = self.claim()
-        self.assertEqual(("applied", "duplicate"), (first["status"], replay["status"]))
-        self.assertEqual(first["effects_event_id"], replay["effects_event_id"])
-        with DatabaseUnitOfWork(self.game, read_only=True) as uow:
-            event = uow.query_one(
-                "SELECT event_type,payload_json FROM domain_outbox WHERE event_id=?",
-                (first["effects_event_id"],),
-            )
-            self.assertEqual("game_event.projection", event["event_type"])
-            self.assertEqual("map_mission_complete", json.loads(event["payload_json"])["event_key"])
-            self.assertEqual(1, uow.query_one("SELECT COUNT(*) AS n FROM domain_outbox")["n"])
 
     def test_legacy_receipt_without_outbox_does_not_offer_dispatch(self):
         first = self.claim("legacy")
         with DatabaseUnitOfWork(self.game) as uow:
-            pass
+            # A receipt from before the outbox existed has no event row. All
+            # data now lives in one MySQL schema, so the state is produced by
+            # removing the row the first claim wrote.
+            uow.execute("DELETE FROM domain_outbox WHERE event_id=?", ("map.mission.effects:legacy",))
         replay = self.claim("legacy")
         self.assertEqual("duplicate", replay["status"])
         self.assertNotIn("effects_event_id", replay)

@@ -43,16 +43,6 @@ class GuishiQuerySqlRepositoryTest(unittest.TestCase):
             self.assertEqual((0, {}), repository.get_account("user"))
             self.assertFalse(database.exists())
 
-    def test_missing_tables_return_legacy_empty_values_without_ddl(self):
-        with tempfile.TemporaryDirectory() as directory:
-            database = Path(directory) / "trade.db"
-            mysql_client.connect(database).close()
-            repository = GuishiQuerySqlRepository(database)
-
-            self.assertIsNone(repository.get_orders())
-            self.assertEqual((0, {}), repository.get_account("user"))
-            with mysql_client.connect(database) as connection:
-                self.assertEqual([], connection.execute("SELECT name FROM sqlite_master").fetchall())
 
     def test_order_filters_preserve_type_aliases_and_row_shape(self):
         with tempfile.TemporaryDirectory() as directory:

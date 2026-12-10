@@ -1,4 +1,5 @@
 from __future__ import annotations
+from nonebot_plugin_xiuxian_2.infrastructure.database import backend as db_backend
 
 import json
 from pathlib import Path
@@ -121,7 +122,7 @@ class MixelixirRefineRewardSqlRepository:
             }
             player_tables = {
                 str(row["name"])
-                for row in uow.query_all("SELECT name FROM player_data.sqlite_master WHERE type='table'")
+                for row in uow.query_all(f"SELECT name FROM {db_backend.PLAYER_DATA}.sqlite_master WHERE type='table'")
             }
             if not required_tables.issubset(game_tables) or not {"mix_elixir_info", "statistics"}.issubset(player_tables):
                 return MixelixirRefineRewardResult("schema_missing")
@@ -168,18 +169,18 @@ class MixelixirRefineRewardSqlRepository:
 
             mix_columns = {
                 str(row["name"])
-                for row in uow.query_all("PRAGMA player_data.table_info(mix_elixir_info)")
+                for row in uow.query_all(f"PRAGMA {db_backend.PLAYER_DATA}.table_info(mix_elixir_info)")
             }
             if not set(self._MIX_FIELDS).issubset(mix_columns):
                 return MixelixirRefineRewardResult("state_changed")
             stats_columns = {
-                str(row["name"]) for row in uow.query_all("PRAGMA player_data.table_info(statistics)")
+                str(row["name"]) for row in uow.query_all(f"PRAGMA {db_backend.PLAYER_DATA}.table_info(statistics)")
             }
             if "炼丹次数" not in stats_columns:
                 return MixelixirRefineRewardResult("schema_missing")
             quoted_fields = ",".join(f'"{field}"' for field in self._MIX_FIELDS)
             current = uow.query_one(
-                f"SELECT {quoted_fields} FROM player_data.mix_elixir_info WHERE user_id=?",
+                f"SELECT {quoted_fields} FROM {db_backend.PLAYER_DATA}.mix_elixir_info WHERE user_id=?",
                 (user_id,),
             )
             if current is None or self._state_tuple(current[field] for field in self._MIX_FIELDS) != self._state_tuple(expected_values):
@@ -203,7 +204,7 @@ class MixelixirRefineRewardSqlRepository:
                 (user_id, reward_id),
             )
             previous_stats = uow.query_one(
-                'SELECT COALESCE("炼丹次数",0) AS count FROM player_data.statistics WHERE user_id=?',
+                f'SELECT COALESCE("炼丹次数",0) AS count FROM {db_backend.PLAYER_DATA}.statistics WHERE user_id=?',
                 (user_id,),
             )
             expected_inventory_num = (int(current_inventory["goods_num"]) if current_inventory else 0) + quantity
@@ -257,7 +258,7 @@ class MixelixirRefineRewardSqlRepository:
 
                     assignments = ",".join(f'"{field}"=?' for field in self._MIX_FIELDS)
                     changed = uow.execute(
-                        f"UPDATE player_data.mix_elixir_info SET {assignments} WHERE user_id=?",
+                        f"UPDATE {db_backend.PLAYER_DATA}.mix_elixir_info SET {assignments} WHERE user_id=?",
                         updated_state + (user_id,),
                     )
                     if changed.rowcount != 1:
@@ -265,7 +266,7 @@ class MixelixirRefineRewardSqlRepository:
                             "mixelixir_refine_reward_player_write_rejected", "player_mixelixir"
                         )
                     saved_mix = uow.query_one(
-                        f"SELECT {quoted_fields} FROM player_data.mix_elixir_info WHERE user_id=?",
+                        f"SELECT {quoted_fields} FROM {db_backend.PLAYER_DATA}.mix_elixir_info WHERE user_id=?",
                         (user_id,),
                     )
                     if saved_mix is None or self._state_tuple(
@@ -276,9 +277,9 @@ class MixelixirRefineRewardSqlRepository:
                         )
 
                     changed = uow.execute(
-                        'INSERT INTO player_data.statistics(user_id,"炼丹次数") VALUES(?,1) '
+                        f'INSERT INTO {db_backend.PLAYER_DATA}.statistics(user_id,"炼丹次数") VALUES(?,1) '
                         'ON CONFLICT(user_id) DO UPDATE SET "炼丹次数"='
-                        'COALESCE(player_data.statistics."炼丹次数",0)+1',
+                        f'COALESCE({db_backend.PLAYER_DATA}.statistics."炼丹次数",0)+1',
                         (user_id,),
                     )
                     if changed.rowcount != 1:
@@ -286,7 +287,7 @@ class MixelixirRefineRewardSqlRepository:
                             "mixelixir_refine_reward_statistics_write_rejected", "player_statistics"
                         )
                     saved_stats = uow.query_one(
-                        'SELECT COALESCE("炼丹次数",0) AS count FROM player_data.statistics WHERE user_id=?',
+                        f'SELECT COALESCE("炼丹次数",0) AS count FROM {db_backend.PLAYER_DATA}.statistics WHERE user_id=?',
                         (user_id,),
                     )
                     if saved_stats is None or int(saved_stats["count"]) != previous_count + 1:
@@ -342,7 +343,7 @@ class MixelixirRefineRewardSqlRepository:
                             "mixelixir_refine_reward_inventory_projection_mismatch", f"item:{reward_id}"
                         )
                     final_mix = uow.query_one(
-                        f"SELECT {quoted_fields} FROM player_data.mix_elixir_info WHERE user_id=?",
+                        f"SELECT {quoted_fields} FROM {db_backend.PLAYER_DATA}.mix_elixir_info WHERE user_id=?",
                         (user_id,),
                     )
                     if final_mix is None or self._state_tuple(
@@ -352,7 +353,7 @@ class MixelixirRefineRewardSqlRepository:
                             "mixelixir_refine_reward_player_projection_mismatch", "player_mixelixir"
                         )
                     final_stats = uow.query_one(
-                        'SELECT COALESCE("炼丹次数",0) AS count FROM player_data.statistics WHERE user_id=?',
+                        f'SELECT COALESCE("炼丹次数",0) AS count FROM {db_backend.PLAYER_DATA}.statistics WHERE user_id=?',
                         (user_id,),
                     )
                     if final_stats is None or int(final_stats["count"]) != previous_count + 1:

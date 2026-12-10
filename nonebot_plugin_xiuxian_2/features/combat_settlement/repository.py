@@ -1,4 +1,5 @@
 from __future__ import annotations
+from nonebot_plugin_xiuxian_2.infrastructure.database import backend as db_backend
 
 from ...core.numeric import as_int_like
 from pathlib import Path
@@ -87,8 +88,8 @@ class CombatSettlementSqlRepository:
                 return {"status": "duplicate", "stone": as_int_like(previous["stone"]), "rewards": old_rewards}
             if uow.query_one("SELECT 1 FROM user_xiuxian WHERE user_id=?", (user_id,)) is None:
                 return {"status": "user_missing", "reason": "user_missing", "subject": "actor", "stone": 0, "rewards": ()}
-            daily = uow.query_one("SELECT date,combat_count,resource_total_count FROM player_data.map_daily_limit WHERE user_id=?", (user_id,))
-            stored = uow.query_one("SELECT snapshot FROM player_data.map_combat_settlement WHERE user_id=?", (user_id,))
+            daily = uow.query_one(f"SELECT date,combat_count,resource_total_count FROM {db_backend.PLAYER_DATA}.map_daily_limit WHERE user_id=?", (user_id,))
+            stored = uow.query_one(f"SELECT snapshot FROM {db_backend.PLAYER_DATA}.map_combat_settlement WHERE user_id=?", (user_id,))
             if daily is None or (str(daily["date"]), str(daily["combat_count"]), str(daily["resource_total_count"])) != (expected["date"], expected.get("combat_count", "0"), expected.get("resource_total_count", "0")) or stored is None or str(stored["snapshot"] or "") != snapshot:
                 reason = "combat_daily_missing" if daily is None else ""
                 if not reason:
@@ -119,17 +120,17 @@ class CombatSettlementSqlRepository:
                     next_resources = int(daily["resource_total_count"] or 0) + 1
                     _verify_settlement_write(
                         uow,
-                        "UPDATE player_data.map_daily_limit SET combat_count=?,resource_total_count=? WHERE user_id=?",
+                        f"UPDATE {db_backend.PLAYER_DATA}.map_daily_limit SET combat_count=?,resource_total_count=? WHERE user_id=?",
                         (next_combat, next_resources, user_id),
-                        "SELECT combat_count,resource_total_count FROM player_data.map_daily_limit WHERE user_id=?",
+                        f"SELECT combat_count,resource_total_count FROM {db_backend.PLAYER_DATA}.map_daily_limit WHERE user_id=?",
                         (user_id,), (next_combat, next_resources),
                         "map_combat_settlement_daily", "daily_limit",
                     )
                     _verify_settlement_write(
                         uow,
-                        "UPDATE player_data.map_combat_settlement SET snapshot=? WHERE user_id=?",
+                        f"UPDATE {db_backend.PLAYER_DATA}.map_combat_settlement SET snapshot=? WHERE user_id=?",
                         ("", user_id),
-                        "SELECT snapshot FROM player_data.map_combat_settlement WHERE user_id=?",
+                        f"SELECT snapshot FROM {db_backend.PLAYER_DATA}.map_combat_settlement WHERE user_id=?",
                         (user_id,), ("",),
                         "map_combat_settlement_snapshot", "snapshot",
                     )
@@ -202,7 +203,7 @@ class DaoBattleSqlRepository:
                 else {"status": "state_changed", "reason": "operation_conflict", "subject": "actor"}
             )
         uow.attach_database(self.game_database, "game_data")
-        users = uow.query_all("SELECT user_id FROM game_data.user_xiuxian WHERE user_id IN (?,?)", (challenger_id, target_id))
+        users = uow.query_all(f"SELECT user_id FROM {db_backend.GAME_DATA}.user_xiuxian WHERE user_id IN (?,?)", (challenger_id, target_id))
         present = {str(row["user_id"]) for row in users}
         if present != {challenger_id, target_id}:
             return {

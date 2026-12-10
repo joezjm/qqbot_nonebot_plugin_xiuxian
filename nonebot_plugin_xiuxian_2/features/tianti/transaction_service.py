@@ -1,4 +1,5 @@
 from __future__ import annotations
+from nonebot_plugin_xiuxian_2.infrastructure.database import backend as db_backend
 
 import json
 from contextlib import closing
@@ -272,16 +273,16 @@ class StoneTrainingService:
             "stone_cost INTEGER NOT NULL, hp_gain INTEGER NOT NULL, new_hp INTEGER NOT NULL, "
             "created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)"
         )
-        conn.execute("CREATE TABLE IF NOT EXISTS player_data.tianti_info (user_id TEXT PRIMARY KEY)")
+        conn.execute(f"CREATE TABLE IF NOT EXISTS {db_backend.PLAYER_DATA}.tianti_info (user_id TEXT PRIMARY KEY)")
         columns = {
             str(row[1]) for row in conn.execute(
-                "PRAGMA player_data.table_info(tianti_info)"
+                f"PRAGMA {db_backend.PLAYER_DATA}.table_info(tianti_info)"
             ).fetchall()
         }
         for field in fields:
             if field not in columns:
                 conn.execute(
-                    f"ALTER TABLE player_data.tianti_info ADD COLUMN {db_backend.quote_ident(field)} TEXT"
+                    f"ALTER TABLE {db_backend.PLAYER_DATA}.tianti_info ADD COLUMN {db_backend.quote_ident(field)} TEXT"
                 )
 
     def get_result(self, operation_id: str) -> StoneTrainingResult | None:
@@ -347,7 +348,7 @@ class StoneTrainingService:
 
                 row = conn.execute(
                     "SELECT " + ", ".join(db_backend.quote_ident(field) for field in fields)
-                    + " FROM player_data.tianti_info WHERE user_id=%s", (user_id,)
+                    + f" FROM {db_backend.PLAYER_DATA}.tianti_info WHERE user_id=%s", (user_id,)
                 ).fetchone()
                 data = self._manager._clean_user_data(dict(zip(fields, row)) if row else {})
                 old_hp = int(data["tianti_hp"])
@@ -385,7 +386,7 @@ class StoneTrainingService:
                     for field in fields
                 )
                 conn.execute(
-                    f"INSERT INTO player_data.tianti_info ({columns}) VALUES ({placeholders}) "
+                    f"INSERT INTO {db_backend.PLAYER_DATA}.tianti_info ({columns}) VALUES ({placeholders}) "
                     f"ON CONFLICT (user_id) DO UPDATE SET {updates}",
                     (user_id, *values),
                 )
@@ -755,16 +756,16 @@ class MedicineBathService:
             "operation_id TEXT PRIMARY KEY, user_id TEXT NOT NULL, request_json TEXT NOT NULL, "
             "result_json TEXT NOT NULL, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)"
         )
-        conn.execute("CREATE TABLE IF NOT EXISTS player_data.tianti_info (user_id TEXT PRIMARY KEY)")
+        conn.execute(f"CREATE TABLE IF NOT EXISTS {db_backend.PLAYER_DATA}.tianti_info (user_id TEXT PRIMARY KEY)")
         columns = {
             str(row[1]) for row in conn.execute(
-                "PRAGMA player_data.table_info(tianti_info)"
+                f"PRAGMA {db_backend.PLAYER_DATA}.table_info(tianti_info)"
             ).fetchall()
         }
         for field in fields:
             if field not in columns:
                 conn.execute(
-                    f"ALTER TABLE player_data.tianti_info ADD COLUMN {db_backend.quote_ident(field)} TEXT"
+                    f"ALTER TABLE {db_backend.PLAYER_DATA}.tianti_info ADD COLUMN {db_backend.quote_ident(field)} TEXT"
                 )
 
     @staticmethod
@@ -839,7 +840,7 @@ class MedicineBathService:
 
                 row = conn.execute(
                     "SELECT " + ", ".join(db_backend.quote_ident(field) for field in fields)
-                    + " FROM player_data.tianti_info WHERE user_id=%s", (user_id,),
+                    + f" FROM {db_backend.PLAYER_DATA}.tianti_info WHERE user_id=%s", (user_id,),
                 ).fetchone()
                 data = self._manager._clean_user_data(dict(zip(fields, row)) if row else {})
                 if get_active_medicine_bath(data, now_t):
@@ -905,7 +906,7 @@ class MedicineBathService:
                     for field in fields
                 )
                 conn.execute(
-                    f"INSERT INTO player_data.tianti_info ({columns}) VALUES ({placeholders}) "
+                    f"INSERT INTO {db_backend.PLAYER_DATA}.tianti_info ({columns}) VALUES ({placeholders}) "
                     f"ON CONFLICT (user_id) DO UPDATE SET {updates}", (user_id, *values),
                 )
                 payload = {
@@ -961,17 +962,17 @@ class TiantiItemRewardService:
             "created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)"
         )
         conn.execute(
-            "CREATE TABLE IF NOT EXISTS player_data.tianti_info (user_id TEXT PRIMARY KEY)"
+            f"CREATE TABLE IF NOT EXISTS {db_backend.PLAYER_DATA}.tianti_info (user_id TEXT PRIMARY KEY)"
         )
         columns = {
             str(row[1]) for row in conn.execute(
-                "PRAGMA player_data.table_info(tianti_info)"
+                f"PRAGMA {db_backend.PLAYER_DATA}.table_info(tianti_info)"
             ).fetchall()
         }
         for field in fields:
             if field not in columns:
                 conn.execute(
-                    f"ALTER TABLE player_data.tianti_info ADD COLUMN {db_backend.quote_ident(field)} TEXT"
+                    f"ALTER TABLE {db_backend.PLAYER_DATA}.tianti_info ADD COLUMN {db_backend.quote_ident(field)} TEXT"
                 )
 
     def apply(self, operation_id, user_id, item_id, quantity, minutes,
@@ -1014,7 +1015,7 @@ class TiantiItemRewardService:
 
                 row = conn.execute(
                     "SELECT " + ", ".join(db_backend.quote_ident(field) for field in fields)
-                    + " FROM player_data.tianti_info WHERE user_id=%s", (user_id,)
+                    + f" FROM {db_backend.PLAYER_DATA}.tianti_info WHERE user_id=%s", (user_id,)
                 ).fetchone()
                 raw = dict(zip(fields, row)) if row else {}
                 data = self._manager._clean_user_data(raw)
@@ -1042,7 +1043,7 @@ class TiantiItemRewardService:
                     for field in fields
                 )
                 conn.execute(
-                    f"INSERT INTO player_data.tianti_info ({columns}) VALUES ({placeholders}) "
+                    f"INSERT INTO {db_backend.PLAYER_DATA}.tianti_info ({columns}) VALUES ({placeholders}) "
                     f"ON CONFLICT (user_id) DO UPDATE SET {updates}",
                     (user_id, *values),
                 )

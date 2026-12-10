@@ -1,4 +1,5 @@
 from __future__ import annotations
+from nonebot_plugin_xiuxian_2.infrastructure.database import backend as db_backend
 
 from ...core.numeric import as_int_like
 import json
@@ -58,7 +59,7 @@ class AccessoryWashSqlRepository:
             raise ValueError("operation_id must not be empty")
         payload = {"user_id": user_id, "uid": uid, "expected_accessory": expected_accessory, "expected_stones": int(expected_stones), "stone_id": int(stone_id), "stone_cost": int(stone_cost)}
         payload_json = self._json(payload)
-        state_query = "SELECT equipped,bag FROM player_data.player_accessory WHERE user_id=?"
+        state_query = f"SELECT equipped,bag FROM {db_backend.PLAYER_DATA}.player_accessory WHERE user_id=?"
         stone_query = "SELECT goods_num,bind_num FROM back WHERE user_id=? AND goods_id=?"
         receipt_query = (
             "SELECT action,payload,result_json FROM accessory_transaction_operations WHERE operation_id=?"
@@ -127,7 +128,7 @@ class AccessoryWashSqlRepository:
                     "bag": json.dumps(bag, ensure_ascii=False),
                 }
                 saved_state = uow.execute(
-                    "UPDATE player_data.player_accessory SET equipped=?,bag=? WHERE user_id=?",
+                    f"UPDATE {db_backend.PLAYER_DATA}.player_accessory SET equipped=?,bag=? WHERE user_id=?",
                     (expected_state["equipped"], expected_state["bag"], user_id),
                 )
                 if saved_state.rowcount != 1:

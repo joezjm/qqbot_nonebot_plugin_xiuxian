@@ -1,4 +1,5 @@
 from __future__ import annotations
+from nonebot_plugin_xiuxian_2.infrastructure.database import backend as db_backend
 from ...infrastructure.database import backend as db_backend
 
 import json
@@ -225,7 +226,7 @@ class ArenaSeasonRewardRepository:
             with DatabaseUnitOfWork(self.game_database, immediate=True) as uow:
                 uow.attach_database(self.player_database, "player_data")
                 if not table_ready(uow, "arena_season_reward_operations", CLAIM_RECEIPT_COLUMNS) or not table_ready(
-                    uow, "arena", CLAIM_COLUMNS | frozenset(reset or {}), prefix="player_data."
+                    uow, "arena", CLAIM_COLUMNS | frozenset(reset or {}), prefix=f"{db_backend.PLAYER_DATA}."
                 ):
                     return self._result(SCHEMA_MISSING, 0, expected_honor, expected_total_honor)
                 previous = uow.query_one(
@@ -267,7 +268,7 @@ class ArenaSeasonRewardRepository:
                     "SELECT COALESCE(score,0) AS score,COALESCE(rank,'') AS rank,"
                     "COALESCE(honor_points,0) AS honor_points,"
                     "COALESCE(total_honor_earned,0) AS total_honor_earned "
-                    "FROM player_data.arena WHERE user_id=?",
+                    f"FROM {db_backend.PLAYER_DATA}.arena WHERE user_id=?",
                     (user_id,),
                 )
                 if arena is None or (
@@ -275,7 +276,7 @@ class ArenaSeasonRewardRepository:
                 ) != (expected_score, str(expected_rank), expected_honor, expected_total_honor):
                     return self._result("state_changed", 0, expected_honor, expected_total_honor)
                 ranking = uow.query_one(
-                    "SELECT COUNT(*)+1 AS position FROM player_data.arena WHERE xiuxian_int_cmp(COALESCE(score,0),?)>0",
+                    f"SELECT COUNT(*)+1 AS position FROM {db_backend.PLAYER_DATA}.arena WHERE xiuxian_int_cmp(COALESCE(score,0),?)>0",
                     (expected_score,),
                 )
                 if ranking is None or (expected_position > 0 and int(ranking["position"]) != expected_position):
@@ -287,7 +288,7 @@ class ArenaSeasonRewardRepository:
                         "COALESCE(daily_challenge_buys,0) AS daily_challenge_buys,"
                         "COALESCE(last_reset_date,'') AS last_reset_date,"
                         "COALESCE(last_buy_date,'') AS last_buy_date "
-                        "FROM player_data.arena WHERE user_id=?",
+                        f"FROM {db_backend.PLAYER_DATA}.arena WHERE user_id=?",
                         (user_id,),
                     )
                     if reset_row is None or any(str(reset_row[key]) != str(value) for key, value in reset.items()):
@@ -319,13 +320,13 @@ class ArenaSeasonRewardRepository:
                 }
                 with uow.savepoint("arena_season_reward"):
                     changed = uow.execute(
-                        "UPDATE player_data.arena SET honor_points=xiuxian_int_store(?,'arena_honor','actor'),total_honor_earned=xiuxian_int_store(?,'arena_honor','actor') WHERE user_id=? "
+                        f"UPDATE {db_backend.PLAYER_DATA}.arena SET honor_points=xiuxian_int_store(?,'arena_honor','actor'),total_honor_earned=xiuxian_int_store(?,'arena_honor','actor') WHERE user_id=? "
                         "AND xiuxian_int_cmp(COALESCE(score,0),?)=0 AND COALESCE(rank,'')=? AND xiuxian_int_cmp(COALESCE(honor_points,0),?,1,'arena_honor','actor')=0 "
                         "AND xiuxian_int_cmp(COALESCE(total_honor_earned,0),?,1,'arena_honor','actor')=0",
                         (honor_points, total_honor, user_id, expected_score, str(expected_rank), expected_honor, expected_total_honor),
                     )
                     if changed.rowcount != 1 or not self._matches(
-                        uow.query_one("SELECT honor_points,total_honor_earned FROM player_data.arena WHERE user_id=?", (user_id,)),
+                        uow.query_one(f"SELECT honor_points,total_honor_earned FROM {db_backend.PLAYER_DATA}.arena WHERE user_id=?", (user_id,)),
                         {"honor_points": honor_points, "total_honor_earned": total_honor},
                     ):
                         raise _ArenaSeasonRewardWriteRejected(self._result(
@@ -334,7 +335,7 @@ class ArenaSeasonRewardRepository:
                         ))
                     if reset is not None:
                         changed = uow.execute(
-                            "UPDATE player_data.arena SET daily_challenges_used=0,daily_extra_challenges=0,"
+                            f"UPDATE {db_backend.PLAYER_DATA}.arena SET daily_challenges_used=0,daily_extra_challenges=0,"
                             "daily_challenge_buys=0,last_reset_date=?,last_buy_date=? WHERE user_id=? "
                             "AND xiuxian_int_cmp(COALESCE(daily_challenges_used,0),?)=0 "
                             "AND xiuxian_int_cmp(COALESCE(daily_extra_challenges,0),?)=0 "
@@ -344,7 +345,7 @@ class ArenaSeasonRewardRepository:
                             (season_key, season_key, user_id, reset["daily_challenges_used"], reset["daily_extra_challenges"], reset["daily_challenge_buys"], reset["last_reset_date"], reset["last_buy_date"]),
                         )
                         if changed.rowcount != 1 or not self._matches(
-                            uow.query_one("SELECT daily_challenges_used,daily_extra_challenges,daily_challenge_buys,last_reset_date,last_buy_date FROM player_data.arena WHERE user_id=?", (user_id,)),
+                            uow.query_one(f"SELECT daily_challenges_used,daily_extra_challenges,daily_challenge_buys,last_reset_date,last_buy_date FROM {db_backend.PLAYER_DATA}.arena WHERE user_id=?", (user_id,)),
                             reset_expected,
                         ):
                             raise _ArenaSeasonRewardWriteRejected(self._result(
@@ -386,11 +387,11 @@ class ArenaSeasonRewardRepository:
                             reason="arena_season_reward_receipt_write_rejected", subject="receipt",
                         ))
                     if not self._matches(
-                        uow.query_one("SELECT honor_points,total_honor_earned FROM player_data.arena WHERE user_id=?", (user_id,)),
+                        uow.query_one(f"SELECT honor_points,total_honor_earned FROM {db_backend.PLAYER_DATA}.arena WHERE user_id=?", (user_id,)),
                         {"honor_points": honor_points, "total_honor_earned": total_honor},
                     ) or (
                         reset is not None and not self._matches(
-                            uow.query_one("SELECT daily_challenges_used,daily_extra_challenges,daily_challenge_buys,last_reset_date,last_buy_date FROM player_data.arena WHERE user_id=?", (user_id,)),
+                            uow.query_one(f"SELECT daily_challenges_used,daily_extra_challenges,daily_challenge_buys,last_reset_date,last_buy_date FROM {db_backend.PLAYER_DATA}.arena WHERE user_id=?", (user_id,)),
                             reset_expected,
                         )
                     ):

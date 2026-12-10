@@ -1,4 +1,5 @@
 from __future__ import annotations
+from nonebot_plugin_xiuxian_2.infrastructure.database import backend as db_backend
 
 from ...core.numeric import as_int_like, sqlite_int_compare, bind_sqlite_param, require_exact_integer
 from ...core.errors import DomainError
@@ -200,7 +201,7 @@ class ArenaChallengePurchaseSqlRepository(LegacyArenaRepository):
         with DatabaseUnitOfWork(self.game_database, immediate=True) as uow:
             uow.attach_database(self.player_database, "player_data")
             if not table_ready(uow, "arena_challenge_settlement_operations", _SETTLEMENT_RECEIPT_COLUMNS) or not table_ready(
-                uow, "arena", _SETTLEMENT_COLUMNS, prefix="player_data."
+                uow, "arena", _SETTLEMENT_COLUMNS, prefix=f"{db_backend.PLAYER_DATA}."
             ):
                 return result(SCHEMA_MISSING)
             writes = _SettlementProjections(uow)
@@ -209,7 +210,7 @@ class ArenaChallengePurchaseSqlRepository(LegacyArenaRepository):
                 if str(old["challenger_id"]) != challenger_id or str(old["payload"]) != payload:
                     return result("operation_conflict")
                 return self._replay_result(old["result_json"])
-            arena = uow.query_one("SELECT score,total_wins,total_losses,win_streak,max_win_streak,rank,daily_challenges_used,daily_extra_challenges,last_challenge_time FROM player_data.arena WHERE user_id=?", (challenger_id,))
+            arena = uow.query_one(f"SELECT score,total_wins,total_losses,win_streak,max_win_streak,rank,daily_challenges_used,daily_extra_challenges,last_challenge_time FROM {db_backend.PLAYER_DATA}.arena WHERE user_id=?", (challenger_id,))
             player = uow.query_one("SELECT COALESCE(hp,0) AS hp,COALESCE(mp,0) AS mp,COALESCE(user_stamina,0) AS user_stamina FROM user_xiuxian WHERE user_id=?", (challenger_id,))
             actual = dict(arena) if arena else None
             reason = self._battle_reason(actual, player, challenger, challenger_player)
@@ -218,7 +219,7 @@ class ArenaChallengePurchaseSqlRepository(LegacyArenaRepository):
             if opponent is not None:
                 if opponent_player is None:
                     return self._record_settlement(uow, operation_id, challenger_id, payload, result("state_changed", reason="user_missing", subject="opponent"), writes)
-                opponent_actual = uow.query_one("SELECT score,total_wins,total_losses,win_streak,max_win_streak,rank FROM player_data.arena WHERE user_id=?", (opponent_id,))
+                opponent_actual = uow.query_one(f"SELECT score,total_wins,total_losses,win_streak,max_win_streak,rank FROM {db_backend.PLAYER_DATA}.arena WHERE user_id=?", (opponent_id,))
                 opponent_vitals = uow.query_one("SELECT COALESCE(hp,0) AS hp,COALESCE(mp,0) AS mp FROM user_xiuxian WHERE user_id=?", (opponent_id,))
                 reason = self._battle_reason(opponent_actual, opponent_vitals, opponent, opponent_player)
                 if reason:
@@ -232,19 +233,19 @@ class ArenaChallengePurchaseSqlRepository(LegacyArenaRepository):
             else: challenger_new["score"] += no_match_points; challenger_new["total_losses"] += 1; challenger_new["win_streak"] = 0
             challenger_new["rank"] = self._rank(challenger_new["score"]); challenger_new["daily_challenges_used"] += 1; challenger_new["last_challenge_time"] = challenged_at
             if opponent_new is not None: opponent_new["rank"] = self._rank(opponent_new["score"])
-            challenger_update = uow.execute("UPDATE player_data.arena SET score=?,total_wins=?,total_losses=?,win_streak=?,max_win_streak=?,rank=?,daily_challenges_used=?,last_challenge_time=? WHERE user_id=?", tuple(challenger_new[key] for key in ("score", "total_wins", "total_losses", "win_streak", "max_win_streak", "rank", "daily_challenges_used", "last_challenge_time")) + (challenger_id,))
+            challenger_update = uow.execute(f"UPDATE {db_backend.PLAYER_DATA}.arena SET score=?,total_wins=?,total_losses=?,win_streak=?,max_win_streak=?,rank=?,daily_challenges_used=?,last_challenge_time=? WHERE user_id=?", tuple(challenger_new[key] for key in ("score", "total_wins", "total_losses", "win_streak", "max_win_streak", "rank", "daily_challenges_used", "last_challenge_time")) + (challenger_id,))
             challenger_reason = "arena_settlement_challenger_write_rejected"
             writes.affected(challenger_update, challenger_reason, challenger_id)
             writes.expect(
-                "SELECT score,total_wins,total_losses,win_streak,max_win_streak,rank,daily_challenges_used,daily_extra_challenges,last_challenge_time FROM player_data.arena WHERE user_id=?",
+                f"SELECT score,total_wins,total_losses,win_streak,max_win_streak,rank,daily_challenges_used,daily_extra_challenges,last_challenge_time FROM {db_backend.PLAYER_DATA}.arena WHERE user_id=?",
                 (challenger_id,), challenger_new, challenger_reason, challenger_id,
             )
             if opponent_new is not None:
-                opponent_update = uow.execute("UPDATE player_data.arena SET score=?,total_wins=?,total_losses=?,win_streak=?,max_win_streak=?,rank=? WHERE user_id=?", tuple(opponent_new[key] for key in ("score", "total_wins", "total_losses", "win_streak", "max_win_streak", "rank")) + (opponent_id,))
+                opponent_update = uow.execute(f"UPDATE {db_backend.PLAYER_DATA}.arena SET score=?,total_wins=?,total_losses=?,win_streak=?,max_win_streak=?,rank=? WHERE user_id=?", tuple(opponent_new[key] for key in ("score", "total_wins", "total_losses", "win_streak", "max_win_streak", "rank")) + (opponent_id,))
                 opponent_reason = "arena_settlement_opponent_write_rejected"
                 writes.affected(opponent_update, opponent_reason, opponent_id)
                 writes.expect(
-                    "SELECT score,total_wins,total_losses,win_streak,max_win_streak,rank FROM player_data.arena WHERE user_id=?",
+                    f"SELECT score,total_wins,total_losses,win_streak,max_win_streak,rank FROM {db_backend.PLAYER_DATA}.arena WHERE user_id=?",
                     (opponent_id,), opponent_new, opponent_reason, opponent_id,
                 )
             stamina = challenger_player["user_stamina"] - stamina_cost; challenger_vitals_update = uow.execute("UPDATE user_xiuxian SET hp=?,mp=?,user_stamina=? WHERE user_id=? AND xiuxian_int_cmp(COALESCE(hp,0),?)=0 AND xiuxian_int_cmp(COALESCE(mp,0),?)=0 AND COALESCE(user_stamina,0)=?", (final_challenger_hp, final_challenger_mp, stamina, challenger_id, challenger_player["hp"], challenger_player["mp"], challenger_player["user_stamina"]))
@@ -319,7 +320,7 @@ class ArenaChallengePurchaseSqlRepository(LegacyArenaRepository):
         with DatabaseUnitOfWork(self.game_database, immediate=True) as uow:
             uow.attach_database(self.player_database, "player_data")
             if not table_ready(uow, "arena_challenge_ticket_operations", _TICKET_RECEIPT_COLUMNS) or not table_ready(
-                uow, "arena", _TICKET_ARENA_COLUMNS, prefix="player_data."
+                uow, "arena", _TICKET_ARENA_COLUMNS, prefix=f"{db_backend.PLAYER_DATA}."
             ):
                 return self._ticket_result(SCHEMA_MISSING, expected_item_count, expected_challenges_used, challenge_cap)
             old = uow.query_one(
@@ -339,7 +340,7 @@ class ArenaChallengePurchaseSqlRepository(LegacyArenaRepository):
                 )
             arena = uow.query_one(
                 "SELECT COALESCE(daily_challenges_used,0) AS used,COALESCE(daily_extra_challenges,0) AS extra "
-                "FROM player_data.arena WHERE user_id=?", (user_id,)
+                f"FROM {db_backend.PLAYER_DATA}.arena WHERE user_id=?", (user_id,)
             )
             item = uow.query_one(
                 "SELECT COALESCE(goods_num,0) AS goods_num,COALESCE(bind_num,0) AS bind_num "
@@ -379,12 +380,12 @@ class ArenaChallengePurchaseSqlRepository(LegacyArenaRepository):
                         reason="arena_ticket_item_write_rejected", subject="item",
                     ))
                 changed = uow.execute(
-                    "UPDATE player_data.arena SET daily_challenges_used=? WHERE user_id=? "
+                    f"UPDATE {db_backend.PLAYER_DATA}.arena SET daily_challenges_used=? WHERE user_id=? "
                     "AND xiuxian_int_cmp(COALESCE(daily_challenges_used,0),?)=0 "
                     "AND xiuxian_int_cmp(COALESCE(daily_extra_challenges,0),?)=0",
                     (new_used, user_id, expected_challenges_used, expected_extra_challenges),
                 )
-                saved_arena = uow.query_one("SELECT daily_challenges_used,daily_extra_challenges FROM player_data.arena WHERE user_id=?", (user_id,))
+                saved_arena = uow.query_one(f"SELECT daily_challenges_used,daily_extra_challenges FROM {db_backend.PLAYER_DATA}.arena WHERE user_id=?", (user_id,))
                 if changed.rowcount != 1 or not self._ticket_values_match(saved_arena, {"daily_challenges_used": new_used, "daily_extra_challenges": expected_extra_challenges}):
                     raise _ArenaTicketWriteRejected(self._ticket_result(
                         "state_changed", expected_item_count, expected_challenges_used, challenge_cap,
@@ -392,7 +393,7 @@ class ArenaChallengePurchaseSqlRepository(LegacyArenaRepository):
                     ))
                 self._record_ticket(uow, operation_id, payload, result)
                 saved_item = uow.query_one("SELECT goods_num,bind_num FROM back WHERE user_id=? AND goods_id=?", (user_id, item_id))
-                saved_arena = uow.query_one("SELECT daily_challenges_used,daily_extra_challenges FROM player_data.arena WHERE user_id=?", (user_id,))
+                saved_arena = uow.query_one(f"SELECT daily_challenges_used,daily_extra_challenges FROM {db_backend.PLAYER_DATA}.arena WHERE user_id=?", (user_id,))
                 if not self._ticket_values_match(saved_item, {"goods_num": remaining, "bind_num": bound}):
                     raise _ArenaTicketWriteRejected(self._ticket_result(
                         "state_changed", expected_item_count, expected_challenges_used, challenge_cap,
@@ -530,7 +531,7 @@ class ArenaChallengePurchaseSqlRepository(LegacyArenaRepository):
         with DatabaseUnitOfWork(self.game_database, immediate=True) as uow:
             uow.attach_database(self.player_database, "player_data")
             if not table_ready(uow, "arena_purchase_operations", _PURCHASE_RECEIPT_COLUMNS) or not table_ready(
-                uow, "arena", _PURCHASE_ARENA_COLUMNS, prefix="player_data."
+                uow, "arena", _PURCHASE_ARENA_COLUMNS, prefix=f"{db_backend.PLAYER_DATA}."
             ):
                 return self._purchase_result(SCHEMA_MISSING, quantity, 0, expected_honor, 0, 0)
             old = uow.query_one("SELECT payload,status,result_json FROM arena_purchase_operations WHERE operation_id=?", (operation_id,))
@@ -539,7 +540,7 @@ class ArenaChallengePurchaseSqlRepository(LegacyArenaRepository):
                     return {**self._purchase_result("state_changed", quantity, 0, expected_honor, 0, 0), "reason": "operation_conflict"}
                 return self._purchase_replay(old)
             user = uow.query_one("SELECT 1 FROM user_xiuxian WHERE user_id=?", (user_id,))
-            arena = uow.query_one("SELECT COALESCE(honor_points,0) AS honor,COALESCE(weekly_purchases,'{}') AS weekly FROM player_data.arena WHERE user_id=?", (user_id,))
+            arena = uow.query_one(f"SELECT COALESCE(honor_points,0) AS honor,COALESCE(weekly_purchases,'{{}}') AS weekly FROM {db_backend.PLAYER_DATA}.arena WHERE user_id=?", (user_id,))
             if user is None or arena is None:
                 return record(uow, "user_missing")
             weekly, _ = ArenaStateRepository._weekly(arena["weekly"], business_date)
@@ -570,10 +571,10 @@ class ArenaChallengePurchaseSqlRepository(LegacyArenaRepository):
             result["item_name"] = item_name
             with uow.savepoint("arena_purchase"):
                 updated = uow.execute(
-                    "UPDATE player_data.arena SET honor_points=xiuxian_int_store(?,'arena_honor','actor'),weekly_purchases=? WHERE user_id=? AND xiuxian_int_cmp(COALESCE(honor_points,0),?,1,'arena_honor','actor')=0",
+                    f"UPDATE {db_backend.PLAYER_DATA}.arena SET honor_points=xiuxian_int_store(?,'arena_honor','actor'),weekly_purchases=? WHERE user_id=? AND xiuxian_int_cmp(COALESCE(honor_points,0),?,1,'arena_honor','actor')=0",
                     (bind_sqlite_param(honor, exact=True), weekly_payload, user_id, bind_sqlite_param(expected_honor, exact=True)),
                 )
-                saved = uow.query_one("SELECT honor_points,weekly_purchases FROM player_data.arena WHERE user_id=?", (user_id,))
+                saved = uow.query_one(f"SELECT honor_points,weekly_purchases FROM {db_backend.PLAYER_DATA}.arena WHERE user_id=?", (user_id,))
                 if updated.rowcount != 1 or not self._purchase_values_match(saved, {"honor_points": honor}):
                     raise _ArenaPurchaseWriteRejected(self._purchase_rejected(quantity, expected_honor, purchased, previous_inventory, "arena_purchase_honor_write_rejected", user_id))
                 if saved is None or str(saved["weekly_purchases"] or "") != weekly_payload:
@@ -589,7 +590,7 @@ class ArenaChallengePurchaseSqlRepository(LegacyArenaRepository):
                 if changed.rowcount != 1 or not self._purchase_values_match(saved_item, expected_inventory):
                     raise _ArenaPurchaseWriteRejected(self._purchase_rejected(quantity, expected_honor, purchased, previous_inventory, "arena_purchase_inventory_write_rejected", f"{user_id}:{item_id}"))
                 self._record_purchase(uow, operation_id, payload, result)
-                saved = uow.query_one("SELECT honor_points,weekly_purchases FROM player_data.arena WHERE user_id=?", (user_id,))
+                saved = uow.query_one(f"SELECT honor_points,weekly_purchases FROM {db_backend.PLAYER_DATA}.arena WHERE user_id=?", (user_id,))
                 if not self._purchase_values_match(saved, expected_arena):
                     reason = "arena_purchase_honor_write_rejected" if not self._purchase_values_match(saved, {"honor_points": honor}) else "arena_purchase_weekly_write_rejected"
                     raise _ArenaPurchaseWriteRejected(self._purchase_rejected(quantity, expected_honor, purchased, previous_inventory, reason, user_id))
@@ -629,7 +630,7 @@ class ArenaChallengePurchaseSqlRepository(LegacyArenaRepository):
         with DatabaseUnitOfWork(self.game_database, immediate=True) as uow:
             uow.attach_database(self.player_database, "player_data")
             if not table_ready(uow, "arena_challenge_purchase_operations", _CHALLENGE_PURCHASE_RECEIPT_COLUMNS) or not table_ready(
-                uow, "arena", _CHALLENGE_PURCHASE_ARENA_COLUMNS, prefix="player_data."
+                uow, "arena", _CHALLENGE_PURCHASE_ARENA_COLUMNS, prefix=f"{db_backend.PLAYER_DATA}."
             ):
                 return self._result(SCHEMA_MISSING, 0, 0, expected_stone, expected_bought, expected_extra)
             old = uow.query_one("SELECT payload,amount,cost,stone,bought,extra FROM arena_challenge_purchase_operations WHERE operation_id=?", (operation_id,))
@@ -642,7 +643,7 @@ class ArenaChallengePurchaseSqlRepository(LegacyArenaRepository):
                     return saved["_rejection"]
                 return self._result("duplicate", int(old["amount"]), int(old["cost"]), as_int_like(old["stone"]), int(old["bought"]), int(old["extra"]))
             user = uow.query_one("SELECT COALESCE(stone,0) AS stone FROM user_xiuxian WHERE user_id=?", (user_id,))
-            arena = uow.query_one("SELECT COALESCE(daily_challenge_buys,0) AS bought,COALESCE(daily_extra_challenges,0) AS extra,last_buy_date FROM player_data.arena WHERE user_id=?", (user_id,))
+            arena = uow.query_one(f"SELECT COALESCE(daily_challenge_buys,0) AS bought,COALESCE(daily_extra_challenges,0) AS extra,last_buy_date FROM {db_backend.PLAYER_DATA}.arena WHERE user_id=?", (user_id,))
             if user is None or arena is None:
                 return self._record_challenge_purchase(uow, operation_id, payload, self._result("state_changed", 0, 0, expected_stone, expected_bought, expected_extra, reason="user_missing"))
             current_date = str(arena["last_buy_date"] or "")
@@ -674,12 +675,12 @@ class ArenaChallengePurchaseSqlRepository(LegacyArenaRepository):
                         reason="arena_challenge_purchase_stone_write_rejected", subject="user",
                     ))
                 changed = uow.execute(
-                    "UPDATE player_data.arena SET daily_challenge_buys=?,daily_extra_challenges=?,last_buy_date=? "
+                    f"UPDATE {db_backend.PLAYER_DATA}.arena SET daily_challenge_buys=?,daily_extra_challenges=?,last_buy_date=? "
                     "WHERE user_id=? AND xiuxian_int_cmp(COALESCE(daily_challenge_buys,0),?)=0 "
                     "AND xiuxian_int_cmp(COALESCE(daily_extra_challenges,0),?)=0 AND COALESCE(last_buy_date,'')=?",
                     (new_bought, new_extra, today_str, user_id, stored_bought, stored_extra, current_date),
                 )
-                saved_arena = uow.query_one("SELECT daily_challenge_buys,daily_extra_challenges,last_buy_date FROM player_data.arena WHERE user_id=?", (user_id,))
+                saved_arena = uow.query_one(f"SELECT daily_challenge_buys,daily_extra_challenges,last_buy_date FROM {db_backend.PLAYER_DATA}.arena WHERE user_id=?", (user_id,))
                 if changed.rowcount != 1 or not self._challenge_purchase_arena_matches(saved_arena, new_bought, new_extra, today_str):
                     raise _ArenaChallengePurchaseWriteRejected(self._result(
                         "state_changed", 0, 0, expected_stone, expected_bought, expected_extra,
@@ -687,7 +688,7 @@ class ArenaChallengePurchaseSqlRepository(LegacyArenaRepository):
                     ))
                 self._record_challenge_purchase(uow, operation_id, payload, result)
                 saved_user = uow.query_one("SELECT stone FROM user_xiuxian WHERE user_id=?", (user_id,))
-                saved_arena = uow.query_one("SELECT daily_challenge_buys,daily_extra_challenges,last_buy_date FROM player_data.arena WHERE user_id=?", (user_id,))
+                saved_arena = uow.query_one(f"SELECT daily_challenge_buys,daily_extra_challenges,last_buy_date FROM {db_backend.PLAYER_DATA}.arena WHERE user_id=?", (user_id,))
                 if saved_user is None or as_int_like(saved_user["stone"]) != new_stone:
                     raise _ArenaChallengePurchaseWriteRejected(self._result(
                         "state_changed", 0, 0, expected_stone, expected_bought, expected_extra,

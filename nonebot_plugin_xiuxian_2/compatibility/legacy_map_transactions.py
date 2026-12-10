@@ -1,4 +1,5 @@
 from __future__ import annotations
+from nonebot_plugin_xiuxian_2.infrastructure.database import backend as db_backend
 
 import json
 from contextlib import closing
@@ -157,7 +158,7 @@ class MapDongfuBuildService:
                     conn.rollback()
                     return MapDongfuBuildResult("state_changed", stone)
                 current_position = conn.execute(
-                    "SELECT " + ",".join(f'"{key}"' for key in position) + " FROM player_data.map_status WHERE user_id=%s",
+                    "SELECT " + ",".join(f'"{key}"' for key in position) + f" FROM {db_backend.PLAYER_DATA}.map_status WHERE user_id=%s",
                     (user_id,),
                 ).fetchone()
                 if current_position is None or tuple(str(value) for value in current_position) != tuple(position.values()):
@@ -167,8 +168,8 @@ class MapDongfuBuildService:
                 columns = self._columns(conn, "dongfu_status")
                 for key in dongfu:
                     if key not in columns:
-                        conn.execute(f'ALTER TABLE player_data.dongfu_status ADD COLUMN "{key}" TEXT DEFAULT NULL')
-                existing = conn.execute("SELECT built FROM player_data.dongfu_status WHERE user_id=%s", (user_id,)).fetchone()
+                        conn.execute(f'ALTER TABLE {db_backend.PLAYER_DATA}.dongfu_status ADD COLUMN "{key}" TEXT DEFAULT NULL')
+                existing = conn.execute(f"SELECT built FROM {db_backend.PLAYER_DATA}.dongfu_status WHERE user_id=%s", (user_id,)).fetchone()
                 if existing is not None and int(existing[0] or 0) == 1:
                     conn.rollback()
                     return MapDongfuBuildResult("already_built", stone)
@@ -176,7 +177,7 @@ class MapDongfuBuildService:
                 remaining = stone - cost
                 conn.execute("UPDATE user_xiuxian SET stone=xiuxian_int_store(%s,'stone','actor') WHERE user_id=%s", (remaining, user_id))
                 conn.execute(
-                    "INSERT INTO player_data.dongfu_status (user_id," + ",".join(f'"{key}"' for key in dongfu) + ") "
+                    f"INSERT INTO {db_backend.PLAYER_DATA}.dongfu_status (user_id," + ",".join(f'"{key}"' for key in dongfu) + ") "
                     "VALUES (" + ",".join(["%s"] * (len(dongfu) + 1)) + ") ON CONFLICT(user_id) DO UPDATE SET "
                     + ",".join(f'"{key}"=EXCLUDED."{key}"' for key in dongfu),
                     (user_id, *dongfu.values()),
@@ -196,7 +197,7 @@ class MapDongfuBuildService:
 
     @staticmethod
     def _columns(conn, table: str) -> set[str]:
-        return {str(row[1]) for row in conn.execute(f"PRAGMA player_data.table_info({table})").fetchall()}
+        return {str(row[1]) for row in conn.execute(f"PRAGMA {db_backend.PLAYER_DATA}.table_info({table})").fetchall()}
 
 @dataclass(frozen=True)
 class MapHomeReturnResult:
@@ -477,7 +478,7 @@ class MapMovementSettlementService:
                     return MapMovementResult("stamina_insufficient", stamina)
 
                 row = conn.execute(
-                    "SELECT realm,heaven,node_id,visited_nodes FROM player_data.map_status WHERE user_id=%s",
+                    f"SELECT realm,heaven,node_id,visited_nodes FROM {db_backend.PLAYER_DATA}.map_status WHERE user_id=%s",
                     (user_id,),
                 ).fetchone()
                 if row is None or tuple(str(value) for value in row[:3]) != tuple(expected.values()):
@@ -489,7 +490,7 @@ class MapMovementSettlementService:
 
                 remaining = stamina - cost
                 conn.execute(
-                    "UPDATE player_data.map_status SET realm=%s,heaven=%s,node_id=%s,visited_nodes=%s "
+                    f"UPDATE {db_backend.PLAYER_DATA}.map_status SET realm=%s,heaven=%s,node_id=%s,visited_nodes=%s "
                     "WHERE user_id=%s",
                     (*target.values(), json.dumps(visited, ensure_ascii=False), user_id),
                 )
@@ -573,7 +574,7 @@ class MapInteractiveActionService:
 
     @staticmethod
     def _ensure_player_schema(conn, *, attached: bool) -> None:
-        prefix = "player_data." if attached else ""
+        prefix = f"{db_backend.PLAYER_DATA}." if attached else ""
         conn.execute(
             f"CREATE TABLE IF NOT EXISTS {prefix}map_interactive_actions("
             "user_id TEXT PRIMARY KEY,action_id TEXT NOT NULL UNIQUE,"
@@ -593,7 +594,7 @@ class MapInteractiveActionService:
             "user_id TEXT PRIMARY KEY,gather_cd_until TEXT DEFAULT NULL)"
         )
         pragma = (
-            "PRAGMA player_data.table_info(map_cooldown)"
+            f"PRAGMA {db_backend.PLAYER_DATA}.table_info(map_cooldown)"
             if attached
             else "PRAGMA table_info(map_cooldown)"
         )
@@ -607,7 +608,7 @@ class MapInteractiveActionService:
     @staticmethod
     def _columns(conn, table: str, *, attached: bool) -> set[str]:
         pragma = (
-            f"PRAGMA player_data.table_info({table})"
+            f"PRAGMA {db_backend.PLAYER_DATA}.table_info({table})"
             if attached
             else f"PRAGMA table_info({table})"
         )
@@ -780,7 +781,7 @@ class MapInteractiveActionService:
                 position_row = conn.execute(
                     "SELECT "
                     + ",".join(f'"{key}"' for key in position)
-                    + " FROM player_data.map_status WHERE user_id=%s",
+                    + f" FROM {db_backend.PLAYER_DATA}.map_status WHERE user_id=%s",
                     (user_id,),
                 ).fetchone()
                 if position_row is None or tuple(
@@ -812,7 +813,7 @@ class MapInteractiveActionService:
                     return result
                 daily_row = conn.execute(
                     "SELECT date,gather_count,resource_total_count "
-                    "FROM player_data.map_daily_limit WHERE user_id=%s",
+                    f"FROM {db_backend.PLAYER_DATA}.map_daily_limit WHERE user_id=%s",
                     (user_id,),
                 ).fetchone()
                 expected_daily_tuple = (
@@ -844,7 +845,7 @@ class MapInteractiveActionService:
                     return result
 
                 cooldown_row = conn.execute(
-                    "SELECT gather_cd_until FROM player_data.map_cooldown "
+                    f"SELECT gather_cd_until FROM {db_backend.PLAYER_DATA}.map_cooldown "
                     "WHERE user_id=%s",
                     (user_id,),
                 ).fetchone()
@@ -877,7 +878,7 @@ class MapInteractiveActionService:
 
                 active = conn.execute(
                     "SELECT action_id,state_json,expires_at,cooldown_seconds "
-                    "FROM player_data.map_interactive_actions "
+                    f"FROM {db_backend.PLAYER_DATA}.map_interactive_actions "
                     "WHERE user_id=%s AND status='active'",
                     (user_id,),
                 ).fetchone()
@@ -903,12 +904,12 @@ class MapInteractiveActionService:
                         start_time + timedelta(seconds=int(active[3] or 0))
                     ).strftime("%Y-%m-%d %H:%M:%S")
                     conn.execute(
-                        "UPDATE player_data.map_interactive_actions "
+                        f"UPDATE {db_backend.PLAYER_DATA}.map_interactive_actions "
                         "SET status='expired',updated_at=%s WHERE user_id=%s",
                         (started_at, user_id),
                     )
                     conn.execute(
-                        "INSERT INTO player_data.map_cooldown("
+                        f"INSERT INTO {db_backend.PLAYER_DATA}.map_cooldown("
                         "user_id,gather_cd_until) VALUES(%s,%s) "
                         "ON CONFLICT(user_id) DO UPDATE SET "
                         "gather_cd_until=EXCLUDED.gather_cd_until",
@@ -942,7 +943,7 @@ class MapInteractiveActionService:
                     (remaining, user_id),
                 )
                 conn.execute(
-                    "INSERT INTO player_data.map_interactive_actions("
+                    f"INSERT INTO {db_backend.PLAYER_DATA}.map_interactive_actions("
                     "user_id,action_id,action_type,status,state_json,settlement_json,"
                     "ready_at,expires_at,cooldown_seconds,updated_at) "
                     "VALUES(%s,%s,%s,'active',%s,'',%s,%s,%s,%s) "
@@ -1167,7 +1168,7 @@ class MapCombatLifecycleService:
 
     @staticmethod
     def _ensure_player_schema(conn, *, attached: bool) -> None:
-        prefix = "player_data." if attached else ""
+        prefix = f"{db_backend.PLAYER_DATA}." if attached else ""
         conn.execute(
             f"CREATE TABLE IF NOT EXISTS {prefix}map_combat_settlement("
             "user_id TEXT PRIMARY KEY,snapshot TEXT NOT NULL DEFAULT '')"
@@ -1177,7 +1178,7 @@ class MapCombatLifecycleService:
             "user_id TEXT PRIMARY KEY,combat_cd_until TEXT DEFAULT NULL)"
         )
         pragma = (
-            "PRAGMA player_data.table_info(map_cooldown)"
+            f"PRAGMA {db_backend.PLAYER_DATA}.table_info(map_cooldown)"
             if attached
             else "PRAGMA table_info(map_cooldown)"
         )
@@ -1195,7 +1196,7 @@ class MapCombatLifecycleService:
         return {
             str(row[1])
             for row in conn.execute(
-                f"PRAGMA player_data.table_info({table})"
+                f"PRAGMA {db_backend.PLAYER_DATA}.table_info({table})"
             ).fetchall()
         }
 
@@ -1367,7 +1368,7 @@ class MapCombatLifecycleService:
                 position_row = conn.execute(
                     "SELECT "
                     + ",".join(f'"{key}"' for key in position)
-                    + " FROM player_data.map_status WHERE user_id=%s",
+                    + f" FROM {db_backend.PLAYER_DATA}.map_status WHERE user_id=%s",
                     (user_id,),
                 ).fetchone()
                 if position_row is None or tuple(
@@ -1389,7 +1390,7 @@ class MapCombatLifecycleService:
                     return result
                 daily_row = conn.execute(
                     "SELECT date,combat_count,resource_total_count "
-                    "FROM player_data.map_daily_limit WHERE user_id=%s",
+                    f"FROM {db_backend.PLAYER_DATA}.map_daily_limit WHERE user_id=%s",
                     (user_id,),
                 ).fetchone()
                 expected_daily_tuple = (
@@ -1413,7 +1414,7 @@ class MapCombatLifecycleService:
                     return result
 
                 cooldown_row = conn.execute(
-                    "SELECT combat_cd_until FROM player_data.map_cooldown "
+                    f"SELECT combat_cd_until FROM {db_backend.PLAYER_DATA}.map_cooldown "
                     "WHERE user_id=%s",
                     (user_id,),
                 ).fetchone()
@@ -1441,7 +1442,7 @@ class MapCombatLifecycleService:
                     return result
 
                 pending = conn.execute(
-                    "SELECT snapshot FROM player_data.map_combat_settlement "
+                    f"SELECT snapshot FROM {db_backend.PLAYER_DATA}.map_combat_settlement "
                     "WHERE user_id=%s",
                     (user_id,),
                 ).fetchone()
@@ -1475,14 +1476,14 @@ class MapCombatLifecycleService:
                     (remaining, user_id),
                 )
                 conn.execute(
-                    "INSERT INTO player_data.map_cooldown("
+                    f"INSERT INTO {db_backend.PLAYER_DATA}.map_cooldown("
                     "user_id,combat_cd_until) VALUES(%s,%s) "
                     "ON CONFLICT(user_id) DO UPDATE SET "
                     "combat_cd_until=EXCLUDED.combat_cd_until",
                     (user_id, str(task["cooldown_until"])),
                 )
                 conn.execute(
-                    "INSERT INTO player_data.map_combat_settlement(user_id,snapshot) "
+                    f"INSERT INTO {db_backend.PLAYER_DATA}.map_combat_settlement(user_id,snapshot) "
                     "VALUES(%s,%s) ON CONFLICT(user_id) DO UPDATE SET "
                     "snapshot=EXCLUDED.snapshot",
                     (user_id, task_json),
@@ -1603,16 +1604,16 @@ class MapCombatSettlementService:
                     conn.rollback()
                     return MapCombatSettlementResult("user_missing", 0, ())
 
-                daily_columns = {str(row[1]) for row in conn.execute("PRAGMA player_data.table_info(map_daily_limit)").fetchall()}
-                snapshot_columns = {str(row[1]) for row in conn.execute("PRAGMA player_data.table_info(map_combat_settlement)").fetchall()}
+                daily_columns = {str(row[1]) for row in conn.execute(f"PRAGMA {db_backend.PLAYER_DATA}.table_info(map_daily_limit)").fetchall()}
+                snapshot_columns = {str(row[1]) for row in conn.execute(f"PRAGMA {db_backend.PLAYER_DATA}.table_info(map_combat_settlement)").fetchall()}
                 if not {"date", "combat_count", "resource_total_count"}.issubset(daily_columns) or "snapshot" not in snapshot_columns:
                     conn.rollback()
                     return MapCombatSettlementResult("state_changed", 0, ())
                 daily = conn.execute(
-                    "SELECT date,combat_count,resource_total_count FROM player_data.map_daily_limit WHERE user_id=%s", (user_id,)
+                    f"SELECT date,combat_count,resource_total_count FROM {db_backend.PLAYER_DATA}.map_daily_limit WHERE user_id=%s", (user_id,)
                 ).fetchone()
                 stored_snapshot = conn.execute(
-                    "SELECT snapshot FROM player_data.map_combat_settlement WHERE user_id=%s", (user_id,)
+                    f"SELECT snapshot FROM {db_backend.PLAYER_DATA}.map_combat_settlement WHERE user_id=%s", (user_id,)
                 ).fetchone()
                 if daily is None or tuple(str(value) for value in daily) != (
                     expected["date"], expected.get("combat_count", "0"), expected.get("resource_total_count", "0"),
@@ -1635,10 +1636,10 @@ class MapCombatSettlementService:
                         return MapCombatSettlementResult("inventory_full", 0, ())
 
                 conn.execute(
-                    "UPDATE player_data.map_daily_limit SET combat_count=%s,resource_total_count=%s WHERE user_id=%s",
+                    f"UPDATE {db_backend.PLAYER_DATA}.map_daily_limit SET combat_count=%s,resource_total_count=%s WHERE user_id=%s",
                     (int(daily[1] or 0) + 1, int(daily[2] or 0) + 1, user_id),
                 )
-                conn.execute("UPDATE player_data.map_combat_settlement SET snapshot=%s WHERE user_id=%s", ("", user_id))
+                conn.execute(f"UPDATE {db_backend.PLAYER_DATA}.map_combat_settlement SET snapshot=%s WHERE user_id=%s", ("", user_id))
                 if stone:
                     conn.execute("UPDATE user_xiuxian SET stone=xiuxian_int_store(xiuxian_int_add(COALESCE(stone,0),%s,'stone','actor')) WHERE user_id=%s", (stone, user_id))
                 now = datetime.now()
@@ -1710,7 +1711,7 @@ class MapDaoBattleSettlementService:
 
                 placeholders = "%s,%s"
                 users = conn.execute(
-                    f"SELECT user_id FROM game_data.user_xiuxian WHERE user_id IN ({placeholders})",
+                    f"SELECT user_id FROM {db_backend.GAME_DATA}.user_xiuxian WHERE user_id IN ({placeholders})",
                     (challenger_id, target_id),
                 ).fetchall()
                 if {str(row[0]) for row in users} != {challenger_id, target_id}:
@@ -1862,7 +1863,7 @@ class MapExploreStartService:
                     return MapExploreStartResult("state_changed", stamina)
                 if not self._matches_row(conn, "map_explore_status", user_id, status):
                     running_row = conn.execute(
-                        "SELECT running FROM player_data.map_explore_status WHERE user_id=%s", (user_id,)
+                        f"SELECT running FROM {db_backend.PLAYER_DATA}.map_explore_status WHERE user_id=%s", (user_id,)
                     ).fetchone()
                     conn.rollback()
                     if running_row is not None and str(running_row[0]) == "1":
@@ -1877,9 +1878,9 @@ class MapExploreStartService:
 
                 cooldown_columns = self._columns(conn, "map_cooldown")
                 if "explore_start_cd_until" not in cooldown_columns:
-                    conn.execute('ALTER TABLE player_data.map_cooldown ADD COLUMN "explore_start_cd_until" TEXT DEFAULT NULL')
+                    conn.execute(f'ALTER TABLE {db_backend.PLAYER_DATA}.map_cooldown ADD COLUMN "explore_start_cd_until" TEXT DEFAULT NULL')
                 cooldown_row = conn.execute(
-                    'SELECT "explore_start_cd_until" FROM player_data.map_cooldown WHERE user_id=%s', (user_id,)
+                    f'SELECT "explore_start_cd_until" FROM {db_backend.PLAYER_DATA}.map_cooldown WHERE user_id=%s', (user_id,)
                 ).fetchone()
                 current_cooldown = "" if cooldown_row is None or cooldown_row[0] is None else str(cooldown_row[0])
                 if current_cooldown != expected_cooldown:
@@ -1892,13 +1893,13 @@ class MapExploreStartService:
                     return MapExploreStartResult("state_changed", stamina)
                 conn.execute("UPDATE user_xiuxian SET user_stamina=%s WHERE user_id=%s", (stamina - stamina_cost, user_id))
                 conn.execute(
-                    "UPDATE player_data.map_explore_status SET "
+                    f"UPDATE {db_backend.PLAYER_DATA}.map_explore_status SET "
                     + ",".join(f'"{key}"=%s' for key in new_status)
                     + " WHERE user_id=%s",
                     (*new_status.values(), user_id),
                 )
                 conn.execute(
-                    'INSERT INTO player_data.map_cooldown (user_id,"explore_start_cd_until") VALUES (%s,%s) '
+                    f'INSERT INTO {db_backend.PLAYER_DATA}.map_cooldown (user_id,"explore_start_cd_until") VALUES (%s,%s) '
                     'ON CONFLICT(user_id) DO UPDATE SET "explore_start_cd_until"=EXCLUDED."explore_start_cd_until"',
                     (user_id, cooldown_until),
                 )
@@ -1918,7 +1919,7 @@ class MapExploreStartService:
 
     @staticmethod
     def _columns(conn, table: str) -> set[str]:
-        return {str(row[1]) for row in conn.execute(f"PRAGMA player_data.table_info({table})").fetchall()}
+        return {str(row[1]) for row in conn.execute(f"PRAGMA {db_backend.PLAYER_DATA}.table_info({table})").fetchall()}
 
     @classmethod
     def _matches_row(cls, conn, table: str, user_id: str, expected: dict[str, str]) -> bool:
@@ -1926,7 +1927,7 @@ class MapExploreStartService:
         if not expected or not set(expected).issubset(columns):
             return False
         row = conn.execute(
-            "SELECT " + ",".join(f'"{key}"' for key in expected) + f" FROM player_data.{table} WHERE user_id=%s",
+            "SELECT " + ",".join(f'"{key}"' for key in expected) + f" FROM {db_backend.PLAYER_DATA}.{table} WHERE user_id=%s",
             (user_id,),
         ).fetchone()
         if row is None:
@@ -1981,12 +1982,12 @@ class MapExploreSettlementService:
                     conn.rollback()
                     return MapExploreSettlementResult("user_missing", 0, ())
 
-                daily_columns = {str(row[1]) for row in conn.execute("PRAGMA player_data.table_info(map_daily_limit)").fetchall()}
+                daily_columns = {str(row[1]) for row in conn.execute(f"PRAGMA {db_backend.PLAYER_DATA}.table_info(map_daily_limit)").fetchall()}
                 if not set(state).issubset(explore_columns) or not {"date", "explore_count", "resource_total_count"}.issubset(daily_columns):
                     conn.rollback()
                     return MapExploreSettlementResult("state_changed", 0, ())
                 status_row = conn.execute(
-                    "SELECT " + ",".join(state) + " FROM player_data.map_explore_status WHERE user_id=%s", (user_id,)
+                    "SELECT " + ",".join(state) + f" FROM {db_backend.PLAYER_DATA}.map_explore_status WHERE user_id=%s", (user_id,)
                 ).fetchone()
                 if status_row is None or any(
                     not (snapshot_value_matches(actual, wanted) if key == "settlement" else str(actual) == wanted)
@@ -1995,7 +1996,7 @@ class MapExploreSettlementService:
                     conn.rollback()
                     return MapExploreSettlementResult("state_changed", 0, ())
                 daily_row = conn.execute(
-                    "SELECT date,explore_count,resource_total_count FROM player_data.map_daily_limit WHERE user_id=%s", (user_id,)
+                    f"SELECT date,explore_count,resource_total_count FROM {db_backend.PLAYER_DATA}.map_daily_limit WHERE user_id=%s", (user_id,)
                 ).fetchone()
                 if daily_row is None or tuple(str(value) for value in daily_row) != (
                     daily["date"], daily.get("explore_count", "0"), daily.get("resource_total_count", "0"),
@@ -2018,7 +2019,7 @@ class MapExploreSettlementService:
                         return MapExploreSettlementResult("inventory_full", 0, ())
 
                 conn.execute(
-                    "UPDATE player_data.map_daily_limit SET explore_count=%s,resource_total_count=%s WHERE user_id=%s",
+                    f"UPDATE {db_backend.PLAYER_DATA}.map_daily_limit SET explore_count=%s,resource_total_count=%s WHERE user_id=%s",
                     (int(daily_row[1] or 0) + 1, int(daily_row[2] or 0) + 1, user_id),
                 )
                 clear_values = {
@@ -2029,7 +2030,7 @@ class MapExploreSettlementService:
                     clear_values["settlement"] = ""
                 clear_values = {key: value for key, value in clear_values.items() if key in explore_columns}
                 conn.execute(
-                    "UPDATE player_data.map_explore_status SET " + ",".join(f'\"{key}\"=%s' for key in clear_values) + " WHERE user_id=%s",
+                    f"UPDATE {db_backend.PLAYER_DATA}.map_explore_status SET " + ",".join(f'\"{key}\"=%s' for key in clear_values) + " WHERE user_id=%s",
                     (*clear_values.values(), user_id),
                 )
                 if stone:
@@ -2102,19 +2103,19 @@ class MapMissionClaimService:
                     conn.rollback()
                     return MapMissionClaimResult("user_missing", 0, ())
 
-                mission_columns = {str(row[1]) for row in conn.execute("PRAGMA player_data.table_info(map_mission)").fetchall()}
-                daily_columns = {str(row[1]) for row in conn.execute("PRAGMA player_data.table_info(map_daily_limit)").fetchall()}
+                mission_columns = {str(row[1]) for row in conn.execute(f"PRAGMA {db_backend.PLAYER_DATA}.table_info(map_mission)").fetchall()}
+                daily_columns = {str(row[1]) for row in conn.execute(f"PRAGMA {db_backend.PLAYER_DATA}.table_info(map_daily_limit)").fetchall()}
                 if not set(mission).issubset(mission_columns) or not {"date", progress_key}.issubset(daily_columns):
                     conn.rollback()
                     return MapMissionClaimResult("state_changed", 0, ())
                 mission_row = conn.execute(
-                    "SELECT " + ",".join(mission) + " FROM player_data.map_mission WHERE user_id=%s", (user_id,)
+                    "SELECT " + ",".join(mission) + f" FROM {db_backend.PLAYER_DATA}.map_mission WHERE user_id=%s", (user_id,)
                 ).fetchone()
                 if mission_row is None or tuple(str(value) for value in mission_row) != tuple(mission.values()):
                     conn.rollback()
                     return MapMissionClaimResult("state_changed", 0, ())
                 progress_row = conn.execute(
-                    f'SELECT date,"{progress_key}" FROM player_data.map_daily_limit WHERE user_id=%s', (user_id,)
+                    f'SELECT date,"{progress_key}" FROM {db_backend.PLAYER_DATA}.map_daily_limit WHERE user_id=%s', (user_id,)
                 ).fetchone()
                 if progress_row is None or tuple(str(value) for value in progress_row) != (daily.get("date", ""), daily.get(progress_key, "0")):
                     conn.rollback()
@@ -2137,7 +2138,7 @@ class MapMissionClaimService:
                         conn.rollback()
                         return MapMissionClaimResult("inventory_full", 0, ())
 
-                conn.execute("UPDATE player_data.map_mission SET claimed=%s WHERE user_id=%s", (1, user_id))
+                conn.execute(f"UPDATE {db_backend.PLAYER_DATA}.map_mission SET claimed=%s WHERE user_id=%s", (1, user_id))
                 if stone:
                     conn.execute("UPDATE user_xiuxian SET stone=xiuxian_int_store(xiuxian_int_add(COALESCE(stone,0),%s,'stone','actor')) WHERE user_id=%s", (stone, user_id))
                 now = datetime.now()
@@ -2251,7 +2252,7 @@ class MapResourceRewardService:
                     action_columns = {
                         str(row[1])
                         for row in conn.execute(
-                            "PRAGMA player_data.table_info(map_interactive_actions)"
+                            f"PRAGMA {db_backend.PLAYER_DATA}.table_info(map_interactive_actions)"
                         ).fetchall()
                     }
                     required_action = {
@@ -2262,7 +2263,7 @@ class MapResourceRewardService:
                         return MapResourceRewardResult("state_changed", 0, ())
                     action_row = conn.execute(
                         "SELECT status,settlement_json "
-                        "FROM player_data.map_interactive_actions "
+                        f"FROM {db_backend.PLAYER_DATA}.map_interactive_actions "
                         "WHERE user_id=%s AND action_id=%s",
                         (user_id, lifecycle["action_id"]),
                     ).fetchone()
@@ -2273,13 +2274,13 @@ class MapResourceRewardService:
                     ):
                         conn.rollback()
                         return MapResourceRewardResult("state_changed", 0, ())
-                columns = {str(row[1]) for row in conn.execute("PRAGMA player_data.table_info(map_daily_limit)").fetchall()}
+                columns = {str(row[1]) for row in conn.execute(f"PRAGMA {db_backend.PLAYER_DATA}.table_info(map_daily_limit)").fetchall()}
                 required = {"date", "gather_count", "resource_total_count"}
                 if not required.issubset(columns):
                     conn.rollback()
                     return MapResourceRewardResult("state_changed", 0, ())
                 daily = conn.execute(
-                    "SELECT date,gather_count,resource_total_count FROM player_data.map_daily_limit WHERE user_id=%s", (user_id,)
+                    f"SELECT date,gather_count,resource_total_count FROM {db_backend.PLAYER_DATA}.map_daily_limit WHERE user_id=%s", (user_id,)
                 ).fetchone()
                 if daily is None or tuple(str(value) for value in daily) != (
                     expected["date"], expected.get("gather_count", "0"), expected.get("resource_total_count", "0"),
@@ -2300,7 +2301,7 @@ class MapResourceRewardService:
                         conn.rollback()
                         return MapResourceRewardResult("inventory_full", 0, ())
                 conn.execute(
-                    "UPDATE player_data.map_daily_limit SET gather_count=%s,resource_total_count=%s WHERE user_id=%s",
+                    f"UPDATE {db_backend.PLAYER_DATA}.map_daily_limit SET gather_count=%s,resource_total_count=%s WHERE user_id=%s",
                     (int(daily[1] or 0) + 1, int(daily[2] or 0) + 1, user_id),
                 )
                 if stone:
@@ -2317,13 +2318,13 @@ class MapResourceRewardService:
                     )
                 if lifecycle is not None:
                     conn.execute(
-                        "UPDATE player_data.map_interactive_actions "
+                        f"UPDATE {db_backend.PLAYER_DATA}.map_interactive_actions "
                         "SET status='completed',updated_at=%s "
                         "WHERE user_id=%s AND action_id=%s AND status='active'",
                         (now, user_id, lifecycle["action_id"]),
                     )
                     conn.execute(
-                        "INSERT INTO player_data.map_cooldown("
+                        f"INSERT INTO {db_backend.PLAYER_DATA}.map_cooldown("
                         "user_id,gather_cd_until) VALUES(%s,%s) "
                         "ON CONFLICT(user_id) DO UPDATE SET "
                         "gather_cd_until=EXCLUDED.gather_cd_until",

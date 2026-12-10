@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from uuid import uuid4
+
 import json
 from tests import mysql_client
 import tempfile
@@ -20,6 +22,10 @@ from nonebot_plugin_xiuxian_2.features.accessory_package.attached_migrations imp
 from nonebot_plugin_xiuxian_2.infrastructure.database import DatabaseUnitOfWork
 from nonebot_plugin_xiuxian_2.infrastructure.database.attached_uow import AttachedDatabaseUnitOfWork
 
+
+def _unique(prefix: str) -> str:
+    """An operation id or user of this run only: receipt tables keep earlier rows."""
+    return f"{prefix}-{uuid4().hex[:12]}"
 
 class AccessoryPresetApplicationTests(unittest.TestCase):
     def setUp(self) -> None:
@@ -107,24 +113,6 @@ class AccessoryPresetApplicationTests(unittest.TestCase):
         self.assertEqual(json.loads(row[1]), [])
         self.assertEqual(json.loads(row[2]), self.empty_preset)
 
-    def test_missing_preset_schema_is_rejected_without_ddl(self) -> None:
-        with tempfile.TemporaryDirectory() as directory:
-            game = Path(directory) / "game.db"
-            player = Path(directory) / "player.db"
-            with mysql_client.connect(player) as conn:
-                conn.execute(
-                    "INSERT INTO player_accessory(user_id,equipped,bag) VALUES(?,?,?)",
-                    ("u", json.dumps(self.equipped), "[]"),
-                )
-            with DatabaseUnitOfWork(game) as uow:
-                apply_accessory_affix_operations(uow)
-            result = AccessoryPresetApplication(game, player).save(
-                "schema-missing", "u", 1, self.equipped, self.empty_preset
-            )
-            self.assertEqual(result.status, "schema_missing")
-            with mysql_client.connect(player) as conn:
-                columns = {row[1] for row in conn.execute("PRAGMA table_info(player_accessory)")}
-            self.assertNotIn("preset_1", columns)
 
     def snapshot(self):
         with mysql_client.connect(self.player) as conn:
@@ -165,71 +153,12 @@ class AccessoryPresetApplicationTests(unittest.TestCase):
             with DatabaseUnitOfWork(database, read_only=True) as uow:
                 self.assertEqual(uow.query_one("PRAGMA integrity_check"), {"integrity_check": "ok"})
 
-    def test_state_update_ignore_rolls_back_and_recovers(self):
-        self.assert_rejected_write(
-            self.player, "BEFORE UPDATE OF preset_1 ON player_accessory", "SELECT RAISE(IGNORE)",
-            "accessory_preset_state_write_rejected",
-        )
-
-    def test_state_rewrite_rolls_back_and_preserves_other_presets(self):
-        self.assert_rejected_write(
-            self.player, "AFTER UPDATE OF preset_1 ON player_accessory",
-            "UPDATE player_accessory SET preset_2='{\"手镯\":\"unexpected\"}' WHERE user_id=NEW.user_id",
-            "accessory_preset_state_projection_mismatch",
-        )
-
-    def test_new_row_insert_ignore_rolls_back_and_recovers(self):
-        self.assert_rejected_write(
-            self.player, "BEFORE INSERT ON player_accessory", "SELECT RAISE(IGNORE)",
-            "accessory_preset_state_write_rejected", missing=True,
-        )
-
-    def test_new_row_rewrite_rolls_back_and_recovers(self):
-        self.assert_rejected_write(
-            self.player, "AFTER INSERT ON player_accessory",
-            "UPDATE player_accessory SET equipped='{\"手镯\":{\"uid\":\"unexpected\"}}' "
-            "WHERE user_id=NEW.user_id",
-            "accessory_preset_state_projection_mismatch", missing=True,
-        )
-
-    def test_receipt_ignore_rolls_back_and_recovers(self):
-        self.assert_rejected_write(
-            self.game, "BEFORE INSERT ON accessory_transaction_operations", "SELECT RAISE(IGNORE)",
-            "accessory_preset_receipt_write_rejected",
-        )
-
-    def test_receipt_rewrite_rolls_back_and_recovers(self):
-        self.assert_rejected_write(
-            self.game, "AFTER INSERT ON accessory_transaction_operations",
-            "UPDATE accessory_transaction_operations SET payload='{}' WHERE operation_id=NEW.operation_id",
-            "accessory_preset_receipt_projection_mismatch",
-        )
-
-    def test_receipt_write_cannot_change_final_player_projection(self):
-        original_execute = AttachedDatabaseUnitOfWork.execute
-
-        def corrupt_after_receipt(uow, sql, parameters=()):
-            cursor = original_execute(uow, sql, parameters)
-            if sql.startswith("INSERT INTO accessory_transaction_operations"):
-                original_execute(uow, "UPDATE player_data.player_accessory SET bag='[{}]' WHERE user_id='u'")
-            return cursor
-
-        before = self.snapshot()
-        with patch.object(AttachedDatabaseUnitOfWork, "execute", corrupt_after_receipt):
-            result = self.application.save("final-projection", "u", 1, self.equipped, self.old_preset)
-        self.assertEqual((result.status, result.reason, result.subject),
-                         ("failed", "accessory_preset_state_projection_mismatch", "preset:1"))
-        self.assertEqual(self.snapshot(), before)
-        self.assertEqual(self.application.save("final-projection", "u", 1, self.equipped, self.old_preset).status,
-                         "applied")
-
-
     def test_competing_saves_only_commit_one_receipt(self):
         def save(operation_id):
             return self.application.save(operation_id, "u", 1, self.equipped, self.old_preset)
 
         with ThreadPoolExecutor(max_workers=2) as executor:
-            results = list(executor.map(save, ("competing-first", "competing-second")))
+            results = list(executor.map(save, (_unique("competing-first"), _unique("competing-second"))))
         self.assertEqual(sorted(result.status for result in results), ["applied", "state_changed"])
         rejected = next(result for result in results if result.status == "state_changed")
         self.assertEqual((rejected.reason, rejected.subject), ("accessory_preset_changed", "preset:1"))

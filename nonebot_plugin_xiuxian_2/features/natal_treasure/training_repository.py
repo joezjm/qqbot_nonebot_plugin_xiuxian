@@ -1,4 +1,5 @@
 from __future__ import annotations
+from nonebot_plugin_xiuxian_2.infrastructure.database import backend as db_backend
 
 from ...core.numeric import as_int_like
 from ...core.errors import DomainError
@@ -52,7 +53,7 @@ class NatalTrainingSqlRepository:
             if old is not None:
                 return self._result("duplicate", old["exp_added"], old["stone_cost"], old["level"], old["exp"], old["max_exp"]) if str(old["user_id"]) == user_id and int(old["requested_exp"]) == requested_exp else self._result("state_changed", reason="operation_conflict")
             user = uow.query_one("SELECT COALESCE(stone,0) AS stone FROM user_xiuxian WHERE user_id=?", (user_id,))
-            treasure = uow.query_one("SELECT COALESCE(form,0) AS form,COALESCE(level,0) AS level,COALESCE(exp,0) AS exp,COALESCE(max_exp,?) AS max_exp FROM player_data.natal_treasure WHERE user_id=?", (max_exp_base, user_id))
+            treasure = uow.query_one(f"SELECT COALESCE(form,0) AS form,COALESCE(level,0) AS level,COALESCE(exp,0) AS exp,COALESCE(max_exp,?) AS max_exp FROM {db_backend.PLAYER_DATA}.natal_treasure WHERE user_id=?", (max_exp_base, user_id))
             if user is None:
                 return self._result("user_missing")
             if treasure is None or int(treasure["form"]) == 0:
@@ -73,7 +74,7 @@ class NatalTrainingSqlRepository:
                 new_max_exp = max_exp_base + new_level * max_exp_growth if new_level < max_level else current_max_exp
             if uow.execute("UPDATE user_xiuxian SET stone=xiuxian_int_store(xiuxian_int_sub(stone,?,'stone','actor')) WHERE user_id=? AND xiuxian_int_cmp(stone,?,1,'stone','actor')>=0", (stone_cost, user_id, stone_cost)).rowcount != 1:
                 raise DomainError("stone_write_rejected", "natal treasure write count mismatch")
-            if uow.execute("UPDATE player_data.natal_treasure SET level=?,exp=?,max_exp=? WHERE user_id=?", (new_level, new_exp, new_max_exp, user_id)).rowcount != 1:
+            if uow.execute(f"UPDATE {db_backend.PLAYER_DATA}.natal_treasure SET level=?,exp=?,max_exp=? WHERE user_id=?", (new_level, new_exp, new_max_exp, user_id)).rowcount != 1:
                 raise DomainError("treasure_training_write_rejected", "natal treasure write count mismatch")
             uow.execute("INSERT INTO natal_training_operations VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)", (operation_id, user_id, requested_exp, base_cost, growth_rate, max_level, max_exp_base, max_exp_growth, exp_added, stone_cost, new_level, new_exp, new_max_exp))
             return self._result("trained", exp_added, stone_cost, new_level, new_exp, new_max_exp)

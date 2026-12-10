@@ -1,4 +1,5 @@
 from __future__ import annotations
+from nonebot_plugin_xiuxian_2.infrastructure.database import backend as db_backend
 from ...core.numeric import as_int_like
 from dataclasses import replace as _reason_replace
 from ...core.snapshot_reason import first_difference
@@ -267,14 +268,14 @@ class WorldBossBattleSettlementSqlRepository:
         checks: list[tuple[str, str, str, tuple[Any, ...], dict[str, Any]]],
     ) -> int:
         quoted = '"' + field.replace('"', '""') + '"'
-        sql = f"SELECT COALESCE({quoted},0) AS value FROM player_data.statistics WHERE user_id=?"
+        sql = f"SELECT COALESCE({quoted},0) AS value FROM {db_backend.PLAYER_DATA}.statistics WHERE user_id=?"
         previous = uow.query_one(sql, (user_id,))
         try:
             expected = as_int_like(previous["value"] if previous else 0) + 1
         except (TypeError, ValueError, OverflowError):
             raise self._write_rejected("statistics", user_id)
         changed = uow.execute(
-            f"INSERT INTO player_data.statistics(user_id,{quoted}) VALUES (?,1) "
+            f"INSERT INTO {db_backend.PLAYER_DATA}.statistics(user_id,{quoted}) VALUES (?,1) "
             f"ON CONFLICT(user_id) DO UPDATE SET {quoted}=COALESCE({quoted},0)+1",
             (user_id,),
         )
@@ -298,7 +299,7 @@ class WorldBossBattleSettlementSqlRepository:
             "weekly_period", "weekly_progress", "weekly_claimed",
         )
         row = uow.query_one(
-            f"SELECT {','.join(columns)} FROM player_data.xiuxian_tasks WHERE user_id=?",
+            f"SELECT {','.join(columns)} FROM {db_backend.PLAYER_DATA}.xiuxian_tasks WHERE user_id=?",
             (user_id,),
         )
         values = [row.get(column) for column in columns] if row else ["", "{}", "[]", "", "{}", "[]"]
@@ -311,7 +312,7 @@ class WorldBossBattleSettlementSqlRepository:
             values[offset:offset + 3] = [period, self._json(progress), self._json(claimed)]
         params = (user_id, *values)
         changed = uow.execute(
-            "INSERT INTO player_data.xiuxian_tasks(user_id,daily_period,daily_progress,daily_claimed,"
+            f"INSERT INTO {db_backend.PLAYER_DATA}.xiuxian_tasks(user_id,daily_period,daily_progress,daily_claimed,"
             "weekly_period,weekly_progress,weekly_claimed) VALUES (?,?,?,?,?,?,?) "
             "ON CONFLICT(user_id) DO UPDATE SET daily_period=excluded.daily_period,"
             "daily_progress=excluded.daily_progress,daily_claimed=excluded.daily_claimed,"
@@ -320,7 +321,7 @@ class WorldBossBattleSettlementSqlRepository:
             params,
         )
         expected = dict(zip(columns, values))
-        sql = f"SELECT {','.join(columns)} FROM player_data.xiuxian_tasks WHERE user_id=?"
+        sql = f"SELECT {','.join(columns)} FROM {db_backend.PLAYER_DATA}.xiuxian_tasks WHERE user_id=?"
         self._verify_write(
             uow, checks, stage="tasks", subject=user_id, changed=changed,
             sql=sql, params=(user_id,), expected=expected,
@@ -497,7 +498,7 @@ class WorldBossBattleSettlementSqlRepository:
                 lines = self._loads(previous["activity_lines"], [])
                 return self._result("duplicate", expected_stamina=expected_stamina, expected_battle_count=expected_battle_count, expected_stone=expected_stone, expected_exp=expected_exp, expected_integral=expected_total_integral, boss_hp=previous["boss_hp"], stamina=previous["stamina"], battle_count=previous["battle_count"], stone=previous["stone"], exp=previous["exp"], integral=previous["integral"], activity_lines=tuple(lines))
 
-            state = uow.query_one("SELECT bosses FROM player_data.world_boss_state WHERE state_key='global'")
+            state = uow.query_one(f"SELECT bosses FROM {db_backend.PLAYER_DATA}.world_boss_state WHERE state_key='global'")
             expected_state_payload = None if state is None else str(state["bosses"])
             if state is not None and self._loads(state["bosses"], []) != expected_bosses:
                 return self._result("boss_changed", expected_stamina=expected_stamina, expected_battle_count=expected_battle_count, expected_stone=expected_stone, expected_exp=expected_exp, expected_integral=expected_total_integral)
@@ -513,8 +514,8 @@ class WorldBossBattleSettlementSqlRepository:
             if expected_hp <= expected_exp / 10:
                 return self._result("hp_insufficient", expected_stamina=expected_stamina, expected_battle_count=expected_battle_count, expected_stone=expected_stone, expected_exp=expected_exp, expected_integral=expected_total_integral)
 
-            daily = uow.query_one("SELECT COALESCE(boss_stone,0) AS stone,COALESCE(boss_integral,0) AS integral,COALESCE(boss_battle_count,0) AS count FROM player_data.boss WHERE user_id=?", (user_id,))
-            total = uow.query_one("SELECT COALESCE(integral,0) AS integral FROM player_data.boss_limit WHERE user_id=?", (user_id,))
+            daily = uow.query_one(f"SELECT COALESCE(boss_stone,0) AS stone,COALESCE(boss_integral,0) AS integral,COALESCE(boss_battle_count,0) AS count FROM {db_backend.PLAYER_DATA}.boss WHERE user_id=?", (user_id,))
+            total = uow.query_one(f"SELECT COALESCE(integral,0) AS integral FROM {db_backend.PLAYER_DATA}.boss_limit WHERE user_id=?", (user_id,))
             actual_daily = (0, 0, 0) if daily is None else (as_int_like(daily["stone"]), as_int_like(daily["integral"]), as_int_like(daily["count"]))
             actual_total = 0 if total is None else as_int_like(total["integral"])
             if actual_daily != (int(expected_daily_stone), int(expected_daily_integral), int(expected_battle_count)) or actual_total != int(expected_total_integral):
@@ -575,17 +576,17 @@ class WorldBossBattleSettlementSqlRepository:
                 "boss_battle_count": count,
             }
             daily_sql = (
-                "SELECT boss_stone,boss_integral,boss_battle_count FROM player_data.boss WHERE user_id=?"
+                f"SELECT boss_stone,boss_integral,boss_battle_count FROM {db_backend.PLAYER_DATA}.boss WHERE user_id=?"
             )
             if daily is None:
                 changed = uow.execute(
-                    "INSERT INTO player_data.boss(user_id,boss_stone,boss_integral,boss_battle_count) "
+                    f"INSERT INTO {db_backend.PLAYER_DATA}.boss(user_id,boss_stone,boss_integral,boss_battle_count) "
                     "VALUES (?,?,?,?)",
                     (user_id, daily_expected["boss_stone"], daily_expected["boss_integral"], count),
                 )
             else:
                 changed = uow.execute(
-                    "UPDATE player_data.boss SET boss_stone=?,boss_integral=?,boss_battle_count=? "
+                    f"UPDATE {db_backend.PLAYER_DATA}.boss SET boss_stone=?,boss_integral=?,boss_battle_count=? "
                     "WHERE user_id=? AND xiuxian_int_cmp(COALESCE(boss_stone,0),?)=0 "
                     "AND xiuxian_int_cmp(COALESCE(boss_integral,0),?)=0 "
                     "AND xiuxian_int_cmp(COALESCE(boss_battle_count,0),?)=0",
@@ -597,16 +598,16 @@ class WorldBossBattleSettlementSqlRepository:
                 sql=daily_sql, params=(user_id,), expected=daily_expected,
             )
             total_expected = {"integral": integral}
-            total_sql = "SELECT integral FROM player_data.boss_limit WHERE user_id=?"
+            total_sql = f"SELECT integral FROM {db_backend.PLAYER_DATA}.boss_limit WHERE user_id=?"
             if total is None:
                 changed = uow.execute(
-                    "INSERT INTO player_data.boss_limit(user_id,integral) "
+                    f"INSERT INTO {db_backend.PLAYER_DATA}.boss_limit(user_id,integral) "
                     "VALUES (?,xiuxian_int_store(?,'boss_integral','actor'))",
                     (user_id, integral),
                 )
             else:
                 changed = uow.execute(
-                    "UPDATE player_data.boss_limit SET integral=xiuxian_int_store(?,'boss_integral','actor') "
+                    f"UPDATE {db_backend.PLAYER_DATA}.boss_limit SET integral=xiuxian_int_store(?,'boss_integral','actor') "
                     "WHERE user_id=? AND xiuxian_int_cmp(COALESCE(integral,0),?,1,'boss_integral','actor')=0",
                     (integral, user_id, expected_total_integral),
                 )
@@ -652,18 +653,18 @@ class WorldBossBattleSettlementSqlRepository:
                 )
             if expected_state_payload is None:
                 changed = uow.execute(
-                    "INSERT INTO player_data.world_boss_state(state_key,bosses,updated_at) VALUES ('global',?,?)",
+                    f"INSERT INTO {db_backend.PLAYER_DATA}.world_boss_state(state_key,bosses,updated_at) VALUES ('global',?,?)",
                     (self._json(settled_bosses), str(checked_at)),
                 )
             else:
                 changed = uow.execute(
-                    "UPDATE player_data.world_boss_state SET bosses=?,updated_at=? "
+                    f"UPDATE {db_backend.PLAYER_DATA}.world_boss_state SET bosses=?,updated_at=? "
                     "WHERE state_key='global' AND bosses=?",
                     (self._json(settled_bosses), str(checked_at), expected_state_payload),
                 )
             self._verify_write(
                 uow, checks, stage="state", subject=user_id, changed=changed,
-                sql="SELECT bosses,updated_at FROM player_data.world_boss_state WHERE state_key='global'",
+                sql=f"SELECT bosses,updated_at FROM {db_backend.PLAYER_DATA}.world_boss_state WHERE state_key='global'",
                 params=(), expected={"bosses": self._json(settled_bosses), "updated_at": str(checked_at)},
             )
             self._increment_stat(uow, user_id, "讨伐世界BOSS", checks)

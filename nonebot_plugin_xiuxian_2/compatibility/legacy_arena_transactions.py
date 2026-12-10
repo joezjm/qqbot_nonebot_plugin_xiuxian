@@ -1,4 +1,5 @@
 from __future__ import annotations
+from nonebot_plugin_xiuxian_2.infrastructure.database import backend as db_backend
 
 from ..core.numeric import as_int_like, sqlite_int_compare
 from ..core.errors import DomainError
@@ -392,12 +393,12 @@ class ArenaPurchaseService:
                 if conn.execute("SELECT 1 FROM user_xiuxian WHERE user_id=%s", (user_id,)).fetchone() is None:
                     conn.rollback()
                     return result("user_missing")
-                columns = {str(column[1]) for column in conn.execute("PRAGMA player_data.table_info(arena)").fetchall()}
+                columns = {str(column[1]) for column in conn.execute(f"PRAGMA {db_backend.PLAYER_DATA}.table_info(arena)").fetchall()}
                 if not {"honor_points", "weekly_purchases"}.issubset(columns):
                     conn.rollback()
                     return result("state_changed")
                 arena = conn.execute(
-                    "SELECT COALESCE(honor_points, 0), COALESCE(weekly_purchases, '{}') FROM player_data.arena WHERE user_id=%s",
+                    f"SELECT COALESCE(honor_points, 0), COALESCE(weekly_purchases, '{{}}') FROM {db_backend.PLAYER_DATA}.arena WHERE user_id=%s",
                     (user_id,),
                 ).fetchone()
                 if arena is None:
@@ -425,7 +426,7 @@ class ArenaPurchaseService:
                 honor_points, purchased, inventory = expected_honor - cost, purchased + quantity, inventory + quantity
                 weekly[str(item_id)] = purchased
                 if conn.execute(
-                    "UPDATE player_data.arena SET honor_points=xiuxian_int_store(%s,'arena_honor','actor'), weekly_purchases=%s WHERE user_id=%s AND xiuxian_int_cmp(COALESCE(honor_points, 0),%s,1,'arena_honor','actor')=0",
+                    f"UPDATE {db_backend.PLAYER_DATA}.arena SET honor_points=xiuxian_int_store(%s,'arena_honor','actor'), weekly_purchases=%s WHERE user_id=%s AND xiuxian_int_cmp(COALESCE(honor_points, 0),%s,1,'arena_honor','actor')=0",
                     (honor_points, json.dumps(weekly, ensure_ascii=False), user_id, expected_honor),
                 ).rowcount != 1:
                     raise DomainError("arena_honor_write_rejected", "arena honor write did not affect one row")
@@ -501,7 +502,7 @@ class ArenaChallengePurchaseService:
                     conn.rollback()
                     return ArenaChallengePurchaseResult("duplicate", *(map(int, previous[1:]))) if str(previous[0]) == payload else ArenaChallengePurchaseResult("state_changed", 0, 0, expected_stone, expected_bought, expected_extra)
                 user = conn.execute("SELECT stone FROM user_xiuxian WHERE user_id=%s", (user_id,)).fetchone()
-                arena = conn.execute("SELECT daily_challenge_buys,daily_extra_challenges,last_buy_date FROM player_data.arena WHERE user_id=%s", (user_id,)).fetchone()
+                arena = conn.execute(f"SELECT daily_challenge_buys,daily_extra_challenges,last_buy_date FROM {db_backend.PLAYER_DATA}.arena WHERE user_id=%s", (user_id,)).fetchone()
                 current = normalize_daily_purchase_state(*arena, today) if arena else None
                 if not user or current != (expected_bought, expected_extra, expected_last_buy_date) or as_int_like(user[0]) != expected_stone:
                     conn.rollback(); return ArenaChallengePurchaseResult("state_changed", 0, 0, expected_stone, expected_bought, expected_extra)
@@ -513,7 +514,7 @@ class ArenaChallengePurchaseService:
                     conn.rollback(); return ArenaChallengePurchaseResult("stone_insufficient", 0, 0, expected_stone, expected_bought, expected_extra)
                 stone, bought, extra = expected_stone - cost, expected_bought + real_amount, expected_extra + real_amount
                 conn.execute("UPDATE user_xiuxian SET stone=xiuxian_int_store(%s,'stone','actor') WHERE user_id=%s", (stone, user_id))
-                conn.execute("UPDATE player_data.arena SET daily_challenge_buys=%s,daily_extra_challenges=%s,last_buy_date=%s WHERE user_id=%s", (bought, extra, expected_last_buy_date, user_id))
+                conn.execute(f"UPDATE {db_backend.PLAYER_DATA}.arena SET daily_challenge_buys=%s,daily_extra_challenges=%s,last_buy_date=%s WHERE user_id=%s", (bought, extra, expected_last_buy_date, user_id))
                 conn.execute("INSERT INTO arena_challenge_purchase_operations (operation_id,payload,amount,cost,stone,bought,extra) VALUES (%s,%s,%s,%s,%s,%s,%s)", (operation_id, payload, real_amount, cost, stone, bought, extra))
                 conn.commit(); return ArenaChallengePurchaseResult("applied", real_amount, cost, stone, bought, extra)
             except Exception:
@@ -807,7 +808,7 @@ class ArenaChallengeSettlementService:
                 columns = {
                     str(row[1])
                     for row in conn.execute(
-                        "PRAGMA player_data.table_info(arena)"
+                        f"PRAGMA {db_backend.PLAYER_DATA}.table_info(arena)"
                     ).fetchall()
                 }
                 if not set(self._CHALLENGER_FIELDS).issubset(columns):
@@ -817,7 +818,7 @@ class ArenaChallengeSettlementService:
                 challenger_arena_row = conn.execute(
                     "SELECT score,total_wins,total_losses,win_streak,max_win_streak,rank,"
                     "daily_challenges_used,daily_extra_challenges,COALESCE(last_challenge_time,'') "
-                    "FROM player_data.arena WHERE user_id=%s",
+                    f"FROM {db_backend.PLAYER_DATA}.arena WHERE user_id=%s",
                     (challenger_id,),
                 ).fetchone()
                 challenger_player_row = conn.execute(
@@ -843,7 +844,7 @@ class ArenaChallengeSettlementService:
                 if opponent is not None:
                     opponent_arena_row = conn.execute(
                         "SELECT score,total_wins,total_losses,win_streak,max_win_streak,rank "
-                        "FROM player_data.arena WHERE user_id=%s",
+                        f"FROM {db_backend.PLAYER_DATA}.arena WHERE user_id=%s",
                         (opponent_id,),
                     ).fetchone()
                     opponent_player_row = conn.execute(
@@ -896,7 +897,7 @@ class ArenaChallengeSettlementService:
                     opponent_new["rank"] = self._rank(opponent_new["score"])
 
                 if conn.execute(
-                    "UPDATE player_data.arena SET score=%s,total_wins=%s,total_losses=%s,"
+                    f"UPDATE {db_backend.PLAYER_DATA}.arena SET score=%s,total_wins=%s,total_losses=%s,"
                     "win_streak=%s,max_win_streak=%s,rank=%s,daily_challenges_used=%s,"
                     "daily_extra_challenges=%s,last_challenge_time=%s WHERE user_id=%s",
                     tuple(
@@ -906,7 +907,7 @@ class ArenaChallengeSettlementService:
                 ).rowcount != 1:
                     raise RuntimeError("challenger arena state changed")
                 if opponent_new is not None and conn.execute(
-                    "UPDATE player_data.arena SET score=%s,total_wins=%s,total_losses=%s,"
+                    f"UPDATE {db_backend.PLAYER_DATA}.arena SET score=%s,total_wins=%s,total_losses=%s,"
                     "win_streak=%s,max_win_streak=%s,rank=%s WHERE user_id=%s",
                     tuple(opponent_new[field] for field in self._BATTLE_FIELDS)
                     + (opponent_id,),
@@ -1068,7 +1069,7 @@ class ArenaBattleSettlementService:
                 if previous is not None:
                     conn.rollback()
                     return result("state_changed") if str(previous[0]) != payload else result("duplicate", previous[1], previous[2], previous[3])
-                columns = {str(row[1]) for row in conn.execute("PRAGMA player_data.table_info(arena)").fetchall()}
+                columns = {str(row[1]) for row in conn.execute(f"PRAGMA {db_backend.PLAYER_DATA}.table_info(arena)").fetchall()}
                 if not set(self._ARENA_FIELDS).issubset(columns):
                     conn.rollback(); return result("state_changed")
 
@@ -1076,7 +1077,7 @@ class ArenaBattleSettlementService:
                 arena_rows, player_rows = {}, {}
                 for user_id in ids:
                     arena_rows[user_id] = conn.execute(
-                        "SELECT score,total_wins,total_losses,win_streak,max_win_streak,rank FROM player_data.arena WHERE user_id=%s",
+                        f"SELECT score,total_wins,total_losses,win_streak,max_win_streak,rank FROM {db_backend.PLAYER_DATA}.arena WHERE user_id=%s",
                         (user_id,),
                     ).fetchone()
                     player_rows[user_id] = conn.execute(
@@ -1117,7 +1118,7 @@ class ArenaBattleSettlementService:
 
                 def update_arena(user_id, data):
                     return conn.execute(
-                        "UPDATE player_data.arena SET score=%s,total_wins=%s,total_losses=%s,win_streak=%s,max_win_streak=%s,rank=%s WHERE user_id=%s",
+                        f"UPDATE {db_backend.PLAYER_DATA}.arena SET score=%s,total_wins=%s,total_losses=%s,win_streak=%s,max_win_streak=%s,rank=%s WHERE user_id=%s",
                         tuple(data[field] for field in self._ARENA_FIELDS) + (user_id,),
                     ).rowcount
 
@@ -1572,7 +1573,7 @@ class ArenaSeasonRewardService:
                     conn.rollback(); return result("already_claimed", *claimed)
                 if conn.execute("SELECT 1 FROM user_xiuxian WHERE user_id=%s", (user_id,)).fetchone() is None:
                     conn.rollback(); return result("user_missing")
-                columns = {str(row[1]) for row in conn.execute("PRAGMA player_data.table_info(arena)").fetchall()}
+                columns = {str(row[1]) for row in conn.execute(f"PRAGMA {db_backend.PLAYER_DATA}.table_info(arena)").fetchall()}
                 required = {"score", "rank", "honor_points", "total_honor_earned"}
                 if reset is not None:
                     required.update(reset)
@@ -1580,14 +1581,14 @@ class ArenaSeasonRewardService:
                     conn.rollback(); return result("state_changed")
                 arena = conn.execute(
                     "SELECT COALESCE(score,0),COALESCE(rank,''),COALESCE(honor_points,0),COALESCE(total_honor_earned,0) "
-                    "FROM player_data.arena WHERE user_id=%s", (user_id,),
+                    f"FROM {db_backend.PLAYER_DATA}.arena WHERE user_id=%s", (user_id,),
                 ).fetchone()
                 if arena is None or (as_int_like(arena[0]), str(arena[1]), as_int_like(arena[2]), as_int_like(arena[3])) != (
                     expected_score, expected_rank, expected_honor, expected_total_honor
                 ):
                     conn.rollback(); return result("state_changed")
                 ranking = conn.execute(
-                    "SELECT COUNT(*)+1 FROM player_data.arena WHERE xiuxian_int_cmp(COALESCE(score,0),%s)>0", (expected_score,)
+                    f"SELECT COUNT(*)+1 FROM {db_backend.PLAYER_DATA}.arena WHERE xiuxian_int_cmp(COALESCE(score,0),%s)>0", (expected_score,)
                 ).fetchone()
                 if ranking is None or (expected_position > 0 and int(ranking[0]) != expected_position):
                     conn.rollback(); return result("state_changed")
@@ -1595,7 +1596,7 @@ class ArenaSeasonRewardService:
                     reset_row = conn.execute(
                         "SELECT COALESCE(daily_challenges_used,0),COALESCE(daily_extra_challenges,0),"
                         "COALESCE(daily_challenge_buys,0),COALESCE(last_reset_date,''),COALESCE(last_buy_date,'') "
-                        "FROM player_data.arena WHERE user_id=%s", (user_id,),
+                        f"FROM {db_backend.PLAYER_DATA}.arena WHERE user_id=%s", (user_id,),
                     ).fetchone()
                     if reset_row is None or (
                         int(reset_row[0]), int(reset_row[1]), int(reset_row[2]), str(reset_row[3]), str(reset_row[4])
@@ -1612,7 +1613,7 @@ class ArenaSeasonRewardService:
                         conn.rollback(); return result("inventory_full")
                 honor_points, total_honor = expected_honor + total_reward, expected_total_honor + total_reward
                 if conn.execute(
-                    "UPDATE player_data.arena SET honor_points=xiuxian_int_store(%s,'arena_honor','actor'),total_honor_earned=xiuxian_int_store(%s,'arena_honor','actor') WHERE user_id=%s "
+                    f"UPDATE {db_backend.PLAYER_DATA}.arena SET honor_points=xiuxian_int_store(%s,'arena_honor','actor'),total_honor_earned=xiuxian_int_store(%s,'arena_honor','actor') WHERE user_id=%s "
                     "AND xiuxian_int_cmp(COALESCE(score,0),%s)=0 AND COALESCE(rank,'')=%s AND xiuxian_int_cmp(COALESCE(honor_points,0),%s,1,'arena_honor','actor')=0 "
                     "AND xiuxian_int_cmp(COALESCE(total_honor_earned,0),%s)=0",
                     (honor_points, total_honor, user_id, expected_score, expected_rank, expected_honor, expected_total_honor),
@@ -1620,7 +1621,7 @@ class ArenaSeasonRewardService:
                     conn.rollback(); return result("state_changed")
                 if reset is not None:
                     conn.execute(
-                        "UPDATE player_data.arena SET daily_challenges_used=0,daily_extra_challenges=0,"
+                        f"UPDATE {db_backend.PLAYER_DATA}.arena SET daily_challenges_used=0,daily_extra_challenges=0,"
                         "daily_challenge_buys=0,last_reset_date=%s,last_buy_date=%s WHERE user_id=%s",
                         (season_key, season_key, user_id),
                     )

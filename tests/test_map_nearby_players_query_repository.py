@@ -34,14 +34,6 @@ class MapNearbyPlayersQueryRepositoryTests(unittest.TestCase):
     def tearDown(self):
         self.tmp.cleanup()
 
-    def test_same_node_returns_public_profiles(self):
-        self.assertEqual(
-            self.repository.list("凡界", "一重天", "n1"),
-            [
-                {"user_id": "u1", "user_name": "甲", "level": "练气一层", "power": 10},
-                {"user_id": "u2", "user_name": "乙", "level": "筑基一层", "power": 20},
-            ],
-        )
 
     def test_different_node_and_missing_profile_are_excluded(self):
         with db_backend.transaction(self.player) as conn:

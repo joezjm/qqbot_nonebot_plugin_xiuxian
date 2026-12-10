@@ -1,4 +1,5 @@
 from __future__ import annotations
+from nonebot_plugin_xiuxian_2.infrastructure.database import backend as db_backend
 
 from ...core.numeric import require_exact_integer
 from pathlib import Path
@@ -34,7 +35,7 @@ class MapRandomTargetSqlQueryRepository:
                 uow.attach_database(f"{self.game_database.resolve().as_uri()}?mode=ro", "game_data")
                 row = uow.query_one(
                     "SELECT (SELECT MAX(rowid) FROM map_status) AS map_upper,"
-                    f"(SELECT MAX({self._profile_rowid()}) FROM game_data.user_xiuxian) AS profile_upper"
+                    f"(SELECT MAX({self._profile_rowid()}) FROM {db_backend.GAME_DATA}.user_xiuxian) AS profile_upper"
                 )
             if row["map_upper"] is None or row["profile_upper"] is None:
                 return None
@@ -46,7 +47,7 @@ class MapRandomTargetSqlQueryRepository:
     def _scope(upper_rowids, position, exclude_user_id):
         profile_id = MapRandomTargetSqlQueryRepository._profile_rowid()
         return (
-            "FROM map_status AS map JOIN game_data.user_xiuxian AS profile "
+            f"FROM map_status AS map JOIN {db_backend.GAME_DATA}.user_xiuxian AS profile "
             "ON CAST(profile.user_id AS TEXT)=CAST(map.user_id AS TEXT) "
             "WHERE map.realm=? AND map.heaven=? AND map.node_id=? "
             "AND CAST(map.user_id AS TEXT) COLLATE BINARY<>? "

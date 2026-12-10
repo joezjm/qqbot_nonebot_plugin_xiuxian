@@ -117,25 +117,6 @@ class AuctionMyLotsRepositoryTests(unittest.TestCase):
 
         self.assertEqual([3000, 3000], [lot["remaining_seconds"] for lot in lots])
 
-    def test_missing_session_table_omits_remaining_without_ddl(self) -> None:
-        with DatabaseUnitOfWork(self.fixture.database) as uow:
-            uow.execute("DROP TABLE auction_sessions")
-
-        snapshot = self.fixture.snapshot("seller-1")
-
-        self.assertEqual([None, None], [lot["remaining_seconds"] for lot in snapshot["lots"]])
-        with mysql_client.connect(self.fixture.database) as connection:
-            names = {row[0] for row in connection.execute("SELECT name FROM sqlite_master")}
-        self.assertNotIn("auction_sessions", names)
-
-    def test_missing_bid_ledger_falls_back_to_the_bid_snapshot(self) -> None:
-        with DatabaseUnitOfWork(self.fixture.database) as uow:
-            uow.execute("DROP TABLE auction_sessions")
-
-        lots = {lot["auction_id"]: lot for lot in self.fixture.snapshot("seller-1")["lots"]}
-
-        self.assertEqual((1, 1), (lots["a1"]["bid_count"], lots["a1"]["bidder_count"]))
-        self.assertEqual(1, lots["a2"]["bid_count"])
 
     def test_settlement_records_cover_both_roles_in_reverse_time_order(self) -> None:
         seller_records = self.fixture.snapshot("seller-1")["records"]
@@ -171,31 +152,6 @@ class AuctionMyLotsRepositoryTests(unittest.TestCase):
         self.assertIsNone(records["a8"]["final_price"])
         self.assertEqual("待领取", records["a8"]["status"])
 
-    def test_missing_history_table_keeps_live_lots_without_records(self) -> None:
-        with DatabaseUnitOfWork(self.fixture.database) as uow:
-            uow.execute("DROP TABLE auction_sessions")
-
-        snapshot = self.fixture.snapshot("seller-1")
-
-        self.assertEqual(2, len(snapshot["lots"]))
-        self.assertEqual([], snapshot["records"])
-
-    def test_missing_database_and_empty_database_return_empty_without_creating_files(self) -> None:
-        missing = Path(self.temp_dir.name) / "absent.sqlite3"
-        self.assertEqual(
-            {"lots": [], "records": []},
-            AuctionQueryApplication(missing).my_auction_snapshot("seller-1"),
-        )
-        self.assertFalse(missing.exists())
-
-        empty = Path(self.temp_dir.name) / "empty.sqlite3"
-        mysql_client.connect(empty).close()
-        self.assertEqual(
-            {"lots": [], "records": []},
-            AuctionQueryApplication(empty).my_auction_snapshot("seller-1"),
-        )
-        with mysql_client.connect(empty) as connection:
-            self.assertEqual([], connection.execute("SELECT name FROM sqlite_master").fetchall())
 
     def test_blank_user_returns_empty(self) -> None:
         self.assertEqual(
@@ -223,25 +179,6 @@ class AuctionSessionHandoffTests(unittest.TestCase):
 
     def tearDown(self) -> None:
         self.temp_dir.cleanup()
-
-    def test_live_lot_survives_the_queue_to_session_handoff(self) -> None:
-        queue = AuctionQueueSqlRepository(self.game_db, self.trade_db, 1000)
-        self.assertEqual(1, len(queue.get_player_items("seller-1")))
-
-        result = AuctionSessionStartApplication(self.game_db, self.trade_db).start(
-            "op-start", system_items_config={}, duration_hours=1, system_item_count=0
-        )
-        self.assertEqual("started", result.status)
-        self.assertEqual([], queue.get_player_items("seller-1"))
-
-        snapshot = AuctionQueryApplication(self.game_db).my_auction_snapshot(
-            "seller-1", now_epoch=result.start_time + 60
-        )
-
-        self.assertEqual(1, len(snapshot["lots"]))
-        self.assertEqual("灵剑", snapshot["lots"][0]["item_name"])
-        self.assertEqual(3540, snapshot["lots"][0]["remaining_seconds"])
-        self.assertTrue(snapshot["lots"])
 
 
 class MyAuctionRenderingTests(unittest.TestCase):

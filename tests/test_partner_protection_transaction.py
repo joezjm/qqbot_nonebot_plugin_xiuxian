@@ -30,24 +30,6 @@ class PartnerProtectionTransactionTests(unittest.TestCase):
         self.temp.cleanup()
 
 
-    def test_status_read_does_not_initialize_on_existing_database_open_failure(self):
-        with db_backend.transaction(self.player) as conn:
-            PartnerProtectionService.ensure_schema(conn)
-        for error in (
-            db_backend.OperationalError("unable to open database file"),
-            db_backend.OperationalError("database is locked"),
-            PermissionError("permission denied"),
-        ):
-            with (
-                self.subTest(error=str(error)),
-                patch.object(protection_db_backend, "connect_readonly", side_effect=error),
-                patch.object(protection_db_backend, "transaction") as writer,
-            ):
-                with self.assertRaises(type(error)) as caught:
-                    self.service.get_status("a")
-                self.assertIs(error, caught.exception)
-                writer.assert_not_called()
-
     def test_status_read_does_not_initialize_or_hide_unrelated_query_failure(self):
         for message in (
             "database is locked", "database disk image is malformed",

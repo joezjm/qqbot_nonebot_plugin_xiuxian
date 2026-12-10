@@ -1,4 +1,5 @@
 from __future__ import annotations
+from nonebot_plugin_xiuxian_2.infrastructure.database import backend as db_backend
 from ...infrastructure.database import backend as db_backend
 import json
 from dataclasses import dataclass
@@ -38,9 +39,9 @@ class PastLifeChoiceSqlRepository:
             uow, "past_life_choice_operations", CHOICE_OPERATIONS_COLUMNS, schema="",
         )
     def _read(self,uow,user_id):
-        r=uow.query_one('SELECT * FROM player_data.past_life WHERE user_id=?',(user_id,)); return None if r is None else self._norm(dict(r))
+        r=uow.query_one(f'SELECT * FROM {db_backend.PLAYER_DATA}.past_life WHERE user_id=?',(user_id,)); return None if r is None else self._norm(dict(r))
     def _write(self,uow,user_id,state):
-        vals=[self._enc(f,state[f]) for f in FIELDS]; uow.execute('UPDATE player_data.past_life SET '+','.join(f'"{f}"=?' for f in FIELDS)+' WHERE user_id=?',(*vals,user_id))
+        vals=[self._enc(f,state[f]) for f in FIELDS]; uow.execute(f'UPDATE {db_backend.PLAYER_DATA}.past_life SET '+','.join(f'"{f}"=?' for f in FIELDS)+' WHERE user_id=?',(*vals,user_id))
 
     def get_result(self, operation_id, user_id=None):
         """Read a choice receipt without creating or changing any schema.

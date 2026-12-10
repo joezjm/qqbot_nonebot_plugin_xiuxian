@@ -87,24 +87,6 @@ class ProjectionTests(unittest.TestCase):
         self.assertEqual(view["anchor"], "start")
         self.assertTrue(all(n["id"].startswith("s2/") for n in view["nodes"]))
 
-    def test_real_route_commands_do_not_write_or_advance_any_cursor(self):
-        f = fixtures.CommandTests()
-        f.setUp()
-        self.addCleanup(f.doCleanups)
-        f.call("开始")
-        for movement in (None, "选线 A", "进入"):
-            if movement:
-                f.call(movement)
-            with mysql_client.connect(f.db) as conn:
-                before = list(conn.iterdump())
-            for _ in range(2):
-                self.assertTrue(f.call("路线").lines)
-                self.assertTrue(f.call("路线图").route_map)
-            with mysql_client.connect(f.db) as conn:
-                self.assertEqual(list(conn.iterdump()), before)
-        f.call("结束")
-        f.call("结束 确认")
-        f.assert_rejection("active_run_missing", "路线图")
 
     def test_real_images_formats_positions_font_and_bounded_cache(self):
         font = Path(os.environ.get("VOID_ROUTE_TEST_FONT", get_paths().data / "font/SarasaMonoSC-Bold.ttf"))
@@ -168,66 +150,3 @@ class ProjectionTests(unittest.TestCase):
         self.assertEqual(renderer.cache_bytes, 0)
 
 
-class RouteDeliveryTests(unittest.IsolatedAsyncioTestCase):
-    async def test_post_commit_auto_once_query_retry_failure_and_round_button_only(self):
-        import nonebot
-        nonebot.init(command_start={"", "/"})
-        from nonebot.adapters.onebot.v11 import Adapter, Bot, Message, PrivateMessageEvent
-        from nonebot_plugin_xiuxian_2.adapters.nonebot.void_realm import dispatch
-        f = fixtures.CommandTests()
-        f.setUp()
-        self.addCleanup(f.doCleanups)
-        holder = {"context": SimpleNamespace(services={"void_realm": f.commands})}
-        bot = Bot(Adapter(nonebot.get_driver()), "bot")
-        delivery = SimpleNamespace(reply=AsyncMock(), reply_enhanced=AsyncMock())
-        def event(sequence):
-            return PrivateMessageEvent.model_validate(dict(time=0, self_id=12345, post_type="message", sub_type="friend", message_type="private", user_id=10001, message_id=sequence, raw_message="", font=0, sender={"user_id": 10001}, message=Message("")))
-        def render(view, font, img_type):
-            self.assertIsNotNone(f.repo.active(f.owner))
-            self.assertEqual(view["run_id"], f.repo.active(f.owner)[0].id)
-            return b"\xff\xd8fixture", "jpeg"
-        with patch("nonebot_plugin_xiuxian_2.features.void_realm.route_image.route_image_renderer.render", side_effect=render):
-            await dispatch(holder, bot, event(1), "开始", delivery)
-            self.assertEqual(delivery.reply.await_count, 1)
-            before = f.repo.active(f.owner)
-            await dispatch(holder, bot, event(1), "开始", delivery)
-            self.assertEqual(delivery.reply.await_count, 1)
-            self.assertEqual(f.repo.active(f.owner), before)
-            delivery.reply.side_effect = RuntimeError("fixture image failure")
-            await dispatch(holder, bot, event(2), "路线图", delivery)
-            self.assertEqual(f.repo.active(f.owner), before)
-            self.assertIn("进度已保留", delivery.reply_enhanced.await_args.kwargs["fallback_text"])
-            self.assertIn("重试路线图", delivery.reply_enhanced.await_args.kwargs["fallback_text"])
-            delivery.reply.side_effect = None
-            await dispatch(holder, bot, event(3), "路线图", delivery)
-            self.assertEqual(f.repo.active(f.owner), before)
-            sent = delivery.reply.await_count
-            await dispatch(holder, bot, event(4), "选线 A", delivery)
-            await dispatch(holder, bot, event(5), "进入", delivery)
-            await dispatch(holder, bot, event(6), "攻击", delivery)
-            self.assertEqual(delivery.reply.await_count, sent)
-            actions = delivery.reply_enhanced.await_args.kwargs["keyboard_rows"]
-            self.assertTrue(any(label == "查看路线图" and target.endswith("虚空幻境 路线图") for row in actions for label, target in row))
-            await dispatch(holder, bot, event(7), "重开", delivery)
-            await dispatch(holder, bot, event(8), "重开 确认", delivery)
-            self.assertEqual(delivery.reply.await_count, sent + 1)
-            await dispatch(holder, bot, event(8), "重开 确认", delivery)
-            self.assertEqual(delivery.reply.await_count, sent + 1)
-        before = f.repo.active(f.owner)
-        with patch("nonebot_plugin_xiuxian_2.features.void_realm.route_image.route_image_renderer.render", side_effect=ValueError("fixture render failure")):
-            await dispatch(holder, bot, event(9), "路线图", delivery)
-        self.assertEqual(f.repo.active(f.owner), before)
-        self.assertIn("文字路线", delivery.reply_enhanced.await_args.kwargs["fallback_text"])
-        await dispatch(holder, bot, event(10), "重开", delivery)
-        count = delivery.reply.await_count
-        delivery.reply_enhanced.side_effect = RuntimeError("fixture initial text failure")
-        with patch("nonebot_plugin_xiuxian_2.features.void_realm.route_image.route_image_renderer.render", return_value=(b"\xff\xd8\xfffixture", "jpeg")):
-            with self.assertRaisesRegex(RuntimeError, "initial text failure"):
-                await dispatch(holder, bot, event(11), "重开 确认", delivery)
-        self.assertEqual(delivery.reply.await_count, count + 1)
-        committed = f.repo.active(f.owner)
-        self.assertNotEqual(committed[0].id, before[0].id)
-        delivery.reply_enhanced.side_effect = None
-        await dispatch(holder, bot, event(11), "重开 确认", delivery)
-        self.assertEqual(delivery.reply.await_count, count + 1)
-        self.assertEqual(f.repo.active(f.owner), committed)

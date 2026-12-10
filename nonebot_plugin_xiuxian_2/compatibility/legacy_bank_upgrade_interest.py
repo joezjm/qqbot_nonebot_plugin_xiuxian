@@ -1,4 +1,5 @@
 from __future__ import annotations
+from nonebot_plugin_xiuxian_2.infrastructure.database import backend as db_backend
 
 from ..core.numeric import as_int_like
 import json
@@ -98,26 +99,26 @@ class BankUpgradeService:
                     conn.rollback()
                     return result("stone_insufficient", wallet_stone=as_int_like(user[0]))
                 table = conn.execute(
-                    "SELECT 1 FROM player_data.sqlite_master WHERE type='table' AND name=%s", ("bankinfo",)
+                    f"SELECT 1 FROM {db_backend.PLAYER_DATA}.sqlite_master WHERE type='table' AND name=%s", ("bankinfo",)
                 ).fetchone()
                 if table is None:
                     conn.execute(
-                        "CREATE TABLE player_data.bankinfo (user_id TEXT PRIMARY KEY, savestone INTEGER, savetime TEXT, banklevel TEXT)"
+                        f"CREATE TABLE {db_backend.PLAYER_DATA}.bankinfo (user_id TEXT PRIMARY KEY, savestone INTEGER, savetime TEXT, banklevel TEXT)"
                     )
                 columns = {
-                    str(column[1]) for column in conn.execute("PRAGMA player_data.table_info(bankinfo)").fetchall()
+                    str(column[1]) for column in conn.execute(f"PRAGMA {db_backend.PLAYER_DATA}.table_info(bankinfo)").fetchall()
                 }
                 for field, data_type in (("savestone", "INTEGER"), ("savetime", "TEXT"), ("banklevel", "TEXT")):
                     if field not in columns:
                         conn.execute(
-                            f"ALTER TABLE player_data.bankinfo ADD COLUMN {db_backend.quote_ident(field)} {data_type}"
+                            f"ALTER TABLE {db_backend.PLAYER_DATA}.bankinfo ADD COLUMN {db_backend.quote_ident(field)} {data_type}"
                         )
                 account = conn.execute(
-                    "SELECT banklevel FROM player_data.bankinfo WHERE user_id=%s", (user_id,)
+                    f"SELECT banklevel FROM {db_backend.PLAYER_DATA}.bankinfo WHERE user_id=%s", (user_id,)
                 ).fetchone()
                 if account is None:
                     conn.execute(
-                        "INSERT INTO player_data.bankinfo (user_id, savestone, savetime, banklevel) VALUES(%s,xiuxian_int_store(%s,'saved_stone','actor'),%s,%s)",
+                        f"INSERT INTO {db_backend.PLAYER_DATA}.bankinfo (user_id, savestone, savetime, banklevel) VALUES(%s,xiuxian_int_store(%s,'saved_stone','actor'),%s,%s)",
                         (user_id, 0, "", expected_level),
                     )
                     account = (expected_level,)
@@ -131,7 +132,7 @@ class BankUpgradeService:
                     (cost, user_id, cost),
                 )
                 updated = conn.execute(
-                    "UPDATE player_data.bankinfo SET banklevel=%s WHERE user_id=%s AND banklevel=%s",
+                    f"UPDATE {db_backend.PLAYER_DATA}.bankinfo SET banklevel=%s WHERE user_id=%s AND banklevel=%s",
                     (next_level, user_id, expected_level),
                 )
                 if charged.rowcount != 1 or updated.rowcount != 1:
@@ -247,27 +248,27 @@ class BankInterestService:
                     conn.rollback()
                     return result("user_missing")
                 table = conn.execute(
-                    "SELECT 1 FROM player_data.sqlite_master WHERE type='table' AND name=%s", ("bankinfo",)
+                    f"SELECT 1 FROM {db_backend.PLAYER_DATA}.sqlite_master WHERE type='table' AND name=%s", ("bankinfo",)
                 ).fetchone()
                 if table is None:
                     conn.execute(
-                        "CREATE TABLE player_data.bankinfo (user_id TEXT PRIMARY KEY, savestone INTEGER, savetime TEXT, banklevel TEXT)"
+                        f"CREATE TABLE {db_backend.PLAYER_DATA}.bankinfo (user_id TEXT PRIMARY KEY, savestone INTEGER, savetime TEXT, banklevel TEXT)"
                     )
                 columns = {
-                    str(column[1]) for column in conn.execute("PRAGMA player_data.table_info(bankinfo)").fetchall()
+                    str(column[1]) for column in conn.execute(f"PRAGMA {db_backend.PLAYER_DATA}.table_info(bankinfo)").fetchall()
                 }
                 for field, data_type in (("savestone", "INTEGER"), ("savetime", "TEXT"), ("banklevel", "TEXT")):
                     if field not in columns:
                         conn.execute(
-                            f"ALTER TABLE player_data.bankinfo ADD COLUMN {db_backend.quote_ident(field)} {data_type}"
+                            f"ALTER TABLE {db_backend.PLAYER_DATA}.bankinfo ADD COLUMN {db_backend.quote_ident(field)} {data_type}"
                         )
                 account = conn.execute(
-                    "SELECT COALESCE(savestone, 0), savetime, banklevel FROM player_data.bankinfo WHERE user_id=%s",
+                    f"SELECT COALESCE(savestone, 0), savetime, banklevel FROM {db_backend.PLAYER_DATA}.bankinfo WHERE user_id=%s",
                     (user_id,),
                 ).fetchone()
                 if account is None:
                     conn.execute(
-                        "INSERT INTO player_data.bankinfo (user_id, savestone, savetime, banklevel) VALUES(%s,xiuxian_int_store(%s,'saved_stone','actor'),%s,%s)",
+                        f"INSERT INTO {db_backend.PLAYER_DATA}.bankinfo (user_id, savestone, savetime, banklevel) VALUES(%s,xiuxian_int_store(%s,'saved_stone','actor'),%s,%s)",
                         (user_id, expected_saved_stone, expected_saved_at, bank_level),
                     )
                     account = (expected_saved_stone, expected_saved_at, bank_level)
@@ -282,7 +283,7 @@ class BankInterestService:
                     "UPDATE user_xiuxian SET stone=xiuxian_int_store(xiuxian_int_add(COALESCE(stone,0),%s,'stone','actor')) WHERE user_id=%s", (interest, user_id)
                 )
                 updated = conn.execute(
-                    "UPDATE player_data.bankinfo SET savetime=%s WHERE user_id=%s "
+                    f"UPDATE {db_backend.PLAYER_DATA}.bankinfo SET savetime=%s WHERE user_id=%s "
                     "AND xiuxian_int_cmp(COALESCE(savestone, 0),%s,1,'saved_stone','actor')=0 AND COALESCE(savetime, '')=%s AND banklevel=%s",
                     (settled_at, user_id, expected_saved_stone, expected_saved_at, bank_level),
                 )

@@ -10,6 +10,7 @@
 """
 
 from __future__ import annotations
+from nonebot_plugin_xiuxian_2.infrastructure.database import backend as db_backend
 
 import json
 from dataclasses import dataclass
@@ -204,7 +205,7 @@ class PuppetFieldApplication:
                     f'SELECT "收取时间" AS last_time,{harvest_sql} AS harvest_level,'
                     f"{field_sql} AS field_count,{speed_sql} AS herb_speed,"
                     f'"灵田傀儡" AS puppet_level '
-                    "FROM player_data.mix_elixir_info WHERE user_id=?",
+                    f"FROM {db_backend.PLAYER_DATA}.mix_elixir_info WHERE user_id=?",
                     (user_id,),
                 )
                 if elixir is None:

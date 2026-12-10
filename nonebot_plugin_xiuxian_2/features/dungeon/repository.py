@@ -1,4 +1,5 @@
 from __future__ import annotations
+from nonebot_plugin_xiuxian_2.infrastructure.database import backend as db_backend
 
 from ...core.numeric import as_int_like, sqlite_int_compare
 from ...core.errors import DomainError
@@ -612,10 +613,10 @@ class DungeonSessionSqlRepository(DungeonPurchaseSqlRepository):
 
     @classmethod
     def _current_team(cls, uow: DatabaseUnitOfWork, user_id: str) -> dict[str, Any] | None:
-        table = uow.query_one("SELECT 1 AS present FROM player_data.sqlite_master WHERE type='table' AND name='teams'")
+        table = uow.query_one(f"SELECT 1 AS present FROM {db_backend.PLAYER_DATA}.sqlite_master WHERE type='table' AND name='teams'")
         if table is None:
             return None
-        columns = {str(row["name"]) for row in uow.query_all("PRAGMA player_data.table_info(teams)")}
+        columns = {str(row["name"]) for row in uow.query_all(f"PRAGMA {db_backend.PLAYER_DATA}.table_info(teams)")}
         selected = ["user_id", "leader", "members"]
         if "version" in columns:
             selected.append("version")
@@ -623,26 +624,26 @@ class DungeonSessionSqlRepository(DungeonPurchaseSqlRepository):
             return None
         if DungeonTeamRepository._member_index_ready(uow, "player_data"):
             lookup = (
-                "SELECT team_id FROM player_data.dungeon_team_members "
+                f"SELECT team_id FROM {db_backend.PLAYER_DATA}.dungeon_team_members "
                 "WHERE member_id=? ORDER BY team_id LIMIT 1"
             )
         else:
             lookup = (
-                "SELECT t.user_id FROM player_data.teams AS t "
+                f"SELECT t.user_id FROM {db_backend.PLAYER_DATA}.teams AS t "
                 "JOIN json_each(CASE WHEN json_valid(t.members) "
                 "AND json_type(t.members)='array' THEN t.members ELSE '[]' END) AS m "
                 "WHERE m.type IN ('text','integer') AND CAST(m.value AS TEXT)=? "
                 "ORDER BY t.user_id LIMIT 1"
             )
         row = uow.query_one(
-            "SELECT " + ",".join(selected) + " FROM player_data.teams "
+            "SELECT " + ",".join(selected) + f" FROM {db_backend.PLAYER_DATA}.teams "
             "WHERE user_id=(" + lookup + ")",
             (str(user_id),),
         )
         # A legacy leader omitted from members still blocks solo settlement.
         if row is None:
             row = uow.query_one(
-                "SELECT " + ",".join(selected) + " FROM player_data.teams "
+                "SELECT " + ",".join(selected) + f" FROM {db_backend.PLAYER_DATA}.teams "
                 "WHERE leader=? ORDER BY user_id LIMIT 1",
                 (str(user_id),),
             )
@@ -715,12 +716,12 @@ class DungeonSessionSqlRepository(DungeonPurchaseSqlRepository):
             if not isinstance(plan, dict) or not isinstance(plan.get("members"), list) or not plan["members"]:
                 return {"status": "invalid_plan", "phase": "prepared", "result_status": "", "response": {}, "plan": plan if isinstance(plan, dict) else {}, "current_layer": 0, "dungeon_status": ""}
             expected_status = self._normalize_status(plan.get("expected_status", {}))
-            status_columns = {str(item["name"]) for item in uow.query_all("PRAGMA player_data.table_info(player_dungeon_status)")}
+            status_columns = {str(item["name"]) for item in uow.query_all(f"PRAGMA {db_backend.PLAYER_DATA}.table_info(player_dungeon_status)")}
             required = set(self._STATUS_FIELDS) & status_columns
             if not expected_status or not required.issubset(expected_status) or any(key not in status_columns for key in expected_status):
                 return self._explore_conflict(uow, operation_id, "state_changed", plan, "invalid_snapshot")
             selected = list(expected_status)
-            status_row = uow.query_one("SELECT * FROM player_data.player_dungeon_status WHERE user_id=?", (user_id,))
+            status_row = uow.query_one(f"SELECT * FROM {db_backend.PLAYER_DATA}.player_dungeon_status WHERE user_id=?", (user_id,))
             current_status = self._normalize_status({key: status_row[key] for key in selected} if status_row else {})
             if current_status != expected_status:
                 return self._explore_conflict(uow, operation_id, "state_changed", plan, self._status_reason(current_status, expected_status), user_id)
@@ -818,10 +819,10 @@ class DungeonSessionSqlRepository(DungeonPurchaseSqlRepository):
             final_layer = total_layers if bool(plan.get("complete")) else min(current_layer + 1, total_layers) if bool(plan.get("advance")) else current_layer
             final_status = "completed" if final_layer >= total_layers else "exploring"
             where = " AND ".join(f"{column}=?" for column in selected)
-            updated = uow.execute("UPDATE player_data.player_dungeon_status SET current_layer=?,dungeon_status=? WHERE user_id=? AND " + where, (final_layer, final_status, user_id, *(expected_status[column] for column in selected)))
+            updated = uow.execute(f"UPDATE {db_backend.PLAYER_DATA}.player_dungeon_status SET current_layer=?,dungeon_status=? WHERE user_id=? AND " + where, (final_layer, final_status, user_id, *(expected_status[column] for column in selected)))
             if updated.rowcount != 1:
                 self._explore_write_rejected("dungeon_progress_write_rejected", user_id)
-            projection = ("SELECT * FROM player_data.player_dungeon_status WHERE user_id=?", (user_id,),
+            projection = (f"SELECT * FROM {db_backend.PLAYER_DATA}.player_dungeon_status WHERE user_id=?", (user_id,),
                           {**status_row, "current_layer": final_layer, "dungeon_status": final_status},
                           "dungeon_progress_projection_mismatch", user_id)
             check(*projection)

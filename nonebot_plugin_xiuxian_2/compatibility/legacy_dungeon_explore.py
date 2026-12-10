@@ -1,4 +1,5 @@
 from __future__ import annotations
+from nonebot_plugin_xiuxian_2.infrastructure.database import backend as db_backend
 
 from ..core.numeric import as_int_like
 import json
@@ -45,7 +46,7 @@ class DungeonExploreOperationService:
     # expands numeric casts for SQLite compatibility while preserving the
     # repository contract used by adapters.
     _PLAYER_REWARD_SQL = "UPDATE user_xiuxian SET hp=%s,mp=%s,stone=xiuxian_int_store(xiuxian_int_add(stone,%s,'stone','actor')),exp=exp+%s"
-    _DUNGEON_STATUS_SQL = "UPDATE player_data.player_dungeon_status SET current_layer=%s,dungeon_status=%s"
+    _DUNGEON_STATUS_SQL = f"UPDATE {db_backend.PLAYER_DATA}.player_dungeon_status SET current_layer=%s,dungeon_status=%s"
 
     TABLE = "dungeon_explore_operations"
 
@@ -312,18 +313,18 @@ class DungeonExploreOperationService:
 
     def _current_team(self, conn, user_id: str) -> dict[str, Any] | None:
         if conn.execute(
-            "SELECT 1 FROM player_data.sqlite_master WHERE type='table' AND name='teams'"
+            f"SELECT 1 FROM {db_backend.PLAYER_DATA}.sqlite_master WHERE type='table' AND name='teams'"
         ).fetchone() is None:
             return None
         columns = {
             str(row[1])
-            for row in conn.execute("PRAGMA player_data.table_info(teams)").fetchall()
+            for row in conn.execute(f"PRAGMA {db_backend.PLAYER_DATA}.table_info(teams)").fetchall()
         }
         selected = ["user_id", "leader", "members"]
         if "version" in columns:
             selected.append("version")
         rows = conn.execute(
-            "SELECT " + ",".join(selected) + " FROM player_data.teams"
+            "SELECT " + ",".join(selected) + f" FROM {db_backend.PLAYER_DATA}.teams"
         ).fetchall()
         for row in rows:
             members = self._members(row[2])
@@ -409,7 +410,7 @@ class DungeonExploreOperationService:
                     return DungeonExploreOperationResult("invalid_plan")
                 expected_status = self._normalize_status(plan.get("expected_status", {}))
                 status_columns = set(
-                    conn.execute("PRAGMA player_data.table_info(player_dungeon_status)").fetchall()
+                    conn.execute(f"PRAGMA {db_backend.PLAYER_DATA}.table_info(player_dungeon_status)").fetchall()
                 )
                 available_status_columns = set()
                 for info in status_columns:
@@ -434,7 +435,7 @@ class DungeonExploreOperationService:
                 selected = list(expected_status)
                 status_row = conn.execute(
                     "SELECT " + ",".join(selected)
-                    + " FROM player_data.player_dungeon_status WHERE user_id=%s",
+                    + f" FROM {db_backend.PLAYER_DATA}.player_dungeon_status WHERE user_id=%s",
                     (user_id,),
                 ).fetchone()
                 current_status = None
@@ -656,7 +657,7 @@ class DungeonExploreOperationService:
                 where = " AND ".join(f"{column}=%s" for column in selected)
                 expected_values = [expected_status[column] for column in selected]
                 updated = conn.execute(
-                    "UPDATE player_data.player_dungeon_status SET current_layer=%s,dungeon_status=%s "
+                    f"UPDATE {db_backend.PLAYER_DATA}.player_dungeon_status SET current_layer=%s,dungeon_status=%s "
                     "WHERE user_id=%s AND " + where,
                     (final_layer, final_status, user_id, *expected_values),
                 )

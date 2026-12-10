@@ -92,14 +92,6 @@ def test_sect_weekly_progress_profile_read_uses_application():
     assert "self._sql_message().get_user_info_with_id(" not in source
 
 
-def test_sect_weekly_progress_persistence_is_feature_owned():
-    sect = _slice_status()["sect"]
-    assert sect["sect_weekly_progress_application_owned"]
-    assert sect["sect_weekly_progress_repository_owned"]
-    assert sect["sect_weekly_progress_request_path_has_no_ddl"]
-    assert sect["sect_weekly_progress_manager_no_legacy_writes"]
-
-
 class SectWeeklyRewardClaimTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()

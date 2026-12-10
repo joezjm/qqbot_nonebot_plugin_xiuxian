@@ -1,4 +1,5 @@
 from __future__ import annotations
+from nonebot_plugin_xiuxian_2.infrastructure.database import backend as db_backend
 from ...infrastructure.database import backend as db_backend
 
 from ...core.numeric import as_int_like
@@ -154,7 +155,7 @@ class PetFeedSqlRepository:
                     reason="" if str(old["payload"]) == payload else "operation_conflict",
                 )
             pet = uow.query_one(
-                "SELECT stars,exp,total_exp,is_active FROM player_data.player_pet_item WHERE user_id=? AND uid=?",
+                f"SELECT stars,exp,total_exp,is_active FROM {db_backend.PLAYER_DATA}.player_pet_item WHERE user_id=? AND uid=?",
                 (user_id, uid),
             )
             if pet is None:
@@ -169,7 +170,7 @@ class PetFeedSqlRepository:
                 return PetFeedResult("item_missing")
             uow.execute("UPDATE back SET goods_num=goods_num-? WHERE user_id=? AND goods_id=?", (count, user_id, item_id))
             uow.execute(
-                "UPDATE player_data.player_pet_item SET stars=?,exp=?,total_exp=?,updated_at=strftime('%s','now') WHERE user_id=? AND uid=?",
+                f"UPDATE {db_backend.PLAYER_DATA}.player_pet_item SET stars=?,exp=?,total_exp=?,updated_at=strftime('%s','now') WHERE user_id=? AND uid=?",
                 (*updated, user_id, uid),
             )
             uow.execute(
@@ -289,20 +290,20 @@ class PetTravelClaimSqlRepository:
                 return PetTravelClaimResult(status, stone if status == "duplicate" else 0, exp if status == "duplicate" else 0, tuple((row[0], row[3]) for row in rewards) if status == "duplicate" else (), event_id, reason="" if status == "duplicate" else "operation_conflict")
             if uow.query_one("SELECT 1 AS present FROM user_xiuxian WHERE user_id=?", (user_id,)) is None:
                 return PetTravelClaimResult("user_missing")
-            meta = uow.query_one("SELECT travel FROM player_data.player_pet WHERE user_id=?", (user_id,))
+            meta = uow.query_one(f"SELECT travel FROM {db_backend.PLAYER_DATA}.player_pet WHERE user_id=?", (user_id,))
             if meta is None:
                 return PetTravelClaimResult("state_changed", reason="meta_missing")
             current = None if meta["travel"] is None else json.dumps(json.loads(str(meta["travel"])), ensure_ascii=False, sort_keys=True, separators=(",", ":"))
             if current != travel_json:
                 return PetTravelClaimResult("state_changed", reason="travel_changed")
             pet_uid = str(expected_travel.get("pet_uid", ""))
-            if uow.query_one("SELECT 1 AS present FROM player_data.player_pet_item WHERE user_id=? AND uid=?", (user_id, pet_uid)) is None:
+            if uow.query_one(f"SELECT 1 AS present FROM {db_backend.PLAYER_DATA}.player_pet_item WHERE user_id=? AND uid=?", (user_id, pet_uid)) is None:
                 return PetTravelClaimResult("pet_missing")
             for item_id, _, _, amount in rewards:
                 inventory = uow.query_one("SELECT COALESCE(goods_num,0) AS goods_num FROM back WHERE user_id=? AND goods_id=?", (user_id, item_id))
                 if (int(inventory["goods_num"]) if inventory else 0) + amount > max_goods_num:
                     return PetTravelClaimResult("inventory_full")
-            if uow.execute("UPDATE player_data.player_pet SET travel=NULL WHERE user_id=? AND travel=?", (user_id, meta["travel"])).rowcount != 1:
+            if uow.execute(f"UPDATE {db_backend.PLAYER_DATA}.player_pet SET travel=NULL WHERE user_id=? AND travel=?", (user_id, meta["travel"])).rowcount != 1:
                 return PetTravelClaimResult("state_changed", reason="travel_changed")
             uow.execute("UPDATE user_xiuxian SET stone=xiuxian_int_store(xiuxian_int_add(COALESCE(stone,0),?,'stone','actor')),exp=COALESCE(exp,0)+? WHERE user_id=?", (stone, exp, user_id))
             for item_id, name, item_type, amount in rewards:
@@ -438,7 +439,7 @@ class PetHatchSqlRepository:
                 return PetHatchResult("state_changed", reason="stone_changed")
             if expected_stone < cost:
                 return PetHatchResult("stone_missing")
-            meta = uow.query_one("SELECT active_uid,egg_pity_count,egg_pity_no_mythic_count,travel FROM player_data.player_pet WHERE user_id=?", (user_id,))
+            meta = uow.query_one(f"SELECT active_uid,egg_pity_count,egg_pity_no_mythic_count,travel FROM {db_backend.PLAYER_DATA}.player_pet WHERE user_id=?", (user_id,))
             expected = list(expected_meta or []) + [None] * 4
             actual = ["" if meta is None else str(meta["active_uid"] or ""), 0 if meta is None else int(meta["egg_pity_count"] or 0), 0 if meta is None else int(meta["egg_pity_no_mythic_count"] or 0), None if meta is None else self._normalize_travel(meta["travel"])]
             expected[0], expected[3] = str(expected[0] or ""), self._normalize_travel(expected[3])
@@ -448,7 +449,7 @@ class PetHatchSqlRepository:
                 return PetHatchResult("state_changed", reason="pity_changed")
             if actual[3] != expected[3]:
                 return PetHatchResult("state_changed", reason="travel_changed")
-            owned = uow.query_one("SELECT COUNT(*) AS count FROM player_data.player_pet_item WHERE user_id=?", (user_id,))
+            owned = uow.query_one(f"SELECT COUNT(*) AS count FROM {db_backend.PLAYER_DATA}.player_pet_item WHERE user_id=?", (user_id,))
             if int(owned["count"]) + len(normalized) > bag_limit:
                 return PetHatchResult("inventory_full")
             now = int(self.clock.now().timestamp())
@@ -463,7 +464,7 @@ class PetHatchSqlRepository:
                 with uow.savepoint("pet_hatch_items"):
                     for pet, active in normalized:
                         skill = pet.get("skill") or ((pet.get("skills") or [{}])[0])
-                        uow.execute("INSERT INTO player_data.player_pet_item(id,user_id,uid,is_active,pet_id,stars,exp,total_exp,skill_id,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)", (f"{user_id}:{pet['uid']}", user_id, str(pet["uid"]), int(active), str(pet.get("pet_id", "")), int(pet.get("stars", 1)), as_int_like(pet.get("exp", 0)), as_int_like(pet.get("total_exp", 0)), str(skill.get("skill_id", "")) or None, now, now))
+                        uow.execute(f"INSERT INTO {db_backend.PLAYER_DATA}.player_pet_item(id,user_id,uid,is_active,pet_id,stars,exp,total_exp,skill_id,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)", (f"{user_id}:{pet['uid']}", user_id, str(pet["uid"]), int(active), str(pet.get("pet_id", "")), int(pet.get("stars", 1)), as_int_like(pet.get("exp", 0)), as_int_like(pet.get("total_exp", 0)), str(skill.get("skill_id", "")) or None, now, now))
             except db_backend.IntegrityError as exc:
                 # Only the ``UNIQUE(user_id, uid)`` clash is a UID conflict; any
                 # other integrity failure is a real defect and must still surface.
@@ -473,8 +474,8 @@ class PetHatchSqlRepository:
             if uow.execute("UPDATE user_xiuxian SET stone=xiuxian_int_store(xiuxian_int_sub(stone,?,'stone','actor')) WHERE user_id=? AND xiuxian_int_cmp(stone,?,1,'stone','actor')=0", (cost, user_id, expected_stone)).rowcount != 1:
                 raise DomainError("stone_write_rejected", "stone row count changed inside hatch transaction")
             if meta is None:
-                uow.execute("INSERT INTO player_data.player_pet(user_id,active_uid,egg_pity_count,egg_pity_no_mythic_count,travel) VALUES(?,?,?,?,NULL)", (user_id, updated_meta[0], updated_meta[1], updated_meta[2]))
-            elif uow.execute("UPDATE player_data.player_pet SET active_uid=?,egg_pity_count=?,egg_pity_no_mythic_count=? WHERE user_id=?", (*updated_meta, user_id)).rowcount != 1:
+                uow.execute(f"INSERT INTO {db_backend.PLAYER_DATA}.player_pet(user_id,active_uid,egg_pity_count,egg_pity_no_mythic_count,travel) VALUES(?,?,?,?,NULL)", (user_id, updated_meta[0], updated_meta[1], updated_meta[2]))
+            elif uow.execute(f"UPDATE {db_backend.PLAYER_DATA}.player_pet SET active_uid=?,egg_pity_count=?,egg_pity_no_mythic_count=? WHERE user_id=?", (*updated_meta, user_id)).rowcount != 1:
                 raise DomainError("pet_meta_write_rejected", "pet metadata row count changed inside hatch transaction")
             uow.execute("INSERT INTO pet_hatch_operations(operation_id,payload,result_json) VALUES(?,?,?)", (operation_id, payload, result_json))
             return PetHatchResult("applied", cost, normalized, tuple(updated_meta), bag_limit)
@@ -516,7 +517,7 @@ class PetReleaseSqlRepository:
                 return PetReleaseResult("duplicate" if str(old["payload"]) == payload else "state_changed", int(old["refund"]) if str(old["payload"]) == payload else 0, tuple(json.loads(old["released_uids"])) if str(old["payload"]) == payload else (), reason="" if str(old["payload"]) == payload else "operation_conflict")
             placeholders = ",".join("?" for _ in pets)
             uids = tuple(pet[0] for pet in pets)
-            rows = uow.query_all(f"SELECT uid,COALESCE(total_exp,0) AS total_exp,COALESCE(is_active,0) AS is_active FROM player_data.player_pet_item WHERE user_id=? AND uid IN ({placeholders})", (user_id, *uids))
+            rows = uow.query_all(f"SELECT uid,COALESCE(total_exp,0) AS total_exp,COALESCE(is_active,0) AS is_active FROM {db_backend.PLAYER_DATA}.player_pet_item WHERE user_id=? AND uid IN ({placeholders})", (user_id, *uids))
             current = tuple(sorted((str(row["uid"]), as_int_like(row["total_exp"]), int(row["is_active"])) for row in rows))
             if len(current) != len(pets):
                 return PetReleaseResult("state_changed", reason="pet_missing")
@@ -528,7 +529,7 @@ class PetReleaseSqlRepository:
                 return PetReleaseResult("active_pet")
             active_uids = tuple(pet[0] for pet in pets if pet[2])
             if active_uids:
-                meta = uow.query_one("SELECT active_uid FROM player_data.player_pet WHERE user_id=?", (user_id,))
+                meta = uow.query_one(f"SELECT active_uid FROM {db_backend.PLAYER_DATA}.player_pet WHERE user_id=?", (user_id,))
                 if meta is None:
                     return PetReleaseResult("state_changed", reason="meta_missing")
                 if str(meta["active_uid"] or "") != active_uids[0]:
@@ -536,10 +537,10 @@ class PetReleaseSqlRepository:
             inventory = uow.query_one("SELECT COALESCE(goods_num,0) AS goods_num FROM back WHERE user_id=? AND goods_id=?", (user_id, refund_item))
             if (int(inventory["goods_num"]) if inventory else 0) + refund > max_goods:
                 return PetReleaseResult("inventory_full")
-            deleted = uow.execute(f"DELETE FROM player_data.player_pet_item WHERE user_id=? AND uid IN ({placeholders})", (user_id, *uids)).rowcount
+            deleted = uow.execute(f"DELETE FROM {db_backend.PLAYER_DATA}.player_pet_item WHERE user_id=? AND uid IN ({placeholders})", (user_id, *uids)).rowcount
             if deleted != len(pets):
                 raise DomainError("pet_release_write_rejected", "pet row count changed inside release transaction")
-            if active_uids and uow.execute("UPDATE player_data.player_pet SET active_uid=NULL,active=NULL WHERE user_id=? AND active_uid=?", (user_id, active_uids[0])).rowcount != 1:
+            if active_uids and uow.execute(f"UPDATE {db_backend.PLAYER_DATA}.player_pet SET active_uid=NULL,active=NULL WHERE user_id=? AND active_uid=?", (user_id, active_uids[0])).rowcount != 1:
                 raise RuntimeError("active pet metadata changed")
             if refund:
                 uow.execute("INSERT INTO back(user_id,goods_id,goods_name,goods_type,goods_num,bind_num) VALUES(?,?,?,?,?,?) ON CONFLICT(user_id,goods_id) DO UPDATE SET goods_name=excluded.goods_name,goods_type=excluded.goods_type,goods_num=back.goods_num+excluded.goods_num,bind_num=COALESCE(back.bind_num,0)+excluded.goods_num", (user_id, refund_item, str(refund_name), str(refund_type), refund, refund))
@@ -630,7 +631,7 @@ class PetSkillRerollSqlRepository:
             old = uow.query_one("SELECT payload,skill_id FROM pet_skill_reroll_operations WHERE operation_id=?", (operation_id,))
             if old is not None:
                 return PetSkillRerollResult("duplicate" if str(old["payload"]) == payload else "state_changed", str(old["skill_id"]) if str(old["payload"]) == payload else "", reason="" if str(old["payload"]) == payload else "operation_conflict")
-            pet = uow.query_one("SELECT uid,pet_id,stars,exp,total_exp,COALESCE(skill_id,'') AS skill_id,is_active FROM player_data.player_pet_item WHERE user_id=? AND uid=?", (user_id, str(expected_pet[0])))
+            pet = uow.query_one(f"SELECT uid,pet_id,stars,exp,total_exp,COALESCE(skill_id,'') AS skill_id,is_active FROM {db_backend.PLAYER_DATA}.player_pet_item WHERE user_id=? AND uid=?", (user_id, str(expected_pet[0])))
             if pet is None:
                 return PetSkillRerollResult("state_changed", reason="pet_missing")
             if tuple(pet.values()) != expected_pet:
@@ -640,7 +641,7 @@ class PetSkillRerollSqlRepository:
                 return PetSkillRerollResult("item_missing")
             if uow.execute("UPDATE back SET goods_num=goods_num-1 WHERE user_id=? AND goods_id=? AND goods_num>=1", (user_id, item_id)).rowcount != 1:
                 raise DomainError("item_write_rejected", "item row count changed inside reroll transaction")
-            if uow.execute("UPDATE player_data.player_pet_item SET skill_id=? WHERE user_id=? AND uid=? AND COALESCE(skill_id,'')=?", (new_skill_id, user_id, str(expected_pet[0]), str(expected_pet[5]))).rowcount != 1:
+            if uow.execute(f"UPDATE {db_backend.PLAYER_DATA}.player_pet_item SET skill_id=? WHERE user_id=? AND uid=? AND COALESCE(skill_id,'')=?", (new_skill_id, user_id, str(expected_pet[0]), str(expected_pet[5]))).rowcount != 1:
                 raise DomainError("pet_skill_write_rejected", "pet row count changed inside reroll transaction")
             uow.execute("INSERT INTO pet_skill_reroll_operations(operation_id,payload,skill_id) VALUES(?,?,?)", (operation_id, payload, new_skill_id))
             return PetSkillRerollResult("applied", new_skill_id)

@@ -1,4 +1,5 @@
 from __future__ import annotations
+from nonebot_plugin_xiuxian_2.infrastructure.database import backend as db_backend
 
 import json
 from contextlib import closing
@@ -105,17 +106,17 @@ class PastLifeChoiceService:
     @classmethod
     def _ensure_schema(cls, conn) -> None:
         conn.execute(
-            "CREATE TABLE IF NOT EXISTS player_data.past_life(user_id TEXT PRIMARY KEY)"
+            f"CREATE TABLE IF NOT EXISTS {db_backend.PLAYER_DATA}.past_life(user_id TEXT PRIMARY KEY)"
         )
         columns = {
             str(row[1])
-            for row in conn.execute("PRAGMA player_data.table_info(past_life)").fetchall()
+            for row in conn.execute(f"PRAGMA {db_backend.PLAYER_DATA}.table_info(past_life)").fetchall()
         }
         for field_name in PAST_LIFE_FIELDS:
             if field_name not in columns:
                 data_type = "INTEGER" if field_name in INTEGER_FIELDS else "TEXT"
                 conn.execute(
-                    "ALTER TABLE player_data.past_life ADD COLUMN "
+                    f"ALTER TABLE {db_backend.PLAYER_DATA}.past_life ADD COLUMN "
                     f"{db_backend.quote_ident(field_name)} {data_type} DEFAULT NULL"
                 )
         cls.ensure_operation_schema(conn)
@@ -123,7 +124,7 @@ class PastLifeChoiceService:
     @staticmethod
     def _read_state(conn, user_id: str) -> dict | None:
         cursor = conn.execute(
-            "SELECT * FROM player_data.past_life WHERE user_id=%s", (user_id,)
+            f"SELECT * FROM {db_backend.PLAYER_DATA}.past_life WHERE user_id=%s", (user_id,)
         )
         row = cursor.fetchone()
         if row is None:
@@ -138,7 +139,7 @@ class PastLifeChoiceService:
         )
         values = [encode_field(name, state[name]) for name in PAST_LIFE_FIELDS]
         changed = conn.execute(
-            f"UPDATE player_data.past_life SET {assignments} WHERE user_id=%s",
+            f"UPDATE {db_backend.PLAYER_DATA}.past_life SET {assignments} WHERE user_id=%s",
             (*values, user_id),
         )
         if changed.rowcount != 1:
@@ -302,30 +303,30 @@ class PastLifeStartService:
     @staticmethod
     def _ensure_schema(conn) -> None:
         conn.execute(
-            "CREATE TABLE IF NOT EXISTS player_data.past_life(user_id TEXT PRIMARY KEY)"
+            f"CREATE TABLE IF NOT EXISTS {db_backend.PLAYER_DATA}.past_life(user_id TEXT PRIMARY KEY)"
         )
         columns = {
             str(row[1])
-            for row in conn.execute("PRAGMA player_data.table_info(past_life)").fetchall()
+            for row in conn.execute(f"PRAGMA {db_backend.PLAYER_DATA}.table_info(past_life)").fetchall()
         }
         for field_name in PAST_LIFE_FIELDS:
             if field_name not in columns:
                 data_type = "INTEGER" if field_name in INTEGER_FIELDS else "TEXT"
                 conn.execute(
-                    "ALTER TABLE player_data.past_life ADD COLUMN "
+                    f"ALTER TABLE {db_backend.PLAYER_DATA}.past_life ADD COLUMN "
                     f"{db_backend.quote_ident(field_name)} {data_type} DEFAULT NULL"
                 )
 
         conn.execute(
-            "CREATE TABLE IF NOT EXISTS player_data.statistics(user_id TEXT PRIMARY KEY)"
+            f"CREATE TABLE IF NOT EXISTS {db_backend.PLAYER_DATA}.statistics(user_id TEXT PRIMARY KEY)"
         )
         statistics_columns = {
             str(row[1])
-            for row in conn.execute("PRAGMA player_data.table_info(statistics)").fetchall()
+            for row in conn.execute(f"PRAGMA {db_backend.PLAYER_DATA}.table_info(statistics)").fetchall()
         }
         if STATISTICS_FIELD not in statistics_columns:
             conn.execute(
-                "ALTER TABLE player_data.statistics ADD COLUMN "
+                f"ALTER TABLE {db_backend.PLAYER_DATA}.statistics ADD COLUMN "
                 f"{db_backend.quote_ident(STATISTICS_FIELD)} INTEGER DEFAULT 0"
             )
 
@@ -361,7 +362,7 @@ class PastLifeStartService:
     @staticmethod
     def _read_state(conn, user_id: str) -> tuple[dict, bool]:
         cursor = conn.execute(
-            "SELECT * FROM player_data.past_life WHERE user_id=%s", (user_id,)
+            f"SELECT * FROM {db_backend.PLAYER_DATA}.past_life WHERE user_id=%s", (user_id,)
         )
         row = cursor.fetchone()
         if row is None:
@@ -377,14 +378,14 @@ class PastLifeStartService:
                 f"{db_backend.quote_ident(name)}=%s" for name in PAST_LIFE_FIELDS
             )
             conn.execute(
-                f"UPDATE player_data.past_life SET {assignments} WHERE user_id=%s",
+                f"UPDATE {db_backend.PLAYER_DATA}.past_life SET {assignments} WHERE user_id=%s",
                 (*values, user_id),
             )
             return
 
         fields = ("user_id", *PAST_LIFE_FIELDS)
         conn.execute(
-            "INSERT INTO player_data.past_life("
+            f"INSERT INTO {db_backend.PLAYER_DATA}.past_life("
             + ",".join(db_backend.quote_ident(name) for name in fields)
             + ") VALUES("
             + ",".join("%s" for _ in fields)
@@ -396,13 +397,13 @@ class PastLifeStartService:
     def _increment_statistic(conn, user_id: str) -> None:
         field_sql = db_backend.quote_ident(STATISTICS_FIELD)
         changed = conn.execute(
-            f"UPDATE player_data.statistics SET {field_sql}=COALESCE({field_sql},0)+1 "
+            f"UPDATE {db_backend.PLAYER_DATA}.statistics SET {field_sql}=COALESCE({field_sql},0)+1 "
             "WHERE user_id=%s",
             (user_id,),
         )
         if changed.rowcount == 0:
             conn.execute(
-                f"INSERT INTO player_data.statistics(user_id,{field_sql}) VALUES(%s,1)",
+                f"INSERT INTO {db_backend.PLAYER_DATA}.statistics(user_id,{field_sql}) VALUES(%s,1)",
                 (user_id,),
             )
 
@@ -597,16 +598,16 @@ class PastLifeFinalSettlementService:
         self.max_goods_num = max(1, int(max_goods_num))
 
     def _ensure_schema(self, conn):
-        conn.execute("CREATE TABLE IF NOT EXISTS player_data.past_life(user_id TEXT PRIMARY KEY)")
+        conn.execute(f"CREATE TABLE IF NOT EXISTS {db_backend.PLAYER_DATA}.past_life(user_id TEXT PRIMARY KEY)")
         columns = {
             str(row[1])
-            for row in conn.execute("PRAGMA player_data.table_info(past_life)").fetchall()
+            for row in conn.execute(f"PRAGMA {db_backend.PLAYER_DATA}.table_info(past_life)").fetchall()
         }
         for field in PAST_LIFE_FIELDS:
             if field not in columns:
                 data_type = "INTEGER" if field in INTEGER_FIELDS else "TEXT"
                 conn.execute(
-                    f"ALTER TABLE player_data.past_life ADD COLUMN "
+                    f"ALTER TABLE {db_backend.PLAYER_DATA}.past_life ADD COLUMN "
                     f"{db_backend.quote_ident(field)} {data_type} DEFAULT NULL"
                 )
         conn.execute(
@@ -713,13 +714,13 @@ class PastLifeFinalSettlementService:
                     (user_id,),
                 ).fetchone()
                 row = conn.execute(
-                    "SELECT * FROM player_data.past_life WHERE user_id=%s", (user_id,)
+                    f"SELECT * FROM {db_backend.PLAYER_DATA}.past_life WHERE user_id=%s", (user_id,)
                 ).fetchone()
                 if user is None or row is None:
                     conn.rollback()
                     return PastLifeFinalSettlementResult("user_missing", {})
                 columns = [str(col[0]) for col in conn.execute(
-                    "SELECT * FROM player_data.past_life WHERE user_id=%s", (user_id,)
+                    f"SELECT * FROM {db_backend.PLAYER_DATA}.past_life WHERE user_id=%s", (user_id,)
                 ).description]
                 current = normalize_state(
                     {columns[index]: value for index, value in enumerate(row)}
@@ -783,7 +784,7 @@ class PastLifeFinalSettlementService:
                     value = persisted.get(field)
                     values.append(_canonical(value) if field in JSON_FIELDS else value)
                 conn.execute(
-                    f"UPDATE player_data.past_life SET {assignments} WHERE user_id=%s",
+                    f"UPDATE {db_backend.PLAYER_DATA}.past_life SET {assignments} WHERE user_id=%s",
                     (*values, user_id),
                 )
                 rewards = {
@@ -858,17 +859,17 @@ class PastLifeResetService:
     @classmethod
     def _ensure_schema(cls, conn) -> None:
         conn.execute(
-            "CREATE TABLE IF NOT EXISTS player_data.past_life(user_id TEXT PRIMARY KEY)"
+            f"CREATE TABLE IF NOT EXISTS {db_backend.PLAYER_DATA}.past_life(user_id TEXT PRIMARY KEY)"
         )
         columns = {
             str(row[1])
-            for row in conn.execute("PRAGMA player_data.table_info(past_life)").fetchall()
+            for row in conn.execute(f"PRAGMA {db_backend.PLAYER_DATA}.table_info(past_life)").fetchall()
         }
         for field_name in PAST_LIFE_FIELDS:
             if field_name not in columns:
                 data_type = "INTEGER" if field_name in INTEGER_FIELDS else "TEXT"
                 conn.execute(
-                    "ALTER TABLE player_data.past_life ADD COLUMN "
+                    f"ALTER TABLE {db_backend.PLAYER_DATA}.past_life ADD COLUMN "
                     f"{db_backend.quote_ident(field_name)} {data_type} DEFAULT NULL"
                 )
         conn.execute(
@@ -891,7 +892,7 @@ class PastLifeResetService:
     @staticmethod
     def _read_state(conn, user_id: str) -> tuple[dict, bool]:
         cursor = conn.execute(
-            "SELECT * FROM player_data.past_life WHERE user_id=%s", (user_id,)
+            f"SELECT * FROM {db_backend.PLAYER_DATA}.past_life WHERE user_id=%s", (user_id,)
         )
         row = cursor.fetchone()
         if row is None:
@@ -907,7 +908,7 @@ class PastLifeResetService:
                 f"{db_backend.quote_ident(name)}=%s" for name in PAST_LIFE_FIELDS
             )
             changed = conn.execute(
-                f"UPDATE player_data.past_life SET {assignments} WHERE user_id=%s",
+                f"UPDATE {db_backend.PLAYER_DATA}.past_life SET {assignments} WHERE user_id=%s",
                 (*values, user_id),
             )
             if changed.rowcount != 1:
@@ -915,7 +916,7 @@ class PastLifeResetService:
             return
         fields = ("user_id", *PAST_LIFE_FIELDS)
         conn.execute(
-            "INSERT INTO player_data.past_life("
+            f"INSERT INTO {db_backend.PLAYER_DATA}.past_life("
             + ",".join(db_backend.quote_ident(name) for name in fields)
             + ") VALUES("
             + ",".join("%s" for _ in fields)
@@ -1113,7 +1114,7 @@ class PastLifeResetService:
                     return result
 
                 cursor = conn.execute(
-                    "SELECT * FROM player_data.past_life ORDER BY user_id"
+                    f"SELECT * FROM {db_backend.PLAYER_DATA}.past_life ORDER BY user_id"
                 )
                 columns = [str(column[0]) for column in cursor.description]
                 users = []

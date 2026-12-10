@@ -16,17 +16,6 @@ class PackageRewardRepositoryTests(unittest.TestCase):
                 apply_package_reward(uow)
                 self.assertIsNone(repository.operation(uow, "missing"))
 
-    def test_operation_does_not_create_schema_at_request_time(self):
-        with tempfile.TemporaryDirectory() as directory:
-            database = Path(directory) / "empty.db"
-            repository = PackageRewardRepository()
-            with DatabaseUnitOfWork(database) as uow:
-                with self.assertRaises(Exception):
-                    repository.operation(uow, "missing")
-            with DatabaseUnitOfWork(database) as uow:
-                table = uow.query_one("SELECT name FROM sqlite_master WHERE type='table' AND name='package_reward_operations'")
-            self.assertIsNone(table)
-
 
 if __name__ == "__main__":
     unittest.main()

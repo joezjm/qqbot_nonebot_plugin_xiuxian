@@ -1,4 +1,5 @@
 from __future__ import annotations
+from nonebot_plugin_xiuxian_2.infrastructure.database import backend as db_backend
 from dataclasses import replace as _reason_replace
 from ...core.snapshot_reason import first_difference
 from ...core.errors import DomainError
@@ -1180,19 +1181,19 @@ class AdminAccessoryAdjustmentService:
             "trace_id TEXT,created_at TEXT NOT NULL)"
         )
         conn.execute(
-            "CREATE TABLE IF NOT EXISTS player_data.player_accessory("
+            f"CREATE TABLE IF NOT EXISTS {db_backend.PLAYER_DATA}.player_accessory("
             "user_id TEXT PRIMARY KEY,equipped TEXT,bag TEXT)"
         )
         columns = {
             str(row[1])
             for row in conn.execute(
-                "PRAGMA player_data.table_info(player_accessory)"
+                f"PRAGMA {db_backend.PLAYER_DATA}.table_info(player_accessory)"
             ).fetchall()
         }
         for field_name in ("equipped", "bag"):
             if field_name not in columns:
                 conn.execute(
-                    "ALTER TABLE player_data.player_accessory "
+                    f"ALTER TABLE {db_backend.PLAYER_DATA}.player_accessory "
                     f"ADD COLUMN {field_name} TEXT"
                 )
 
@@ -1231,7 +1232,7 @@ class AdminAccessoryAdjustmentService:
     @staticmethod
     def _load_accessories(conn, user_id: str) -> tuple[dict, list]:
         row = conn.execute(
-            "SELECT equipped,bag FROM player_data.player_accessory WHERE user_id=%s",
+            f"SELECT equipped,bag FROM {db_backend.PLAYER_DATA}.player_accessory WHERE user_id=%s",
             (user_id,),
         ).fetchone()
         if row is None:
@@ -1244,7 +1245,7 @@ class AdminAccessoryAdjustmentService:
     @staticmethod
     def _save_accessories(conn, user_id: str, equipped: dict, bag: list) -> None:
         conn.execute(
-            "INSERT INTO player_data.player_accessory(user_id,equipped,bag) "
+            f"INSERT INTO {db_backend.PLAYER_DATA}.player_accessory(user_id,equipped,bag) "
             "VALUES(%s,%s,%s) ON CONFLICT(user_id) DO UPDATE SET "
             "equipped=EXCLUDED.equipped,bag=EXCLUDED.bag",
             (
@@ -2037,22 +2038,22 @@ class AdminImpartStoneAdjustmentService:
         if not conn.column_exists("economy_log", "trace_id"):
             conn.execute("ALTER TABLE economy_log ADD COLUMN trace_id TEXT")
         conn.execute(
-            "CREATE TABLE IF NOT EXISTS impart_data.xiuxian_impart("
+            f"CREATE TABLE IF NOT EXISTS {db_backend.IMPART_DATA}.xiuxian_impart("
             "user_id TEXT,stone_num INTEGER DEFAULT 0)"
         )
         columns = {
             str(row[1])
             for row in conn.execute(
-                "PRAGMA impart_data.table_info(xiuxian_impart)"
+                f"PRAGMA {db_backend.IMPART_DATA}.table_info(xiuxian_impart)"
             ).fetchall()
         }
         if "user_id" not in columns:
             conn.execute(
-                "ALTER TABLE impart_data.xiuxian_impart ADD COLUMN user_id TEXT"
+                f"ALTER TABLE {db_backend.IMPART_DATA}.xiuxian_impart ADD COLUMN user_id TEXT"
             )
         if "stone_num" not in columns:
             conn.execute(
-                "ALTER TABLE impart_data.xiuxian_impart "
+                f"ALTER TABLE {db_backend.IMPART_DATA}.xiuxian_impart "
                 "ADD COLUMN stone_num INTEGER DEFAULT 0"
             )
 
@@ -2163,7 +2164,7 @@ class AdminImpartStoneAdjustmentService:
                     return AdminImpartStoneAdjustmentResult("user_missing")
                 rows = conn.execute(
                     "SELECT stone_num,stone_num_exact,stone_num_precision_state "
-                    "FROM impart_data.xiuxian_impart WHERE user_id=%s",
+                    f"FROM {db_backend.IMPART_DATA}.xiuxian_impart WHERE user_id=%s",
                     (user_id,),
                 ).fetchall()
                 if len(rows) > 1:
@@ -2195,14 +2196,14 @@ class AdminImpartStoneAdjustmentService:
                 applied_delta = final_stone - previous_stone
                 if actual_stone is None:
                     conn.execute(
-                        "INSERT INTO impart_data.xiuxian_impart"
+                        f"INSERT INTO {db_backend.IMPART_DATA}.xiuxian_impart"
                         "(user_id,stone_num,stone_num_exact,stone_num_precision_state) "
                         "VALUES(%s,%s,%s,'exact')",
                         (user_id, final_stone, str(final_stone)),
                     )
                 else:
                     changed = conn.execute(
-                        "UPDATE impart_data.xiuxian_impart SET stone_num=%s,"
+                        f"UPDATE {db_backend.IMPART_DATA}.xiuxian_impart SET stone_num=%s,"
                         "stone_num_exact=%s,stone_num_precision_state='exact' "
                         "WHERE user_id=%s AND xiuxian_int_cmp(COALESCE(stone_num_exact,stone_num,0),%s)=0 "
                         "AND stone_num_precision_state='exact'",

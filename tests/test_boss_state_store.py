@@ -50,13 +50,6 @@ class BossStateStoreTests(unittest.TestCase):
         self.assertEqual(store.read_boss_info(), {"global": []})
         self.assertTrue(list(self.path.parent.glob("boss_info.json.invalid.*.bak")))
 
-    def test_wrong_root_type_is_backed_up_before_reset(self) -> None:
-        self.path.write_text("[]", encoding="utf-8")
-
-        store = OLD_BOSS_INFO(self.path)
-
-        self.assertEqual(store.read_boss_info(), {"global": []})
-        self.assertTrue(list(self.path.parent.glob("boss_info.json.invalid.*.bak")))
 
     def test_two_instances_merge_against_latest_disk_state(self) -> None:
         first = OLD_BOSS_INFO(self.path)

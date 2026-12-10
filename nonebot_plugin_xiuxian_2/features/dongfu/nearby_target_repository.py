@@ -1,4 +1,5 @@
 from __future__ import annotations
+from nonebot_plugin_xiuxian_2.infrastructure.database import backend as db_backend
 
 try:
     import ujson as json
@@ -57,8 +58,8 @@ class DongfuNearbyTargetSqlQueryRepository:
                 profile_id = "id" if db_backend.get_active_database_backend() == "mysql" else "rowid"
                 target = uow.query_one(
                     "SELECT profile.user_id,profile.user_name FROM map_status AS nearby "
-                    f"JOIN game_data.user_xiuxian AS profile ON profile.{profile_id}=("
-                    f"SELECT {profile_id} FROM game_data.user_xiuxian "
+                    f"JOIN {db_backend.GAME_DATA}.user_xiuxian AS profile ON profile.{profile_id}=("
+                    f"SELECT {profile_id} FROM {db_backend.GAME_DATA}.user_xiuxian "
                     f"WHERE user_id=CAST(nearby.user_id AS TEXT) ORDER BY {profile_id} ASC LIMIT 1) "
                     "WHERE nearby.realm=? AND nearby.heaven=? AND nearby.node_id=? "
                     "AND profile.user_name COLLATE BINARY=? ORDER BY nearby.rowid ASC LIMIT 1",

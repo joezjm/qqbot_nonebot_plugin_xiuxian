@@ -35,7 +35,7 @@ from typing import Any, Iterator, Mapping
 from ...core.errors import DomainError
 from . import mysql_compat as compat
 from . import mysql_functions, mysql_rewrite
-from .mysql_settings import MySQLNotConfigured, pool_size, read_settings, schema_for
+from .mysql_settings import BASE_SCHEMAS, MySQLNotConfigured, pool_size, read_settings, schema_for, schema_name
 
 # MySQL error codes. The first two mean "database is busy", like SQLITE_BUSY.
 ER_LOCK_WAIT_TIMEOUT = 1205
@@ -743,6 +743,12 @@ class MySQLUnitOfWork:
         """
         changes = {a: s for a, s in self._alias_schemas.items() if a != s}
         changes.update({a: target for a in ("main", "temp") if (target := self._resolve(a)) != a})
+        # A schema prefix (the test schemas) also applies to base names written
+        # in the SQL itself (``player_data.statistics``) when no alias covers them.
+        for base in BASE_SCHEMAS:
+            target = schema_name(base)
+            if target != base and base not in self._alias_schemas:
+                changes[base] = target
         if not changes:
             return sql
         from .dialect import sql_segments
@@ -797,7 +803,7 @@ class MySQLUnitOfWork:
             return self._alias_schemas[qualifier]
         if qualifier.lower() in {"main", "temp"}:
             return self.schema
-        return qualifier
+        return schema_name(qualifier)
 
     def _rows(self, sql: str, params: Any) -> list[dict]:
         plain = self._conn().cnx.cursor()

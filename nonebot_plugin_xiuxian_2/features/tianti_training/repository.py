@@ -1,4 +1,5 @@
 from __future__ import annotations
+from nonebot_plugin_xiuxian_2.infrastructure.database import backend as db_backend
 
 from ...core.numeric import as_int_like
 from ...core.errors import DomainError
@@ -371,8 +372,8 @@ class StoneTrainingSqlRepository:
         with DatabaseUnitOfWork(self.game_database, immediate=True) as uow:
             uow.attach_database(self.player_database, "player_data")
             operation_table = uow.query_one("SELECT 1 AS present FROM sqlite_master WHERE type='table' AND name='tianti_stone_training_operations'")
-            player_table = uow.query_one("SELECT 1 AS present FROM player_data.sqlite_master WHERE type='table' AND name='tianti_info'")
-            player_columns = {str(row["name"]) for row in uow.query_all("PRAGMA player_data.table_info(tianti_info)")}
+            player_table = uow.query_one(f"SELECT 1 AS present FROM {db_backend.PLAYER_DATA}.sqlite_master WHERE type='table' AND name='tianti_info'")
+            player_columns = {str(row["name"]) for row in uow.query_all(f"PRAGMA {db_backend.PLAYER_DATA}.table_info(tianti_info)")}
             if operation_table is None or player_table is None or not set(fields).issubset(player_columns):
                 raise RuntimeError("tianti training schema is not ready; run migrations first")
             previous = uow.query_one("SELECT user_id, requested_stone, stone_cost, hp_gain, new_hp FROM tianti_stone_training_operations WHERE operation_id=?", (operation_id,))
@@ -385,7 +386,7 @@ class StoneTrainingSqlRepository:
                 return StoneTrainingPersistenceResult("user_missing", user_id, requested_stone, 0, 0, 0)
             if as_int_like(user["stone"]) < requested_stone:
                 return StoneTrainingPersistenceResult("stone_insufficient", user_id, requested_stone, 0, 0, 0)
-            row = uow.query_one("SELECT * FROM player_data.tianti_info WHERE user_id=?", (user_id,))
+            row = uow.query_one(f"SELECT * FROM {db_backend.PLAYER_DATA}.tianti_info WHERE user_id=?", (user_id,))
             data = self._profile_reader.clean(dict(row) if row else {})
             cap = self._cap_provider(data)
             decision = decide_stone_training(old_hp=int(data["tianti_hp"]), requested_stone=requested_stone, hp_cap=cap)
@@ -411,7 +412,7 @@ class StoneTrainingSqlRepository:
             data["tianti_hp"] = decision.new_hp
             upsert_tianti_profile(uow, user_id, fields, data, database_alias="player_data")
             saved_profile = uow.query_one(
-                "SELECT * FROM player_data.tianti_info WHERE user_id=?", (user_id,)
+                f"SELECT * FROM {db_backend.PLAYER_DATA}.tianti_info WHERE user_id=?", (user_id,)
             )
             if saved_profile is None:
                 raise DomainError(
@@ -470,7 +471,7 @@ class StoneTrainingSqlRepository:
                 "SELECT stone FROM user_xiuxian WHERE user_id=?", (user_id,)
             )
             final_profile = uow.query_one(
-                "SELECT * FROM player_data.tianti_info WHERE user_id=?", (user_id,)
+                f"SELECT * FROM {db_backend.PLAYER_DATA}.tianti_info WHERE user_id=?", (user_id,)
             )
             if final_wallet is None or as_int_like(final_wallet["stone"]) != expected_stone:
                 raise DomainError(
@@ -506,15 +507,15 @@ class TiantiMedicineBathSqlRepository:
         with DatabaseUnitOfWork(self.game_database, immediate=True) as uow:
             uow.attach_database(self.player_database, "player_data")
             tables = {str(row["name"]) for row in uow.query_all("SELECT name FROM sqlite_master WHERE type='table'")}
-            player_columns = {str(row["name"]) for row in uow.query_all("PRAGMA player_data.table_info(tianti_info)")}
-            if "tianti_medicine_bath_operations" not in tables or "tianti_info" not in {str(row["name"]) for row in uow.query_all("SELECT name FROM player_data.sqlite_master WHERE type='table'")} or not set(fields).issubset(player_columns):
+            player_columns = {str(row["name"]) for row in uow.query_all(f"PRAGMA {db_backend.PLAYER_DATA}.table_info(tianti_info)")}
+            if "tianti_medicine_bath_operations" not in tables or "tianti_info" not in {str(row["name"]) for row in uow.query_all(f"SELECT name FROM {db_backend.PLAYER_DATA}.sqlite_master WHERE type='table'")} or not set(fields).issubset(player_columns):
                 raise RuntimeError("tianti training schema is not ready; run migrations first")
             previous = uow.query_one("SELECT user_id, result_json FROM tianti_medicine_bath_operations WHERE operation_id=?", (operation_id,))
             if previous:
                 if str(previous["user_id"]) != user_id:
                     return MedicineBathPersistenceResult("state_changed", user_id, reason="operation_conflict")
                 return MedicineBathPersistenceResult("duplicate", user_id, **json.loads(previous["result_json"]))
-            row = uow.query_one("SELECT * FROM player_data.tianti_info WHERE user_id=?", (user_id,))
+            row = uow.query_one(f"SELECT * FROM {db_backend.PLAYER_DATA}.tianti_info WHERE user_id=?", (user_id,))
             if row is None:
                 return MedicineBathPersistenceResult("user_missing", user_id)
             data = self.profile.clean(row)
@@ -583,7 +584,7 @@ class TiantiMedicineBathSqlRepository:
                 stock_states[item["item_id"]] = (expected_goods, expected_bind)
             upsert_tianti_profile(uow, user_id, fields, data, database_alias="player_data")
             saved_profile = uow.query_one(
-                "SELECT * FROM player_data.tianti_info WHERE user_id=?", (user_id,)
+                f"SELECT * FROM {db_backend.PLAYER_DATA}.tianti_info WHERE user_id=?", (user_id,)
             )
             if saved_profile is None:
                 raise DomainError(
@@ -641,7 +642,7 @@ class TiantiMedicineBathSqlRepository:
                         {"reason": "tianti_bath_item_projection_mismatch", "subject": "source"},
                     )
             saved_profile = uow.query_one(
-                "SELECT * FROM player_data.tianti_info WHERE user_id=?", (user_id,)
+                f"SELECT * FROM {db_backend.PLAYER_DATA}.tianti_info WHERE user_id=?", (user_id,)
             )
             if saved_profile is None or not _profile_projection_matches(
                 saved_profile, fields, data
@@ -673,8 +674,8 @@ class TiantiItemRewardSqlRepository:
         with DatabaseUnitOfWork(self.game_database, immediate=True) as uow:
             uow.attach_database(self.player_database, "player_data")
             tables = {str(row["name"]) for row in uow.query_all("SELECT name FROM sqlite_master WHERE type='table'")}
-            player_tables = {str(row["name"]) for row in uow.query_all("SELECT name FROM player_data.sqlite_master WHERE type='table'")}
-            player_columns = {str(row["name"]) for row in uow.query_all("PRAGMA player_data.table_info(tianti_info)")}
+            player_tables = {str(row["name"]) for row in uow.query_all(f"SELECT name FROM {db_backend.PLAYER_DATA}.sqlite_master WHERE type='table'")}
+            player_columns = {str(row["name"]) for row in uow.query_all(f"PRAGMA {db_backend.PLAYER_DATA}.table_info(tianti_info)")}
             if "tianti_item_reward_operations" not in tables or "tianti_info" not in player_tables or not set(fields).issubset(player_columns):
                 raise RuntimeError("tianti training schema is not ready; run migrations first")
             previous = uow.query_one("SELECT user_id, item_id, quantity, minutes, detail_json FROM tianti_item_reward_operations WHERE operation_id=?", (operation_id,))
@@ -682,7 +683,7 @@ class TiantiItemRewardSqlRepository:
                 if (str(previous["user_id"]), int(previous["item_id"]), int(previous["quantity"]), int(previous["minutes"])) != (user_id, item_id, quantity, total_minutes):
                     return ItemRewardPersistenceResult("state_changed", user_id, item_id, quantity, total_minutes, {}, reason="operation_conflict")
                 return ItemRewardPersistenceResult("duplicate", user_id, item_id, int(previous["quantity"]), int(previous["minutes"]), json.loads(previous["detail_json"]))
-            row = uow.query_one("SELECT * FROM player_data.tianti_info WHERE user_id=?", (user_id,))
+            row = uow.query_one(f"SELECT * FROM {db_backend.PLAYER_DATA}.tianti_info WHERE user_id=?", (user_id,))
             if row is None:
                 return ItemRewardPersistenceResult("user_missing", user_id, item_id, quantity, total_minutes, {})
             item = uow.query_one("SELECT goods_num FROM back WHERE user_id=? AND goods_id=?", (user_id, item_id))

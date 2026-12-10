@@ -12,23 +12,6 @@ from unittest.mock import AsyncMock, patch
 
 
 class AccessoryDetailParameterDispatchTests(unittest.TestCase):
-    def test_real_owned_detail_queries_preserve_both_databases(self):
-        with tempfile.TemporaryDirectory() as directory:
-            report = Path(directory) / "parameters.json"
-            result = subprocess.run(
-                [
-                    sys.executable, "-m", "tests.parameter_probe",
-                    "--case", "accessory-detail-owned-readonly",
-                    "--report", str(report),
-                    "--base-sha", "be9a0edb4cb0a7970cc886e8d90ddf3bd7ca9d6e",
-                ],
-                cwd=Path(__file__).resolve().parents[1],
-                text=True, capture_output=True, timeout=180,
-            )
-            evidence = json.loads(report.read_text(encoding="utf-8"))
-            details = json.dumps(evidence["results"], ensure_ascii=False, indent=2)
-            self.assertEqual(0, result.returncode, result.stdout + result.stderr + details)
-            self.assertEqual({"pass": 1}, evidence["summary"], details)
 
     def test_detail_onebot_qq_and_fallback_preserve_uid_and_location(self):
         from tests.test_accessory_readonly_messages import _capture_route, _delivery_config

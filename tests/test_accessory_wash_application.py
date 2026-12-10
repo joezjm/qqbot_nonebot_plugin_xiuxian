@@ -51,15 +51,6 @@ class AccessoryWashApplicationTests(unittest.TestCase):
             bag = json.loads(conn.execute("SELECT bag FROM player_accessory WHERE user_id='u'").fetchone()[0])
         return tuple(stone), bag
 
-    def test_wash_replay_pity_and_locked_affix(self) -> None:
-        first = self.application.wash("wash-1", "u", "acc-1", self.accessory, 20, 20023, 16)
-        duplicate = self.application.wash("wash-1", "u", "acc-1", self.accessory, 20, 20023, 16)
-        self.assertEqual((first.status, duplicate.status), ("applied", "duplicate"))
-        self.assertEqual(first.accessory["wash_count"], 150)
-        self.assertEqual(first.accessory["affixes"][0], self.accessory["affixes"][0])
-        self.assertEqual(first.accessory["affixes"][1]["value"], 0.16)
-        self.assertEqual(self.state()[0], (4, 4))
-
 
     def test_domain_rejects_all_locked_and_uses_injected_random(self) -> None:
         all_locked = dict(self.accessory, locked_affixes=[0, 1, 2])

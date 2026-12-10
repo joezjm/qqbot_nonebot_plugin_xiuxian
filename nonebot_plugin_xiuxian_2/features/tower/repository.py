@@ -1,4 +1,5 @@
 from __future__ import annotations
+from nonebot_plugin_xiuxian_2.infrastructure.database import backend as db_backend
 
 from ...core.errors import DomainError
 from ...core.numeric import as_int_like, sqlite_int_compare, bind_sqlite_param, require_exact_integer
@@ -76,7 +77,7 @@ class TowerPurchaseSqlRepository(LegacyTowerRepository):
             if old:
                 if self._request_payload(old["payload"])!=payload:return result("state_changed", reason="operation_conflict")
                 saved=json.loads(str(old["result_json"]));saved["status"]="duplicate" if saved.get("status", "applied") in {"applied","duplicate"} else saved["status"];return saved
-            user=uow.query_one("SELECT hp,mp,user_stamina FROM user_xiuxian WHERE user_id=?",(user_id,));tower=uow.query_one("SELECT current_floor,max_floor,score FROM player_data.tower WHERE user_id=?",(user_id,))
+            user=uow.query_one("SELECT hp,mp,user_stamina FROM user_xiuxian WHERE user_id=?",(user_id,));tower=uow.query_one(f"SELECT current_floor,max_floor,score FROM {db_backend.PLAYER_DATA}.tower WHERE user_id=?",(user_id,))
             if user is None:return self._record_settlement(uow,operation_id,payload,result("user_missing"))
             if player is not None and any(sqlite_int_compare(user[key],value)!=0 for key,value in player.items()):return self._record_settlement(uow,operation_id,payload,result("state_changed", reason=next({"hp":"hp_changed","mp":"mp_changed","user_stamina":"stamina_changed"}[key] for key in player if sqlite_int_compare(user[key],player[key]) != 0)))
             if player is not None and player["user_stamina"]<stamina_cost:return self._record_settlement(uow,operation_id,payload,result("stamina_insufficient"))
@@ -84,7 +85,7 @@ class TowerPurchaseSqlRepository(LegacyTowerRepository):
             for item_id,_,_,amount in rewards:
                 row=uow.query_one("SELECT COALESCE(goods_num,0) AS n FROM back WHERE user_id=? AND goods_id=?",(user_id,item_id))
                 if (int(row["n"]) if row else 0)+amount>max_goods_num:return self._record_settlement(uow,operation_id,payload,result("inventory_full"))
-            if challenge_succeeded:uow.execute("UPDATE player_data.tower SET current_floor=?,max_floor=?,score=xiuxian_int_store(?,'tower_score','actor') WHERE user_id=?",(floor,max(expected["max_floor"],floor),expected["score"]+score,user_id))
+            if challenge_succeeded:uow.execute(f"UPDATE {db_backend.PLAYER_DATA}.tower SET current_floor=?,max_floor=?,score=xiuxian_int_store(?,'tower_score','actor') WHERE user_id=?",(floor,max(expected["max_floor"],floor),expected["score"]+score,user_id))
             if player is None:uow.execute("UPDATE user_xiuxian SET stone=xiuxian_int_store(xiuxian_int_add(COALESCE(stone,0),?,'stone','actor')),exp=COALESCE(exp,0)+? WHERE user_id=?",(stone,exp,user_id))
             else:uow.execute("UPDATE user_xiuxian SET stone=xiuxian_int_store(xiuxian_int_add(COALESCE(stone,0),?,'stone','actor')),exp=COALESCE(exp,0)+?,hp=?,mp=?,user_stamina=user_stamina-? WHERE user_id=?",(stone,exp,max(1,int(final_hp)),max(1,int(final_mp)),stamina_cost,user_id))
             stamp=self._date(self.clock.now()).isoformat()
@@ -133,7 +134,7 @@ class TowerPurchaseSqlRepository(LegacyTowerRepository):
                     return saved["_rejection"]
                 return {"status":"duplicate","quantity":int(old["quantity"]),"cost":as_int_like(old["cost"]),"score":as_int_like(old["score"]),"purchased":int(old["purchased"]),"inventory":int(old["inventory"])}
             if uow.query_one("SELECT 1 AS ok FROM user_xiuxian WHERE user_id=?",(user_id,)) is None:return self._record(uow,operation_id,payload,result("user_missing"))
-            tower=uow.query_one("SELECT COALESCE(score,0) AS score,COALESCE(weekly_purchases,'{}') AS weekly FROM player_data.tower WHERE user_id=?",(user_id,))
+            tower=uow.query_one(f"SELECT COALESCE(score,0) AS score,COALESCE(weekly_purchases,'{{}}') AS weekly FROM {db_backend.PLAYER_DATA}.tower WHERE user_id=?",(user_id,))
             if tower is None:return self._record(uow,operation_id,payload,result("state_changed", reason="tower_missing"))
             current_weekly=self._weekly(tower["weekly"],today)
             current_score = require_exact_integer(tower["score"], field="tower_score", subject=user_id)
@@ -145,9 +146,9 @@ class TowerPurchaseSqlRepository(LegacyTowerRepository):
             item=uow.query_one("SELECT COALESCE(goods_num,0) AS goods_num FROM back WHERE user_id=? AND goods_id=?",(user_id,item_id));inventory=int(item["goods_num"]) if item else 0
             if inventory+quantity>max_goods_num:return self._record(uow,operation_id,payload,result("inventory_full",purchased=purchased,inventory=inventory))
             new_score,new_purchased,new_inventory=expected_score-cost,purchased+quantity,inventory+quantity;weekly[str(item_id)]=new_purchased
-            updated=uow.execute("UPDATE player_data.tower SET score=xiuxian_int_store(?,'tower_score','actor'),weekly_purchases=? WHERE user_id=? AND xiuxian_int_cmp(COALESCE(score,0),?,1,'tower_score','actor')=0",(bind_sqlite_param(new_score,exact=True),json.dumps(weekly,ensure_ascii=True),user_id,bind_sqlite_param(expected_score,exact=True)))
+            updated=uow.execute(f"UPDATE {db_backend.PLAYER_DATA}.tower SET score=xiuxian_int_store(?,'tower_score','actor'),weekly_purchases=? WHERE user_id=? AND xiuxian_int_cmp(COALESCE(score,0),?,1,'tower_score','actor')=0",(bind_sqlite_param(new_score,exact=True),json.dumps(weekly,ensure_ascii=True),user_id,bind_sqlite_param(expected_score,exact=True)))
             if updated.rowcount!=1:raise DomainError("tower_purchase_write_rejected", "tower purchase write count mismatch")
-            saved = uow.query_one("SELECT score FROM player_data.tower WHERE user_id=?", (user_id,))
+            saved = uow.query_one(f"SELECT score FROM {db_backend.PLAYER_DATA}.tower WHERE user_id=?", (user_id,))
             if saved is None or require_exact_integer(saved["score"], field="tower_score", subject=user_id) != new_score:
                 raise DomainError("tower_purchase_write_rejected", "tower score purchase did not persist exactly", {"reason": "tower_purchase_write_rejected", "subject": user_id})
             stamp=self._date(today).isoformat();uow.execute("INSERT INTO back(user_id,goods_id,goods_name,goods_type,goods_num,create_time,update_time,bind_num) VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(user_id,goods_id) DO UPDATE SET goods_name=excluded.goods_name,goods_type=excluded.goods_type,goods_num=back.goods_num+excluded.goods_num,bind_num=COALESCE(back.bind_num,0)+excluded.bind_num,update_time=excluded.update_time",(user_id,item_id,item_name,item_type,quantity,stamp,stamp,quantity if bind_flag else 0));return self._record(uow,operation_id,payload,result("applied",new_score,new_purchased,new_inventory))

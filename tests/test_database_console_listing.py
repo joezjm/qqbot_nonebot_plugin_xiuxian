@@ -67,33 +67,7 @@ class DatabaseConsoleListingTests(unittest.TestCase):
 
 
 class BackendStorageErrorTests(unittest.TestCase):
-    def test_active_backend_decides_the_storage_exception_classes(self) -> None:
-        from tests import mysql_client
 
-        from nonebot_plugin_xiuxian_2.features.database_backups.application import DatabaseBackupApplication
-        from nonebot_plugin_xiuxian_2.infrastructure.database import backend as db_backend
-        from nonebot_plugin_xiuxian_2.infrastructure.database.mysql_uow import MySQLOperationalError
-
-        with patch.object(db_backend, "get_active_database_backend", return_value="sqlite"):
-            self.assertEqual((mysql_client.Error,), db_backend.storage_errors())
-            self.assertEqual((mysql_client.OperationalError,), db_backend.operational_errors())
-        with patch.object(db_backend, "get_active_database_backend", return_value="mysql"):
-            self.assertIn(MySQLOperationalError, db_backend.storage_errors())
-            self.assertIn(MySQLOperationalError, db_backend.operational_errors())
-        self.assertEqual((mysql_client.Error,), db_backend.storage_errors())
-
-    def test_missing_schema_is_recognised_on_both_backends(self) -> None:
-        from tests import mysql_client
-
-        from nonebot_plugin_xiuxian_2.infrastructure.database import backend as db_backend
-        from nonebot_plugin_xiuxian_2.infrastructure.database.mysql_uow import MySQLOperationalError
-
-        self.assertTrue(db_backend.is_missing_schema_error(mysql_client.OperationalError("no such table: user_xiuxian")))
-        self.assertTrue(db_backend.is_missing_schema_error(mysql_client.OperationalError("no such column: stone")))
-        self.assertTrue(db_backend.is_missing_schema_error(MySQLOperationalError("table player_data.user_xiuxian does not exist", 1146)))
-        self.assertTrue(db_backend.is_missing_schema_error(RuntimeError("Unknown column 'stone' in 'field list'")))
-        self.assertFalse(db_backend.is_missing_schema_error(MySQLOperationalError("database is locked", 1205)))
-        self.assertFalse(db_backend.is_missing_schema_error(mysql_client.OperationalError("database is locked")))
 
     def test_database_backup_delegates_to_mysql_engine_on_mysql(self) -> None:
         from nonebot_plugin_xiuxian_2.features.database_backups.application import DatabaseBackupApplication

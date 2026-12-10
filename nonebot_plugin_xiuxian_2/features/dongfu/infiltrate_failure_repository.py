@@ -1,4 +1,5 @@
 from __future__ import annotations
+from nonebot_plugin_xiuxian_2.infrastructure.database import backend as db_backend
 
 from dataclasses import dataclass
 from pathlib import Path
@@ -49,7 +50,7 @@ class DongfuInfiltrateFailureSqlRepository:
     @classmethod
     def _verify_state(cls, uow: DatabaseUnitOfWork, user_id: str, expected: dict, subject: str) -> None:
         row = uow.query_one(
-            "SELECT * FROM player_data.dongfu_status WHERE user_id=?", (user_id,)
+            f"SELECT * FROM {db_backend.PLAYER_DATA}.dongfu_status WHERE user_id=?", (user_id,)
         )
         if row is None or row != expected:
             cls._reject(f"{subject}_projection_mismatch", subject)
@@ -130,11 +131,11 @@ class DongfuInfiltrateFailureSqlRepository:
                     "SELECT * FROM user_xiuxian WHERE user_id=?", (visitor_id,)
                 )
                 visitor = uow.query_one(
-                    "SELECT * FROM player_data.dongfu_status WHERE user_id=?",
+                    f"SELECT * FROM {db_backend.PLAYER_DATA}.dongfu_status WHERE user_id=?",
                     (visitor_id,),
                 )
                 target = uow.query_one(
-                    "SELECT * FROM player_data.dongfu_status WHERE user_id=?",
+                    f"SELECT * FROM {db_backend.PLAYER_DATA}.dongfu_status WHERE user_id=?",
                     (target_id,),
                 )
                 if user is None:
@@ -187,7 +188,7 @@ class DongfuInfiltrateFailureSqlRepository:
                 )
 
                 visitor_update = uow.execute(
-                    f"UPDATE player_data.dongfu_status SET infiltrate_date=?,{mode_field}=? "
+                    f"UPDATE {db_backend.PLAYER_DATA}.dongfu_status SET infiltrate_date=?,{mode_field}=? "
                     "WHERE user_id=?",
                     (day, mode_count, visitor_id),
                 )
@@ -196,7 +197,7 @@ class DongfuInfiltrateFailureSqlRepository:
                 self._verify_state(uow, visitor_id, expected_visitor, "visitor")
 
                 target_update = uow.execute(
-                    "UPDATE player_data.dongfu_status "
+                    f"UPDATE {db_backend.PLAYER_DATA}.dongfu_status "
                     "SET intrude_date=?,intrude_count=?,patrol_guard=MAX(patrol_guard-?,0) "
                     "WHERE user_id=?",
                     (day, intrude_count, consume_guard, target_id),

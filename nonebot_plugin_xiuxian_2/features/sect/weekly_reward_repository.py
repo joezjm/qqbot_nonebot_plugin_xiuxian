@@ -1,4 +1,5 @@
 from __future__ import annotations
+from nonebot_plugin_xiuxian_2.infrastructure.database import backend as db_backend
 
 import json
 from dataclasses import dataclass
@@ -229,7 +230,7 @@ class SectWeeklyRewardSqlRepository:
     @classmethod
     def _boss_integral_matches(cls, uow, user_id: str, expected: int) -> bool:
         row = uow.query_one(
-            "SELECT integral FROM player_data.boss_limit WHERE user_id=?", (user_id,)
+            f"SELECT integral FROM {db_backend.PLAYER_DATA}.boss_limit WHERE user_id=?", (user_id,)
         )
         return row is not None and cls._same_integer(
             row["integral"], expected, "boss_integral", user_id
@@ -422,7 +423,7 @@ class SectWeeklyRewardSqlRepository:
                 + totals["sect_materials"],
             )
             boss_before = uow.query_one(
-                "SELECT integral FROM player_data.boss_limit WHERE user_id=?", (user_id,)
+                f"SELECT integral FROM {db_backend.PLAYER_DATA}.boss_limit WHERE user_id=?", (user_id,)
             )
             boss_expected = self._integer(
                 boss_before["integral"] if boss_before is not None else 0,
@@ -454,7 +455,7 @@ class SectWeeklyRewardSqlRepository:
                 self._reject_write("sect_assets", sect_id)
 
             changed = uow.execute(
-                "INSERT INTO player_data.boss_limit(user_id,integral) VALUES(?,xiuxian_int_store(?,'boss_integral','actor')) "
+                f"INSERT INTO {db_backend.PLAYER_DATA}.boss_limit(user_id,integral) VALUES(?,xiuxian_int_store(?,'boss_integral','actor')) "
                 "ON CONFLICT(user_id) DO UPDATE SET integral=xiuxian_int_store(xiuxian_int_add(COALESCE(integral,0),excluded.integral,'boss_integral','actor'))",
                 (user_id, bind_sqlite_param(totals["boss_integral"], exact=True)),
             )

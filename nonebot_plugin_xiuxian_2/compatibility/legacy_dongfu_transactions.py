@@ -1,4 +1,5 @@
 from __future__ import annotations
+from nonebot_plugin_xiuxian_2.infrastructure.database import backend as db_backend
 
 from ..core.numeric import as_int_like
 import json
@@ -73,12 +74,12 @@ class DongfuPlantService:
                 if old is not None:
                     conn.rollback()
                     return DongfuPlantResult("duplicate" if str(old[0]) == payload else "state_changed")
-                columns = {str(row[1]) for row in conn.execute("PRAGMA player_data.table_info(dongfu_status)").fetchall()}
+                columns = {str(row[1]) for row in conn.execute(f"PRAGMA {db_backend.PLAYER_DATA}.table_info(dongfu_status)").fetchall()}
                 if not {"built", "plant_slots", "planting", "plant_seed_id", "plant_start", "plant_finish"}.issubset(columns):
                     conn.rollback()
                     return DongfuPlantResult("state_changed")
                 dongfu = conn.execute(
-                    'SELECT built,plant_slots FROM player_data."dongfu_status" WHERE user_id=%s', (user_id,)
+                    f'SELECT built,plant_slots FROM {db_backend.PLAYER_DATA}."dongfu_status" WHERE user_id=%s', (user_id,)
                 ).fetchone()
                 if dongfu is None or int(dongfu[0] or 0) != 1:
                     conn.rollback()
@@ -103,7 +104,7 @@ class DongfuPlantService:
                 active = next(slot for slot in slots if int(slot.get("seed_id") or 0) > 0)
                 deducted = conn.execute("UPDATE back SET goods_num=goods_num-1 WHERE user_id=%s AND goods_id=%s AND goods_num>=1", (user_id, seed_id))
                 updated = conn.execute(
-                    'UPDATE player_data."dongfu_status" SET plant_slots=%s,planting=%s,plant_seed_id=%s,plant_start=%s,plant_finish=%s WHERE user_id=%s',
+                    f'UPDATE {db_backend.PLAYER_DATA}."dongfu_status" SET plant_slots=%s,planting=%s,plant_seed_id=%s,plant_start=%s,plant_finish=%s WHERE user_id=%s',
                     (json.dumps(slots, ensure_ascii=False), 1, int(active["seed_id"]), active["plant_start"], active["plant_finish"], user_id),
                 )
                 if deducted.rowcount != 1 or updated.rowcount != 1:
@@ -183,12 +184,12 @@ class DongfuAccelerateService:
                 if old is not None:
                     conn.rollback()
                     return DongfuAccelerateResult("duplicate" if str(old[0]) == payload else "state_changed")
-                columns = {str(row[1]) for row in conn.execute("PRAGMA player_data.table_info(dongfu_status)").fetchall()}
+                columns = {str(row[1]) for row in conn.execute(f"PRAGMA {db_backend.PLAYER_DATA}.table_info(dongfu_status)").fetchall()}
                 required = {"built", "plant_slots", "planting", "plant_seed_id", "plant_start", "plant_finish"}
                 if not required.issubset(columns):
                     conn.rollback()
                     return DongfuAccelerateResult("state_changed")
-                row = conn.execute('SELECT built,plant_slots FROM player_data."dongfu_status" WHERE user_id=%s', (user_id,)).fetchone()
+                row = conn.execute(f'SELECT built,plant_slots FROM {db_backend.PLAYER_DATA}."dongfu_status" WHERE user_id=%s', (user_id,)).fetchone()
                 if row is None or int(row[0] or 0) != 1:
                     conn.rollback()
                     return DongfuAccelerateResult("dongfu_missing")
@@ -216,7 +217,7 @@ class DongfuAccelerateService:
                 legacy = (1, int(active["seed_id"]), active.get("plant_start", ""), active.get("plant_finish", "")) if active else (0, 0, "", "")
                 deducted = conn.execute("UPDATE back SET goods_num=goods_num-1 WHERE user_id=%s AND goods_id=%s AND goods_num>=1", (user_id, item_id))
                 updated = conn.execute(
-                    'UPDATE player_data."dongfu_status" SET plant_slots=%s,planting=%s,plant_seed_id=%s,plant_start=%s,plant_finish=%s WHERE user_id=%s',
+                    f'UPDATE {db_backend.PLAYER_DATA}."dongfu_status" SET plant_slots=%s,planting=%s,plant_seed_id=%s,plant_start=%s,plant_finish=%s WHERE user_id=%s',
                     (self._canonical(slots), *legacy, user_id),
                 )
                 if deducted.rowcount != 1 or updated.rowcount != 1:
@@ -277,7 +278,7 @@ class DongfuFertilizeService:
                 conn.execute("CREATE TABLE IF NOT EXISTS dongfu_fertilize_operations (operation_id TEXT PRIMARY KEY,payload TEXT NOT NULL,created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)")
                 old = conn.execute("SELECT payload FROM dongfu_fertilize_operations WHERE operation_id=%s", (operation_id,)).fetchone()
                 if old is not None: conn.rollback(); return DongfuFertilizeResult("duplicate" if str(old[0]) == payload else "state_changed")
-                row = conn.execute('SELECT built,plant_slots FROM player_data."dongfu_status" WHERE user_id=%s', (user_id,)).fetchone()
+                row = conn.execute(f'SELECT built,plant_slots FROM {db_backend.PLAYER_DATA}."dongfu_status" WHERE user_id=%s', (user_id,)).fetchone()
                 if row is None or int(row[0] or 0) != 1: conn.rollback(); return DongfuFertilizeResult("dongfu_missing")
                 try: slots = json.loads(str(row[1] or ""))
                 except (TypeError, ValueError): conn.rollback(); return DongfuFertilizeResult("state_changed")
@@ -288,7 +289,7 @@ class DongfuFertilizeService:
                 if item is None or int(item[0] or 0) < 1: conn.rollback(); return DongfuFertilizeResult("item_insufficient")
                 slots[slot_no - 1]["fertilizer"] = int(slots[slot_no - 1].get("fertilizer") or 0) + 1
                 deducted = conn.execute("UPDATE back SET goods_num=goods_num-1 WHERE user_id=%s AND goods_id=%s AND goods_num>=1", (user_id, item_id))
-                updated = conn.execute('UPDATE player_data."dongfu_status" SET plant_slots=%s WHERE user_id=%s', (self._canonical(slots), user_id))
+                updated = conn.execute(f'UPDATE {db_backend.PLAYER_DATA}."dongfu_status" SET plant_slots=%s WHERE user_id=%s', (self._canonical(slots), user_id))
                 if deducted.rowcount != 1 or updated.rowcount != 1: conn.rollback(); return DongfuFertilizeResult("state_changed")
                 conn.execute("INSERT INTO dongfu_fertilize_operations (operation_id,payload) VALUES (%s,%s)", (operation_id, payload)); conn.commit(); return DongfuFertilizeResult("fertilized")
             except Exception:
@@ -388,7 +389,7 @@ class DongfuExpansionService:
                     return DongfuExpansion("user_missing", user_id)
 
                 dongfu = conn.execute(
-                    'SELECT built, plot_count FROM player_data."dongfu_status" WHERE user_id=%s',
+                    f'SELECT built, plot_count FROM {db_backend.PLAYER_DATA}."dongfu_status" WHERE user_id=%s',
                     (user_id,),
                 ).fetchone()
                 if dongfu is None or self._as_int(dongfu[0]) != 1:
@@ -442,8 +443,8 @@ class DongfuExpansionService:
                     (stone_cost, user_id, stone_cost),
                 )
                 updated_dongfu = conn.execute(
-                    """
-                    UPDATE player_data."dongfu_status" SET plot_count=%s
+                    f"""
+                    UPDATE {db_backend.PLAYER_DATA}."dongfu_status" SET plot_count=%s
                     WHERE user_id=%s AND CAST(plot_count AS INTEGER)=%s
                     """,
                     (str(current_count), user_id, previous_count),
@@ -506,7 +507,7 @@ class DongfuArrayUpgradeService:
                 user = conn.execute("SELECT stone FROM user_xiuxian WHERE user_id=%s", (user_id,)).fetchone()
                 if user is None: conn.rollback(); return DongfuArrayUpgradeResult("user_missing")
                 if as_int_like(user[0] or 0) < stone_cost: conn.rollback(); return DongfuArrayUpgradeResult("stone_insufficient")
-                row = conn.execute('SELECT built,array_level FROM player_data."dongfu_status" WHERE user_id=%s', (user_id,)).fetchone()
+                row = conn.execute(f'SELECT built,array_level FROM {db_backend.PLAYER_DATA}."dongfu_status" WHERE user_id=%s', (user_id,)).fetchone()
                 if row is None or int(row[0] or 0) != 1: conn.rollback(); return DongfuArrayUpgradeResult("dongfu_missing")
                 if int(row[1] or 0) != expected_level: conn.rollback(); return DongfuArrayUpgradeResult("state_changed")
                 if item_cost:
@@ -514,7 +515,7 @@ class DongfuArrayUpgradeService:
                     if item is None or int(item[0] or 0) < item_cost: conn.rollback(); return DongfuArrayUpgradeResult("item_insufficient")
                 stone = conn.execute("UPDATE user_xiuxian SET stone=xiuxian_int_store(xiuxian_int_sub(COALESCE(stone,0),%s,'stone','actor')) WHERE user_id=%s AND xiuxian_int_cmp(stone,%s,1,'stone','actor')>=0", (stone_cost, user_id, stone_cost))
                 item = conn.execute("UPDATE back SET goods_num=goods_num-%s WHERE user_id=%s AND goods_id=%s AND goods_num>=%s", (item_cost, user_id, item_id, item_cost)) if item_cost else None
-                dongfu = conn.execute('UPDATE player_data."dongfu_status" SET array_level=%s WHERE user_id=%s AND array_level=%s', (next_level, user_id, expected_level))
+                dongfu = conn.execute(f'UPDATE {db_backend.PLAYER_DATA}."dongfu_status" SET array_level=%s WHERE user_id=%s AND array_level=%s', (next_level, user_id, expected_level))
                 if stone.rowcount != 1 or dongfu.rowcount != 1 or (item is not None and item.rowcount != 1): conn.rollback(); return DongfuArrayUpgradeResult("state_changed")
                 conn.execute("INSERT INTO dongfu_array_upgrade_operations (operation_id,payload,level) VALUES (%s,%s,%s)", (operation_id, payload, next_level)); conn.commit(); return DongfuArrayUpgradeResult("upgraded", next_level)
             except Exception:
@@ -583,11 +584,11 @@ class DongfuPatrolService:
                 if int(user[0] or 0) < stamina_cost:
                     conn.rollback()
                     return DongfuPatrolResult("stamina_insufficient")
-                columns = {str(row[1]) for row in conn.execute("PRAGMA player_data.table_info(dongfu_status)").fetchall()}
+                columns = {str(row[1]) for row in conn.execute(f"PRAGMA {db_backend.PLAYER_DATA}.table_info(dongfu_status)").fetchall()}
                 if not {"built", "patrol_date", "patrol_count", "patrol_guard"}.issubset(columns):
                     conn.rollback()
                     return DongfuPatrolResult("state_changed")
-                row = conn.execute('SELECT built,patrol_date,patrol_count,patrol_guard FROM player_data."dongfu_status" WHERE user_id=%s', (user_id,)).fetchone()
+                row = conn.execute(f'SELECT built,patrol_date,patrol_count,patrol_guard FROM {db_backend.PLAYER_DATA}."dongfu_status" WHERE user_id=%s', (user_id,)).fetchone()
                 if row is None or int(row[0] or 0) != 1:
                     conn.rollback()
                     return DongfuPatrolResult("dongfu_missing")
@@ -602,7 +603,7 @@ class DongfuPatrolService:
                         return DongfuPatrolResult("inventory_full", count, guard)
                 count, guard = count + 1, min(3, guard + 1)
                 stamina = conn.execute("UPDATE user_xiuxian SET user_stamina=user_stamina-%s,stone=xiuxian_int_store(xiuxian_int_add(COALESCE(stone,0),%s,'stone','actor')) WHERE user_id=%s AND user_stamina>=%s", (stamina_cost, stone_gain, user_id, stamina_cost))
-                dongfu = conn.execute('UPDATE player_data."dongfu_status" SET patrol_date=%s,patrol_count=%s,patrol_guard=%s WHERE user_id=%s', (day, count, guard, user_id))
+                dongfu = conn.execute(f'UPDATE {db_backend.PLAYER_DATA}."dongfu_status" SET patrol_date=%s,patrol_count=%s,patrol_guard=%s WHERE user_id=%s', (day, count, guard, user_id))
                 if stamina.rowcount != 1 or dongfu.rowcount != 1:
                     conn.rollback()
                     return DongfuPatrolResult("state_changed")
@@ -699,13 +700,13 @@ class DongfuHarvestSettlementService:
                     conn.rollback()
                     return DongfuHarvestResult("user_missing", ())
 
-                columns = {str(row[1]) for row in conn.execute("PRAGMA player_data.table_info(dongfu_status)").fetchall()}
+                columns = {str(row[1]) for row in conn.execute(f"PRAGMA {db_backend.PLAYER_DATA}.table_info(dongfu_status)").fetchall()}
                 required = {"built", "plant_slots", "planting", "plant_seed_id", "plant_start", "plant_finish", "harvest_settlement"}
                 if not required.issubset(columns):
                     conn.rollback()
                     return DongfuHarvestResult("state_changed", ())
                 row = conn.execute(
-                    'SELECT built,plant_slots FROM player_data."dongfu_status" WHERE user_id=%s', (user_id,)
+                    f'SELECT built,plant_slots FROM {db_backend.PLAYER_DATA}."dongfu_status" WHERE user_id=%s', (user_id,)
                 ).fetchone()
                 if row is None or int(row[0] or 0) != 1:
                     conn.rollback()
@@ -743,7 +744,7 @@ class DongfuHarvestSettlementService:
                 active = next((slot for slot in actual_slots if int(slot.get("seed_id") or 0) > 0), None)
                 legacy = (1, int(active["seed_id"]), active["plant_start"], active["plant_finish"]) if active else (0, 0, "", "")
                 conn.execute(
-                    'UPDATE player_data."dongfu_status" SET plant_slots=%s,planting=%s,plant_seed_id=%s,plant_start=%s,plant_finish=%s,harvest_settlement=%s WHERE user_id=%s',
+                    f'UPDATE {db_backend.PLAYER_DATA}."dongfu_status" SET plant_slots=%s,planting=%s,plant_seed_id=%s,plant_start=%s,plant_finish=%s,harvest_settlement=%s WHERE user_id=%s',
                     (self._canonical(actual_slots), *legacy, "", user_id),
                 )
                 now = datetime.now()
@@ -792,8 +793,8 @@ class DongfuVisitRewardService:
                     conn.rollback(); return DongfuVisitRewardResult("duplicate" if str(old[0]) == payload else "state_changed")
                 if conn.execute("SELECT 1 FROM user_xiuxian WHERE user_id=%s", (visitor_id,)).fetchone() is None:
                     conn.rollback(); return DongfuVisitRewardResult("user_missing")
-                visitor = conn.execute('SELECT built FROM player_data."dongfu_status" WHERE user_id=%s', (visitor_id,)).fetchone()
-                target = conn.execute('SELECT built FROM player_data."dongfu_status" WHERE user_id=%s', (target_id,)).fetchone()
+                visitor = conn.execute(f'SELECT built FROM {db_backend.PLAYER_DATA}."dongfu_status" WHERE user_id=%s', (visitor_id,)).fetchone()
+                target = conn.execute(f'SELECT built FROM {db_backend.PLAYER_DATA}."dongfu_status" WHERE user_id=%s', (target_id,)).fetchone()
                 if visitor is None or int(visitor[0] or 0) != 1 or target is None or int(target[0] or 0) != 1:
                     conn.rollback(); return DongfuVisitRewardResult("dongfu_changed")
                 updated = conn.execute("UPDATE user_xiuxian SET stone=xiuxian_int_store(xiuxian_int_add(COALESCE(stone,0),%s,'stone','actor')) WHERE user_id=%s", (gain, visitor_id))
@@ -855,8 +856,8 @@ class InfiltrateSuccessService:
                     return InfiltrateSuccessResult("duplicate", int(old[1]), int(old[2])) if str(old[0]) == payload else InfiltrateSuccessResult("state_changed")
                 if conn.execute("SELECT 1 FROM user_xiuxian WHERE user_id=%s", (visitor_id,)).fetchone() is None:
                     conn.rollback(); return InfiltrateSuccessResult("state_changed")
-                visitor = conn.execute(f'SELECT built,infiltrate_date,{mode_field} FROM player_data."dongfu_status" WHERE user_id=%s', (visitor_id,)).fetchone()
-                target = conn.execute('SELECT built,intrude_date,intrude_count,patrol_guard,plant_slots FROM player_data."dongfu_status" WHERE user_id=%s', (target_id,)).fetchone()
+                visitor = conn.execute(f'SELECT built,infiltrate_date,{mode_field} FROM {db_backend.PLAYER_DATA}."dongfu_status" WHERE user_id=%s', (visitor_id,)).fetchone()
+                target = conn.execute(f'SELECT built,intrude_date,intrude_count,patrol_guard,plant_slots FROM {db_backend.PLAYER_DATA}."dongfu_status" WHERE user_id=%s', (target_id,)).fetchone()
                 if visitor is None or target is None or int(visitor[0] or 0) != 1 or int(target[0] or 0) != 1:
                     conn.rollback(); return InfiltrateSuccessResult("state_changed")
                 try:
@@ -880,8 +881,8 @@ class InfiltrateSuccessService:
                 if new_finish:
                     slots[slot_no - 1]["plant_finish"] = new_finish
                 mode_count, intrude_count = mode_count + 1, intrude_count + 1
-                conn.execute(f'UPDATE player_data."dongfu_status" SET infiltrate_date=%s,{mode_field}=%s WHERE user_id=%s', (day, mode_count, visitor_id))
-                conn.execute('UPDATE player_data."dongfu_status" SET intrude_date=%s,intrude_count=%s,patrol_guard=MAX(patrol_guard-%s,0),plant_slots=%s WHERE user_id=%s', (day, intrude_count, consume_guard, self._canonical(slots), target_id))
+                conn.execute(f'UPDATE {db_backend.PLAYER_DATA}."dongfu_status" SET infiltrate_date=%s,{mode_field}=%s WHERE user_id=%s', (day, mode_count, visitor_id))
+                conn.execute(f'UPDATE {db_backend.PLAYER_DATA}."dongfu_status" SET intrude_date=%s,intrude_count=%s,patrol_guard=MAX(patrol_guard-%s,0),plant_slots=%s WHERE user_id=%s', (day, intrude_count, consume_guard, self._canonical(slots), target_id))
                 if stone:
                     conn.execute("UPDATE user_xiuxian SET stone=xiuxian_int_store(xiuxian_int_add(COALESCE(stone,0),%s,'stone','actor')) WHERE user_id=%s", (stone, visitor_id))
                 now = datetime.now()
@@ -961,12 +962,12 @@ class InfiltrateFailureService:
                 user = conn.execute("SELECT 1 FROM user_xiuxian WHERE user_id=%s", (visitor_id,)).fetchone()
                 visitor = conn.execute(
                     f'SELECT built,infiltrate_date,{mode_field} '
-                    'FROM player_data."dongfu_status" WHERE user_id=%s',
+                    f'FROM {db_backend.PLAYER_DATA}."dongfu_status" WHERE user_id=%s',
                     (visitor_id,),
                 ).fetchone()
                 target = conn.execute(
                     'SELECT built,intrude_date,intrude_count,patrol_guard '
-                    'FROM player_data."dongfu_status" WHERE user_id=%s',
+                    f'FROM {db_backend.PLAYER_DATA}."dongfu_status" WHERE user_id=%s',
                     (target_id,),
                 ).fetchone()
                 if (
@@ -987,11 +988,11 @@ class InfiltrateFailureService:
                 mode_count += 1
                 intrude_count += 1
                 visitor_update = conn.execute(
-                    f'UPDATE player_data."dongfu_status" SET infiltrate_date=%s,{mode_field}=%s WHERE user_id=%s',
+                    f'UPDATE {db_backend.PLAYER_DATA}."dongfu_status" SET infiltrate_date=%s,{mode_field}=%s WHERE user_id=%s',
                     (day, mode_count, visitor_id),
                 )
                 target_update = conn.execute(
-                    'UPDATE player_data."dongfu_status" '
+                    f'UPDATE {db_backend.PLAYER_DATA}."dongfu_status" '
                     'SET intrude_date=%s,intrude_count=%s,patrol_guard=MAX(patrol_guard-%s,0) '
                     'WHERE user_id=%s',
                     (day, intrude_count, consume_guard, target_id),

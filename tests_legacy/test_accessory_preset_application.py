@@ -1,0 +1,167 @@
+from __future__ import annotations
+
+import json
+from tests import mysql_client
+import tempfile
+import unittest
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+from unittest.mock import patch
+
+from nonebot_plugin_xiuxian_2.features.back.accessory_preset_application import (
+    AccessoryPresetApplication,
+)
+from nonebot_plugin_xiuxian_2.features.back.migrations import apply_accessory_affix_operations
+from nonebot_plugin_xiuxian_2.features.accessory_package.attached_migrations import (
+    apply_attached_player_accessory,
+    apply_attached_player_accessory_operations,
+    apply_attached_player_accessory_presets,
+)
+from nonebot_plugin_xiuxian_2.infrastructure.database import DatabaseUnitOfWork
+from nonebot_plugin_xiuxian_2.infrastructure.database.attached_uow import AttachedDatabaseUnitOfWork
+
+
+class AccessoryPresetApplicationTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.temp = tempfile.TemporaryDirectory()
+        root = Path(self.temp.name)
+        self.game, self.player = root / "game.db", root / "player.db"
+        self.equipped = {
+            "手镯": {"uid": "bracelet", "name": "烈阳手镯"},
+            "戒指": {"uid": "ring", "name": "玄渊戒指"},
+            "手环": None,
+            "项链": None,
+        }
+        self.empty_preset = {"手镯": None, "戒指": None, "手环": None, "项链": None}
+        self.old_preset = {
+            "手镯": "old-bracelet",
+            "戒指": None,
+            "手环": None,
+            "项链": None,
+        }
+        with mysql_client.connect(self.player) as conn:
+            conn.execute(
+                "INSERT INTO player_accessory(user_id,equipped,bag,preset_1,preset_2,preset_3) VALUES(?,?,?,?,?,?)",
+                (
+                    "u",
+                    json.dumps(self.equipped, ensure_ascii=False),
+                    "[]",
+                    json.dumps(self.old_preset, ensure_ascii=False),
+                    json.dumps(self.empty_preset, ensure_ascii=False),
+                    json.dumps(self.empty_preset, ensure_ascii=False),
+                ),
+            )
+        with DatabaseUnitOfWork(self.game) as uow:
+            apply_accessory_affix_operations(uow)
+        with AttachedDatabaseUnitOfWork(
+            self.game, attachments={"player_data": self.player}, immediate=True
+        ) as uow:
+            apply_attached_player_accessory(uow)
+            apply_attached_player_accessory_operations(uow)
+            apply_attached_player_accessory_presets(uow)
+        self.application = AccessoryPresetApplication(self.game, self.player)
+
+    def tearDown(self) -> None:
+        self.temp.cleanup()
+
+    def state(self, preset_idx: int = 1):
+        with mysql_client.connect(self.player) as conn:
+            row = conn.execute(
+                f"SELECT equipped,preset_{preset_idx} FROM player_accessory WHERE user_id='u'"
+            ).fetchone()
+        return json.loads(row[0]), json.loads(row[1])
+
+    def test_save_replay_overwrite_and_payload_conflict(self) -> None:
+        first = self.application.save(
+            "preset-1", "u", 1, self.equipped, self.old_preset
+        )
+        duplicate = self.application.save(
+            "preset-1", "u", 1, self.equipped, self.old_preset
+        )
+        conflict = self.application.save(
+            "preset-1", "u", 1, self.equipped, self.empty_preset
+        )
+        self.assertEqual((first.status, duplicate.status, conflict.status), ("applied", "duplicate", "state_changed"))
+        self.assertTrue(first.details["had_old"])
+        self.assertEqual(
+            first.details["preset"],
+            {"手镯": "bracelet", "戒指": "ring", "手环": None, "项链": None},
+        )
+        self.assertEqual(self.state()[1], first.details["preset"])
+
+
+    def test_missing_user_can_create_empty_preset_row(self) -> None:
+        with mysql_client.connect(self.player) as conn:
+            conn.execute("DELETE FROM player_accessory WHERE user_id='u'")
+        result = self.application.save(
+            "new-user", "u", 2,
+            {"手镯": None, "戒指": None, "手环": None, "项链": None},
+            self.empty_preset,
+        )
+        self.assertEqual(result.status, "applied")
+        with mysql_client.connect(self.player) as conn:
+            row = conn.execute(
+                "SELECT equipped,bag,preset_2 FROM player_accessory WHERE user_id='u'"
+            ).fetchone()
+        self.assertEqual(json.loads(row[0]), {"手镯": None, "戒指": None, "手环": None, "项链": None})
+        self.assertEqual(json.loads(row[1]), [])
+        self.assertEqual(json.loads(row[2]), self.empty_preset)
+
+
+    def snapshot(self):
+        with mysql_client.connect(self.player) as conn:
+            state = conn.execute("SELECT * FROM player_accessory ORDER BY user_id").fetchall()
+        with mysql_client.connect(self.game) as conn:
+            receipts = conn.execute("SELECT * FROM accessory_transaction_operations").fetchall()
+        return state, receipts
+
+    def assert_rejected_write(self, database, event, fault, reason, *, missing=False):
+        equipped, old_preset = self.equipped, self.old_preset
+        if missing:
+            with mysql_client.connect(self.player) as conn:
+                conn.execute("DELETE FROM player_accessory WHERE user_id='u'")
+            equipped = self.empty_preset
+            old_preset = self.empty_preset
+        before = self.snapshot()
+        with mysql_client.connect(database) as conn:
+            conn.execute("CREATE TABLE isolated_preset_effect(effect INTEGER)")
+            conn.execute(
+                f"CREATE TRIGGER reject_preset {event} BEGIN "
+                f"INSERT INTO isolated_preset_effect VALUES(1); {fault}; END"
+            )
+        result = self.application.save("reject-preset", "u", 1, equipped, old_preset)
+        self.assertEqual((result.status, result.reason), ("failed", reason))
+        self.assertEqual(result.subject, "preset:1")
+        self.assertEqual(self.snapshot(), before)
+        with mysql_client.connect(database) as conn:
+            self.assertEqual(conn.execute("SELECT * FROM isolated_preset_effect").fetchall(), [])
+            conn.execute("DELETE FROM player_accessory WHERE user_id='u'")
+        recovered = self.application.save("reject-preset", "u", 1, equipped, old_preset)
+        self.assertEqual(recovered.status, "applied")
+        after = self.snapshot()
+        replay = self.application.save("reject-preset", "u", 1, equipped, old_preset)
+        self.assertEqual(replay.status, "duplicate")
+        self.assertEqual(self.application.replay("reject-preset").details, recovered.details)
+        self.assertEqual(self.snapshot(), after)
+        for database in (self.game, self.player):
+            with DatabaseUnitOfWork(database, read_only=True) as uow:
+                self.assertEqual(uow.query_one("PRAGMA integrity_check"), {"integrity_check": "ok"})
+
+
+    def test_competing_saves_only_commit_one_receipt(self):
+        def save(operation_id):
+            return self.application.save(operation_id, "u", 1, self.equipped, self.old_preset)
+
+        with ThreadPoolExecutor(max_workers=2) as executor:
+            results = list(executor.map(save, ("competing-first", "competing-second")))
+        self.assertEqual(sorted(result.status for result in results), ["applied", "state_changed"])
+        rejected = next(result for result in results if result.status == "state_changed")
+        self.assertEqual((rejected.reason, rejected.subject), ("accessory_preset_changed", "preset:1"))
+        self.assertEqual(len(self.snapshot()[1]), 1)
+        self.assertEqual(self.state()[1], {
+            "手镯": "bracelet", "戒指": "ring", "手环": None, "项链": None,
+        })
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,4 +1,5 @@
 from __future__ import annotations
+from nonebot_plugin_xiuxian_2.infrastructure.database import backend as db_backend
 
 from pathlib import Path
 from typing import Any
@@ -47,7 +48,7 @@ class TrainingLeaderboardSqlRepository:
             player_tables = {
                 str(row["name"]).casefold()
                 for row in uow.query_all(
-                    "SELECT name FROM player_data.sqlite_master WHERE type='table'"
+                    f"SELECT name FROM {db_backend.PLAYER_DATA}.sqlite_master WHERE type='table'"
                 )
             }
             training_columns = sqlite_table_columns(
@@ -81,11 +82,11 @@ class TrainingLeaderboardSqlRepository:
         if field not in TrainingLeaderboardSqlRepository._FIELDS:
             raise ValueError("unsupported training leaderboard field")
         return uow.query_all(
-            """
+            f"""
             WITH top AS MATERIALIZED (
-                SELECT t.rowid AS ordinal,t.user_id,COALESCE(t."{field}",0) AS value
-                FROM player_data.training t
-                ORDER BY xiuxian_int_text(COALESCE(t."{field}",0)) COLLATE xiuxian_integer DESC,
+                SELECT t.rowid AS ordinal,t.user_id,COALESCE(t."{{field}}",0) AS value
+                FROM {db_backend.PLAYER_DATA}.training t
+                ORDER BY xiuxian_int_text(COALESCE(t."{{field}}",0)) COLLATE xiuxian_integer DESC,
                     t.rowid ASC LIMIT ?
             )
             SELECT top.user_id,top.value,
@@ -135,7 +136,7 @@ class TrainingLeaderboardSqlRepository:
             player_tables = {
                 str(row["name"]).casefold()
                 for row in uow.query_all(
-                    "SELECT name FROM player_data.sqlite_master WHERE type='table'"
+                    f"SELECT name FROM {db_backend.PLAYER_DATA}.sqlite_master WHERE type='table'"
                 )
             }
             training_columns = sqlite_table_columns(

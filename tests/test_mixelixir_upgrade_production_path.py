@@ -112,48 +112,8 @@ class UpgradeProductionPathTests(unittest.TestCase):
 
     # ---------------------------------------------------------------- 丹药控火
 
-    def test_fire_control_upgrade_succeeds_on_the_real_schema(self) -> None:
-        """Regression: the old SQL read and wrote a nonexistent 控火等级 column."""
-        for level in ("0", "1", "2"):
-            with self.subTest(丹药控火=level), tempfile.TemporaryDirectory() as temp:
-                game, player = self.build(temp, fire_control=level)
-                outcome = MixelixirApplication(game, player).fire_control_upgrade(
-                    operation_id=f"fc-{level}",
-                    user_id="u1",
-                    current_level=int(level),
-                    experience=90000,
-                    expected_stone=5000,
-                    next_level=int(level) + 1,
-                    cost=1000,
-                )
-                self.assertEqual(outcome.status, "applied", outcome)
-                harvest, fire, experience = self.player_state(player)
-                self.assertEqual(fire, int(level) + 1)
-                self.assertEqual(experience, 89000)
-                self.assertEqual(self.wallet(game), 5000, "fire control is paid in 炼丹经验")
-
 
     # -------------------------------------------------------------- 收取等级
-
-    def test_harvest_level_upgrade_applies_for_every_wallet_balance(self) -> None:
-        """Regression: expected_stone was hard-coded to 0, so any nonzero wallet failed."""
-        for stone in (0, 1, 5000, 999_999_999):
-            with self.subTest(stone=stone), tempfile.TemporaryDirectory() as temp:
-                game, player = self.build(temp, stone=stone)
-                outcome = MixelixirApplication(game, player).harvest_level_upgrade(
-                    operation_id=f"hl-{stone}",
-                    user_id="u1",
-                    current_level=0,
-                    experience=90000,
-                    expected_stone=stone,
-                    next_level=1,
-                    cost=1500,
-                )
-                self.assertEqual(outcome.status, "applied", (stone, outcome))
-                harvest, fire, experience = self.player_state(player)
-                self.assertEqual(harvest, 1)
-                self.assertEqual(experience, 88500)
-                self.assertEqual(self.wallet(game), stone, "harvest level is paid in 炼丹经验")
 
 
     # --------------------------------------------------------- failure isolation

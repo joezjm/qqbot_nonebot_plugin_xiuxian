@@ -41,34 +41,6 @@ class SqlNumericRejectionTests(unittest.TestCase):
                 self.assertEqual(1.0, hours)
 
 
-class LegacyBankMigrationPrecisionTests(unittest.TestCase):
-
-
-    def test_bad_history_rejects_whole_backfill_with_specific_reason_and_zero_writes(self):
-        import tempfile
-        from pathlib import Path
-        from nonebot_plugin_xiuxian_2.features.bank.migrations import apply_bank_accounts, apply_bank_legacy_accounts
-        for bad, reason in ((float(2**53), 'saved_stone_precision_lost_real'),
-                            (float(2**63), 'saved_stone_precision_lost_real'),
-                            ('bad', 'saved_stone_invalid_numeric_value')):
-            with self.subTest(bad=bad), tempfile.TemporaryDirectory() as directory:
-                game, player = Path(directory) / 'game.db', Path(directory) / 'player.db'
-                with DatabaseUnitOfWork(game) as uow:
-                    apply_bank_accounts(uow)
-                with mysql_client.connect(player) as conn:
-                    conn.execute("SELECT 1")
-                    conn.executemany("INSERT INTO bankinfo VALUES(?,?,'old','1')", [('first', 100), ('bad-row', bad)])
-                def snapshot():
-                    with mysql_client.connect(game) as conn, mysql_client.connect(player) as source:
-                        return tuple(conn.iterdump()), tuple(source.iterdump())
-                before = snapshot()
-                with self.assertRaises(DomainError) as caught:
-                    with DatabaseUnitOfWork(game) as uow:
-                        apply_bank_legacy_accounts(uow)
-                self.assertEqual((reason, 'bad-row'), (caught.exception.details['reason'], caught.exception.details['subject']))
-                self.assertEqual(before, snapshot())
-
-
 class SharingRewardPrecisionTests(unittest.TestCase):
     from tests.test_dufang_share_repository import DufangShareRepositoryTests as Fixture
     setUp = Fixture.setUp

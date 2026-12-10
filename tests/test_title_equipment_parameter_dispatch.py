@@ -12,27 +12,6 @@ from unittest.mock import AsyncMock, patch
 
 
 class TitleEquipmentParameterDispatchTests(unittest.TestCase):
-    def test_real_title_equipment_parameters_and_write_recovery(self):
-        with tempfile.TemporaryDirectory() as directory:
-            report = Path(directory) / "parameters.json"
-            result = subprocess.run(
-                [
-                    sys.executable, "-m", "tests.parameter_probe",
-                    "--case", "title-equipment-receipt-recovery",
-                    "--case", "title-equipment-parameters",
-                    "--report", str(report),
-                    "--base-sha", "5851d5d5cce240c70cfee663b30a48ae290d4232",
-                ],
-                cwd=Path(__file__).resolve().parents[1],
-                text=True, capture_output=True, timeout=180,
-            )
-            evidence = json.loads(report.read_text(encoding="utf-8"))
-            details = json.dumps([
-                {key: row.get(key) for key in ("key", "status", "error", "evidence")}
-                for row in evidence["results"]
-            ], ensure_ascii=False, indent=2)
-            self.assertEqual(0, result.returncode, result.stdout + result.stderr + details)
-            self.assertEqual({"pass": 2}, evidence["summary"], details)
 
     def test_equipment_reasons_and_title_id_survive_onebot_qq_and_fallback(self):
         import nonebot

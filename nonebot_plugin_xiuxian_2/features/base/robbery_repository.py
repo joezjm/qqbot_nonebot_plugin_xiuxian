@@ -1,4 +1,5 @@
 from __future__ import annotations
+from nonebot_plugin_xiuxian_2.infrastructure.database import backend as db_backend
 
 from ...core.numeric import as_int_like
 from dataclasses import replace as _reason_replace
@@ -212,11 +213,11 @@ class BaseStoneRobberySqlRepository:
             }
             for user_id, column in ((winner_id, '"抢灵石成功"'), (loser_id, '"抢灵石失败"')):
                 changed = uow.execute(
-                    f'UPDATE player_data.statistics SET {column}=COALESCE({column},0)+1 WHERE user_id=?',
+                    f'UPDATE {db_backend.PLAYER_DATA}.statistics SET {column}=COALESCE({column},0)+1 WHERE user_id=?',
                     (user_id,),
                 )
                 if changed.rowcount == 0:
-                    uow.execute(f'INSERT INTO player_data.statistics(user_id,{column}) VALUES(?,1)', (user_id,))
+                    uow.execute(f'INSERT INTO {db_backend.PLAYER_DATA}.statistics(user_id,{column}) VALUES(?,1)', (user_id,))
             uow.execute(
                 "INSERT INTO stone_robbery_operations(operation_id,robber_id,victim_id,result_json) VALUES(?,?,?,?)",
                 (operation_id, robber_id, victim_id, json.dumps(saved, ensure_ascii=False, separators=(",", ":"))),

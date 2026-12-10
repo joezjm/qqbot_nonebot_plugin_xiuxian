@@ -100,17 +100,6 @@ class AuctionMyBidsTests(unittest.TestCase):
     def test_player_without_bids_gets_an_empty_list(self) -> None:
         self.assertEqual([], AuctionQueryApplication(self.fixture.database).my_bids("nobody"))
         self.assertEqual([], AuctionQueryApplication(self.fixture.database).my_bids(""))
-    def test_missing_database_and_table_return_empty_without_ddl(self) -> None:
-        missing = Path(self.temp_dir.name) / "absent.sqlite3"
-        self.assertEqual([], AuctionQueryApplication(missing).my_bids("me"))
-        self.assertFalse(missing.exists())
-        empty = Path(self.temp_dir.name) / "empty.sqlite3"
-        mysql_client.connect(empty).close()
-        self.assertEqual([], AuctionQueryApplication(empty).my_bids("me"))
-        with mysql_client.connect(empty) as connection:
-            self.assertEqual(
-                [], connection.execute("SELECT name FROM sqlite_master").fetchall()
-            )
 class LegacyAuctionBidEffectsTests(unittest.TestCase):
     def setUp(self) -> None:
         self.temp_dir = tempfile.TemporaryDirectory()

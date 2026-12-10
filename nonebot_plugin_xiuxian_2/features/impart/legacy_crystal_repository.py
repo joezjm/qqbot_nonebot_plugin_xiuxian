@@ -1,4 +1,5 @@
 from __future__ import annotations
+from nonebot_plugin_xiuxian_2.infrastructure.database import backend as db_backend
 
 import json
 from dataclasses import asdict
@@ -100,7 +101,7 @@ class LegacyCrystalSqlRepository:
             if not grant.succeeded:
                 return grant
             changed = uow.execute(
-                "UPDATE impart_data.xiuxian_impart SET stone_num=0,stone_num_exact='0',"
+                f"UPDATE {db_backend.IMPART_DATA}.xiuxian_impart SET stone_num=0,stone_num_exact='0',"
                 "stone_num_precision_state='exact' WHERE rowid=? AND user_id=? "
                 "AND stone_num_precision_state='exact' "
                 "AND xiuxian_int_cmp(COALESCE(stone_num_exact,stone_num,0),?)=0",

@@ -1,4 +1,5 @@
 from __future__ import annotations
+from nonebot_plugin_xiuxian_2.infrastructure.database import backend as db_backend
 
 from ...core.numeric import as_int_like
 import json
@@ -157,7 +158,7 @@ class AccessoryDecomposeSqlRepository:
         receipt_query = (
             "SELECT action,payload,result_json FROM accessory_transaction_operations WHERE operation_id=?"
         )
-        state_query = "SELECT equipped,bag FROM player_data.player_accessory WHERE user_id=?"
+        state_query = f"SELECT equipped,bag FROM {db_backend.PLAYER_DATA}.player_accessory WHERE user_id=?"
         stone_query = (
             "SELECT goods_name,goods_type,goods_num,bind_num FROM back WHERE user_id=? AND goods_id=?"
         )
@@ -218,7 +219,7 @@ class AccessoryDecomposeSqlRepository:
                     "bag": json.dumps(bag, ensure_ascii=False),
                 }
                 state = uow.execute(
-                    "UPDATE player_data.player_accessory SET equipped=?,bag=? WHERE user_id=?",
+                    f"UPDATE {db_backend.PLAYER_DATA}.player_accessory SET equipped=?,bag=? WHERE user_id=?",
                     (expected_state["equipped"], expected_state["bag"], user_id),
                 )
                 if state.rowcount != 1:
@@ -289,7 +290,7 @@ class AccessoryDecomposeSqlRepository:
         payload_json = self._json(payload)
         subject = ",".join(selected_uids)
         receipt_query = "SELECT action,payload,result_json FROM accessory_transaction_operations WHERE operation_id=?"
-        state_query = "SELECT equipped,bag FROM player_data.player_accessory WHERE user_id=?"
+        state_query = f"SELECT equipped,bag FROM {db_backend.PLAYER_DATA}.player_accessory WHERE user_id=?"
         stone_query = "SELECT goods_name,goods_type,goods_num,bind_num FROM back WHERE user_id=? AND goods_id=?"
         try:
             with AttachedDatabaseUnitOfWork(
@@ -330,7 +331,7 @@ class AccessoryDecomposeSqlRepository:
                     "bag": json.dumps(bag, ensure_ascii=False),
                 }
                 state = uow.execute(
-                    "UPDATE player_data.player_accessory SET equipped=?,bag=? WHERE user_id=?",
+                    f"UPDATE {db_backend.PLAYER_DATA}.player_accessory SET equipped=?,bag=? WHERE user_id=?",
                     (expected_state["equipped"], expected_state["bag"], user_id),
                 )
                 if state.rowcount != 1:

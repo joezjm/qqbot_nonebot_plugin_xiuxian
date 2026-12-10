@@ -1,4 +1,5 @@
 from __future__ import annotations
+from nonebot_plugin_xiuxian_2.infrastructure.database import backend as db_backend
 
 from ...core.numeric import as_int_like
 from dataclasses import replace as _reason_replace
@@ -121,13 +122,13 @@ class RiftSettlementSqlRepository(RiftDemonTokenBattleSqlRepository):
             }
             player_tables = {
                 str(row["name"])
-                for row in uow.query_all("SELECT name FROM player_data.sqlite_master WHERE type='table'")
+                for row in uow.query_all(f"SELECT name FROM {db_backend.PLAYER_DATA}.sqlite_master WHERE type='table'")
             }
             required_game = {"rift_entries", "user_cd", "user_xiuxian", "back", self.operation_table}
             if not required_game.issubset(game_tables) or not {"rift", "statistics"}.issubset(player_tables):
                 return RiftSettlementResult("schema_missing")
-            rift_columns = {str(row["name"]) for row in uow.query_all("PRAGMA player_data.table_info(rift)")}
-            statistics_columns = {str(row["name"]) for row in uow.query_all("PRAGMA player_data.table_info(statistics)")}
+            rift_columns = {str(row["name"]) for row in uow.query_all(f"PRAGMA {db_backend.PLAYER_DATA}.table_info(rift)")}
+            statistics_columns = {str(row["name"]) for row in uow.query_all(f"PRAGMA {db_backend.PLAYER_DATA}.table_info(statistics)")}
             if "explore_count" not in rift_columns or not (set(key for key, _ in statistics) <= statistics_columns):
                 return RiftSettlementResult("schema_missing")
 
@@ -158,7 +159,7 @@ class RiftSettlementSqlRepository(RiftDemonTokenBattleSqlRepository):
             if json.loads(str(entry["rift_data"])) != json.loads(rift_snapshot) or user is None or tuple(map(as_int_like, user.values())) != expected:
                 return _reason_replace(RiftSettlementResult("state_changed"), reason="rift_snapshot_changed" if json.loads(str(entry["rift_data"])) != json.loads(rift_snapshot) else "user_missing" if user is None else first_difference(tuple(map(as_int_like,user.values())), expected, ("stone_changed","exp_changed","hp_changed","mp_changed")), subject="")
 
-            count_row = uow.query_one('SELECT "explore_count" FROM player_data.rift WHERE user_id=?', (user_id,))
+            count_row = uow.query_one(f'SELECT "explore_count" FROM {db_backend.PLAYER_DATA}.rift WHERE user_id=?', (user_id,))
             current_count = int(count_row["explore_count"] or 0) if count_row else 0
             if current_count != expected_count:
                 return _reason_replace(RiftSettlementResult("state_changed"), reason="rift_explore_count_changed", subject="")
@@ -193,11 +194,11 @@ class RiftSettlementSqlRepository(RiftDemonTokenBattleSqlRepository):
             )
             entry_snapshot = json.loads(str(entry["rift_data"]))
             stats_row_exists = uow.query_one(
-                "SELECT user_id FROM player_data.statistics WHERE user_id=?", (user_id,)
+                f"SELECT user_id FROM {db_backend.PLAYER_DATA}.statistics WHERE user_id=?", (user_id,)
             ) is not None
             stats_before = {
                 key: uow.query_one(
-                    f'SELECT "{key}" AS value FROM player_data.statistics WHERE user_id=?', (user_id,)
+                    f'SELECT "{key}" AS value FROM {db_backend.PLAYER_DATA}.statistics WHERE user_id=?', (user_id,)
                 )
                 for key, _ in statistics
             }
@@ -255,13 +256,13 @@ class RiftSettlementSqlRepository(RiftDemonTokenBattleSqlRepository):
                                 RiftSettlementResult("state_changed", expected_count, reason="rift_settlement_reward_write_rejected", subject=str(reward_id))
                             )
 
-                    changed = uow.execute('UPDATE player_data.rift SET "explore_count"=? WHERE user_id=?', (new_count, user_id))
+                    changed = uow.execute(f'UPDATE {db_backend.PLAYER_DATA}.rift SET "explore_count"=? WHERE user_id=?', (new_count, user_id))
                     if count_row is None:
                         if changed.rowcount != 0:
                             raise _RiftSettlementWriteRejected(
                                 RiftSettlementResult("state_changed", expected_count, reason="rift_settlement_progress_write_rejected", subject=user_id)
                             )
-                        inserted = uow.execute('INSERT INTO player_data.rift(user_id,"explore_count") VALUES(?,?)', (user_id, new_count))
+                        inserted = uow.execute(f'INSERT INTO {db_backend.PLAYER_DATA}.rift(user_id,"explore_count") VALUES(?,?)', (user_id, new_count))
                         if inserted.rowcount != 1:
                             raise _RiftSettlementWriteRejected(
                                 RiftSettlementResult("state_changed", expected_count, reason="rift_settlement_progress_write_rejected", subject=user_id)
@@ -270,7 +271,7 @@ class RiftSettlementSqlRepository(RiftDemonTokenBattleSqlRepository):
                         raise _RiftSettlementWriteRejected(
                             RiftSettlementResult("state_changed", expected_count, reason="rift_settlement_progress_write_rejected", subject=user_id)
                         )
-                    saved_progress = uow.query_one('SELECT "explore_count" FROM player_data.rift WHERE user_id=?', (user_id,))
+                    saved_progress = uow.query_one(f'SELECT "explore_count" FROM {db_backend.PLAYER_DATA}.rift WHERE user_id=?', (user_id,))
                     if saved_progress is None or as_int_like(saved_progress["explore_count"]) != new_count:
                         raise _RiftSettlementWriteRejected(
                             RiftSettlementResult("state_changed", expected_count, reason="rift_settlement_progress_write_rejected", subject=user_id)
@@ -280,7 +281,7 @@ class RiftSettlementSqlRepository(RiftDemonTokenBattleSqlRepository):
                         before_stat = stats_before[key]
                         before_value = as_int_like(before_stat["value"]) if before_stat is not None else 0
                         changed = uow.execute(
-                            f'UPDATE player_data.statistics SET "{key}"=COALESCE("{key}",0)+? WHERE user_id=?',
+                            f'UPDATE {db_backend.PLAYER_DATA}.statistics SET "{key}"=COALESCE("{key}",0)+? WHERE user_id=?',
                             (amount, user_id),
                         )
                         if not stats_row_exists:
@@ -288,7 +289,7 @@ class RiftSettlementSqlRepository(RiftDemonTokenBattleSqlRepository):
                                 raise _RiftSettlementWriteRejected(
                                     RiftSettlementResult("state_changed", expected_count, reason="rift_settlement_statistics_write_rejected", subject=key)
                                 )
-                            inserted = uow.execute(f'INSERT INTO player_data.statistics(user_id,"{key}") VALUES(?,?)', (user_id, amount))
+                            inserted = uow.execute(f'INSERT INTO {db_backend.PLAYER_DATA}.statistics(user_id,"{key}") VALUES(?,?)', (user_id, amount))
                             if inserted.rowcount != 1:
                                 raise _RiftSettlementWriteRejected(
                                     RiftSettlementResult("state_changed", expected_count, reason="rift_settlement_statistics_write_rejected", subject=key)
@@ -298,7 +299,7 @@ class RiftSettlementSqlRepository(RiftDemonTokenBattleSqlRepository):
                             raise _RiftSettlementWriteRejected(
                                 RiftSettlementResult("state_changed", expected_count, reason="rift_settlement_statistics_write_rejected", subject=key)
                             )
-                        saved_stat = uow.query_one(f'SELECT "{key}" AS value FROM player_data.statistics WHERE user_id=?', (user_id,))
+                        saved_stat = uow.query_one(f'SELECT "{key}" AS value FROM {db_backend.PLAYER_DATA}.statistics WHERE user_id=?', (user_id,))
                         if saved_stat is None or as_int_like(saved_stat["value"]) != before_value + amount:
                             raise _RiftSettlementWriteRejected(
                                 RiftSettlementResult("state_changed", expected_count, reason="rift_settlement_statistics_write_rejected", subject=key)
@@ -332,7 +333,7 @@ class RiftSettlementSqlRepository(RiftDemonTokenBattleSqlRepository):
                         raise _RiftSettlementWriteRejected(
                             RiftSettlementResult("state_changed", expected_count, reason="rift_settlement_user_write_rejected", subject=user_id)
                         )
-                    saved_progress = uow.query_one('SELECT "explore_count" FROM player_data.rift WHERE user_id=?', (user_id,))
+                    saved_progress = uow.query_one(f'SELECT "explore_count" FROM {db_backend.PLAYER_DATA}.rift WHERE user_id=?', (user_id,))
                     if saved_progress is None or as_int_like(saved_progress["explore_count"]) != new_count:
                         raise _RiftSettlementWriteRejected(
                             RiftSettlementResult("state_changed", expected_count, reason="rift_settlement_progress_write_rejected", subject=user_id)
@@ -348,7 +349,7 @@ class RiftSettlementSqlRepository(RiftDemonTokenBattleSqlRepository):
                                 RiftSettlementResult("state_changed", expected_count, reason="rift_settlement_reward_write_rejected", subject=str(reward_id))
                             )
                     for key, amount in statistics:
-                        saved_stat = uow.query_one(f'SELECT "{key}" AS value FROM player_data.statistics WHERE user_id=?', (user_id,))
+                        saved_stat = uow.query_one(f'SELECT "{key}" AS value FROM {db_backend.PLAYER_DATA}.statistics WHERE user_id=?', (user_id,))
                         before_stat = stats_before[key]
                         before_value = as_int_like(before_stat["value"]) if before_stat is not None else 0
                         if saved_stat is None or as_int_like(saved_stat["value"]) != before_value + amount:

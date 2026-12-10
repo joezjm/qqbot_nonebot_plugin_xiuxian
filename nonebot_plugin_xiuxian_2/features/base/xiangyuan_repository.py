@@ -1,4 +1,5 @@
 from __future__ import annotations
+from nonebot_plugin_xiuxian_2.infrastructure.database import backend as db_backend
 from ...core.numeric import as_int_like
 from dataclasses import replace as _reason_replace
 
@@ -69,7 +70,7 @@ class XiangyuanSqlRepository:
             raise RuntimeError("base.006 schema_missing: " + ",".join(sorted(missing)))
         columns = {
             str(row[1])
-            for row in conn.execute("PRAGMA player_data.table_info(xiangyuan_limit)").fetchall()
+            for row in conn.execute(f"PRAGMA {db_backend.PLAYER_DATA}.table_info(xiangyuan_limit)").fetchall()
         }
         required_player = {"user_id", "send_count", "receive_count", "last_reset_date"}
         if not required_player.issubset(columns):
@@ -174,11 +175,11 @@ class XiangyuanSqlRepository:
                     conn.rollback()
                     return XiangyuanCreateResult("user_missing")
                 conn.execute(
-                    "INSERT OR IGNORE INTO player_data.xiangyuan_limit "
+                    f"INSERT OR IGNORE INTO {db_backend.PLAYER_DATA}.xiangyuan_limit "
                     "(user_id,send_count,receive_count,last_reset_date) VALUES (?,0,0,'')", (giver_id,)
                 )
                 count = int(conn.execute(
-                    "SELECT COALESCE(send_count,0) FROM player_data.xiangyuan_limit WHERE user_id=?",
+                    f"SELECT COALESCE(send_count,0) FROM {db_backend.PLAYER_DATA}.xiangyuan_limit WHERE user_id=?",
                     (giver_id,),
                 ).fetchone()[0])
                 if count >= send_limit:
@@ -222,7 +223,7 @@ class XiangyuanSqlRepository:
                     )
                 conn.execute("UPDATE xiangyuan_groups SET next_gift_id=? WHERE group_id=?", (gift_id + 1, group_id))
                 conn.execute(
-                    "UPDATE player_data.xiangyuan_limit SET send_count=? WHERE user_id=?", (count + 1, giver_id)
+                    f"UPDATE {db_backend.PLAYER_DATA}.xiangyuan_limit SET send_count=? WHERE user_id=?", (count + 1, giver_id)
                 )
                 conn.execute(
                     "INSERT INTO xiangyuan_create_operations (operation_id,payload,gift_id,send_count) VALUES (?,?,?,?)",
@@ -272,11 +273,11 @@ class XiangyuanSqlRepository:
                     conn.rollback()
                     return XiangyuanClaimResult("user_missing")
                 conn.execute(
-                    "INSERT OR IGNORE INTO player_data.xiangyuan_limit "
+                    f"INSERT OR IGNORE INTO {db_backend.PLAYER_DATA}.xiangyuan_limit "
                     "(user_id,send_count,receive_count,last_reset_date) VALUES (?,0,0,'')", (user_id,)
                 )
                 receive_count = int(conn.execute(
-                    "SELECT COALESCE(receive_count,0) FROM player_data.xiangyuan_limit WHERE user_id=?", (user_id,)
+                    f"SELECT COALESCE(receive_count,0) FROM {db_backend.PLAYER_DATA}.xiangyuan_limit WHERE user_id=?", (user_id,)
                 ).fetchone()[0])
                 if receive_count >= receive_limit:
                     conn.rollback()
@@ -351,7 +352,7 @@ class XiangyuanSqlRepository:
                     (group_id, gift_id, user_id, stone_reward, json.dumps(awarded, ensure_ascii=True)),
                 )
                 conn.execute(
-                    "UPDATE player_data.xiangyuan_limit SET receive_count=? WHERE user_id=?", (receive_count + 1, user_id)
+                    f"UPDATE {db_backend.PLAYER_DATA}.xiangyuan_limit SET receive_count=? WHERE user_id=?", (receive_count + 1, user_id)
                 )
                 result_data = [gift_id, str(gift[0]), stone_reward, awarded, received, int(gift[2]), remaining_stone, receive_count + 1]
                 conn.execute(

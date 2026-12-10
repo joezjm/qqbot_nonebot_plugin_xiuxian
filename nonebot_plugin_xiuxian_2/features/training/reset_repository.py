@@ -1,4 +1,5 @@
 from __future__ import annotations
+from nonebot_plugin_xiuxian_2.infrastructure.database import backend as db_backend
 
 import json
 from dataclasses import dataclass
@@ -281,7 +282,7 @@ class TrainingResetSqlRepository:
                 if user_exists is not None:
                     training = uow.query_one(
                         "SELECT progress,last_time,points,completed,max_progress,last_event,"
-                        "weekly_purchases FROM player_data.training WHERE user_id=?",
+                        f"weekly_purchases FROM {db_backend.PLAYER_DATA}.training WHERE user_id=?",
                         (user_id,),
                     )
                 if training is None:
@@ -296,7 +297,7 @@ class TrainingResetSqlRepository:
                 changed += int(self._state_changed(training, weekly))
                 previous_state = self._snapshot(training)
                 updated = uow.execute(
-                    "UPDATE player_data.training SET progress=0,last_time=NULL,points=0,"
+                    f"UPDATE {db_backend.PLAYER_DATA}.training SET progress=0,last_time=NULL,points=0,"
                     "completed=0,max_progress=0,last_event='',weekly_purchases=? "
                     "WHERE user_id=?",
                     (weekly_json, user_id),

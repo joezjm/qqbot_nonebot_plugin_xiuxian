@@ -1,4 +1,5 @@
 from __future__ import annotations
+from nonebot_plugin_xiuxian_2.infrastructure.database import backend as db_backend
 from ...infrastructure.database import backend as db_backend
 
 from ...core.numeric import as_int_like
@@ -56,13 +57,13 @@ class PetEggUseSqlRepository:
     @staticmethod
     def _current_pet_snapshot(conn, user_id: str) -> tuple[str, tuple[str, ...]] | None:
         meta = conn.execute(
-            "SELECT active_uid FROM player_data.player_pet WHERE user_id=?",
+            f"SELECT active_uid FROM {db_backend.PLAYER_DATA}.player_pet WHERE user_id=?",
             (user_id,),
         ).fetchone()
         if meta is None:
             return None
         rows = conn.execute(
-            "SELECT uid FROM player_data.player_pet_item WHERE user_id=? ORDER BY uid",
+            f"SELECT uid FROM {db_backend.PLAYER_DATA}.player_pet_item WHERE user_id=? ORDER BY uid",
             (user_id,),
         ).fetchall()
         return str(meta[0] or ""), tuple(str(row[0]) for row in rows)
@@ -172,7 +173,7 @@ class PetEggUseSqlRepository:
                             active_uid = uid
                         skill = pet.get("skill") or ((pet.get("skills") or [{}])[0])
                         conn.execute(
-                            "INSERT INTO player_data.player_pet_item "
+                            f"INSERT INTO {db_backend.PLAYER_DATA}.player_pet_item "
                             "(id,user_id,uid,is_active,pet_id,stars,exp,total_exp,skill_id,created_at,updated_at) "
                             "VALUES (?,?,?,?,?,?,?,?,?,?,?)",
                             (
@@ -192,7 +193,7 @@ class PetEggUseSqlRepository:
                         return result("uid_conflict", ())
                     raise
                 conn.execute(
-                    "UPDATE player_data.player_pet SET active_uid=? WHERE user_id=?",
+                    f"UPDATE {db_backend.PLAYER_DATA}.player_pet SET active_uid=? WHERE user_id=?",
                     (active_uid, user_id),
                 )
                 pets_json = json.dumps(normalized_pets, ensure_ascii=False)

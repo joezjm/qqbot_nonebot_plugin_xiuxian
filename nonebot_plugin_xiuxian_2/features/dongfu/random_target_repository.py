@@ -1,4 +1,5 @@
 from __future__ import annotations
+from nonebot_plugin_xiuxian_2.infrastructure.database import backend as db_backend
 
 from pathlib import Path
 from typing import Any
@@ -65,8 +66,8 @@ class DongfuRandomTargetSqlQueryRepository:
                 )
                 row = uow.query_one(
                     f"SELECT {selected},profile.user_id,profile.user_name "
-                    "FROM dongfu_status AS cave JOIN game_data.user_xiuxian AS profile "
-                    "ON profile.rowid=(SELECT rowid FROM game_data.user_xiuxian "
+                    f"FROM dongfu_status AS cave JOIN {db_backend.GAME_DATA}.user_xiuxian AS profile "
+                    f"ON profile.rowid=(SELECT rowid FROM {db_backend.GAME_DATA}.user_xiuxian "
                     "WHERE user_id=? ORDER BY rowid ASC LIMIT 1) "
                     "WHERE cave.user_id=? ORDER BY cave.rowid ASC LIMIT 1",
                     (str(user_id), str(user_id)),

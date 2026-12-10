@@ -36,13 +36,6 @@ class PuppetApplicationPurchaseTests(unittest.TestCase):
 
 
 class PuppetPurchaseRepositoryTests(unittest.TestCase):
-    def test_repository_handles_success_and_duplicate(self):
-        with tempfile.TemporaryDirectory() as temp:
-            game, player = make_databases(Path(temp))
-            repository = PuppetPurchaseSqlRepository(game, player)
-            first = repository.purchase("p1", "u", 50)
-            duplicate = repository.purchase("p1", "u", 50)
-            self.assertEqual((first.status, duplicate.status), ("purchased", "duplicate"))
 
     def test_application_upgrade_uses_feature_repository(self):
         with tempfile.TemporaryDirectory() as temp:

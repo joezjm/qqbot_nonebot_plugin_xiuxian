@@ -1,4 +1,5 @@
 from __future__ import annotations
+from nonebot_plugin_xiuxian_2.infrastructure.database import backend as db_backend
 
 import json
 from pathlib import Path
@@ -103,7 +104,7 @@ class AccessoryAffixSqlRepository:
             "SELECT action,payload,result_json FROM accessory_transaction_operations "
             "WHERE operation_id=?"
         )
-        state_query = "SELECT equipped,bag FROM player_data.player_accessory WHERE user_id=?"
+        state_query = f"SELECT equipped,bag FROM {db_backend.PLAYER_DATA}.player_accessory WHERE user_id=?"
 
         try:
             with AttachedDatabaseUnitOfWork(
@@ -141,7 +142,7 @@ class AccessoryAffixSqlRepository:
                     "bag": json.dumps(bag, ensure_ascii=False),
                 }
                 write = uow.execute(
-                    "UPDATE player_data.player_accessory SET equipped=?,bag=? WHERE user_id=?",
+                    f"UPDATE {db_backend.PLAYER_DATA}.player_accessory SET equipped=?,bag=? WHERE user_id=?",
                     (expected_state["equipped"], expected_state["bag"], user_id),
                 )
                 if write.rowcount != 1:

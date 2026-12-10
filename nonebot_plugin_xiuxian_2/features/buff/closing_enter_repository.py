@@ -1,6 +1,7 @@
 """Persistence boundary for entering normal cultivation retreat (``闭关``)."""
 
 from __future__ import annotations
+from nonebot_plugin_xiuxian_2.infrastructure.database import backend as db_backend
 
 import json
 from dataclasses import dataclass
@@ -66,7 +67,7 @@ class ClosingEnterSqlRepository:
             'PRAGMA main.table_info("closing_enter_operations")'
         )
         statistics_rows = uow.query_all(
-            'PRAGMA player_data.table_info("statistics")'
+            f'PRAGMA {db_backend.PLAYER_DATA}.table_info("statistics")'
         )
         return (
             cls.OPERATION_COLUMNS.issubset(
@@ -173,14 +174,14 @@ class ClosingEnterSqlRepository:
         # Migration-owned statistics schema gives this statement a stable
         # unique key, allowing a first entry for players without a row yet.
         uow.execute(
-            'INSERT INTO player_data.statistics(user_id,"闭关次数") VALUES(?,1) '
+            f'INSERT INTO {db_backend.PLAYER_DATA}.statistics(user_id,"闭关次数") VALUES(?,1) '
             'ON CONFLICT(user_id) DO UPDATE SET "闭关次数"='
-            'COALESCE(player_data.statistics."闭关次数",0)+1',
+            f'COALESCE({db_backend.PLAYER_DATA}.statistics."闭关次数",0)+1',
             (user_id,),
         )
         stat = uow.query_one(
             'SELECT COALESCE("闭关次数",0) AS entry_count '
-            "FROM player_data.statistics WHERE user_id=?",
+            f"FROM {db_backend.PLAYER_DATA}.statistics WHERE user_id=?",
             (user_id,),
         )
         if stat is None:

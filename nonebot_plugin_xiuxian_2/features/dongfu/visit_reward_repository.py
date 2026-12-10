@@ -1,4 +1,5 @@
 from __future__ import annotations
+from nonebot_plugin_xiuxian_2.infrastructure.database import backend as db_backend
 
 import json
 from dataclasses import dataclass
@@ -71,7 +72,7 @@ class DongfuVisitRewardSqlRepository:
                 reason = 'receipt_corrupt' if receipt is None else 'operation_conflict'
                 return DongfuVisitRewardResult('state_changed', reason=reason, subject='receipt')
             if uow.query_one('SELECT 1 FROM user_xiuxian WHERE user_id=?',(visitor_id,)) is None: return DongfuVisitRewardResult('user_missing')
-            visitor=uow.query_one('SELECT built FROM player_data.dongfu_status WHERE user_id=?',(visitor_id,)); target=uow.query_one('SELECT built FROM player_data.dongfu_status WHERE user_id=?',(target_id,))
+            visitor=uow.query_one(f'SELECT built FROM {db_backend.PLAYER_DATA}.dongfu_status WHERE user_id=?',(visitor_id,)); target=uow.query_one(f'SELECT built FROM {db_backend.PLAYER_DATA}.dongfu_status WHERE user_id=?',(target_id,))
             if visitor is None or int(visitor['built'] or 0)!=1 or target is None or int(target['built'] or 0)!=1: return DongfuVisitRewardResult('dongfu_changed', reason='dongfu_missing', subject='visitor' if visitor is None or int(visitor['built'] or 0)!=1 else 'target')
             user = uow.query_one('SELECT * FROM user_xiuxian WHERE user_id=?', (visitor_id,))
             expected_user = dict(user)

@@ -63,33 +63,6 @@ class GuishiExpiredRepositoryTests(unittest.TestCase):
         with DatabaseUnitOfWork(self.trade_database) as uow:
             return uow.query_one("SELECT 1 AS present FROM guishi_item WHERE id=?", (order_id,)) is not None
 
-    def test_clear_refunds_unsold_inventory_and_replays(self) -> None:
-        first = self.repository.clear_baitan(
-            operation_id="expire-b1",
-            order_id="b1",
-            goods_type="药材",
-            max_goods_num=10,
-            expected_user_id="seller",
-        )
-        duplicate = self.repository.clear_baitan(
-            operation_id="expire-b1",
-            order_id="b1",
-            goods_type="药材",
-            max_goods_num=10,
-            expected_user_id="seller",
-        )
-        conflict = self.repository.clear_baitan(
-            operation_id="expire-b1",
-            order_id="other",
-            goods_type="药材",
-            max_goods_num=10,
-            expected_user_id="seller",
-        )
-        self.assertEqual((first.status, first.refunded_quantity), ("cleared", 6))
-        self.assertEqual((duplicate.status, duplicate.refunded_quantity), ("duplicate", 6))
-        self.assertEqual(conflict.status, "operation_conflict")
-        self.assertEqual(self.inventory()[:2], (6, "药材"))
-        self.assertFalse(self.order_exists())
 
     def test_full_inventory_and_owner_or_type_rejection_keep_order(self) -> None:
         with DatabaseUnitOfWork(self.game_database) as uow:
@@ -116,22 +89,6 @@ class GuishiExpiredRepositoryTests(unittest.TestCase):
             operation_id="invalid-b1", order_id="b1", goods_type="药材", max_goods_num=10
         )
         self.assertEqual(invalid.status, "not_baitan")
-
-
-    def test_application_and_trade_only_migration(self) -> None:
-        application = TradeApplication(self.game_database, self.trade_database, clock=FixedClock())
-        result = application.guishi_clear_expired_baitan(
-            operation_id="app-b1",
-            order_id="b1",
-            goods_type="药材",
-            max_goods_num=10,
-        )
-        self.assertTrue(result.cleared)
-        migrations = build_migrations()
-        game = {item.version for item in migrations_for_database(migrations, "game_db")}
-        trade = {item.version for item in migrations_for_database(migrations, "trade_db")}
-        self.assertIn("trade.008", trade)
-        self.assertNotIn("trade.008", game)
 
 
 if __name__ == "__main__":

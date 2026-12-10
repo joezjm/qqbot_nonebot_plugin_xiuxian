@@ -1,4 +1,5 @@
 from __future__ import annotations
+from nonebot_plugin_xiuxian_2.infrastructure.database import backend as db_backend
 
 from ..buff.relation_transaction_utils import increment_stat
 
@@ -8,7 +9,7 @@ DAILY_FIELDS = ("pk_num", "impart_num", "exp_used", "exp_count", "exp_load", "ex
 
 def ensure_daily_state(conn) -> None:
     conn.execute(
-        "CREATE TABLE IF NOT EXISTS player_data.impart_pk_daily ("
+        f"CREATE TABLE IF NOT EXISTS {db_backend.PLAYER_DATA}.impart_pk_daily ("
         "user_id TEXT PRIMARY KEY,pk_num INTEGER NOT NULL DEFAULT 7,"
         "impart_num INTEGER NOT NULL DEFAULT 10,exp_used INTEGER NOT NULL DEFAULT 0,"
         "exp_count INTEGER NOT NULL DEFAULT 0,exp_load INTEGER NOT NULL DEFAULT 0,"
@@ -20,7 +21,7 @@ def load_daily_state(conn, user_id: str, legacy_state: dict | None = None) -> di
     ensure_daily_state(conn)
     row = conn.execute(
         "SELECT pk_num,impart_num,exp_used,exp_count,exp_load,exp_gain "
-        "FROM player_data.impart_pk_daily WHERE user_id=%s",
+        f"FROM {db_backend.PLAYER_DATA}.impart_pk_daily WHERE user_id=%s",
         (str(user_id),),
     ).fetchone()
     if row is None:
@@ -28,7 +29,7 @@ def load_daily_state(conn, user_id: str, legacy_state: dict | None = None) -> di
         if legacy_state:
             defaults.update({key: int(legacy_state.get(key, value) or 0) for key, value in defaults.items()})
         conn.execute(
-            "INSERT INTO player_data.impart_pk_daily "
+            f"INSERT INTO {db_backend.PLAYER_DATA}.impart_pk_daily "
             "(user_id,pk_num,impart_num,exp_used,exp_count,exp_load,exp_gain) "
             "VALUES (%s,%s,%s,%s,%s,%s,%s)",
             (str(user_id), *(defaults[key] for key in DAILY_FIELDS)),

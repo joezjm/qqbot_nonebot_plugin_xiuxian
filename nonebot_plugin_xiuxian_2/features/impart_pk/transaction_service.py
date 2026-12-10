@@ -1,4 +1,5 @@
 from __future__ import annotations
+from nonebot_plugin_xiuxian_2.infrastructure.database import backend as db_backend
 
 import json
 from contextlib import closing
@@ -220,30 +221,30 @@ class ImpartClosingEnterResult:
         return self.status in {"applied", "duplicate"}
 
 def _increment_entry_stat(conn, user_id: str) -> int:
-    conn.execute("CREATE TABLE IF NOT EXISTS player_data.statistics(user_id TEXT PRIMARY KEY)")
+    conn.execute(f"CREATE TABLE IF NOT EXISTS {db_backend.PLAYER_DATA}.statistics(user_id TEXT PRIMARY KEY)")
     columns = {
         str(row[1])
-        for row in conn.execute("PRAGMA player_data.table_info(statistics)").fetchall()
+        for row in conn.execute(f"PRAGMA {db_backend.PLAYER_DATA}.table_info(statistics)").fetchall()
     }
     key = "虚神界闭关次数"
     if key not in columns:
         conn.execute(
-            f"ALTER TABLE player_data.statistics ADD COLUMN {db_backend.quote_ident(key)} "
+            f"ALTER TABLE {db_backend.PLAYER_DATA}.statistics ADD COLUMN {db_backend.quote_ident(key)} "
             "INTEGER DEFAULT 0"
         )
     field = db_backend.quote_ident(key)
     changed = conn.execute(
-        f"UPDATE player_data.statistics SET {field}=COALESCE({field},0)+1 WHERE user_id=%s",
+        f"UPDATE {db_backend.PLAYER_DATA}.statistics SET {field}=COALESCE({field},0)+1 WHERE user_id=%s",
         (user_id,),
     )
     if changed.rowcount == 0:
         conn.execute(
-            f"INSERT INTO player_data.statistics(user_id,{field}) VALUES(%s,1)",
+            f"INSERT INTO {db_backend.PLAYER_DATA}.statistics(user_id,{field}) VALUES(%s,1)",
             (user_id,),
         )
     return int(
         conn.execute(
-            f"SELECT {field} FROM player_data.statistics WHERE user_id=%s", (user_id,)
+            f"SELECT {field} FROM {db_backend.PLAYER_DATA}.statistics WHERE user_id=%s", (user_id,)
         ).fetchone()[0]
     )
 
@@ -354,20 +355,20 @@ class ImpartClosingSettlementResult:
         return self.status in {"applied", "duplicate"}
 
 def _increment_stat(conn, user_id: str, key: str, amount: int) -> None:
-    conn.execute("CREATE TABLE IF NOT EXISTS player_data.statistics(user_id TEXT PRIMARY KEY)")
-    columns = {str(row[1]) for row in conn.execute("PRAGMA player_data.table_info(statistics)").fetchall()}
+    conn.execute(f"CREATE TABLE IF NOT EXISTS {db_backend.PLAYER_DATA}.statistics(user_id TEXT PRIMARY KEY)")
+    columns = {str(row[1]) for row in conn.execute(f"PRAGMA {db_backend.PLAYER_DATA}.table_info(statistics)").fetchall()}
     if key not in columns:
         conn.execute(
-            f"ALTER TABLE player_data.statistics ADD COLUMN {db_backend.quote_ident(key)} INTEGER DEFAULT 0"
+            f"ALTER TABLE {db_backend.PLAYER_DATA}.statistics ADD COLUMN {db_backend.quote_ident(key)} INTEGER DEFAULT 0"
         )
     field = db_backend.quote_ident(key)
     changed = conn.execute(
-        f"UPDATE player_data.statistics SET {field}=COALESCE({field},0)+%s WHERE user_id=%s",
+        f"UPDATE {db_backend.PLAYER_DATA}.statistics SET {field}=COALESCE({field},0)+%s WHERE user_id=%s",
         (as_int_like(amount), user_id),
     )
     if changed.rowcount == 0:
         conn.execute(
-            f"INSERT INTO player_data.statistics(user_id,{field}) VALUES(%s,%s)",
+            f"INSERT INTO {db_backend.PLAYER_DATA}.statistics(user_id,{field}) VALUES(%s,%s)",
             (user_id, as_int_like(amount)),
         )
 
@@ -466,7 +467,7 @@ class ImpartClosingSettlementService:
                     "SELECT type,create_time FROM user_cd WHERE user_id=%s", (user_id,)
                 ).fetchone()
                 impart = conn.execute(
-                    "SELECT COALESCE(exp_day,0) FROM impart_data.xiuxian_impart WHERE user_id=%s",
+                    f"SELECT COALESCE(exp_day,0) FROM {db_backend.IMPART_DATA}.xiuxian_impart WHERE user_id=%s",
                     (user_id,),
                 ).fetchone()
                 if user is None or cd is None or impart is None:
@@ -510,7 +511,7 @@ class ImpartClosingSettlementService:
                         (user_id, expected_create_time),
                     )
                 blessed = conn.execute(
-                    "UPDATE impart_data.xiuxian_impart SET exp_day=exp_day-%s "
+                    f"UPDATE {db_backend.IMPART_DATA}.xiuxian_impart SET exp_day=exp_day-%s "
                     "WHERE user_id=%s AND xiuxian_int_cmp(exp_day,%s)=0 AND xiuxian_int_cmp(exp_day,%s)>=0",
                     (blessing_cost, user_id, expected_exp_day, blessing_cost),
                 )
@@ -631,7 +632,7 @@ class ImpartTrainingSettlementService:
                     return ImpartTrainingSettlementResult("duplicate", *json.loads(str(previous[1])))
 
                 user = conn.execute("SELECT exp FROM user_xiuxian WHERE user_id=%s", (user_id,)).fetchone()
-                impart = conn.execute("SELECT exp_day FROM impart_data.xiuxian_impart WHERE user_id=%s", (user_id,)).fetchone()
+                impart = conn.execute(f"SELECT exp_day FROM {db_backend.IMPART_DATA}.xiuxian_impart WHERE user_id=%s", (user_id,)).fetchone()
                 daily = load_daily_state(conn, user_id, legacy_state)
                 if user is None or impart is None or int(user[0] or 0) != expected_exp or int(impart[0] or 0) != expected_exp_day:
                     conn.rollback(); return ImpartTrainingSettlementResult("state_changed", 0, 0, 0, 0, 0, 0)
@@ -646,7 +647,7 @@ class ImpartTrainingSettlementService:
                 new_count = expected_daily["exp_count"] + 1
                 new_load = min(100, expected_daily["exp_load"] + exp_load_gain)
                 new_gain = expected_daily["exp_gain"] + exp_gain
-                conn.execute("UPDATE impart_data.xiuxian_impart SET exp_day=%s WHERE user_id=%s", (new_exp_day, user_id))
+                conn.execute(f"UPDATE {db_backend.IMPART_DATA}.xiuxian_impart SET exp_day=%s WHERE user_id=%s", (new_exp_day, user_id))
                 changed = conn.execute(
                     "UPDATE user_xiuxian SET exp=%s,power=%s WHERE user_id=%s AND xiuxian_int_cmp(exp,%s)=0",
                     (new_exp, power, user_id, expected_exp),
@@ -654,7 +655,7 @@ class ImpartTrainingSettlementService:
                 if changed.rowcount != 1:
                     conn.rollback(); return ImpartTrainingSettlementResult("state_changed", 0, 0, 0, 0, 0, 0)
                 conn.execute(
-                    "UPDATE player_data.impart_pk_daily SET exp_used=%s,exp_count=%s,exp_load=%s,exp_gain=%s WHERE user_id=%s",
+                    f"UPDATE {db_backend.PLAYER_DATA}.impart_pk_daily SET exp_used=%s,exp_count=%s,exp_load=%s,exp_gain=%s WHERE user_id=%s",
                     (new_used, new_count, new_load, new_gain, user_id),
                 )
                 for key, amount in (
@@ -750,7 +751,7 @@ class ImpartExploreSettlementService:
                     return ImpartExploreSettlementResult("duplicate", *json.loads(str(previous[1])))
 
                 impart = conn.execute(
-                    "SELECT exp_day,impart_lv FROM impart_data.xiuxian_impart WHERE user_id=%s", (user_id,)
+                    f"SELECT exp_day,impart_lv FROM {db_backend.IMPART_DATA}.xiuxian_impart WHERE user_id=%s", (user_id,)
                 ).fetchone()
                 daily = load_daily_state(conn, user_id, legacy_state)
                 if impart is None or (int(impart[0] or 0), int(impart[1] or 0)) != (expected_exp_day, expected_impart_lv):
@@ -763,11 +764,11 @@ class ImpartExploreSettlementService:
                 new_exp_day = expected_exp_day - time_cost
                 new_impart_num = expected_impart_num - 1
                 conn.execute(
-                    "UPDATE impart_data.xiuxian_impart SET exp_day=%s,impart_lv=%s WHERE user_id=%s",
+                    f"UPDATE {db_backend.IMPART_DATA}.xiuxian_impart SET exp_day=%s,impart_lv=%s WHERE user_id=%s",
                     (new_exp_day, new_impart_lv, user_id),
                 )
                 conn.execute(
-                    "UPDATE player_data.impart_pk_daily SET impart_num=%s WHERE user_id=%s",
+                    f"UPDATE {db_backend.PLAYER_DATA}.impart_pk_daily SET impart_num=%s WHERE user_id=%s",
                     (new_impart_num, user_id),
                 )
                 increment_stat(conn, user_id, "虚神界探索次数", 1)
@@ -904,7 +905,7 @@ class ImpartBattleBatchService:
                     "created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)"
                 )
                 conn.execute(
-                    "CREATE TABLE IF NOT EXISTS player_data.impart_pk_state("
+                    f"CREATE TABLE IF NOT EXISTS {db_backend.PLAYER_DATA}.impart_pk_state("
                     "user_id TEXT PRIMARY KEY,pk_num INTEGER NOT NULL DEFAULT 7,"
                     "win_num INTEGER NOT NULL DEFAULT 0)"
                 )
@@ -935,11 +936,11 @@ class ImpartBattleBatchService:
                 remaining = []
                 for user_id, expected_pk, wins, losses, stones in participants:
                     row = conn.execute(
-                        "SELECT pk_num FROM player_data.impart_pk_state WHERE user_id=%s", (user_id,)
+                        f"SELECT pk_num FROM {db_backend.PLAYER_DATA}.impart_pk_state WHERE user_id=%s", (user_id,)
                     ).fetchone()
                     if row is None:
                         conn.execute(
-                            "INSERT INTO player_data.impart_pk_state(user_id,pk_num,win_num) VALUES(%s,%s,0)",
+                            f"INSERT INTO {db_backend.PLAYER_DATA}.impart_pk_state(user_id,pk_num,win_num) VALUES(%s,%s,0)",
                             (user_id, expected_pk),
                         )
                     elif int(row[0]) != expected_pk:
@@ -974,7 +975,7 @@ class ImpartBattleBatchService:
                             subject=user_id,
                         )
                     changed = conn.execute(
-                        "UPDATE player_data.impart_pk_state SET pk_num=pk_num-%s,win_num=win_num+%s "
+                        f"UPDATE {db_backend.PLAYER_DATA}.impart_pk_state SET pk_num=pk_num-%s,win_num=win_num+%s "
                         "WHERE user_id=%s AND pk_num=%s AND pk_num>=%s",
                         (losses, wins, user_id, expected_pk, losses),
                     )

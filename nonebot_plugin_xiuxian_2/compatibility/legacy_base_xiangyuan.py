@@ -1,4 +1,5 @@
 from __future__ import annotations
+from nonebot_plugin_xiuxian_2.infrastructure.database import backend as db_backend
 
 import json
 from contextlib import closing
@@ -81,13 +82,13 @@ class XiangyuanSettlementService:
             "created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)"
         )
         conn.execute(
-            "CREATE TABLE IF NOT EXISTS player_data.xiangyuan_limit ("
+            f"CREATE TABLE IF NOT EXISTS {db_backend.PLAYER_DATA}.xiangyuan_limit ("
             "user_id TEXT PRIMARY KEY,send_count INTEGER DEFAULT 0,receive_count INTEGER DEFAULT 0,"
             "last_reset_date TEXT DEFAULT '')"
         )
         columns = {
             str(row[1])
-            for row in conn.execute("PRAGMA player_data.table_info(xiangyuan_limit)").fetchall()
+            for row in conn.execute(f"PRAGMA {db_backend.PLAYER_DATA}.table_info(xiangyuan_limit)").fetchall()
         }
         for name, sql_type, default in (
             ("send_count", "INTEGER", "0"),
@@ -96,7 +97,7 @@ class XiangyuanSettlementService:
         ):
             if name not in columns:
                 conn.execute(
-                    f"ALTER TABLE player_data.xiangyuan_limit ADD COLUMN "
+                    f"ALTER TABLE {db_backend.PLAYER_DATA}.xiangyuan_limit ADD COLUMN "
                     f"{db_backend.quote_ident(name)} {sql_type} DEFAULT {default}"
                 )
 
@@ -196,11 +197,11 @@ class XiangyuanSettlementService:
                     conn.rollback()
                     return XiangyuanCreateResult("user_missing")
                 conn.execute(
-                    "INSERT OR IGNORE INTO player_data.xiangyuan_limit "
+                    f"INSERT OR IGNORE INTO {db_backend.PLAYER_DATA}.xiangyuan_limit "
                     "(user_id,send_count,receive_count,last_reset_date) VALUES (%s,0,0,'')", (giver_id,)
                 )
                 count = int(conn.execute(
-                    "SELECT COALESCE(send_count,0) FROM player_data.xiangyuan_limit WHERE user_id=%s",
+                    f"SELECT COALESCE(send_count,0) FROM {db_backend.PLAYER_DATA}.xiangyuan_limit WHERE user_id=%s",
                     (giver_id,),
                 ).fetchone()[0])
                 if count >= send_limit:
@@ -244,7 +245,7 @@ class XiangyuanSettlementService:
                     )
                 conn.execute("UPDATE xiangyuan_groups SET next_gift_id=%s WHERE group_id=%s", (gift_id + 1, group_id))
                 conn.execute(
-                    "UPDATE player_data.xiangyuan_limit SET send_count=%s WHERE user_id=%s", (count + 1, giver_id)
+                    f"UPDATE {db_backend.PLAYER_DATA}.xiangyuan_limit SET send_count=%s WHERE user_id=%s", (count + 1, giver_id)
                 )
                 conn.execute(
                     "INSERT INTO xiangyuan_create_operations (operation_id,payload,gift_id,send_count) VALUES (%s,%s,%s,%s)",
@@ -294,11 +295,11 @@ class XiangyuanSettlementService:
                     conn.rollback()
                     return XiangyuanClaimResult("user_missing")
                 conn.execute(
-                    "INSERT OR IGNORE INTO player_data.xiangyuan_limit "
+                    f"INSERT OR IGNORE INTO {db_backend.PLAYER_DATA}.xiangyuan_limit "
                     "(user_id,send_count,receive_count,last_reset_date) VALUES (%s,0,0,'')", (user_id,)
                 )
                 receive_count = int(conn.execute(
-                    "SELECT COALESCE(receive_count,0) FROM player_data.xiangyuan_limit WHERE user_id=%s", (user_id,)
+                    f"SELECT COALESCE(receive_count,0) FROM {db_backend.PLAYER_DATA}.xiangyuan_limit WHERE user_id=%s", (user_id,)
                 ).fetchone()[0])
                 if receive_count >= receive_limit:
                     conn.rollback()
@@ -373,7 +374,7 @@ class XiangyuanSettlementService:
                     (group_id, gift_id, user_id, stone_reward, json.dumps(awarded, ensure_ascii=True)),
                 )
                 conn.execute(
-                    "UPDATE player_data.xiangyuan_limit SET receive_count=%s WHERE user_id=%s", (receive_count + 1, user_id)
+                    f"UPDATE {db_backend.PLAYER_DATA}.xiangyuan_limit SET receive_count=%s WHERE user_id=%s", (receive_count + 1, user_id)
                 )
                 result_data = [gift_id, str(gift[0]), stone_reward, awarded, received, int(gift[2]), remaining_stone, receive_count + 1]
                 conn.execute(

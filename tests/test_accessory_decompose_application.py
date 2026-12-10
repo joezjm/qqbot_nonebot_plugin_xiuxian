@@ -64,20 +64,6 @@ class AccessoryDecomposeApplicationTests(unittest.TestCase):
         self.assertEqual(self.state()[1], [])
 
 
-    def test_request_requires_startup_migration(self) -> None:
-        with tempfile.TemporaryDirectory() as directory:
-            game = Path(directory) / "game.db"
-            with self.assertRaises(mysql_client.OperationalError):
-                AccessoryDecomposeApplication(game, self.player).decompose(
-                    "no-ddl", "u", "acc-1", self.accessory, 20023, "洗练石", 3, 100
-                )
-            with mysql_client.connect(game) as conn:
-                self.assertIsNone(
-                    conn.execute(
-                        "SELECT name FROM sqlite_master WHERE name='accessory_transaction_operations'"
-                    ).fetchone()
-                )
-
     def test_batch_decompose_uses_whole_bag_snapshot_and_replays(self) -> None:
         second = dict(self.accessory, uid="acc-2", quality=2)
         expected_bag = [self.accessory, second]

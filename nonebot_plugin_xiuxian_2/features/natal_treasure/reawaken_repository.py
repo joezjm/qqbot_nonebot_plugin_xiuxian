@@ -1,4 +1,5 @@
 from __future__ import annotations
+from nonebot_plugin_xiuxian_2.infrastructure.database import backend as db_backend
 
 from ...core.errors import DomainError
 
@@ -55,14 +56,14 @@ class NatalReawakenSqlRepository:
                 if str(old["user_id"]) != user_id or int(old["scripture_id"]) != scripture_id or int(old["scripture_cost"]) != scripture_cost:
                     return self._result("state_changed", reason="operation_conflict")
                 return self._result("duplicate", old["form"], old["name"], old["effect_type"], old["base_value"], old["scripture_change"])
-            columns = {str(row["name"]) for row in uow.query_all("PRAGMA player_data.table_info(natal_treasure)")}
+            columns = {str(row["name"]) for row in uow.query_all(f"PRAGMA {db_backend.PLAYER_DATA}.table_info(natal_treasure)")}
             required = {"form", "name", "level", "exp", "max_exp", "fate_revive_count", "immortal_revive_count", "invincible_gain_count", "nirvana_revive_count", "soul_return_revive_count", "charge_status", "soul_summon_count", "enlightenment_count"}
             for slot in range(1, max_slots + 1):
                 required.update((f"effect{slot}_type", f"effect{slot}_base_value", f"effect{slot}_level"))
             if not required.issubset(columns):
                 return self._result("treasure_missing", reason="schema_missing")
             fields = ["form"] + [f"effect{slot}_level" for slot in range(1, max_slots + 1)]
-            treasure = uow.query_one("SELECT " + ",".join(fields) + " FROM player_data.natal_treasure WHERE user_id=?", (user_id,))
+            treasure = uow.query_one("SELECT " + ",".join(fields) + f" FROM {db_backend.PLAYER_DATA}.natal_treasure WHERE user_id=?", (user_id,))
             if treasure is None or int(treasure["form"] or 0) == 0:
                 return self._result("treasure_missing")
             refund = sum(max(0, int(treasure[f"effect{slot}_level"] or 0) - 1) for slot in range(1, max_slots + 1))
@@ -90,7 +91,7 @@ class NatalReawakenSqlRepository:
             assignments = [("form", form), ("name", name), ("level", 0), ("exp", 0), ("max_exp", 100), ("fate_revive_count", 0), ("immortal_revive_count", 0), ("invincible_gain_count", 0), ("nirvana_revive_count", 0), ("soul_return_revive_count", 0), ("charge_status", 0), ("soul_summon_count", "{}"), ("enlightenment_count", "{}")] 
             for slot in range(1, max_slots + 1):
                 assignments.extend(((f"effect{slot}_type", effect_type if slot == 1 else 0), (f"effect{slot}_base_value", base_value if slot == 1 else 0.0), (f"effect{slot}_level", 1 if slot == 1 else 0)))
-            updated = uow.execute("UPDATE player_data.natal_treasure SET " + ",".join(f'"{field}"=?' for field, _ in assignments) + " WHERE user_id=? AND form=?", tuple(value for _, value in assignments) + (user_id, int(treasure["form"])))
+            updated = uow.execute(f"UPDATE {db_backend.PLAYER_DATA}.natal_treasure SET " + ",".join(f'"{field}"=?' for field, _ in assignments) + " WHERE user_id=? AND form=?", tuple(value for _, value in assignments) + (user_id, int(treasure["form"])))
             if updated.rowcount != 1:
                 raise DomainError("treasure_awaken_write_rejected", "natal treasure write count mismatch")
             uow.execute("INSERT INTO natal_reawaken_operations VALUES(?,?,?,?,?,?,?,?,?,?,?)", (operation_id, user_id, scripture_id, scripture_cost, max_slots, choice_seed, form, name, effect_type, base_value, scripture_change))

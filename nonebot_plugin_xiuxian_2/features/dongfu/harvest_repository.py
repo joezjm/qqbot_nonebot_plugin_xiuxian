@@ -1,4 +1,5 @@
 from __future__ import annotations
+from nonebot_plugin_xiuxian_2.infrastructure.database import backend as db_backend
 
 from ...core.errors import DomainError
 
@@ -93,7 +94,7 @@ class DongfuHarvestSqlRepository:
     @classmethod
     def _verify_state(cls, uow, user_id, expected, reason, subject):
         row = uow.query_one(
-            "SELECT " + ",".join(expected) + " FROM player_data.dongfu_status WHERE user_id=?",
+            "SELECT " + ",".join(expected) + f" FROM {db_backend.PLAYER_DATA}.dongfu_status WHERE user_id=?",
             (user_id,),
         )
         if row is None or any(row[key] != value for key, value in expected.items()):
@@ -167,7 +168,7 @@ class DongfuHarvestSqlRepository:
                 return DongfuHarvestSnapshotResult("user_missing")
             row = uow.query_one(
                 "SELECT built,plot_count,plant_slots,planting,plant_seed_id,plant_start,plant_finish,harvest_settlement "
-                "FROM player_data.dongfu_status WHERE user_id=?",
+                f"FROM {db_backend.PLAYER_DATA}.dongfu_status WHERE user_id=?",
                 (user_id,),
             )
             if row is None or int(row["built"] or 0) != 1:
@@ -196,7 +197,7 @@ class DongfuHarvestSqlRepository:
             )
             slot_json = canonical_plant_slots(slots)
             changed = uow.execute(
-                "UPDATE player_data.dongfu_status SET plot_count=?,plant_slots=?,planting=?,plant_seed_id=?,plant_start=?,plant_finish=?,harvest_settlement=? "
+                f"UPDATE {db_backend.PLAYER_DATA}.dongfu_status SET plot_count=?,plant_slots=?,planting=?,plant_seed_id=?,plant_start=?,plant_finish=?,harvest_settlement=? "
                 "WHERE user_id=? AND built=1 AND plot_count IS ? AND plant_slots IS ? AND planting IS ? AND plant_seed_id IS ? "
                 "AND plant_start IS ? AND plant_finish IS ? AND harvest_settlement IS ?",
                 (
@@ -270,7 +271,7 @@ class DongfuHarvestSqlRepository:
 
             user = uow.query_one("SELECT 1 AS found FROM user_xiuxian WHERE user_id=?", (user_id,))
             row = uow.query_one(
-                "SELECT built,plant_slots FROM player_data.dongfu_status WHERE user_id=?",
+                f"SELECT built,plant_slots FROM {db_backend.PLAYER_DATA}.dongfu_status WHERE user_id=?",
                 (user_id,),
             )
             if user is None:
@@ -315,7 +316,7 @@ class DongfuHarvestSqlRepository:
             active = next((slot for slot in actual if int(slot.get("seed_id") or 0) > 0), None)
             legacy = (1, int(active["seed_id"]), active.get("plant_start", ""), active.get("plant_finish", "")) if active else (0, 0, "", "")
             if uow.execute(
-                "UPDATE player_data.dongfu_status SET plant_slots=?,planting=?,plant_seed_id=?,plant_start=?,plant_finish=?,harvest_settlement=? WHERE user_id=?",
+                f"UPDATE {db_backend.PLAYER_DATA}.dongfu_status SET plant_slots=?,planting=?,plant_seed_id=?,plant_start=?,plant_finish=?,harvest_settlement=? WHERE user_id=?",
                 (self._canonical(actual), *legacy, "", user_id),
             ).rowcount != 1:
                 self._reject("dongfu_harvest_state_write_rejected", "plant_slots")

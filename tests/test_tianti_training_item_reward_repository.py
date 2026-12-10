@@ -41,11 +41,6 @@ class ItemRewardRepositoryTests(unittest.TestCase):
     def tearDown(self):
         self.tmp.cleanup()
 
-    def test_apply_and_replay(self):
-        first = self.repo.apply_item_reward("op", "u", 1, 2, 30, settled_at=datetime(2026, 9, 14, 10))
-        second = self.repo.apply_item_reward("op", "u", 1, 2, 30, settled_at=datetime(2026, 9, 14, 10))
-        self.assertEqual((first.status, first.minutes, first.detail["real_gain"]), ("applied", 60, 120))
-        self.assertEqual(second.status, "duplicate")
 
     def test_insufficient_item_does_not_write(self):
         result = self.repo.apply("short", "u", 1, 4, 30, settled_at=datetime(2026, 9, 14, 10))

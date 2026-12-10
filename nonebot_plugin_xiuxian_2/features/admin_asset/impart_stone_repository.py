@@ -1,4 +1,5 @@
 from __future__ import annotations
+from nonebot_plugin_xiuxian_2.infrastructure.database import backend as db_backend
 
 from ...core.numeric import as_int_like, crystal_precision_reason
 from ...core.errors import DomainError
@@ -179,7 +180,7 @@ class AdminImpartStoneSqlRepository:
                 return AdminImpartStoneResult("user_missing")
             row = uow.query_one(
                 "SELECT rowid AS state_row_id,stone_num,stone_num_exact,stone_num_precision_state "
-                "FROM impart_data.xiuxian_impart WHERE user_id=? ORDER BY rowid ASC LIMIT 1",
+                f"FROM {db_backend.IMPART_DATA}.xiuxian_impart WHERE user_id=? ORDER BY rowid ASC LIMIT 1",
                 (user_id,),
             )
             try:
@@ -205,14 +206,14 @@ class AdminImpartStoneSqlRepository:
             applied_delta = final_stone - previous_stone
             if actual_stone is None:
                 uow.execute(
-                    "INSERT INTO impart_data.xiuxian_impart"
+                    f"INSERT INTO {db_backend.IMPART_DATA}.xiuxian_impart"
                     "(user_id,stone_num,stone_num_exact,stone_num_precision_state) "
                     "VALUES(?,?,?,'exact')",
                     (user_id, final_stone, str(final_stone)),
                 )
             else:
                 changed = uow.execute(
-                    "UPDATE impart_data.xiuxian_impart SET stone_num=?,stone_num_exact=?,"
+                    f"UPDATE {db_backend.IMPART_DATA}.xiuxian_impart SET stone_num=?,stone_num_exact=?,"
                     "stone_num_precision_state='exact' WHERE rowid=? AND user_id=? "
                     "AND xiuxian_int_cmp(COALESCE(stone_num_exact,stone_num,0),?)=0 "
                     "AND stone_num_precision_state='exact'",

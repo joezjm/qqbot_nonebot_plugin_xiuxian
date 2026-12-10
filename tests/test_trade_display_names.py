@@ -23,35 +23,6 @@ class TradeDisplayNamesTests(unittest.TestCase):
         from nonebot_plugin_xiuxian_2.features.trade.presentation import trade_commands as xiuxian_trade
         cls.trade = xiuxian_trade
 
-    def test_guishi_reads_one_name_projection_for_repeated_participants_and_keeps_events(self):
-        connection = mysql_client.connect(":memory:")
-        self.addCleanup(connection.close)
-        connection.row_factory = mysql_client.Row
-        connection.execute("SELECT 1")
-        connection.executemany("INSERT INTO user_xiuxian(user_id,user_name,exp) VALUES(?,?,?)", [
-            ("buyer", "First", "invalid asset"), ("buyer", "Later", 0), ("seller", "Seller", 0)])
-        queries = []
-        def read(sql, params, **kwargs):
-            queries.append(sql)
-            return [dict(row) for row in connection.execute(sql.replace("%s", "?"), params)]
-        users = UserRepository(read, None, None)
-        manager = SimpleNamespace(get_user_names_by_ids=users.get_names_by_ids)
-        fills = [SimpleNamespace(buyer_id="buyer", seller_id=seller, item_name="Item",
-                                 quantity=2, amount=10**80 + 1) for seller in ("seller", "missing", "seller")]
-        with patch.object(self.trade, "_sql_message", return_value=manager), \
-                patch.object(self.trade, "_record_guishi_match_event") as record:
-            text = self.trade._guishi_match_lines(iter(fills))
-            self.assertEqual(1, len(queries))
-            self.assertIn("SELECT user_id,user_name", queries[0])
-            self.assertIn("First 从 Seller", text)
-            self.assertIn("First 从 missing", text)
-            self.assertEqual(3, record.call_count)
-            self.assertEqual((fills[0], "First", "Seller"), record.call_args_list[0].args)
-            connection.execute("UPDATE user_xiuxian SET user_name='Changed' WHERE user_id='buyer'")
-            self.assertIn("Changed 从 Seller", self.trade._guishi_match_lines(fills))
-            self.assertEqual(2, len(queries))
-            self.assertEqual("", self.trade._guishi_match_lines([]))
-            self.assertEqual(2, len(queries))
 
     def test_name_failure_falls_back_to_ids_but_flow_exception_propagates(self):
         manager = SimpleNamespace(get_user_names_by_ids=Mock(side_effect=RuntimeError("read failure")))

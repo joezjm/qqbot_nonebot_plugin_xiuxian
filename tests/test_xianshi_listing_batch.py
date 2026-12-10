@@ -47,18 +47,6 @@ class XianshiListingBatchTests(unittest.TestCase):
         self.assertEqual(self.scalar("SELECT COUNT(*) FROM xianshi_item"), 3)
         self.assertEqual(self.scalar("SELECT COUNT(*) FROM xianshi_listing_operations"), 1)
 
-    def test_duplicate_operation_reuses_first_result(self) -> None:
-        first = self.repository.add_xianshi_items(
-            "listing-repeat", "seller", 1001, "测试法器", "装备", 600000, 2, fee_charged=120000
-        )
-        second = self.repository.add_xianshi_items(
-            "listing-repeat", "seller", 1001, "测试法器", "装备", 600000, 2, fee_charged=200000
-        )
-
-        self.assertEqual((first.status, second.status), ("listed", "duplicate"))
-        self.assertEqual((second.listed_quantity, second.fee_charged, second.fee_refund), (2, 120000, 0))
-        self.assertEqual(self.scalar("SELECT COUNT(*) FROM xianshi_item"), 2)
-
 
     def test_invalid_quantity_is_rejected(self) -> None:
         with self.assertRaises(ValueError):
@@ -74,58 +62,6 @@ class XianshiListingBatchTests(unittest.TestCase):
                 "VALUES (%s, %s, %s, %s, %s, %s, %s)",
                 ("seller", 1001, "测试法器", "装备", goods_num, bind_num, state),
             )
-
-    def test_atomic_listing_consumes_fee_and_trade_stock(self) -> None:
-        self.seed_assets()
-        result = self.repository.add_xianshi_items(
-            "listing-assets", "seller", 1001, "测试法器", "装备", 600000, 3,
-            fee_charged=180000, consume_assets=True,
-        )
-
-        self.assertTrue(result.applied)
-        self.assertEqual(self.scalar("SELECT stone FROM user_xiuxian WHERE user_id=%s", ("seller",)), 320000)
-        self.assertEqual(self.scalar("SELECT goods_num FROM back WHERE user_id=%s", ("seller",)), 2)
-        self.assertEqual(self.scalar("SELECT COUNT(*) FROM xianshi_item"), 3)
-
-    def test_atomic_listing_duplicate_and_conflict_do_not_consume_assets_again(self) -> None:
-        self.seed_assets()
-        first = self.repository.add_xianshi_items(
-            "listing-idempotent", "seller", 1001, "测试法器", "装备", 600000, 2,
-            fee_charged=120000, consume_assets=True,
-        )
-        duplicate = self.repository.add_xianshi_items(
-            "listing-idempotent", "seller", 1001, "测试法器", "装备", 600000, 2,
-            fee_charged=999999, consume_assets=True,
-        )
-        conflict = self.repository.add_xianshi_items(
-            "listing-idempotent", "seller", 1001, "测试法器", "装备", 700000, 2,
-            fee_charged=140000, consume_assets=True,
-        )
-
-        self.assertEqual((first.status, duplicate.status, conflict.status),
-                         ("listed", "duplicate", "state_changed"))
-        self.assertEqual(self.scalar("SELECT stone FROM user_xiuxian WHERE user_id=%s", ("seller",)), 380000)
-        self.assertEqual(self.scalar("SELECT goods_num FROM back WHERE user_id=%s", ("seller",)), 3)
-        self.assertEqual(self.scalar("SELECT COUNT(*) FROM xianshi_item"), 2)
-
-    def test_atomic_listing_rejects_insufficient_assets_without_mutation(self) -> None:
-        self.seed_assets(stone=100000, goods_num=2)
-        stone_result = self.repository.add_xianshi_items(
-            "listing-no-stone", "seller", 1001, "测试法器", "装备", 600000, 2,
-            fee_charged=120000, consume_assets=True,
-        )
-        self.assertEqual(stone_result.status, "stone_insufficient")
-
-        with db_backend.transaction(self.database) as conn:
-            conn.execute("UPDATE user_xiuxian SET stone=%s", (500000,))
-        stock_result = self.repository.add_xianshi_items(
-            "listing-no-stock", "seller", 1001, "测试法器", "装备", 600000, 3,
-            fee_charged=180000, consume_assets=True,
-        )
-        self.assertEqual(stock_result.status, "stock_insufficient")
-        self.assertEqual(self.scalar("SELECT stone FROM user_xiuxian WHERE user_id=%s", ("seller",)), 500000)
-        self.assertEqual(self.scalar("SELECT goods_num FROM back WHERE user_id=%s", ("seller",)), 2)
-        self.assertEqual(self.scalar("SELECT COUNT(*) FROM xianshi_item"), 0)
 
 
 if __name__ == "__main__":

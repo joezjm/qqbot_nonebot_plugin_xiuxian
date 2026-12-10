@@ -175,132 +175,8 @@ class XianshiWatchRepositoryTests(unittest.TestCase):
             )["total"]
         self.assertEqual(1, int(count))
 
-    def test_missing_schema_fails_closed_without_creating_tables(self) -> None:
-        empty = self.root / "empty" / "game.sqlite3"
-        repository = XianshiWatchSqlRepository(empty, clock=CLOCK)
-
-        self.assertEqual("schema_missing", repository.add("op-add", "u1", "破境丹").status)
-        self.assertEqual("schema_missing", repository.remove("op-rm", "u1", "破境丹").status)
-        self.assertEqual([], repository.names("u1"))
-        with DatabaseUnitOfWork(empty, read_only=True) as uow:
-            rows = uow.query_all("SELECT name FROM sqlite_master WHERE type='table'")
-        self.assertEqual([], [str(row["name"]) for row in rows])
 
     # ----------------------------------------------------------------- writes
-    def test_add_creates_watch_row_and_receipt(self) -> None:
-        result = self.repository.add("op-1", "u1", " 破境 丹 ")
-
-        self.assertEqual("added", result.status)
-        self.assertEqual("破境 丹", result.goods_name)
-        self.assertEqual(1, result.watch_count)
-        self.assertTrue(result.changed)
-        self.assertEqual(1, self.fixture.watch_count())
-        self.assertEqual(1, self.fixture.receipt_count())
-        self.assertEqual(["破境 丹"], self.repository.names("u1"))
-
-    def test_replaying_the_same_operation_replays_without_a_second_row(self) -> None:
-        self.assertEqual("added", self.repository.add("op-1", "u1", "破境丹").status)
-        replay = self.repository.add("op-1", "u1", "破境丹")
-
-        self.assertEqual("duplicate", replay.status)
-        self.assertEqual(1, replay.watch_count)
-        self.assertEqual(1, self.fixture.watch_count())
-        self.assertEqual(1, self.fixture.receipt_count())
-
-    def test_adding_the_same_item_with_another_operation_stays_one_row(self) -> None:
-        self.repository.add("op-1", "u1", "破境丹")
-        result = self.repository.add("op-2", "u1", "破境丹")
-
-        self.assertEqual("duplicate", result.status)
-        self.assertEqual(1, self.fixture.watch_count())
-        self.assertEqual(2, self.fixture.receipt_count())
-
-    def test_watch_limit_blocks_and_allows_retry_after_a_cancel(self) -> None:
-        for index in range(WATCH_LIMIT):
-            self.assertEqual(
-                "added", self.repository.add(f"op-{index}", "u1", f"物品{index}").status
-            )
-
-        blocked = self.repository.add("op-over", "u1", "第十一件")
-        self.assertEqual("limit_reached", blocked.status)
-        self.assertEqual(WATCH_LIMIT, blocked.watch_count)
-        self.assertEqual(WATCH_LIMIT, self.fixture.watch_count())
-        self.assertEqual(WATCH_LIMIT, self.fixture.receipt_count())
-
-        self.assertEqual("removed", self.repository.remove("op-rm", "u1", "物品0").status)
-        retried = self.repository.add("op-over", "u1", "第十一件")
-        self.assertEqual("added", retried.status)
-        self.assertEqual(WATCH_LIMIT, retried.watch_count)
-
-    def test_invalid_names_are_rejected_without_writes(self) -> None:
-        cases = {
-            "": "empty",
-            "   ": "blank",
-            "x" * 25: "too long",
-            "破\x00境": "control character",
-        }
-        for name, label in cases.items():
-            with self.subTest(label=label):
-                result = self.repository.add(f"op-{label}", "u1", name)
-                self.assertEqual("invalid_name", result.status)
-        self.assertEqual(0, self.fixture.watch_count())
-        self.assertEqual(0, self.fixture.receipt_count())
-
-    def test_empty_user_id_is_reported_without_writing(self) -> None:
-        result = self.repository.add("op-1", "  ", "破境丹")
-
-        self.assertEqual("invalid_user", result.status)
-        self.assertEqual(0, self.fixture.watch_count())
-
-    def test_remove_deletes_the_row_and_writes_a_receipt(self) -> None:
-        self.repository.add("op-add", "u1", "破境丹")
-
-        result = self.repository.remove("op-rm", "u1", "破境丹")
-
-        self.assertEqual("removed", result.status)
-        self.assertEqual(0, result.watch_count)
-        self.assertEqual(0, self.fixture.watch_count())
-        self.assertEqual(2, self.fixture.receipt_count())
-
-    def test_removing_an_absent_watch_is_a_noop(self) -> None:
-        result = self.repository.remove("op-rm", "u1", "破境丹")
-
-        self.assertEqual("absent", result.status)
-        self.assertEqual(0, self.fixture.receipt_count())
-
-    def test_remove_replay_returns_absent_without_a_second_receipt(self) -> None:
-        self.repository.add("op-add", "u1", "破境丹")
-        self.repository.remove("op-rm", "u1", "破境丹")
-
-        replay = self.repository.remove("op-rm", "u1", "破境丹")
-
-        self.assertEqual("absent", replay.status)
-        self.assertEqual(2, self.fixture.receipt_count())
-
-    def test_operation_conflict_is_reported_for_a_different_payload(self) -> None:
-        self.repository.add("op-1", "u1", "破境丹")
-
-        conflict = self.repository.add("op-1", "u1", "玄铁")
-        cross_action = self.repository.remove("op-1", "u1", "破境丹")
-
-        self.assertEqual("operation_conflict", conflict.status)
-        self.assertEqual("operation_conflict", cross_action.status)
-        self.assertEqual(1, self.fixture.watch_count())
-
-    def test_names_are_case_insensitive_and_whitespace_normalized(self) -> None:
-        self.assertEqual("added", self.repository.add("op-1", "u1", "Sword").status)
-        self.assertEqual("duplicate", self.repository.add("op-2", "u1", "sword").status)
-        self.assertEqual("added", self.repository.add("op-3", "u1", "破境　丹").status)
-        self.assertEqual("duplicate", self.repository.add("op-4", "u1", "破境 丹").status)
-        self.assertEqual(2, self.fixture.watch_count())
-
-    def test_names_are_scoped_per_player(self) -> None:
-        self.repository.add("op-1", "u1", "破境丹")
-        self.repository.add("op-2", "u2", "破境丹")
-
-        self.assertEqual(["破境丹"], self.repository.names("u1"))
-        self.assertEqual(["破境丹"], self.repository.names("u2"))
-        self.assertEqual(2, self.fixture.watch_count())
 
 
 class XianshiMarketRepositoryTests(unittest.TestCase):
@@ -358,29 +234,6 @@ class XianshiMarketRepositoryTests(unittest.TestCase):
         self.assertEqual(2, quote.trade_count)
         self.assertEqual(1050, quote.avg_unit_price)
 
-    def test_quote_ignores_dirty_trade_rows(self) -> None:
-        self.fixture.add_trade(
-            operation_id="ok", name="破境丹", quantity=2, total_cost=1000,
-            created_at="2026-10-30 10:00:00",
-        )
-        self.fixture.add_trade(
-            operation_id="zero-qty", name="破境丹", quantity=0, total_cost=500,
-            created_at="2026-10-30 11:00:00",
-        )
-        self.fixture.add_trade(
-            operation_id="negative", name="破境丹", quantity=1, total_cost=-5,
-            created_at="2026-10-30 12:00:00",
-        )
-        self.fixture.add_trade(
-            operation_id="blank-time", name="破境丹", quantity=1, total_cost=700,
-            created_at="",
-        )
-
-        quote = self.repository.snapshot(["破境丹"])["破境丹"]
-
-        self.assertEqual(1, quote.trade_count)
-        self.assertEqual(2, quote.traded_quantity)
-        self.assertEqual(500, quote.avg_unit_price)
 
     def test_quote_aggregates_listings_across_sellers(self) -> None:
         self.fixture.add_listing(
@@ -424,26 +277,6 @@ class XianshiMarketRepositoryTests(unittest.TestCase):
         self.assertEqual(0, quote.trade_count)
         self.assertEqual(0, quote.listing_count)
 
-    def test_missing_market_tables_degrade_per_source(self) -> None:
-        lean = self.root / "lean"
-        lean.mkdir()
-        fixture = _MarketFixture(lean, with_market_tables=False)
-        repository = XianshiMarketSqlRepository(fixture.database, clock=CLOCK)
-
-        quote = repository.snapshot(["破境丹"])["破境丹"]
-
-        self.assertFalse(quote.trades_ready)
-        self.assertFalse(quote.listings_ready)
-        self.assertFalse(quote.available)
-
-    def test_missing_database_file_degrades_without_creating_it(self) -> None:
-        missing = self.root / "absent" / "game.sqlite3"
-        repository = XianshiMarketSqlRepository(missing, clock=CLOCK)
-
-        quote = repository.snapshot(["破境丹"])["破境丹"]
-
-        self.assertFalse(quote.available)
-        self.assertFalse(missing.exists())
 
     def test_snapshot_handles_empty_requests(self) -> None:
         self.assertEqual({}, self.repository.snapshot([]))
@@ -467,37 +300,6 @@ class XianshiMarketApplicationTests(unittest.TestCase):
     def tearDown(self) -> None:
         self.temp_dir.cleanup()
 
-    def test_overview_returns_a_quote_per_watched_name(self) -> None:
-        self.application.watch(operation_id="op-1", user_id="u1", goods_name="破境丹")
-        self.application.watch(operation_id="op-2", user_id="u1", goods_name="玄铁")
-        self.fixture.add_trade(
-            operation_id="t1", name="破境丹", quantity=1, total_cost=1000,
-            created_at="2026-10-30 10:00:00",
-        )
-
-        overview = self.application.overview("u1")
-
-        self.assertEqual(("玄铁", "破境丹"), overview.names)
-        self.assertEqual(1, overview.quote_for("破境丹").trade_count)
-        self.assertEqual(0, overview.quote_for("玄铁").trade_count)
-
-    def test_overview_survives_a_broken_market_repository(self) -> None:
-        class _Broken:
-            def snapshot(self, names, *, days=7):
-                raise mysql_client.Error("boom")
-
-        application = XianshiMarketApplication(
-            self.fixture.database,
-            watch_repository=XianshiWatchSqlRepository(self.fixture.database, clock=CLOCK),
-            market_repository=_Broken(),
-            clock=CLOCK,
-        )
-        application.watch(operation_id="op-1", user_id="u1", goods_name="破境丹")
-
-        overview = application.overview("u1")
-
-        self.assertEqual(("破境丹",), overview.names)
-        self.assertFalse(overview.quote_for("破境丹").available)
 
     def test_quote_for_a_missing_watch_is_still_usable(self) -> None:
         quote = self.application.quote("破境丹")

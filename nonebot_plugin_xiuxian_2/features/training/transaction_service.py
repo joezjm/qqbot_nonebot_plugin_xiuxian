@@ -1,4 +1,5 @@
 from __future__ import annotations
+from nonebot_plugin_xiuxian_2.infrastructure.database import backend as db_backend
 
 import json
 from ...core.numeric import as_int_like
@@ -302,7 +303,7 @@ class TrainingEventService:
                 wanted = tuple(int(expected_user[k]) for k in ("stone", "exp", "hp", "mp"))
                 if user is None or tuple(map(int, user)) != wanted:
                     conn.rollback(); return TrainingEventResult("state_changed")
-                current = conn.execute("SELECT progress,last_time,points,completed,max_progress,last_event,weekly_purchases FROM player_data.training WHERE user_id=%s", (user_id,)).fetchone()
+                current = conn.execute(f"SELECT progress,last_time,points,completed,max_progress,last_event,weekly_purchases FROM {db_backend.PLAYER_DATA}.training WHERE user_id=%s", (user_id,)).fetchone()
                 if current is None or not self._state_matches(current, expected_state):
                     conn.rollback(); return TrainingEventResult("state_changed")
                 for item_id, _, _, amount in rewards:
@@ -314,7 +315,7 @@ class TrainingEventService:
                         conn.rollback(); return TrainingEventResult("inventory_full")
                 if wanted[0] + stone_delta < 0 or wanted[1] + exp_delta < 0 or wanted[2] + hp_delta < 0:
                     conn.rollback(); return TrainingEventResult("resource_missing")
-                conn.execute("UPDATE player_data.training SET progress=%s,last_time=%s,points=xiuxian_int_store(%s,'training_points','actor'),completed=%s,max_progress=%s,last_event=%s,weekly_purchases=%s WHERE user_id=%s", tuple(self._value(k, state[k]) for k in self._FIELDS) + (user_id,))
+                conn.execute(f"UPDATE {db_backend.PLAYER_DATA}.training SET progress=%s,last_time=%s,points=xiuxian_int_store(%s,'training_points','actor'),completed=%s,max_progress=%s,last_event=%s,weekly_purchases=%s WHERE user_id=%s", tuple(self._value(k, state[k]) for k in self._FIELDS) + (user_id,))
                 conn.execute("UPDATE user_xiuxian SET stone=xiuxian_int_store(xiuxian_int_add(COALESCE(stone,0),%s,'stone','actor')),exp=CAST(COALESCE(exp,0) AS REAL)+CAST(%s AS REAL),hp=CAST(COALESCE(hp,0) AS REAL)+CAST(%s AS REAL) WHERE user_id=%s", (stone_delta, exp_delta, hp_delta, user_id))
                 now = datetime.now()
                 for item_id, name, item_type, amount in rewards:
@@ -322,10 +323,10 @@ class TrainingEventService:
                         conn.execute("INSERT INTO back(user_id,goods_id,goods_name,goods_type,goods_num,create_time,update_time,bind_num) VALUES (%s,%s,%s,%s,%s,%s,%s,%s) ON CONFLICT(user_id,goods_id) DO UPDATE SET goods_num=back.goods_num+EXCLUDED.goods_num,bind_num=COALESCE(back.bind_num,0)+EXCLUDED.goods_num,update_time=EXCLUDED.update_time", (user_id,item_id,name,item_type,amount,now,now,amount))
                     else:
                         conn.execute("UPDATE back SET goods_num=goods_num+%s,bind_num=MIN(COALESCE(bind_num,0),goods_num+%s) WHERE user_id=%s AND goods_id=%s", (amount, amount, user_id, item_id))
-                conn.execute("CREATE TABLE IF NOT EXISTS player_data.statistics(user_id TEXT PRIMARY KEY)")
-                try: conn.execute('ALTER TABLE player_data.statistics ADD COLUMN "历练次数" INTEGER DEFAULT 0')
+                conn.execute(f"CREATE TABLE IF NOT EXISTS {db_backend.PLAYER_DATA}.statistics(user_id TEXT PRIMARY KEY)")
+                try: conn.execute(f'ALTER TABLE {db_backend.PLAYER_DATA}.statistics ADD COLUMN "历练次数" INTEGER DEFAULT 0')
                 except db_backend.Error: pass
-                conn.execute('INSERT INTO player_data.statistics(user_id,"历练次数") VALUES (%s,1) ON CONFLICT(user_id) DO UPDATE SET "历练次数"=COALESCE(statistics."历练次数",0)+1', (user_id,))
+                conn.execute(f'INSERT INTO {db_backend.PLAYER_DATA}.statistics(user_id,"历练次数") VALUES (%s,1) ON CONFLICT(user_id) DO UPDATE SET "历练次数"=COALESCE(statistics."历练次数",0)+1', (user_id,))
                 conn.execute("INSERT INTO training_event_operations (operation_id,payload) VALUES (%s,%s)", (operation_id, payload)); conn.commit()
                 return TrainingEventResult("applied", str(state.get("last_event", "")))
             except Exception:
@@ -385,7 +386,7 @@ class TrainingCompletionService:
                 if conn.execute("SELECT 1 FROM user_xiuxian WHERE user_id=%s", (user_id,)).fetchone() is None:
                     conn.rollback()
                     return TrainingCompletionResult("user_missing")
-                current = conn.execute("SELECT progress,last_time,points,completed,max_progress,last_event,weekly_purchases FROM player_data.training WHERE user_id=%s", (user_id,)).fetchone()
+                current = conn.execute(f"SELECT progress,last_time,points,completed,max_progress,last_event,weekly_purchases FROM {db_backend.PLAYER_DATA}.training WHERE user_id=%s", (user_id,)).fetchone()
                 if current is None or not state_matches(current):
                     conn.rollback()
                     return TrainingCompletionResult("state_changed")
@@ -394,7 +395,7 @@ class TrainingCompletionService:
                     if (int(row[0]) if row else 0) + amount > max_goods_num:
                         conn.rollback()
                         return TrainingCompletionResult("inventory_full")
-                conn.execute("UPDATE player_data.training SET progress=%s,last_time=%s,points=xiuxian_int_store(%s,'training_points','actor'),completed=%s,max_progress=%s,last_event=%s,weekly_purchases=%s WHERE user_id=%s", tuple(state_value(key, updated[key]) for key in self._STATE_FIELDS) + (user_id,))
+                conn.execute(f"UPDATE {db_backend.PLAYER_DATA}.training SET progress=%s,last_time=%s,points=xiuxian_int_store(%s,'training_points','actor'),completed=%s,max_progress=%s,last_event=%s,weekly_purchases=%s WHERE user_id=%s", tuple(state_value(key, updated[key]) for key in self._STATE_FIELDS) + (user_id,))
                 conn.execute("UPDATE user_xiuxian SET stone=xiuxian_int_store(xiuxian_int_add(COALESCE(stone,0),%s,'stone','actor')), exp=CAST(COALESCE(exp,0) AS REAL)+CAST(%s AS REAL) WHERE user_id=%s", (stone, exp, user_id))
                 now = datetime.now()
                 for item_id, name, item_type, amount in rewards:
@@ -479,12 +480,12 @@ class TrainingPurchaseService:
                 if conn.execute("SELECT 1 FROM user_xiuxian WHERE user_id=%s", (user_id,)).fetchone() is None:
                     conn.rollback()
                     return result("user_missing")
-                columns = {str(column[1]) for column in conn.execute("PRAGMA player_data.table_info(training)").fetchall()}
+                columns = {str(column[1]) for column in conn.execute(f"PRAGMA {db_backend.PLAYER_DATA}.table_info(training)").fetchall()}
                 if not {"points", "weekly_purchases"}.issubset(columns):
                     conn.rollback()
                     return result("state_changed")
                 training = conn.execute(
-                    "SELECT COALESCE(points, 0), COALESCE(weekly_purchases, '{}') FROM player_data.training WHERE user_id=%s",
+                    f"SELECT COALESCE(points, 0), COALESCE(weekly_purchases, '{{}}') FROM {db_backend.PLAYER_DATA}.training WHERE user_id=%s",
                     (user_id,),
                 ).fetchone()
                 if training is None:
@@ -512,7 +513,7 @@ class TrainingPurchaseService:
                 points, purchased, inventory = expected_points - cost, purchased + quantity, inventory + quantity
                 weekly[str(item_id)] = purchased
                 if conn.execute(
-                    "UPDATE player_data.training SET points=xiuxian_int_store(%s,'training_points','actor'), weekly_purchases=%s WHERE user_id=%s AND xiuxian_int_cmp(COALESCE(points, 0),%s,1,'training_points','actor')=0",
+                    f"UPDATE {db_backend.PLAYER_DATA}.training SET points=xiuxian_int_store(%s,'training_points','actor'), weekly_purchases=%s WHERE user_id=%s AND xiuxian_int_cmp(COALESCE(points, 0),%s,1,'training_points','actor')=0",
                     (points, json.dumps(weekly, ensure_ascii=False), user_id, expected_points),
                 ).rowcount != 1:
                     raise DomainError("training_points_write_rejected", "training points write did not affect one row")
@@ -758,7 +759,7 @@ class TrainingResetService:
                     if user_exists is not None:
                         training = conn.execute(
                             "SELECT progress,last_time,points,completed,max_progress,last_event,"
-                            "weekly_purchases FROM player_data.training WHERE user_id=%s",
+                            f"weekly_purchases FROM {db_backend.PLAYER_DATA}.training WHERE user_id=%s",
                             (user_id,),
                         ).fetchone()
                     if training is None:
@@ -773,7 +774,7 @@ class TrainingResetService:
                     previous_state = self._snapshot(training)
                     changed += int(self._state_changed(training, weekly_purchases))
                     updated = conn.execute(
-                        "UPDATE player_data.training SET progress=0,last_time=NULL,points=0,"
+                        f"UPDATE {db_backend.PLAYER_DATA}.training SET progress=0,last_time=NULL,points=0,"
                         "completed=0,max_progress=0,last_event='',weekly_purchases=%s "
                         "WHERE user_id=%s",
                         (weekly_json, user_id),

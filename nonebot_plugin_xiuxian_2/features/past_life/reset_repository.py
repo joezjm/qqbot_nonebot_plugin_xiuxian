@@ -1,4 +1,5 @@
 from __future__ import annotations
+from nonebot_plugin_xiuxian_2.infrastructure.database import backend as db_backend
 
 import json
 from dataclasses import dataclass
@@ -148,7 +149,7 @@ class PastLifeResetSqlRepository:
 
     @classmethod
     def _read_state(cls, uow: DatabaseUnitOfWork, user_id: str) -> tuple[dict, bool]:
-        row = uow.query_one("SELECT * FROM player_data.past_life WHERE user_id=?", (user_id,))
+        row = uow.query_one(f"SELECT * FROM {db_backend.PLAYER_DATA}.past_life WHERE user_id=?", (user_id,))
         return (cls._normalize(dict(row)), True) if row is not None else (cls._normalize(None), False)
 
     @classmethod
@@ -156,7 +157,7 @@ class PastLifeResetSqlRepository:
         values = [cls._encode(field, state[field]) for field in FIELDS]
         if exists:
             changed = uow.execute(
-                "UPDATE player_data.past_life SET "
+                f"UPDATE {db_backend.PLAYER_DATA}.past_life SET "
                 + ",".join(f'"{field}"=?' for field in FIELDS)
                 + " WHERE user_id=?",
                 (*values, user_id),
@@ -165,7 +166,7 @@ class PastLifeResetSqlRepository:
                 raise RuntimeError("past life reset target disappeared")
             return
         uow.execute(
-            "INSERT INTO player_data.past_life(user_id,"
+            f"INSERT INTO {db_backend.PLAYER_DATA}.past_life(user_id,"
             + ",".join(f'"{field}"' for field in FIELDS)
             + ") VALUES("
             + ",".join("?" for _ in range(len(FIELDS) + 1))
@@ -278,7 +279,7 @@ class PastLifeResetSqlRepository:
                 status = "resumed" if bool(int(running["clear_history"] or 0)) == clear_history else "operation_conflict"
                 return self._result(uow, str(running["operation_id"]), status)
             targets = []
-            for row in uow.query_all("SELECT * FROM player_data.past_life ORDER BY user_id"):
+            for row in uow.query_all(f"SELECT * FROM {db_backend.PLAYER_DATA}.past_life ORDER BY user_id"):
                 state = self._normalize(row)
                 user = str(row["user_id"])
                 targets.append((user, self._canonical(state), self._canonical(self._reset_state(state, clear_history))))

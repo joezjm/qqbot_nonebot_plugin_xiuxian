@@ -1,4 +1,5 @@
 from __future__ import annotations
+from nonebot_plugin_xiuxian_2.infrastructure.database import backend as db_backend
 
 import hashlib
 from typing import Any
@@ -21,7 +22,7 @@ def _checksum() -> str:
 
 def ensure_attached_ledger(uow: AttachedDatabaseUnitOfWork) -> None:
     uow.execute(
-        "CREATE TABLE IF NOT EXISTS player_data.attached_schema_migrations "
+        f"CREATE TABLE IF NOT EXISTS {db_backend.PLAYER_DATA}.attached_schema_migrations "
         "(version TEXT PRIMARY KEY, name TEXT NOT NULL, checksum TEXT NOT NULL, applied_at TEXT NOT NULL)"
     )
 
@@ -32,7 +33,7 @@ def apply_attached_player_accessory(uow: AttachedDatabaseUnitOfWork, *, clock: A
     applied_at = (clock.now() if clock is not None else SystemClock().now()).isoformat()
     checksum = _checksum()
     row = uow.query_one(
-        "SELECT name, checksum FROM player_data.attached_schema_migrations WHERE version = ?",
+        f"SELECT name, checksum FROM {db_backend.PLAYER_DATA}.attached_schema_migrations WHERE version = ?",
         (ATTACHED_SCHEMA_VERSION,),
     )
     if row is not None:
@@ -40,16 +41,16 @@ def apply_attached_player_accessory(uow: AttachedDatabaseUnitOfWork, *, clock: A
             raise ValueError(f"attached migration checksum changed: {ATTACHED_SCHEMA_VERSION}")
         return False
     uow.execute(
-        "CREATE TABLE IF NOT EXISTS player_data.player_accessory "
+        f"CREATE TABLE IF NOT EXISTS {db_backend.PLAYER_DATA}.player_accessory "
         "(user_id TEXT PRIMARY KEY, equipped TEXT, bag TEXT)"
     )
-    columns = {str(row[1]) for row in uow.execute("PRAGMA player_data.table_info(player_accessory)").fetchall()}
+    columns = {str(row[1]) for row in uow.execute(f"PRAGMA {db_backend.PLAYER_DATA}.table_info(player_accessory)").fetchall()}
     if "equipped" not in columns:
-        uow.execute("ALTER TABLE player_data.player_accessory ADD COLUMN equipped TEXT")
+        uow.execute(f"ALTER TABLE {db_backend.PLAYER_DATA}.player_accessory ADD COLUMN equipped TEXT")
     if "bag" not in columns:
-        uow.execute("ALTER TABLE player_data.player_accessory ADD COLUMN bag TEXT")
+        uow.execute(f"ALTER TABLE {db_backend.PLAYER_DATA}.player_accessory ADD COLUMN bag TEXT")
     uow.execute(
-        "INSERT INTO player_data.attached_schema_migrations(version,name,checksum,applied_at) VALUES (?, ?, ?, ?)",
+        f"INSERT INTO {db_backend.PLAYER_DATA}.attached_schema_migrations(version,name,checksum,applied_at) VALUES (?, ?, ?, ?)",
         (ATTACHED_SCHEMA_VERSION, ATTACHED_SCHEMA_NAME, checksum, applied_at),
     )
     return True
@@ -61,7 +62,7 @@ def apply_attached_player_accessory_operations(uow: AttachedDatabaseUnitOfWork, 
     applied_at = (clock.now() if clock is not None else SystemClock().now()).isoformat()
     checksum = hashlib.sha256(f"{ATTACHED_OPERATION_VERSION}:{ATTACHED_OPERATION_NAME}:v1".encode()).hexdigest()
     row = uow.query_one(
-        "SELECT name, checksum FROM player_data.attached_schema_migrations WHERE version = ?",
+        f"SELECT name, checksum FROM {db_backend.PLAYER_DATA}.attached_schema_migrations WHERE version = ?",
         (ATTACHED_OPERATION_VERSION,),
     )
     if row is not None:
@@ -69,12 +70,12 @@ def apply_attached_player_accessory_operations(uow: AttachedDatabaseUnitOfWork, 
             raise ValueError(f"attached migration checksum changed: {ATTACHED_OPERATION_VERSION}")
         return False
     uow.execute(
-        "CREATE TABLE IF NOT EXISTS player_data.accessory_package_operations "
+        f"CREATE TABLE IF NOT EXISTS {db_backend.PLAYER_DATA}.accessory_package_operations "
         "(operation_id TEXT PRIMARY KEY, user_id TEXT NOT NULL, accessories_json TEXT NOT NULL, "
         "before_json TEXT NOT NULL, status TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)"
     )
     uow.execute(
-        "INSERT INTO player_data.attached_schema_migrations(version,name,checksum,applied_at) VALUES (?, ?, ?, ?)",
+        f"INSERT INTO {db_backend.PLAYER_DATA}.attached_schema_migrations(version,name,checksum,applied_at) VALUES (?, ?, ?, ?)",
         (ATTACHED_OPERATION_VERSION, ATTACHED_OPERATION_NAME, checksum, applied_at),
     )
     return True
@@ -90,7 +91,7 @@ def apply_attached_player_accessory_presets(
         f"{ATTACHED_PRESET_VERSION}:{ATTACHED_PRESET_NAME}:v1".encode()
     ).hexdigest()
     row = uow.query_one(
-        "SELECT name, checksum FROM player_data.attached_schema_migrations WHERE version = ?",
+        f"SELECT name, checksum FROM {db_backend.PLAYER_DATA}.attached_schema_migrations WHERE version = ?",
         (ATTACHED_PRESET_VERSION,),
     )
     if row is not None:
@@ -100,15 +101,15 @@ def apply_attached_player_accessory_presets(
 
     columns = {
         str(item[1])
-        for item in uow.execute("PRAGMA player_data.table_info(player_accessory)").fetchall()
+        for item in uow.execute(f"PRAGMA {db_backend.PLAYER_DATA}.table_info(player_accessory)").fetchall()
     }
     for field_name in ("preset_1", "preset_2", "preset_3"):
         if field_name not in columns:
             uow.execute(
-                f"ALTER TABLE player_data.player_accessory ADD COLUMN {field_name} TEXT"
+                f"ALTER TABLE {db_backend.PLAYER_DATA}.player_accessory ADD COLUMN {field_name} TEXT"
             )
     uow.execute(
-        "INSERT INTO player_data.attached_schema_migrations(version,name,checksum,applied_at) VALUES (?, ?, ?, ?)",
+        f"INSERT INTO {db_backend.PLAYER_DATA}.attached_schema_migrations(version,name,checksum,applied_at) VALUES (?, ?, ?, ?)",
         (ATTACHED_PRESET_VERSION, ATTACHED_PRESET_NAME, checksum, applied_at),
     )
     return True

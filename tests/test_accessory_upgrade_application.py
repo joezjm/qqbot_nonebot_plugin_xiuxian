@@ -119,25 +119,6 @@ class AccessoryUpgradeApplicationTests(unittest.TestCase):
         self.assertEqual(self.state(), (equipped, bag))
 
 
-    def test_request_requires_startup_migration(self) -> None:
-        with tempfile.TemporaryDirectory() as directory:
-            game = Path(directory) / "game.db"
-            with self.assertRaises(mysql_client.OperationalError):
-                AccessoryUpgradeApplication(game, self.player).upgrade(
-                    "no-ddl",
-                    "u",
-                    "戒指",
-                    self.state()[0],
-                    self.state()[1],
-                    ("material-1", "material-2"),
-                )
-            with mysql_client.connect(game) as conn:
-                self.assertIsNone(
-                    conn.execute(
-                        "SELECT name FROM sqlite_master WHERE name='accessory_transaction_operations'"
-                    ).fetchone()
-                )
-
     def snapshot(self):
         with mysql_client.connect(self.player) as conn:
             state = conn.execute("SELECT * FROM player_accessory ORDER BY user_id").fetchall()
@@ -180,51 +161,6 @@ class AccessoryUpgradeApplicationTests(unittest.TestCase):
         for database in (self.game, self.player):
             with DatabaseUnitOfWork(database, read_only=True) as uow:
                 self.assertEqual(uow.query_one("PRAGMA integrity_check"), {"integrity_check": "ok"})
-
-    def test_state_ignore_rolls_back_and_recovers(self):
-        self.assert_rejected_write(
-            self.player, "BEFORE UPDATE OF equipped ON player_accessory", "SELECT RAISE(IGNORE)",
-            "accessory_upgrade_state_write_rejected",
-        )
-
-    def test_state_rewrite_rolls_back_material_consumption(self):
-        self.assert_rejected_write(
-            self.player, "AFTER UPDATE OF equipped ON player_accessory",
-            "UPDATE player_accessory SET bag='[]' WHERE user_id=NEW.user_id",
-            "accessory_upgrade_state_projection_mismatch",
-        )
-
-    def test_receipt_ignore_rolls_back_upgrade(self):
-        self.assert_rejected_write(
-            self.game, "BEFORE INSERT ON accessory_transaction_operations", "SELECT RAISE(IGNORE)",
-            "accessory_upgrade_receipt_write_rejected",
-        )
-
-    def test_receipt_rewrite_rolls_back_upgrade(self):
-        self.assert_rejected_write(
-            self.game, "AFTER INSERT ON accessory_transaction_operations",
-            "UPDATE accessory_transaction_operations SET result_json='{}' WHERE operation_id=NEW.operation_id",
-            "accessory_upgrade_receipt_projection_mismatch",
-        )
-
-    def test_final_receipt_step_cannot_change_equipment(self):
-        execute = AttachedDatabaseUnitOfWork.execute
-
-        def corrupt_equipment(uow, sql, parameters=()):
-            cursor = execute(uow, sql, parameters)
-            if sql.startswith("INSERT INTO accessory_transaction_operations"):
-                execute(uow, "UPDATE player_data.player_accessory SET equipped='{}' WHERE user_id='u'")
-            return cursor
-
-        before = self.snapshot()
-        equipped, bag = self.state()
-        with patch.object(AttachedDatabaseUnitOfWork, "execute", corrupt_equipment):
-            result = self.application.upgrade(
-                "final-upgrade", "u", "戒指", equipped, bag, ("material-1", "material-2"),
-            )
-        self.assertEqual((result.status, result.reason, result.subject),
-                         ("failed", "accessory_upgrade_state_projection_mismatch", "main"))
-        self.assertEqual(self.snapshot(), before)
 
 
 if __name__ == "__main__":

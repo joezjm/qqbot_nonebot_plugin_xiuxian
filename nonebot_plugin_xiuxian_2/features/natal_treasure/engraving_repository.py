@@ -1,4 +1,5 @@
 from __future__ import annotations
+from nonebot_plugin_xiuxian_2.infrastructure.database import backend as db_backend
 
 from ...core.errors import DomainError
 
@@ -49,18 +50,18 @@ class NatalEngravingSqlRepository:
             old = uow.query_one("SELECT user_id,scripture_id,scripture_cost,slot,effect_type,base_value FROM natal_engraving_operations WHERE operation_id=?", (operation_id,))
             if old is not None:
                 return self._result("duplicate", old["slot"], old["effect_type"], old["base_value"]) if str(old["user_id"]) == user_id else self._result("state_changed", reason="operation_conflict")
-            treasure = uow.query_one("SELECT form FROM player_data.natal_treasure WHERE user_id=?", (user_id,))
+            treasure = uow.query_one(f"SELECT form FROM {db_backend.PLAYER_DATA}.natal_treasure WHERE user_id=?", (user_id,))
             if treasure is None or int(treasure["form"] or 0) == 0:
                 return self._result("treasure_missing")
             empty = None
             for slot in range(1, max_slots + 1):
-                row = uow.query_one(f"SELECT effect{slot}_type AS effect_type FROM player_data.natal_treasure WHERE user_id=?", (user_id,))
+                row = uow.query_one(f"SELECT effect{slot}_type AS effect_type FROM {db_backend.PLAYER_DATA}.natal_treasure WHERE user_id=?", (user_id,))
                 if row and not int(row["effect_type"] or 0): empty = slot; break
             if empty is None: return self._result("slots_full")
             item = uow.query_one("SELECT goods_num FROM back WHERE user_id=? AND goods_id=?", (user_id, scripture_id))
             if item is None or int(item["goods_num"] or 0) < scripture_cost: return self._result("item_insufficient")
             rng = random.Random(choice_seed); effect_type = rng.choice(sorted(configs)); minimum, maximum = configs[effect_type]; base_value = minimum if effect_type in fixed else round(rng.uniform(minimum, maximum), 3)
             if uow.execute("UPDATE back SET goods_num=goods_num-? WHERE user_id=? AND goods_id=? AND goods_num>=?", (scripture_cost, user_id, scripture_id, scripture_cost)).rowcount != 1: raise DomainError("item_write_rejected", "natal treasure write count mismatch")
-            if uow.execute(f"UPDATE player_data.natal_treasure SET effect{empty}_type=?,effect{empty}_base_value=?,effect{empty}_level=1 WHERE user_id=?", (effect_type, base_value, user_id)).rowcount != 1: raise DomainError("treasure_effect_write_rejected", "natal treasure write count mismatch")
+            if uow.execute(f"UPDATE {db_backend.PLAYER_DATA}.natal_treasure SET effect{empty}_type=?,effect{empty}_base_value=?,effect{empty}_level=1 WHERE user_id=?", (effect_type, base_value, user_id)).rowcount != 1: raise DomainError("treasure_effect_write_rejected", "natal treasure write count mismatch")
             uow.execute("INSERT INTO natal_engraving_operations VALUES(?,?,?,?,?,?,?,?,?)", (operation_id,user_id,scripture_id,scripture_cost,max_slots,choice_seed,empty,effect_type,base_value))
             return self._result("engraved", empty, effect_type, base_value)

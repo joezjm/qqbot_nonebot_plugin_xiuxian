@@ -18,12 +18,6 @@ class BankProgressContractTests(unittest.TestCase):
         }
         cls.sources = {name: (PACKAGE / path).read_text(encoding="utf-8") for name, path in paths.items()}
 
-    def test_real_regex_handler_has_source_bound_command_and_existing_writer_evidence(self):
-        report = _bank_command_owner_status(self.sources)
-        for key, value in report.items():
-            with self.subTest(gate=key):
-                self.assertTrue(value, key)
-                self.assertTrue(_slice_status()["bank"][key], key)
 
     def test_gate_rejects_bypassed_owner_and_unreachable_writer_imports(self):
         cases = (

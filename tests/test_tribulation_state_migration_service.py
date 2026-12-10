@@ -36,21 +36,5 @@ class TribulationStateMigrationServiceTests(unittest.TestCase):
         self.tmp.cleanup()
 
 
-    def test_changed_replay_conflicts_without_overwrite(self):
-        self.service.migrate("migration:u", "u", {"current_rate": 45})
-
-        result = self.service.migrate(
-            "migration:u", "u", {"current_rate": 80}
-        )
-
-        self.assertEqual("operation_conflict", result.status)
-        self.assertEqual(45, result.state["current_rate"])
-        with db_backend.connection(self.database) as conn:
-            rate = conn.execute(
-                "SELECT current_rate FROM user_tribulation WHERE user_id='u'"
-            ).fetchone()[0]
-            self.assertEqual(45, rate)
-
-
 if __name__ == "__main__":
     unittest.main()

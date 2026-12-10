@@ -1,4 +1,5 @@
 from __future__ import annotations
+from nonebot_plugin_xiuxian_2.infrastructure.database import backend as db_backend
 
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -86,7 +87,7 @@ class DongfuExpansionSqlRepository:
     def _verify_cave(cls, uow, user_id: str, expected: Mapping[str, Any]) -> None:
         actual = uow.query_one(
             "SELECT built,plot_count,plant_slots,planting,plant_seed_id,plant_start,plant_finish "
-            "FROM player_data.dongfu_status WHERE user_id=?",
+            f"FROM {db_backend.PLAYER_DATA}.dongfu_status WHERE user_id=?",
             (user_id,),
         )
         if actual is not None:
@@ -132,7 +133,7 @@ class DongfuExpansionSqlRepository:
         ):
             return
         uow.execute(
-            "UPDATE player_data.dongfu_status "
+            f"UPDATE {db_backend.PLAYER_DATA}.dongfu_status "
             "SET plant_slots=?,planting=?,plant_seed_id=?,plant_start=?,plant_finish=? "
             "WHERE user_id=? AND built=1 AND plot_count IS ?",
             (slot_json, *legacy, user_id, raw_count),
@@ -186,7 +187,7 @@ class DongfuExpansionSqlRepository:
                     )
                 row = uow.query_one(
                     "SELECT built,plot_count,plant_slots,planting,plant_seed_id,plant_start,plant_finish "
-                    "FROM player_data.dongfu_status WHERE user_id=?",
+                    f"FROM {db_backend.PLAYER_DATA}.dongfu_status WHERE user_id=?",
                     (user_id,),
                 )
                 if row is not None and self._as_int(row.get("built")) == 1:
@@ -205,7 +206,7 @@ class DongfuExpansionSqlRepository:
             user = uow.query_one("SELECT * FROM user_xiuxian WHERE user_id=?", (user_id,))
             row = uow.query_one(
                 "SELECT built,plot_count,plant_slots,planting,plant_seed_id,plant_start,plant_finish "
-                "FROM player_data.dongfu_status WHERE user_id=?",
+                f"FROM {db_backend.PLAYER_DATA}.dongfu_status WHERE user_id=?",
                 (user_id,),
             )
             if user is None:
@@ -292,7 +293,7 @@ class DongfuExpansionSqlRepository:
                     self._verify_wallet(uow, expected_user)
 
                     if uow.execute(
-                        "UPDATE player_data.dongfu_status "
+                        f"UPDATE {db_backend.PLAYER_DATA}.dongfu_status "
                         "SET plot_count=?,plant_slots=?,planting=?,plant_seed_id=?,plant_start=?,plant_finish=? "
                         "WHERE user_id=? AND built=1 AND plot_count IS ?",
                         (current, canonical_plant_slots(slots), *legacy, user_id, raw_count),

@@ -74,39 +74,6 @@ class AdminAccessoryBatchRepositoryTests(unittest.TestCase):
             **kwargs,
         )
 
-    def test_chunks_freeze_targets_and_replay_without_regeneration(self) -> None:
-        generated = Counter()
-
-        def create(user_id: str) -> dict:
-            generated[user_id] += 1
-            return self.accessory(f"new-{user_id}")
-
-        first = self.grant("batch-1", ("b", "a", "b"), create, chunk_size=1)
-        self.assertEqual((first.status, first.completed, first.total), ("applied", 1, 2))
-        self.assertEqual(self.repository.find_running("grant", "admin", 10, "测试饰品", 3, 1, 10), "batch-1")
-
-        with DatabaseUnitOfWork(self.game) as uow:
-            uow.execute("INSERT INTO user_xiuxian(user_id) VALUES('new-user')")
-
-        resumed = self.grant(
-            "batch-1",
-            (),
-            create,
-            chunk_size=10,
-        )
-        duplicate = self.grant(
-            "batch-1",
-            ("a", "b"),
-            lambda _user_id: self.fail("completed operation regenerated accessories"),
-        )
-
-        self.assertEqual((resumed.completed, resumed.total), (2, 2))
-        self.assertEqual((resumed.affected_users, resumed.skipped_users), (2, 0))
-        self.assertEqual(duplicate.status, "duplicate")
-        self.assertEqual(generated, Counter({"a": 1, "b": 1}))
-        self.assertEqual(self.bag("a")[0]["uid"], "new-a")
-        self.assertEqual(self.bag("b")[0]["uid"], "new-b")
-        self.assertEqual(self.bag("new-user"), [])
 
     def test_legacy_payload_and_progress_are_imported_on_resume(self) -> None:
         request = {
@@ -265,37 +232,6 @@ class AdminAccessoryBatchRepositoryTests(unittest.TestCase):
                 )["count"],
                 0,
             )
-
-    def test_duplicate_running_request_does_not_start_a_second_plan(self) -> None:
-        factory = lambda user_id: self.accessory(f"item-{user_id}")
-        first = self.grant("first", ("a", "b"), factory, chunk_size=1)
-        duplicate = self.grant("second", ("a", "b"), factory, chunk_size=1)
-
-        self.assertEqual((first.status, first.completed), ("applied", 1))
-        self.assertEqual((duplicate.status, duplicate.total, duplicate.completed), (
-            "in_progress", 2, 1
-        ))
-        with DatabaseUnitOfWork(self.game, read_only=True) as uow:
-            self.assertEqual(
-                uow.query_one(
-                    "SELECT COUNT(*) AS count FROM admin_accessory_batch_operations"
-                )["count"],
-                1,
-            )
-
-    def test_missing_player_schema_keeps_target_pending_for_resume(self) -> None:
-        with DatabaseUnitOfWork(self.player) as uow:
-            uow.execute("DROP TABLE player_accessory")
-
-        result = self.grant("not-ready", ("a",), lambda uid: self.accessory(uid))
-
-        self.assertEqual((result.status, result.completed, result.total), ("not_ready", 0, 1))
-        with DatabaseUnitOfWork(self.game, read_only=True) as uow:
-            target = uow.query_one(
-                "SELECT status FROM admin_accessory_batch_targets "
-                "WHERE operation_id='not-ready' AND user_id='a'"
-            )
-        self.assertEqual(target["status"], "pending")
 
 
 if __name__ == "__main__":

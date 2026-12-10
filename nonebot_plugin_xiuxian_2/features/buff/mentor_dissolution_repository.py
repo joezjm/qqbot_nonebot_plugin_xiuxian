@@ -19,6 +19,7 @@
 """
 
 from __future__ import annotations
+from nonebot_plugin_xiuxian_2.infrastructure.database import backend as db_backend
 
 from ...core.numeric import as_int_like
 
@@ -214,7 +215,7 @@ class MentorDissolutionService:
     @staticmethod
     def _json_field(uow, user_id: str, column: str, default):
         row = uow.query_one(
-            f"SELECT {_quote(column)} FROM player_data.{MENTOR_TABLE} WHERE user_id=?",
+            f"SELECT {_quote(column)} FROM {db_backend.PLAYER_DATA}.{MENTOR_TABLE} WHERE user_id=?",
             (str(user_id),),
         )
         if row is None or row[column] in (None, ""):
@@ -232,25 +233,25 @@ class MentorDissolutionService:
         if isinstance(value, (dict, list)):
             value = json.dumps(value, ensure_ascii=False, separators=(",", ":"))
         changed = uow.execute(
-            f"UPDATE player_data.{MENTOR_TABLE} SET {_quote(column)}=? WHERE user_id=?",
+            f"UPDATE {db_backend.PLAYER_DATA}.{MENTOR_TABLE} SET {_quote(column)}=? WHERE user_id=?",
             (value, str(user_id)),
         )
         if changed.rowcount == 0:
             uow.execute(
-                f"INSERT INTO player_data.{MENTOR_TABLE} (user_id,{_quote(column)}) VALUES (?,?)",
+                f"INSERT INTO {db_backend.PLAYER_DATA}.{MENTOR_TABLE} (user_id,{_quote(column)}) VALUES (?,?)",
                 (str(user_id), value),
             )
 
     @staticmethod
     def _increment_stat(uow, user_id: str, key: str, amount: int) -> None:
         changed = uow.execute(
-            f"UPDATE player_data.{STATISTICS_TABLE} SET {_quote(key)}=COALESCE({_quote(key)},0)+?"
+            f"UPDATE {db_backend.PLAYER_DATA}.{STATISTICS_TABLE} SET {_quote(key)}=COALESCE({_quote(key)},0)+?"
             " WHERE user_id=?",
             (int(amount), str(user_id)),
         )
         if changed.rowcount == 0:
             uow.execute(
-                f"INSERT INTO player_data.{STATISTICS_TABLE} (user_id,{_quote(key)}) VALUES (?,?)",
+                f"INSERT INTO {db_backend.PLAYER_DATA}.{STATISTICS_TABLE} (user_id,{_quote(key)}) VALUES (?,?)",
                 (str(user_id), int(amount)),
             )
 
@@ -350,7 +351,7 @@ class MentorDissolutionService:
                 for value in (self._json_field(uow, mentor_id, "apprentice_ids", []) or [])
             ]
             parent = uow.query_one(
-                "SELECT mentor_id FROM player_data.mentor WHERE user_id=?", (apprentice_id,)
+                f"SELECT mentor_id FROM {db_backend.PLAYER_DATA}.mentor WHERE user_id=?", (apprentice_id,)
             )
             if (
                 apprentice_id not in apprentices

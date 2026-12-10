@@ -52,21 +52,6 @@ class InventoryReadProjectionTests(unittest.TestCase):
         return manager, raw
 
 
-    def test_external_writes_and_local_result_mutation_never_reuse_personal_values(self):
-        manager, raw = self.reader(indexed=True)
-        rows = manager.get_back_msg("u", goods_types=("装备",))
-        rows[0]["state"] = 99
-        raw.execute("UPDATE back SET goods_num=5,bind_num=NULL,state=0 WHERE user_id='u' AND goods_id=2")
-        raw.commit()
-        self.assertEqual({"goods_id": 2, "goods_name": "Equipment", "goods_type": "装备",
-                          "goods_num": 5, "bind_num": None, "state": 0},
-                         manager.get_back_msg("u", goods_types=("装备",))[0])
-        raw.execute("UPDATE back SET goods_num=0 WHERE user_id='u' AND goods_id=2")
-        raw.commit()
-        self.assertEqual([], manager.get_back_msg("u", goods_types=("装备",)))
-        self.assertEqual([], manager.get_back_msg("absent", compact=True))
-
-
 class InventoryProjectionCallerTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

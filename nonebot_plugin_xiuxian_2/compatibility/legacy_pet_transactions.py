@@ -1,6 +1,7 @@
 """Legacy pet transaction implementations retained for explicit rollback."""
 
 from __future__ import annotations
+from nonebot_plugin_xiuxian_2.infrastructure.database import backend as db_backend
 from ..infrastructure.database import backend as db_backend
 
 from ..core.numeric import as_int_like
@@ -68,16 +69,16 @@ class PetTravelClaimService:
                     conn.rollback()
                     return result("user_missing")
                 table = conn.execute(
-                    "SELECT 1 FROM player_data.sqlite_master WHERE type='table' AND name=%s", ("player_pet",)
+                    f"SELECT 1 FROM {db_backend.PLAYER_DATA}.sqlite_master WHERE type='table' AND name=%s", ("player_pet",)
                 ).fetchone()
                 columns = (
-                    {str(row[1]) for row in conn.execute("PRAGMA player_data.table_info(player_pet)").fetchall()}
+                    {str(row[1]) for row in conn.execute(f"PRAGMA {db_backend.PLAYER_DATA}.table_info(player_pet)").fetchall()}
                     if table is not None else set()
                 )
                 if "travel" not in columns:
                     conn.rollback()
                     return result("state_changed")
-                row = conn.execute("SELECT travel FROM player_data.player_pet WHERE user_id=%s", (user_id,)).fetchone()
+                row = conn.execute(f"SELECT travel FROM {db_backend.PLAYER_DATA}.player_pet WHERE user_id=%s", (user_id,)).fetchone()
                 try:
                     current_travel = json.loads(str(row[0])) if row and row[0] else None
                 except (TypeError, ValueError):
@@ -85,10 +86,10 @@ class PetTravelClaimService:
                     return result("state_changed")
                 pet_uid = str(expected_travel.get("pet_uid", ""))
                 pet_table = conn.execute(
-                    "SELECT 1 FROM player_data.sqlite_master WHERE type='table' AND name=%s", ("player_pet_item",)
+                    f"SELECT 1 FROM {db_backend.PLAYER_DATA}.sqlite_master WHERE type='table' AND name=%s", ("player_pet_item",)
                 ).fetchone()
                 if pet_table is not None and (not pet_uid or conn.execute(
-                    "SELECT 1 FROM player_data.player_pet_item WHERE user_id=%s AND uid=%s", (user_id, pet_uid)
+                    f"SELECT 1 FROM {db_backend.PLAYER_DATA}.player_pet_item WHERE user_id=%s AND uid=%s", (user_id, pet_uid)
                 ).fetchone() is None):
                     conn.rollback()
                     return result("pet_missing")
@@ -105,7 +106,7 @@ class PetTravelClaimService:
                         return result("inventory_full")
 
                 if conn.execute(
-                    "UPDATE player_data.player_pet SET travel=NULL WHERE user_id=%s AND travel=%s", (user_id, row[0])
+                    f"UPDATE {db_backend.PLAYER_DATA}.player_pet SET travel=NULL WHERE user_id=%s AND travel=%s", (user_id, row[0])
                 ).rowcount != 1:
                     conn.rollback()
                     return result("state_changed")
@@ -162,14 +163,14 @@ class PetFeedService:
                 if old:
                     conn.rollback()
                     return PetFeedResult("duplicate" if old[0] == payload else "state_changed", *map(int, old[1:]))
-                pet = conn.execute("SELECT stars,exp,total_exp,is_active FROM player_data.player_pet_item WHERE user_id=%s AND uid=%s", (user_id, uid)).fetchone()
+                pet = conn.execute(f"SELECT stars,exp,total_exp,is_active FROM {db_backend.PLAYER_DATA}.player_pet_item WHERE user_id=%s AND uid=%s", (user_id, uid)).fetchone()
                 if pet is None or tuple(map(int, pet[:3])) != expected or int(pet[3]) != 1:
                     conn.rollback(); return PetFeedResult("state_changed")
                 item = conn.execute("SELECT goods_num FROM back WHERE user_id=%s AND goods_id=%s", (user_id, item_id)).fetchone()
                 if item is None or int(item[0]) < count:
                     conn.rollback(); return PetFeedResult("item_missing")
                 conn.execute("UPDATE back SET goods_num=goods_num-%s WHERE user_id=%s AND goods_id=%s", (count, user_id, item_id))
-                conn.execute("UPDATE player_data.player_pet_item SET stars=%s,exp=%s,total_exp=%s,updated_at=strftime('%%s','now') WHERE user_id=%s AND uid=%s", (*updated, user_id, uid))
+                conn.execute(f"UPDATE {db_backend.PLAYER_DATA}.player_pet_item SET stars=%s,exp=%s,total_exp=%s,updated_at=strftime('%%s','now') WHERE user_id=%s AND uid=%s", (*updated, user_id, uid))
                 conn.execute("INSERT INTO pet_feed_operations VALUES (%s,%s,%s,%s,%s)", (operation_id, payload, *updated))
                 conn.commit()
                 return PetFeedResult("applied", *updated)
@@ -427,7 +428,7 @@ class PetHatchService:
                     return PetHatchResult("stone_missing")
                 meta = conn.execute(
                     "SELECT active_uid,egg_pity_count,egg_pity_no_mythic_count,travel "
-                    "FROM player_data.player_pet WHERE user_id=%s",
+                    f"FROM {db_backend.PLAYER_DATA}.player_pet WHERE user_id=%s",
                     (user_id,),
                 ).fetchone()
                 # 无宠物档案时按空 meta 处理，并在后面 INSERT
@@ -438,7 +439,7 @@ class PetHatchService:
                     return PetHatchResult("state_changed")
                 owned = int(
                     conn.execute(
-                        "SELECT COUNT(*) FROM player_data.player_pet_item WHERE user_id=%s",
+                        f"SELECT COUNT(*) FROM {db_backend.PLAYER_DATA}.player_pet_item WHERE user_id=%s",
                         (user_id,),
                     ).fetchone()[0]
                 )
@@ -450,7 +451,7 @@ class PetHatchService:
                     for pet, active in normalized:
                         skill = pet.get("skill") or ((pet.get("skills") or [{}])[0])
                         conn.execute(
-                            "INSERT INTO player_data.player_pet_item("
+                            f"INSERT INTO {db_backend.PLAYER_DATA}.player_pet_item("
                             "id,user_id,uid,is_active,pet_id,stars,exp,total_exp,skill_id,created_at,updated_at) "
                             "VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)",
                             (
@@ -486,14 +487,14 @@ class PetHatchService:
                     return PetHatchResult("state_changed")
                 if meta is None:
                     conn.execute(
-                        "INSERT INTO player_data.player_pet("
+                        f"INSERT INTO {db_backend.PLAYER_DATA}.player_pet("
                         "user_id,active_uid,egg_pity_count,egg_pity_no_mythic_count,travel) "
                         "VALUES (%s,%s,%s,%s,NULL)",
                         (user_id, *updated_meta),
                     )
                 else:
                     meta_updated = conn.execute(
-                        "UPDATE player_data.player_pet SET active_uid=%s,egg_pity_count=%s,"
+                        f"UPDATE {db_backend.PLAYER_DATA}.player_pet SET active_uid=%s,egg_pity_count=%s,"
                         "egg_pity_no_mythic_count=%s WHERE user_id=%s",
                         (*updated_meta, user_id),
                     )
@@ -620,7 +621,7 @@ class PetReleaseService:
                 uids = tuple(pet[0] for pet in pets)
                 rows = conn.execute(
                     f"SELECT uid,COALESCE(total_exp,0),COALESCE(is_active,0) "
-                    f"FROM player_data.player_pet_item WHERE user_id=%s AND uid IN ({placeholders})",
+                    f"FROM {db_backend.PLAYER_DATA}.player_pet_item WHERE user_id=%s AND uid IN ({placeholders})",
                     (user_id, *uids),
                 ).fetchall()
                 current = tuple(sorted((str(row[0]), int(row[1]), int(row[2])) for row in rows))
@@ -634,12 +635,12 @@ class PetReleaseService:
                 active_uids = tuple(pet[0] for pet in pets if pet[2])
                 if active_uids:
                     current_active = conn.execute(
-                        "SELECT uid FROM player_data.player_pet_item "
+                        f"SELECT uid FROM {db_backend.PLAYER_DATA}.player_pet_item "
                         "WHERE user_id=%s AND COALESCE(is_active,0)=1 ORDER BY uid",
                         (user_id,),
                     ).fetchall()
                     meta = conn.execute(
-                        "SELECT active_uid FROM player_data.player_pet WHERE user_id=%s",
+                        f"SELECT active_uid FROM {db_backend.PLAYER_DATA}.player_pet WHERE user_id=%s",
                         (user_id,),
                     ).fetchone()
                     if (
@@ -659,7 +660,7 @@ class PetReleaseService:
                     return PetReleaseResult("inventory_full")
 
                 deleted = conn.execute(
-                    f"DELETE FROM player_data.player_pet_item WHERE user_id=%s AND uid IN ({placeholders})",
+                    f"DELETE FROM {db_backend.PLAYER_DATA}.player_pet_item WHERE user_id=%s AND uid IN ({placeholders})",
                     (user_id, *uids),
                 ).rowcount
                 if deleted != len(pets):
@@ -667,7 +668,7 @@ class PetReleaseService:
                     return PetReleaseResult("state_changed")
                 if active_uids:
                     cleared = conn.execute(
-                        "UPDATE player_data.player_pet SET active_uid=NULL,active=NULL "
+                        f"UPDATE {db_backend.PLAYER_DATA}.player_pet SET active_uid=NULL,active=NULL "
                         "WHERE user_id=%s AND active_uid=%s",
                         (user_id, active_uids[0]),
                     )
@@ -855,7 +856,7 @@ class PetSkillRerollService:
 
                 pet = conn.execute(
                     "SELECT uid,pet_id,stars,exp,total_exp,COALESCE(skill_id,''),is_active "
-                    "FROM player_data.player_pet_item WHERE user_id=%s AND uid=%s",
+                    f"FROM {db_backend.PLAYER_DATA}.player_pet_item WHERE user_id=%s AND uid=%s",
                     (user_id, str(expected_pet[0])),
                 ).fetchone()
                 if pet is None or tuple(pet) != expected_pet:
@@ -874,7 +875,7 @@ class PetSkillRerollService:
                     (user_id, item_id),
                 ).rowcount
                 updated = conn.execute(
-                    "UPDATE player_data.player_pet_item SET skill_id=%s,updated_at=%s "
+                    f"UPDATE {db_backend.PLAYER_DATA}.player_pet_item SET skill_id=%s,updated_at=%s "
                     "WHERE user_id=%s AND uid=%s AND COALESCE(skill_id,'')=%s",
                     (new_skill_id, int(time.time()), user_id, str(expected_pet[0]), str(expected_pet[5])),
                 ).rowcount

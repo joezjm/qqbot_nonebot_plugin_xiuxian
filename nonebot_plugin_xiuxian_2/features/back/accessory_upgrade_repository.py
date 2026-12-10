@@ -1,4 +1,5 @@
 from __future__ import annotations
+from nonebot_plugin_xiuxian_2.infrastructure.database import backend as db_backend
 
 from ...core.numeric import as_int_like
 import json
@@ -118,7 +119,7 @@ class AccessoryUpgradeSqlRepository:
                 return self._result("duplicate", str(previous["result_json"]))
 
             row = uow.query_one(
-                "SELECT * FROM player_data.player_accessory WHERE user_id=?",
+                f"SELECT * FROM {db_backend.PLAYER_DATA}.player_accessory WHERE user_id=?",
                 (user_id,),
             )
             if row is None:
@@ -189,11 +190,11 @@ class AccessoryUpgradeSqlRepository:
                     "details": None,
                 }
             )
-            state_sql = "SELECT * FROM player_data.player_accessory WHERE user_id=?"
+            state_sql = f"SELECT * FROM {db_backend.PLAYER_DATA}.player_accessory WHERE user_id=?"
             try:
                 with uow.savepoint("accessory_upgrade"):
                     write = uow.execute(
-                        "UPDATE player_data.player_accessory SET equipped=?,bag=? WHERE user_id=?",
+                        f"UPDATE {db_backend.PLAYER_DATA}.player_accessory SET equipped=?,bag=? WHERE user_id=?",
                         (expected_state["equipped"], expected_state["bag"], user_id),
                     )
                     if write.rowcount != 1:

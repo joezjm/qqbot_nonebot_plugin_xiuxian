@@ -1,4 +1,5 @@
 from __future__ import annotations
+from nonebot_plugin_xiuxian_2.infrastructure.database import backend as db_backend
 
 import json
 from dataclasses import dataclass
@@ -36,7 +37,7 @@ class DongfuPatrolSqlRepository:
 
     @classmethod
     def _verify_state(cls, uow, user_id, expected):
-        row = uow.query_one('SELECT * FROM player_data.dongfu_status WHERE user_id=?', (user_id,))
+        row = uow.query_one(f'SELECT * FROM {db_backend.PLAYER_DATA}.dongfu_status WHERE user_id=?', (user_id,))
         if row is None or row != expected:
             cls._reject('state_projection_mismatch', 'patrol')
 
@@ -71,7 +72,7 @@ class DongfuPatrolSqlRepository:
                 return DongfuPatrolResult('user_missing')
             if int(user['user_stamina'] or 0) < stamina_cost:
                 return DongfuPatrolResult('stamina_insufficient')
-            row = uow.query_one('SELECT * FROM player_data.dongfu_status WHERE user_id=?', (user_id,))
+            row = uow.query_one(f'SELECT * FROM {db_backend.PLAYER_DATA}.dongfu_status WHERE user_id=?', (user_id,))
             if row is None or int(row['built'] or 0) != 1:
                 return DongfuPatrolResult('dongfu_missing')
             count, guard = ((int(row['patrol_count'] or 0), int(row['patrol_guard'] or 0))
@@ -100,7 +101,7 @@ class DongfuPatrolSqlRepository:
 
             expected_state = dict(row)
             expected_state.update(patrol_date=day, patrol_count=count, patrol_guard=guard)
-            changed = uow.execute('UPDATE player_data.dongfu_status SET patrol_date=?,patrol_count=?,patrol_guard=? WHERE user_id=?',
+            changed = uow.execute(f'UPDATE {db_backend.PLAYER_DATA}.dongfu_status SET patrol_date=?,patrol_count=?,patrol_guard=? WHERE user_id=?',
                                   (day, count, guard, user_id))
             if changed.rowcount != 1:
                 self._reject('state_write_rejected', 'patrol')

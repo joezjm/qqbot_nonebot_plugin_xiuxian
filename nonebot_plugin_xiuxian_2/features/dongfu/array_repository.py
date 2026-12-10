@@ -1,4 +1,5 @@
 from __future__ import annotations
+from nonebot_plugin_xiuxian_2.infrastructure.database import backend as db_backend
 
 from dataclasses import dataclass
 from pathlib import Path
@@ -57,7 +58,7 @@ class DongfuArrayUpgradeSqlRepository:
     @classmethod
     def _verify_state(cls, uow, user_id: str, expected: dict) -> None:
         row = uow.query_one(
-            "SELECT * FROM player_data.dongfu_status WHERE user_id=?", (user_id,)
+            f"SELECT * FROM {db_backend.PLAYER_DATA}.dongfu_status WHERE user_id=?", (user_id,)
         )
         if row is None or row != expected:
             cls._reject("state_projection_mismatch", "array")
@@ -111,7 +112,7 @@ class DongfuArrayUpgradeSqlRepository:
                     "SELECT * FROM user_xiuxian WHERE user_id=?", (user_id,)
                 )
                 state = uow.query_one(
-                    "SELECT * FROM player_data.dongfu_status WHERE user_id=?", (user_id,)
+                    f"SELECT * FROM {db_backend.PLAYER_DATA}.dongfu_status WHERE user_id=?", (user_id,)
                 )
                 if user is None:
                     return DongfuArrayUpgradeResult("user_missing")
@@ -176,7 +177,7 @@ class DongfuArrayUpgradeSqlRepository:
                 expected_state = dict(state)
                 expected_state["array_level"] = next_level
                 changed = uow.execute(
-                    "UPDATE player_data.dongfu_status SET array_level=? "
+                    f"UPDATE {db_backend.PLAYER_DATA}.dongfu_status SET array_level=? "
                     "WHERE user_id=? AND array_level=?",
                     (next_level, user_id, expected_level),
                 )

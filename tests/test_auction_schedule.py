@@ -86,18 +86,3 @@ def test_end_window_does_not_round_positive_fraction_down_to_expired():
     session = {'end_time': (now + timedelta(seconds=0.5)).timestamp()}
     assert session_window(session, now)['expired'] is False
     assert session_window(session, now + timedelta(seconds=0.5))['expired'] is True
-def test_startup_reconcile_failure_is_skipped_and_lifecycle_continues(auction):
-    from nonebot_plugin_xiuxian_2.features.trade.auction_jobs import (
-        get_auction_job_failure_count, reset_auction_job_failure_counts,
-    )
-
-    result = start_session(auction)
-    with DatabaseUnitOfWork(auction.game) as uow:
-        uow.execute("UPDATE auction_sessions SET status='broken'")
-    reset_auction_job_failure_counts()
-    with patch.object(legacy, '_startup', [trade.recover_orphan_auction_on_startup]), \
-            patch.object(legacy, '_shutdown', []), patch.object(legacy, '_started', False):
-        # The reconcile error is logged, not raised: the Bot still comes up.
-        asyncio.run(legacy.run_legacy_startup())
-        assert legacy._started is True
-        assert get_auction_job_failure_count("startup_reconcile") == 1

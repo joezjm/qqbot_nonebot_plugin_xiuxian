@@ -1,4 +1,5 @@
 from __future__ import annotations
+from nonebot_plugin_xiuxian_2.infrastructure.database import backend as db_backend
 
 import json
 from contextlib import closing
@@ -643,24 +644,24 @@ class RiftTerminationService:
 
 def _ensure_player_field(conn, table, field, data_type="TEXT"):
     table_sql, field_sql = db_backend.quote_ident(table), db_backend.quote_ident(field)
-    conn.execute(f"CREATE TABLE IF NOT EXISTS player_data.{table_sql}(user_id TEXT PRIMARY KEY)")
-    columns = {str(row[1]) for row in conn.execute(f"PRAGMA player_data.table_info({table_sql})").fetchall()}
+    conn.execute(f"CREATE TABLE IF NOT EXISTS {db_backend.PLAYER_DATA}.{table_sql}(user_id TEXT PRIMARY KEY)")
+    columns = {str(row[1]) for row in conn.execute(f"PRAGMA {db_backend.PLAYER_DATA}.table_info({table_sql})").fetchall()}
     if field not in columns:
-        conn.execute(f"ALTER TABLE player_data.{table_sql} ADD COLUMN {field_sql} {data_type}")
+        conn.execute(f"ALTER TABLE {db_backend.PLAYER_DATA}.{table_sql} ADD COLUMN {field_sql} {data_type}")
 
 def _set_player_field(conn, table, user_id, field, value, data_type="TEXT"):
     _ensure_player_field(conn, table, field, data_type)
     table_sql, field_sql = db_backend.quote_ident(table), db_backend.quote_ident(field)
-    changed = conn.execute(f"UPDATE player_data.{table_sql} SET {field_sql}=%s WHERE user_id=%s", (value, user_id))
+    changed = conn.execute(f"UPDATE {db_backend.PLAYER_DATA}.{table_sql} SET {field_sql}=%s WHERE user_id=%s", (value, user_id))
     if changed.rowcount == 0:
-        conn.execute(f"INSERT INTO player_data.{table_sql}(user_id,{field_sql}) VALUES(%s,%s)", (user_id, value))
+        conn.execute(f"INSERT INTO {db_backend.PLAYER_DATA}.{table_sql}(user_id,{field_sql}) VALUES(%s,%s)", (user_id, value))
 
 def _increment_stat(conn, user_id, key, amount):
     _ensure_player_field(conn, "statistics", key, "INTEGER")
     field_sql = db_backend.quote_ident(key)
-    changed = conn.execute(f"UPDATE player_data.statistics SET {field_sql}=COALESCE({field_sql},0)+%s WHERE user_id=%s", (amount, user_id))
+    changed = conn.execute(f"UPDATE {db_backend.PLAYER_DATA}.statistics SET {field_sql}=COALESCE({field_sql},0)+%s WHERE user_id=%s", (amount, user_id))
     if changed.rowcount == 0:
-        conn.execute(f"INSERT INTO player_data.statistics(user_id,{field_sql}) VALUES(%s,%s)", (user_id, amount))
+        conn.execute(f"INSERT INTO {db_backend.PLAYER_DATA}.statistics(user_id,{field_sql}) VALUES(%s,%s)", (user_id, amount))
 
 def _normalise_progress_reward(expected_count, progress_reward):
     expected_count = int(expected_count)
@@ -799,10 +800,10 @@ class RiftKeyEventSettlementService:
                     return RiftKeyEventSettlementResult("item_missing")
 
                 rift_columns = {
-                    str(row[1]) for row in conn.execute('PRAGMA player_data.table_info("rift")').fetchall()
+                    str(row[1]) for row in conn.execute(f'PRAGMA {db_backend.PLAYER_DATA}.table_info("rift")').fetchall()
                 }
                 count_row = conn.execute(
-                    'SELECT "explore_count" FROM player_data."rift" WHERE user_id=%s', (user_id,)
+                    f'SELECT "explore_count" FROM {db_backend.PLAYER_DATA}."rift" WHERE user_id=%s', (user_id,)
                 ).fetchone() if "explore_count" in rift_columns else None
                 current_count = int(count_row[0] or 0) if count_row else 0
                 if current_count != expected_count:
@@ -1314,7 +1315,7 @@ class RiftSettlementService:
 
                 _ensure_player_field(conn, "rift", "explore_count", "INTEGER")
                 count_row = conn.execute(
-                    'SELECT "explore_count" FROM player_data."rift" '
+                    f'SELECT "explore_count" FROM {db_backend.PLAYER_DATA}."rift" '
                     "WHERE user_id=%s",
                     (user_id,),
                 ).fetchone()

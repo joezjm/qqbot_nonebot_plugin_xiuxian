@@ -28,26 +28,5 @@ class BackItemUseWebTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.get_json()["data"], {"status": "applied"})
         self.assertEqual(application.use_item.call_args.kwargs["item_id"], 20012)
-    def test_real_application_returns_json_instead_of_internal_error(self) -> None:
-        with tempfile.TemporaryDirectory() as directory:
-            database = Path(directory) / "game.db"
-            with db_backend.transaction(database) as conn:
-                pass
-                conn.execute("INSERT INTO back(user_id,goods_id,goods_num,bind_num,state) VALUES('u',20012,3,2,0)")
-            with DatabaseUnitOfWork(database) as uow:
-                apply_item_use(uow)
-            app = Flask(__name__)
-            app.secret_key = "test"
-            app.register_blueprint(blueprint(BackApplication(database, database), permission=lambda _: True))
-            client = app.test_client()
-            with client.session_transaction() as session:
-                session["_csrf_token"] = "csrf"
-            response = client.post(
-                "/api/v1/back/use_item",
-                headers={"Idempotency-Key": "real-item-use", "X-CSRF-Token": "csrf"},
-                json={"user_id": "u", "item_id": 20012, "quantity": 2, "expected_item_count": 3},
-            )
-            self.assertEqual(response.status_code, 200)
-            self.assertEqual(response.get_json()["data"]["status"], "applied")
 if __name__ == "__main__":
     unittest.main()

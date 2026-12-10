@@ -1,4 +1,5 @@
 from __future__ import annotations
+from nonebot_plugin_xiuxian_2.infrastructure.database import backend as db_backend
 
 from ...core.errors import DomainError
 from dataclasses import replace as _reason_replace
@@ -571,7 +572,7 @@ class PartnerCultivationService:
                     PartnerInviteService.ensure_schema(conn, "player_data")
                     invite = conn.execute(
                         "SELECT inviter_id,target_id,count,status,expires_at FROM "
-                        "player_data.partner_cultivation_invites WHERE invite_id=%s", (invite_id,),
+                        f"{db_backend.PLAYER_DATA}.partner_cultivation_invites WHERE invite_id=%s", (invite_id,),
                     ).fetchone()
                     if invite is None or str(invite[0]) != user_id_1 or str(invite[1]) != user_id_2:
                         conn.rollback()
@@ -583,7 +584,7 @@ class PartnerCultivationService:
                         conn.rollback()
                         return result("invitation_changed")
                     conn.execute(
-                        "CREATE TABLE IF NOT EXISTS player_data.partner_two_exp_usage ("
+                        f"CREATE TABLE IF NOT EXISTS {db_backend.PLAYER_DATA}.partner_two_exp_usage ("
                         "user_id TEXT PRIMARY KEY,used_count INTEGER NOT NULL DEFAULT 0,"
                         "updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)"
                     )
@@ -591,7 +592,7 @@ class PartnerCultivationService:
                         (user_id_1, expected_used_count_1), (user_id_2, expected_used_count_2),
                     ):
                         row = conn.execute(
-                            "SELECT used_count FROM player_data.partner_two_exp_usage WHERE user_id=%s", (user_id,),
+                            f"SELECT used_count FROM {db_backend.PLAYER_DATA}.partner_two_exp_usage WHERE user_id=%s", (user_id,),
                         ).fetchone()
                         current_used = int(row[0]) if row is not None else 0
                         if current_used != expected:
@@ -622,7 +623,7 @@ class PartnerCultivationService:
                         (user_id_2, user_id_1, expected_affection_2),
                     ):
                         row = conn.execute(
-                            "SELECT partner_id,affection FROM player_data.partner WHERE user_id=%s", (user_id,),
+                            f"SELECT partner_id,affection FROM {db_backend.PLAYER_DATA}.partner WHERE user_id=%s", (user_id,),
                         ).fetchone()
                         if row is None or str(row[0]) != partner_id or _as_int_like_num(row[1]) != expected:
                             conn.rollback()
@@ -655,7 +656,7 @@ class PartnerCultivationService:
                         (user_id_1, expected_used_count_1), (user_id_2, expected_used_count_2),
                     ):
                         changed = conn.execute(
-                            "UPDATE player_data.partner_two_exp_usage SET used_count=used_count+%s "
+                            f"UPDATE {db_backend.PLAYER_DATA}.partner_two_exp_usage SET used_count=used_count+%s "
                             "WHERE user_id=%s AND used_count=%s",
                             (values[4], user_id, expected),
                         )
@@ -664,11 +665,11 @@ class PartnerCultivationService:
                                 conn.rollback()
                                 return result("state_changed")
                             conn.execute(
-                                "INSERT INTO player_data.partner_two_exp_usage(user_id,used_count) VALUES(%s,%s)",
+                                f"INSERT INTO {db_backend.PLAYER_DATA}.partner_two_exp_usage(user_id,used_count) VALUES(%s,%s)",
                                 (user_id, values[4]),
                             )
                     changed = conn.execute(
-                        "UPDATE player_data.partner_cultivation_invites SET status='accepted',"
+                        f"UPDATE {db_backend.PLAYER_DATA}.partner_cultivation_invites SET status='accepted',"
                         "resolved_at=strftime('%s','now') WHERE invite_id=%s AND status='pending'",
                         (invite_id,),
                     )
@@ -775,13 +776,13 @@ class PartnerBindService:
                     return PartnerBindResult("state_changed", reason="relation_changed", subject=subject)
                 for user_id, partner_id in ((invitee_id, inviter_id), (inviter_id, invitee_id)):
                     changed = conn.execute(
-                        "UPDATE player_data.partner SET partner_id=%s,bind_time=%s,affection=0 "
+                        f"UPDATE {db_backend.PLAYER_DATA}.partner SET partner_id=%s,bind_time=%s,affection=0 "
                         "WHERE user_id=%s",
                         (partner_id, bind_time, user_id),
                     )
                     if changed.rowcount == 0:
                         conn.execute(
-                            "INSERT INTO player_data.partner(user_id,partner_id,bind_time,affection) VALUES(%s,%s,%s,0)",
+                            f"INSERT INTO {db_backend.PLAYER_DATA}.partner(user_id,partner_id,bind_time,affection) VALUES(%s,%s,%s,0)",
                             (user_id, partner_id, bind_time),
                         )
                 conn.execute(
@@ -809,7 +810,7 @@ class PartnerBindService:
     @classmethod
     def _current_partner(cls, conn, user_id):
         row = conn.execute(
-            "SELECT partner_id FROM player_data.partner WHERE user_id=%s", (user_id,)
+            f"SELECT partner_id FROM {db_backend.PLAYER_DATA}.partner WHERE user_id=%s", (user_id,)
         ).fetchone()
         return None if row is None else cls._partner_value(row[0])
 
@@ -888,7 +889,7 @@ class PartnerUnbindService:
                         "duplicate" if str(previous[0]) == payload else "operation_conflict", str(previous[1])
                     )
                 rows = conn.execute(
-                    "SELECT user_id,partner_id,bind_time,COALESCE(affection,0) FROM player_data.partner "
+                    f"SELECT user_id,partner_id,bind_time,COALESCE(affection,0) FROM {db_backend.PLAYER_DATA}.partner "
                     "WHERE user_id IN (%s,%s)",
                     (user_id, partner_id),
                 ).fetchall()
@@ -917,7 +918,7 @@ class PartnerUnbindService:
                     (partner_id, user_id, expected_partner_bind_time, expected_partner_affection),
                 ):
                     changed = conn.execute(
-                        "UPDATE player_data.partner SET partner_id=NULL,bind_time=NULL,affection=0 "
+                        f"UPDATE {db_backend.PLAYER_DATA}.partner SET partner_id=NULL,bind_time=NULL,affection=0 "
                         "WHERE user_id=%s AND partner_id=%s AND "
                         "COALESCE(bind_time,'')=%s AND xiuxian_int_cmp(COALESCE(affection,0),%s)=0",
                         (owner_id, related_id, bind_time or "", affection),
@@ -1019,7 +1020,7 @@ class PartnerTokenUseService:
                     "created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)"
                 )
                 conn.execute(
-                    "CREATE TABLE IF NOT EXISTS player_data.partner_two_exp_usage ("
+                    f"CREATE TABLE IF NOT EXISTS {db_backend.PLAYER_DATA}.partner_two_exp_usage ("
                     "user_id TEXT PRIMARY KEY,used_count INTEGER NOT NULL DEFAULT 0,"
                     "updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)"
                 )
@@ -1034,7 +1035,7 @@ class PartnerTokenUseService:
                     return PartnerTokenUseResult(status, int(previous[1]), int(previous[2]), int(previous[3]))
 
                 usage = conn.execute(
-                    "SELECT used_count FROM player_data.partner_two_exp_usage WHERE user_id=%s",
+                    f"SELECT used_count FROM {db_backend.PLAYER_DATA}.partner_two_exp_usage WHERE user_id=%s",
                     (user_id,),
                 ).fetchone()
                 if usage is not None and int(usage[0]) != expected_used_count:
@@ -1068,12 +1069,12 @@ class PartnerTokenUseService:
                     return PartnerTokenUseResult("state_changed")
                 if usage is None:
                     conn.execute(
-                        "INSERT INTO player_data.partner_two_exp_usage(user_id,used_count) VALUES(%s,%s)",
+                        f"INSERT INTO {db_backend.PLAYER_DATA}.partner_two_exp_usage(user_id,used_count) VALUES(%s,%s)",
                         (user_id, new_used_count),
                     )
                 else:
                     changed = conn.execute(
-                        "UPDATE player_data.partner_two_exp_usage SET used_count=%s "
+                        f"UPDATE {db_backend.PLAYER_DATA}.partner_two_exp_usage SET used_count=%s "
                         "WHERE user_id=%s AND used_count=%s",
                         (new_used_count, user_id, expected_used_count),
                     )
@@ -1141,8 +1142,8 @@ class PartnerBreakthroughService:
                 if previous is not None:
                     conn.rollback()
                     return PartnerBreakthroughResult("duplicate" if str(previous[0]) == payload else "operation_conflict", _as_int_like_num(previous[1]))
-                relation = conn.execute("SELECT partner_id,affection FROM player_data.partner WHERE user_id=%s", (user_id,)).fetchone()
-                reciprocal = conn.execute("SELECT partner_id FROM player_data.partner WHERE user_id=%s", (partner_id,)).fetchone()
+                relation = conn.execute(f"SELECT partner_id,affection FROM {db_backend.PLAYER_DATA}.partner WHERE user_id=%s", (user_id,)).fetchone()
+                reciprocal = conn.execute(f"SELECT partner_id FROM {db_backend.PLAYER_DATA}.partner WHERE user_id=%s", (partner_id,)).fetchone()
                 if relation is None or reciprocal is None or str(relation[0]) != partner_id or str(reciprocal[0]) != user_id or _as_int_like_num(relation[1]) != expected_affection:
                     conn.rollback()
                     return PartnerBreakthroughResult("state_changed", _as_int_like_num(reward_exp))
@@ -1288,12 +1289,12 @@ class MentorBindService:
                     )
                     return MentorBindResult(status, str(previous[1]))
                 conn.execute(
-                    "CREATE TABLE IF NOT EXISTS player_data.mentor_applications ("
+                    f"CREATE TABLE IF NOT EXISTS {db_backend.PLAYER_DATA}.mentor_applications ("
                     "invite_id TEXT PRIMARY KEY,mentor_id TEXT NOT NULL,apprentice_id TEXT NOT NULL,"
                     "status TEXT NOT NULL,created_at REAL NOT NULL,expires_at REAL NOT NULL,resolved_at REAL)"
                 )
                 application = conn.execute(
-                    "SELECT status,expires_at FROM player_data.mentor_applications "
+                    f"SELECT status,expires_at FROM {db_backend.PLAYER_DATA}.mentor_applications "
                     "WHERE invite_id=%s AND mentor_id=%s AND apprentice_id=%s",
                     (invite_id, mentor_id, apprentice_id),
                 ).fetchone()
@@ -1313,10 +1314,10 @@ class MentorBindService:
                     conn.rollback()
                     return _reason_replace(MentorBindResult("state_changed", bind_time), reason="user_missing" if mentor_id not in levels or apprentice_id not in levels else "level_changed", subject=mentor_id if levels.get(mentor_id) != str(expected_mentor_level) else apprentice_id)
                 mentor_parent = conn.execute(
-                    "SELECT mentor_id FROM player_data.mentor WHERE user_id=%s", (mentor_id,)
+                    f"SELECT mentor_id FROM {db_backend.PLAYER_DATA}.mentor WHERE user_id=%s", (mentor_id,)
                 ).fetchone()
                 apprentice_parent = conn.execute(
-                    "SELECT mentor_id FROM player_data.mentor WHERE user_id=%s", (apprentice_id,)
+                    f"SELECT mentor_id FROM {db_backend.PLAYER_DATA}.mentor WHERE user_id=%s", (apprentice_id,)
                 ).fetchone()
                 apprentice_has_mentor = (
                     apprentice_parent is not None and apprentice_parent[0] not in (None, "")
@@ -1325,7 +1326,7 @@ class MentorBindService:
                     # 已是本师徒关系：幂等成功（避免「数据已改却提示未成立」）
                     if str(apprentice_parent[0]) == mentor_id:
                         existing_bind = conn.execute(
-                            "SELECT bind_time FROM player_data.mentor WHERE user_id=%s",
+                            f"SELECT bind_time FROM {db_backend.PLAYER_DATA}.mentor WHERE user_id=%s",
                             (apprentice_id,),
                         ).fetchone()
                         existing_time = (
@@ -1335,7 +1336,7 @@ class MentorBindService:
                         )
                         if application is not None and str(application[0]) == "pending":
                             conn.execute(
-                                "UPDATE player_data.mentor_applications SET status='accepted',resolved_at=%s "
+                                f"UPDATE {db_backend.PLAYER_DATA}.mentor_applications SET status='accepted',resolved_at=%s "
                                 "WHERE invite_id=%s AND status='pending'",
                                 (check_time.timestamp(), invite_id),
                             )
@@ -1353,10 +1354,10 @@ class MentorBindService:
                 ensure_player_field(conn, "mentor", "mentor_cd_until")
                 ensure_player_field(conn, "mentor", "apprentice_cd_until")
                 mentor_cd_row = conn.execute(
-                    "SELECT mentor_cd_until FROM player_data.mentor WHERE user_id=%s", (mentor_id,)
+                    f"SELECT mentor_cd_until FROM {db_backend.PLAYER_DATA}.mentor WHERE user_id=%s", (mentor_id,)
                 ).fetchone()
                 apprentice_cd_row = conn.execute(
-                    "SELECT apprentice_cd_until FROM player_data.mentor WHERE user_id=%s", (apprentice_id,)
+                    f"SELECT apprentice_cd_until FROM {db_backend.PLAYER_DATA}.mentor WHERE user_id=%s", (apprentice_id,)
                 ).fetchone()
                 mentor_cd = mentor_cd_row[0] if mentor_cd_row is not None else None
                 apprentice_cd = apprentice_cd_row[0] if apprentice_cd_row is not None else None
@@ -1367,7 +1368,7 @@ class MentorBindService:
                 apprentices = [str(value) for value in get_json_field(conn, "mentor", mentor_id, "apprentice_ids", [])]
                 valid = []
                 for user_id in apprentices:
-                    row = conn.execute("SELECT mentor_id FROM player_data.mentor WHERE user_id=%s", (user_id,)).fetchone()
+                    row = conn.execute(f"SELECT mentor_id FROM {db_backend.PLAYER_DATA}.mentor WHERE user_id=%s", (user_id,)).fetchone()
                     if row is not None and str(row[0]) == mentor_id:
                         valid.append(user_id)
                 if apprentice_id not in valid and len(valid) >= max_apprentices:
@@ -1383,7 +1384,7 @@ class MentorBindService:
                 append_mentor_history(conn, apprentice_id, "bind", mentor_id, apprentice_desc, history_limit)
                 if application is not None:
                     consumed = conn.execute(
-                        "UPDATE player_data.mentor_applications SET status='accepted',resolved_at=%s "
+                        f"UPDATE {db_backend.PLAYER_DATA}.mentor_applications SET status='accepted',resolved_at=%s "
                         "WHERE invite_id=%s AND status='pending'",
                         (check_time.timestamp(), invite_id),
                     )
@@ -1950,7 +1951,7 @@ class MentorExpelService:
                 if previous is not None:
                     conn.rollback(); return result("duplicate" if str(previous[0]) == payload else "operation_conflict")
                 apprentices = [str(v) for v in get_json_field(conn, "mentor", mentor_id, "apprentice_ids", [])]
-                parent = conn.execute("SELECT mentor_id FROM player_data.mentor WHERE user_id=%s", (apprentice_id,)).fetchone()
+                parent = conn.execute(f"SELECT mentor_id FROM {db_backend.PLAYER_DATA}.mentor WHERE user_id=%s", (apprentice_id,)).fetchone()
                 if apprentice_id not in apprentices or parent is None or str(parent[0]) != mentor_id:
                     conn.rollback(); return result("state_changed")
                 set_field(conn, "mentor", mentor_id, "apprentice_ids", [v for v in apprentices if v != apprentice_id])
@@ -2029,7 +2030,7 @@ class MentorBreakthroughRewardService:
                 if event is not None:
                     conn.rollback(); return MentorBreakthroughRewardResult("event_duplicate", _as_int_like_num(event[1]), int(event[2]))
                 apprentices = [str(v) for v in get_json_field(conn, "mentor", mentor_id, "apprentice_ids", [])]
-                parent = conn.execute("SELECT mentor_id FROM player_data.mentor WHERE user_id=%s", (apprentice_id,)).fetchone()
+                parent = conn.execute(f"SELECT mentor_id FROM {db_backend.PLAYER_DATA}.mentor WHERE user_id=%s", (apprentice_id,)).fetchone()
                 count = get_json_field(conn, "mentor", apprentice_id, "breakthrough_reward_count", 0)
                 users = conn.execute("SELECT user_id,exp FROM user_xiuxian WHERE user_id IN (%s,%s)", (mentor_id, apprentice_id)).fetchall()
                 exps = {str(row[0]): _as_int_like_num(row[1]) for row in users}
@@ -2097,7 +2098,7 @@ class ApprenticeLeaveService:
                     conn.rollback(); return result("duplicate" if str(previous[0]) == payload else "operation_conflict")
                 level = conn.execute("SELECT level FROM user_xiuxian WHERE user_id=%s", (apprentice_id,)).fetchone()
                 apprentices = [str(v) for v in get_json_field(conn, "mentor", mentor_id, "apprentice_ids", [])]
-                parent = conn.execute("SELECT mentor_id FROM player_data.mentor WHERE user_id=%s", (apprentice_id,)).fetchone()
+                parent = conn.execute(f"SELECT mentor_id FROM {db_backend.PLAYER_DATA}.mentor WHERE user_id=%s", (apprentice_id,)).fetchone()
                 if level is None or str(level[0]) != values[1] or apprentice_id not in apprentices or parent is None or str(parent[0]) != mentor_id:
                     conn.rollback(); return result("state_changed")
                 set_field(conn, "mentor", mentor_id, "apprentice_ids", [v for v in apprentices if v != apprentice_id])
@@ -2163,7 +2164,7 @@ class MentorGraduationService:
                     conn.rollback()
                     return MentorGraduationResult("duplicate" if str(previous[0]) == payload else "operation_conflict", _as_int_like_num(previous[1]), _as_int_like_num(previous[2]))
                 mentor_apprentices = [str(v) for v in get_json_field(conn, "mentor", mentor_id, "apprentice_ids", [])]
-                apprentice_mentor = conn.execute("SELECT mentor_id FROM player_data.mentor WHERE user_id=%s", (apprentice_id,)).fetchone()
+                apprentice_mentor = conn.execute(f"SELECT mentor_id FROM {db_backend.PLAYER_DATA}.mentor WHERE user_id=%s", (apprentice_id,)).fetchone()
                 if apprentice_id not in mentor_apprentices or apprentice_mentor is None or str(apprentice_mentor[0]) != mentor_id:
                     conn.rollback()
                     return result("state_changed", "mentor_relation_changed")
@@ -2251,7 +2252,7 @@ class MentorTransmissionService:
                     conn.rollback()
                     return MentorTransmissionResult("duplicate" if str(previous[0]) == payload else "operation_conflict", _as_int_like_num(previous[1]))
                 apprentices = [str(v) for v in get_json_field(conn, "mentor", mentor_id, "apprentice_ids", [])]
-                apprentice_row = conn.execute("SELECT mentor_id FROM player_data.mentor WHERE user_id=%s", (apprentice_id,)).fetchone()
+                apprentice_row = conn.execute(f"SELECT mentor_id FROM {db_backend.PLAYER_DATA}.mentor WHERE user_id=%s", (apprentice_id,)).fetchone()
                 if apprentice_id not in apprentices or apprentice_row is None or str(apprentice_row[0]) != mentor_id:
                     conn.rollback(); return result("state_changed", "mentor_relation_changed")
                 # Concurrency: verify apprentice exp in Python (high-realm REAL safe).
@@ -2326,15 +2327,15 @@ class BlessedSpotService:
 
     @classmethod
     def _ensure_mix_table(cls, conn) -> None:
-        conn.execute("CREATE TABLE IF NOT EXISTS player_data.mix_elixir_info (user_id TEXT PRIMARY KEY)")
+        conn.execute(f"CREATE TABLE IF NOT EXISTS {db_backend.PLAYER_DATA}.mix_elixir_info (user_id TEXT PRIMARY KEY)")
         columns = {
             str(row[1])
-            for row in conn.execute("PRAGMA player_data.table_info(mix_elixir_info)").fetchall()
+            for row in conn.execute(f"PRAGMA {db_backend.PLAYER_DATA}.table_info(mix_elixir_info)").fetchall()
         }
         for field in cls.MIX_DEFAULTS:
             if field not in columns:
                 conn.execute(
-                    f"ALTER TABLE player_data.mix_elixir_info ADD COLUMN {db_backend.quote_ident(field)} TEXT"
+                    f"ALTER TABLE {db_backend.PLAYER_DATA}.mix_elixir_info ADD COLUMN {db_backend.quote_ident(field)} TEXT"
                 )
 
     @staticmethod
@@ -2403,7 +2404,7 @@ class BlessedSpotService:
                     f"{db_backend.quote_ident(field)}=EXCLUDED.{db_backend.quote_ident(field)}" for field in values
                 )
                 conn.execute(
-                    f"INSERT INTO player_data.mix_elixir_info ({quoted}) VALUES ({placeholders}) "
+                    f"INSERT INTO {db_backend.PLAYER_DATA}.mix_elixir_info ({quoted}) VALUES ({placeholders}) "
                     f"ON CONFLICT(user_id) DO UPDATE SET {updates}",
                     tuple(params),
                 )
@@ -2443,7 +2444,7 @@ class BlessedSpotService:
                     saved = json.loads(str(previous[1]))
                     return BlessedSpotResult("duplicate", user_id, saved["stone_cost"], previous_level=saved["previous_level"], current_level=saved["current_level"])
                 user = conn.execute("SELECT COALESCE(stone,0),COALESCE(blessed_spot_flag,0) FROM user_xiuxian WHERE user_id=%s", (user_id,)).fetchone()
-                level = conn.execute(f"SELECT {db_backend.quote_ident('灵田数量')} FROM player_data.mix_elixir_info WHERE user_id=%s", (user_id,)).fetchone()
+                level = conn.execute(f"SELECT {db_backend.quote_ident('灵田数量')} FROM {db_backend.PLAYER_DATA}.mix_elixir_info WHERE user_id=%s", (user_id,)).fetchone()
                 if user is None or level is None or int(user[1]) == 0:
                     conn.rollback()
                     return BlessedSpotResult("blessed_spot_missing", user_id)
@@ -2458,7 +2459,7 @@ class BlessedSpotService:
                     conn.rollback()
                     return BlessedSpotResult("stone_insufficient", user_id, stone_cost, previous_level=current, current_level=current)
                 conn.execute("UPDATE user_xiuxian SET stone=xiuxian_int_store(xiuxian_int_sub(COALESCE(stone,0),%s,'stone','actor')) WHERE user_id=%s AND xiuxian_int_cmp(stone,%s,1,'stone','actor')>=0", (stone_cost, user_id, stone_cost))
-                changed = conn.execute(f"UPDATE player_data.mix_elixir_info SET {db_backend.quote_ident('灵田数量')}=%s WHERE user_id=%s AND CAST({db_backend.quote_ident('灵田数量')} AS INTEGER)=%s", (str(current + 1), user_id, current))
+                changed = conn.execute(f"UPDATE {db_backend.PLAYER_DATA}.mix_elixir_info SET {db_backend.quote_ident('灵田数量')}=%s WHERE user_id=%s AND CAST({db_backend.quote_ident('灵田数量')} AS INTEGER)=%s", (str(current + 1), user_id, current))
                 if changed.rowcount != 1:
                     conn.rollback()
                     return _reason_replace(BlessedSpotResult("state_changed", user_id), reason="blessed_field_write_rejected", subject="")
@@ -2850,13 +2851,13 @@ class NormalTrainingLifecycleService:
 
     @staticmethod
     def _increment_training_task(conn, user_id: str, task_period: str) -> None:
-        conn.execute("CREATE TABLE IF NOT EXISTS player_data.xiuxian_tasks (user_id TEXT PRIMARY KEY)")
-        columns = {str(row[1]) for row in conn.execute("PRAGMA player_data.table_info(xiuxian_tasks)").fetchall()}
+        conn.execute(f"CREATE TABLE IF NOT EXISTS {db_backend.PLAYER_DATA}.xiuxian_tasks (user_id TEXT PRIMARY KEY)")
+        columns = {str(row[1]) for row in conn.execute(f"PRAGMA {db_backend.PLAYER_DATA}.table_info(xiuxian_tasks)").fetchall()}
         for field in ("weekly_period", "weekly_progress"):
             if field not in columns:
-                conn.execute(f"ALTER TABLE player_data.xiuxian_tasks ADD COLUMN {field} TEXT")
+                conn.execute(f"ALTER TABLE {db_backend.PLAYER_DATA}.xiuxian_tasks ADD COLUMN {field} TEXT")
         row = conn.execute(
-            "SELECT weekly_period,weekly_progress FROM player_data.xiuxian_tasks WHERE user_id=%s", (user_id,)
+            f"SELECT weekly_period,weekly_progress FROM {db_backend.PLAYER_DATA}.xiuxian_tasks WHERE user_id=%s", (user_id,)
         ).fetchone()
         progress = {}
         if row is not None and str(row[0] or "") == task_period:
@@ -2867,12 +2868,12 @@ class NormalTrainingLifecycleService:
         progress["weekly_out_closing"] = min(7200, int(progress.get("weekly_out_closing", 0) or 0) + 1)
         encoded = json.dumps(progress, ensure_ascii=False, separators=(",", ":"))
         changed = conn.execute(
-            "UPDATE player_data.xiuxian_tasks SET weekly_period=%s,weekly_progress=%s WHERE user_id=%s",
+            f"UPDATE {db_backend.PLAYER_DATA}.xiuxian_tasks SET weekly_period=%s,weekly_progress=%s WHERE user_id=%s",
             (task_period, encoded, user_id),
         )
         if changed.rowcount == 0:
             conn.execute(
-                "INSERT INTO player_data.xiuxian_tasks (user_id,weekly_period,weekly_progress) VALUES (%s,%s,%s)",
+                f"INSERT INTO {db_backend.PLAYER_DATA}.xiuxian_tasks (user_id,weekly_period,weekly_progress) VALUES (%s,%s,%s)",
                 (user_id, task_period, encoded),
             )
 

@@ -1,4 +1,5 @@
 from __future__ import annotations
+from nonebot_plugin_xiuxian_2.infrastructure.database import backend as db_backend
 
 import json
 from contextlib import closing
@@ -79,16 +80,16 @@ class NatalTrainingService:
                     "max_exp_base INTEGER NOT NULL, max_exp_growth INTEGER NOT NULL, exp_added INTEGER NOT NULL, "
                     "stone_cost INTEGER NOT NULL, level INTEGER NOT NULL, exp INTEGER NOT NULL, max_exp INTEGER NOT NULL)"
                 )
-                conn.execute("CREATE TABLE IF NOT EXISTS player_data.natal_treasure (user_id TEXT PRIMARY KEY)")
+                conn.execute(f"CREATE TABLE IF NOT EXISTS {db_backend.PLAYER_DATA}.natal_treasure (user_id TEXT PRIMARY KEY)")
                 columns = {
                     str(row[1]) for row in conn.execute(
-                        "PRAGMA player_data.table_info(natal_treasure)"
+                        f"PRAGMA {db_backend.PLAYER_DATA}.table_info(natal_treasure)"
                     ).fetchall()
                 }
                 for field in ("form", "level", "exp", "max_exp"):
                     if field not in columns:
                         conn.execute(
-                            f"ALTER TABLE player_data.natal_treasure ADD COLUMN {db_backend.quote_ident(field)} INTEGER"
+                            f"ALTER TABLE {db_backend.PLAYER_DATA}.natal_treasure ADD COLUMN {db_backend.quote_ident(field)} INTEGER"
                         )
                 previous = conn.execute(
                     "SELECT user_id, requested_exp, base_cost, growth_rate, max_level, max_exp_base, "
@@ -107,7 +108,7 @@ class NatalTrainingService:
                 ).fetchone()
                 treasure = conn.execute(
                     "SELECT COALESCE(form, 0), COALESCE(level, 0), COALESCE(exp, 0), "
-                    "COALESCE(max_exp, %s) FROM player_data.natal_treasure WHERE user_id=%s",
+                    f"COALESCE(max_exp, %s) FROM {db_backend.PLAYER_DATA}.natal_treasure WHERE user_id=%s",
                     (max_exp_base, user_id),
                 ).fetchone()
                 if user is None:
@@ -146,7 +147,7 @@ class NatalTrainingService:
                     (stone_cost, user_id, stone_cost),
                 )
                 updated = conn.execute(
-                    "UPDATE player_data.natal_treasure SET level=%s, exp=%s, max_exp=%s WHERE user_id=%s",
+                    f"UPDATE {db_backend.PLAYER_DATA}.natal_treasure SET level=%s, exp=%s, max_exp=%s WHERE user_id=%s",
                     (new_level, new_exp, new_max_exp, user_id),
                 )
                 if charged.rowcount != 1 or updated.rowcount != 1:
@@ -245,7 +246,7 @@ class EffectUpgradeService:
 
                 columns = {
                     str(row[1]) for row in conn.execute(
-                        "PRAGMA player_data.table_info(natal_treasure)"
+                        f"PRAGMA {db_backend.PLAYER_DATA}.table_info(natal_treasure)"
                     ).fetchall()
                 }
                 required = {"form"}
@@ -260,7 +261,7 @@ class EffectUpgradeService:
                 ]
                 treasure = conn.execute(
                     "SELECT " + ", ".join(db_backend.quote_ident(field) for field in fields) +
-                    " FROM player_data.natal_treasure WHERE user_id=%s", (user_id,),
+                    f" FROM {db_backend.PLAYER_DATA}.natal_treasure WHERE user_id=%s", (user_id,),
                 ).fetchone()
                 if treasure is None or int(treasure[0] or 0) == 0:
                     conn.rollback()
@@ -289,7 +290,7 @@ class EffectUpgradeService:
                     (scripture_cost, user_id, scripture_id, scripture_cost),
                 )
                 upgraded = conn.execute(
-                    f"UPDATE player_data.natal_treasure SET {db_backend.quote_ident(f'effect{slot}_level')}=%s "
+                    f"UPDATE {db_backend.PLAYER_DATA}.natal_treasure SET {db_backend.quote_ident(f'effect{slot}_level')}=%s "
                     f"WHERE user_id=%s AND {db_backend.quote_ident(f'effect{slot}_level')}=%s",
                     (level + 1, user_id, level),
                 )
@@ -389,7 +390,7 @@ class EngravingService:
 
                 columns = {
                     str(row[1]) for row in conn.execute(
-                        "PRAGMA player_data.table_info(natal_treasure)"
+                        f"PRAGMA {db_backend.PLAYER_DATA}.table_info(natal_treasure)"
                     ).fetchall()
                 }
                 required = {"form"}
@@ -401,7 +402,7 @@ class EngravingService:
                 type_fields = [f"effect{slot}_type" for slot in range(1, max_slots + 1)]
                 treasure = conn.execute(
                     "SELECT form, " + ", ".join(db_backend.quote_ident(field) for field in type_fields) +
-                    " FROM player_data.natal_treasure WHERE user_id=%s", (user_id,),
+                    f" FROM {db_backend.PLAYER_DATA}.natal_treasure WHERE user_id=%s", (user_id,),
                 ).fetchone()
                 if treasure is None or int(treasure[0] or 0) == 0:
                     conn.rollback()
@@ -436,7 +437,7 @@ class EngravingService:
                 base_field = db_backend.quote_ident(f"effect{slot}_base_value")
                 level_field = db_backend.quote_ident(f"effect{slot}_level")
                 engraved = conn.execute(
-                    f"UPDATE player_data.natal_treasure SET "
+                    f"UPDATE {db_backend.PLAYER_DATA}.natal_treasure SET "
                     f"{type_field}=%s, {base_field}=%s, {level_field}=1 "
                     f"WHERE user_id=%s AND CAST(COALESCE({type_field}, 0) AS INTEGER)=0",
                     (effect_type, base_value, user_id),
@@ -549,7 +550,7 @@ class ForgetEffectService:
                     fields.extend(slot_fields)
                 columns = {
                     str(row[1]) for row in conn.execute(
-                        "PRAGMA player_data.table_info(natal_treasure)"
+                        f"PRAGMA {db_backend.PLAYER_DATA}.table_info(natal_treasure)"
                     ).fetchall()
                 }
                 if not required.issubset(columns):
@@ -557,7 +558,7 @@ class ForgetEffectService:
                     return result("treasure_missing")
                 treasure = conn.execute(
                     "SELECT " + ", ".join(db_backend.quote_ident(field) for field in fields)
-                    + " FROM player_data.natal_treasure WHERE user_id=%s",
+                    + f" FROM {db_backend.PLAYER_DATA}.natal_treasure WHERE user_id=%s",
                     (user_id,),
                 ).fetchone()
                 if treasure is None or int(treasure[0] or 0) == 0:
@@ -629,7 +630,7 @@ class ForgetEffectService:
                             return result("state_changed")
 
                 cleared = conn.execute(
-                    f"UPDATE player_data.natal_treasure SET "
+                    f"UPDATE {db_backend.PLAYER_DATA}.natal_treasure SET "
                     f"{db_backend.quote_ident(f'effect{target_slot}_type')}=0, "
                     f"{db_backend.quote_ident(f'effect{target_slot}_base_value')}=0.0, "
                     f"{db_backend.quote_ident(f'effect{target_slot}_level')}=0 "
@@ -769,7 +770,7 @@ class ReawakenService:
                     fields.append(f"effect{slot}_level")
                 columns = {
                     str(row[1]) for row in conn.execute(
-                        "PRAGMA player_data.table_info(natal_treasure)"
+                        f"PRAGMA {db_backend.PLAYER_DATA}.table_info(natal_treasure)"
                     ).fetchall()
                 }
                 if not required.issubset(columns):
@@ -777,7 +778,7 @@ class ReawakenService:
                     return result("treasure_missing")
                 treasure = conn.execute(
                     "SELECT " + ", ".join(db_backend.quote_ident(field) for field in fields)
-                    + " FROM player_data.natal_treasure WHERE user_id=%s",
+                    + f" FROM {db_backend.PLAYER_DATA}.natal_treasure WHERE user_id=%s",
                     (user_id,),
                 ).fetchone()
                 if treasure is None or int(treasure[0] or 0) == 0:
@@ -853,7 +854,7 @@ class ReawakenService:
                         (f"effect{slot}_level", 1 if slot == 1 else 0),
                     ))
                 updated = conn.execute(
-                    "UPDATE player_data.natal_treasure SET " + ", ".join(
+                    f"UPDATE {db_backend.PLAYER_DATA}.natal_treasure SET " + ", ".join(
                         f"{db_backend.quote_ident(field)}=%s" for field, _ in assignments
                     ) + " WHERE user_id=%s AND form=%s",
                     tuple(value for _, value in assignments) + (user_id, int(treasure[0])),

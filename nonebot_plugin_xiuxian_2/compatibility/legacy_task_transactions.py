@@ -1,4 +1,5 @@
 from __future__ import annotations
+from nonebot_plugin_xiuxian_2.infrastructure.database import backend as db_backend
 
 import json
 from contextlib import closing
@@ -248,12 +249,12 @@ class TaskRewardClaimService:
                 ]
                 row = conn.execute(
                     "SELECT " + ",".join(fields) + " "
-                    "FROM player_data.xiuxian_tasks WHERE user_id=%s",
+                    f"FROM {db_backend.PLAYER_DATA}.xiuxian_tasks WHERE user_id=%s",
                     (user_id,),
                 ).fetchone()
                 if row is None:
                     conn.execute(
-                        "INSERT INTO player_data.xiuxian_tasks(user_id) VALUES(%s)",
+                        f"INSERT INTO {db_backend.PLAYER_DATA}.xiuxian_tasks(user_id) VALUES(%s)",
                         (user_id,),
                     )
                     values = {field: None for field in fields}
@@ -314,7 +315,7 @@ class TaskRewardClaimService:
                     self._store_item(conn, user_id, item, max_goods_num)
                 for cycle, (progress, claimed) in states.items():
                     conn.execute(
-                        f"UPDATE player_data.xiuxian_tasks SET "
+                        f"UPDATE {db_backend.PLAYER_DATA}.xiuxian_tasks SET "
                         f"{cycle}_period=%s,{cycle}_progress=%s,{cycle}_claimed=%s "
                         "WHERE user_id=%s",
                         (

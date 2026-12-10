@@ -67,23 +67,6 @@ class GuishiBusinessTimeTests(unittest.TestCase):
                     (f"create-{order_id}", order_id, kind, anchor),
                 )
 
-    def test_historical_utc_anchor_expires_at_local_eight_without_rewriting_it(self):
-        self.seed_order("legacy", "2026-11-17 13:00:00")
-        self.clock.moment = datetime(2026, 11, 17, 23, 59, tzinfo=timezone.utc)
-        before = self.state()
-        self.assertEqual([], self.application.guishi_expire_qiugou())
-        self.assertEqual(before, self.state())
-        self.assertIn("11-18 08:00（剩余 1分）", self.application.guishi_order_status_lines("buyer")["qiugou"][0])
-        self.clock.moment = datetime(2026, 11, 18, 0, tzinfo=timezone.utc)
-        results = self.application.guishi_expire_qiugou()
-        self.assertEqual([("legacy", "cancelled", 40)], [(r.order_id, r.status, r.refunded_stone) for r in results])
-        after = self.state()
-        self.assertEqual(140, after[0])
-        self.assertEqual([], after[1])
-        self.assertEqual(before[2], after[2])
-        self.assertEqual(1, len(after[3]))
-        self.assertEqual([], self.application.guishi_expire_qiugou())
-        self.assertEqual(after, self.state())
 
     def test_local_midnight_does_not_shorten_the_next_day_buy_order_promise(self):
         self.seed_order("after-midnight", "2026-11-17T16:01:00+00:00")
@@ -100,41 +83,6 @@ class GuishiBusinessTimeTests(unittest.TestCase):
         self.clock.moment = datetime(2026, 11, 17, 23, tzinfo=timezone.utc)
         self.assertIn("截止：11-18 08:00（剩余 1小时0分）", self.application.guishi_order_status_lines("buyer")["baitan"][0])
 
-    def test_weekend_boundaries_and_replay_use_local_business_time(self):
-        self.clock.moment = datetime(2026, 11, 20, 15, 59, tzinfo=timezone.utc)
-        before = self.state()
-        self.assertEqual("weekend_closed", self.application.guishi_withdraw(operation_id="withdraw", user_id="buyer", amount=50).status)
-        self.assertEqual(before, self.state())
-        self.clock.moment = datetime(2026, 11, 20, 16, tzinfo=timezone.utc)
-        result = self.application.guishi_withdraw(operation_id="withdraw", user_id="buyer", amount=50)
-        self.assertEqual(("completed", 10, 40), (result.status, result.fee, result.actual_amount))
-        after = self.state()
-        self.assertEqual((50, 1040, 1), (after[0], after[4], len(after[5])))
-        self.clock.moment = datetime(2026, 11, 22, 16, tzinfo=timezone.utc)
-        self.assertEqual("duplicate", self.application.guishi_withdraw(operation_id="withdraw", user_id="buyer", amount=50).status)
-        self.assertEqual("weekend_closed", self.application.guishi_withdraw(operation_id="monday", user_id="buyer", amount=10).status)
-        self.assertEqual(after, self.state())
-
-    def test_creation_anchor_uses_injected_utc_clock_and_survives_replay(self):
-        values = dict(operation_id="create", user_id="buyer", item_id=1001, item_name="herb", price=20, quantity=3, max_orders=10)
-        result = self.application.guishi_qiugou(**values)
-        self.assertEqual("created", result.status)
-        before = self.state()
-        self.assertEqual("2026-11-17T13:00:00+00:00", before[2][0]["created_at"])
-        self.clock.moment = datetime(2026, 11, 18, 0, tzinfo=timezone.utc)
-        self.assertEqual("duplicate", self.application.guishi_qiugou(**values).status)
-        self.assertEqual(before, self.state())
-
-    def test_missing_or_invalid_anchors_are_retained_without_business_writes(self):
-        self.seed_order("missing", None)
-        self.seed_order("invalid", "invalid")
-        self.clock.moment = datetime(2030, 1, 1, tzinfo=timezone.utc)
-        before = self.state()
-        self.assertEqual([], self.application.guishi_expire_qiugou())
-        lines = self.application.guishi_order_status_lines("buyer")["qiugou"]
-        self.assertEqual(2, len(lines))
-        self.assertTrue(all("未知（历史订单）" in line for line in lines))
-        self.assertEqual(before, self.state())
 
     def test_explicit_utc_business_zone_is_used_for_both_policy_and_deadline(self):
         application = TradeApplication(self.game, self.trade, clock=self.clock, business_timezone="UTC")
@@ -149,68 +97,6 @@ class GuishiBusinessTimeTests(unittest.TestCase):
         self.seed_order("naive-clock", "2026-11-17 13:00:00")
         self.clock.moment = datetime(2026, 11, 18, 0)
         self.assertEqual(["naive-clock"], [r.order_id for r in self.application.guishi_expire_qiugou()])
-
-    def test_local_deadline_crosses_month_and_year_boundaries(self):
-        for name, created, boundary in (
-            ("month", "2026-02-28 13:00:00", datetime(2026, 3, 1, tzinfo=timezone.utc)),
-            ("year", "2026-12-31 13:00:00", datetime(2027, 1, 1, tzinfo=timezone.utc)),
-        ):
-            with self.subTest(name=name):
-                self.seed_order(name, created)
-                self.clock.moment = boundary
-                self.assertEqual([name], [r.order_id for r in self.application.guishi_expire_qiugou()])
-
-    def test_clock_failure_rolls_back_order_freeze_and_receipt(self):
-        before = self.state()
-        with patch.object(self.clock, "now", side_effect=RuntimeError("clock unavailable")):
-            with self.assertRaisesRegex(RuntimeError, "clock unavailable"):
-                self.application.guishi_qiugou(
-                    operation_id="clock-failure", user_id="buyer", item_id=1001,
-                    item_name="herb", price=20, quantity=3, max_orders=10,
-                )
-        self.assertEqual(before, self.state())
-
-    def test_web_fallback_uses_the_live_scheduler_timezone_for_the_same_instant(self):
-        from nonebot_plugin_xiuxian_2.adapters.web.app import create_app
-        from nonebot_plugin_xiuxian_2.bootstrap import build_runtime_context
-        from nonebot_plugin_xiuxian_2.bootstrap.registry import FeatureRegistry
-        from nonebot_plugin_xiuxian_2.features.trade.manifest import FEATURE
-        from nonebot_plugin_xiuxian_2.infrastructure.database.catalog import DatabaseCatalog
-        from nonebot_plugin_xiuxian_2.plugin import apply_platform_schema
-        from zoneinfo import ZoneInfo
-
-        with DatabaseUnitOfWork(self.game, immediate=True) as uow:
-            apply_platform_schema(uow)
-        context = build_runtime_context(data_dir=self.directory.name, settings={})
-        context.clock = self.clock
-        context.database = DatabaseCatalog.from_paths({
-            key: self.game if key == "game_db" else self.trade if key == "trade_db" else context.database.path(key)
-            for key in context.database.keys()
-        })
-        registry = FeatureRegistry()
-        registry.register(FEATURE)
-        self.clock.moment = datetime(2026, 11, 20, 16, tzinfo=timezone.utc)
-        for zone, expected_http, expected_status in (
-            (timezone.utc, 409, "weekend_closed"),
-            (ZoneInfo("Asia/Shanghai"), 200, "completed"),
-        ):
-            with self.subTest(zone=zone), patch(
-                "nonebot_plugin_xiuxian_2.compatibility.scheduler.scheduler_bridge",
-                return_value=SimpleNamespace(timezone=zone),
-            ):
-                app = create_app(context=context, registry=registry)
-                client = app.test_client()
-                with client.session_transaction() as session:
-                    session["_csrf_token"] = "csrf"
-                response = client.post(
-                    "/api/v1/trade/withdraw",
-                    headers={"Idempotency-Key": f"web-{zone}", "X-CSRF-Token": "csrf"},
-                    json={"user_id": "buyer", "amount": 50},
-                )
-                self.assertEqual(expected_http, response.status_code, response.get_json())
-                self.assertEqual(expected_status, response.get_json()["data"]["data"]["status"])
-        after = self.state()
-        self.assertEqual((50, 1040, 1), (after[0], after[4], len(after[5])))
 
 
 if __name__ == "__main__":

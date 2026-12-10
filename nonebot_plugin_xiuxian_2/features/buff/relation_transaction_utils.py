@@ -1,4 +1,5 @@
 from __future__ import annotations
+from nonebot_plugin_xiuxian_2.infrastructure.database import backend as db_backend
 
 import json
 from datetime import datetime
@@ -9,15 +10,15 @@ from ...infrastructure.database import backend as db_backend
 def ensure_player_field(conn, table: str, field: str, data_type: str = "TEXT") -> None:
     table_sql = db_backend.quote_ident(table)
     field_sql = db_backend.quote_ident(field)
-    conn.execute(f"CREATE TABLE IF NOT EXISTS player_data.{table_sql} (user_id TEXT PRIMARY KEY)")
-    if field not in {str(row[1]) for row in conn.execute(f"PRAGMA player_data.table_info({table_sql})").fetchall()}:
-        conn.execute(f"ALTER TABLE player_data.{table_sql} ADD COLUMN {field_sql} {data_type}")
+    conn.execute(f"CREATE TABLE IF NOT EXISTS {db_backend.PLAYER_DATA}.{table_sql} (user_id TEXT PRIMARY KEY)")
+    if field not in {str(row[1]) for row in conn.execute(f"PRAGMA {db_backend.PLAYER_DATA}.table_info({table_sql})").fetchall()}:
+        conn.execute(f"ALTER TABLE {db_backend.PLAYER_DATA}.{table_sql} ADD COLUMN {field_sql} {data_type}")
 
 
 def get_json_field(conn, table: str, user_id: str, field: str, default):
     ensure_player_field(conn, table, field)
     row = conn.execute(
-        f"SELECT {db_backend.quote_ident(field)} FROM player_data.{db_backend.quote_ident(table)} WHERE user_id=%s",
+        f"SELECT {db_backend.quote_ident(field)} FROM {db_backend.PLAYER_DATA}.{db_backend.quote_ident(table)} WHERE user_id=%s",
         (str(user_id),),
     ).fetchone()
     if row is None or row[0] in (None, ""):
@@ -37,12 +38,12 @@ def set_field(conn, table: str, user_id: str, field: str, value, data_type: str 
     table_sql = db_backend.quote_ident(table)
     field_sql = db_backend.quote_ident(field)
     changed = conn.execute(
-        f"UPDATE player_data.{table_sql} SET {field_sql}=%s WHERE user_id=%s",
+        f"UPDATE {db_backend.PLAYER_DATA}.{table_sql} SET {field_sql}=%s WHERE user_id=%s",
         (value, str(user_id)),
     )
     if changed.rowcount == 0:
         conn.execute(
-            f"INSERT INTO player_data.{table_sql} (user_id,{field_sql}) VALUES (%s,%s)",
+            f"INSERT INTO {db_backend.PLAYER_DATA}.{table_sql} (user_id,{field_sql}) VALUES (%s,%s)",
             (str(user_id), value),
         )
 
@@ -52,12 +53,12 @@ def increment_stat(conn, user_id: str, key: str, amount: int) -> None:
     table_sql = db_backend.quote_ident("statistics")
     field_sql = db_backend.quote_ident(key)
     changed = conn.execute(
-        f"UPDATE player_data.{table_sql} SET {field_sql}=COALESCE({field_sql},0)+%s WHERE user_id=%s",
+        f"UPDATE {db_backend.PLAYER_DATA}.{table_sql} SET {field_sql}=COALESCE({field_sql},0)+%s WHERE user_id=%s",
         (int(amount), str(user_id)),
     )
     if changed.rowcount == 0:
         conn.execute(
-            f"INSERT INTO player_data.{table_sql} (user_id,{field_sql}) VALUES (%s,%s)",
+            f"INSERT INTO {db_backend.PLAYER_DATA}.{table_sql} (user_id,{field_sql}) VALUES (%s,%s)",
             (str(user_id), int(amount)),
         )
 

@@ -1,4 +1,5 @@
 from __future__ import annotations
+from nonebot_plugin_xiuxian_2.infrastructure.database import backend as db_backend
 
 import json
 from contextlib import closing
@@ -55,19 +56,19 @@ class AccessoryTransactionService:
             """
         )
         conn.execute(
-            "CREATE TABLE IF NOT EXISTS player_data.player_accessory "
+            f"CREATE TABLE IF NOT EXISTS {db_backend.PLAYER_DATA}.player_accessory "
             "(user_id TEXT PRIMARY KEY, equipped TEXT, bag TEXT)"
         )
         columns = {
             str(row[1])
             for row in conn.execute(
-                "PRAGMA player_data.table_info(player_accessory)"
+                f"PRAGMA {db_backend.PLAYER_DATA}.table_info(player_accessory)"
             ).fetchall()
         }
         for field_name in ("equipped", "bag", "preset_1", "preset_2", "preset_3"):
             if field_name not in columns:
                 conn.execute(
-                    "ALTER TABLE player_data.player_accessory "
+                    f"ALTER TABLE {db_backend.PLAYER_DATA}.player_accessory "
                     f"ADD COLUMN {field_name} TEXT"
                 )
 
@@ -204,7 +205,7 @@ class AccessoryTransactionService:
 
     def _load_accessories(self, conn, user_id: str):
         row = conn.execute(
-            "SELECT equipped, bag FROM player_data.player_accessory WHERE user_id=%s",
+            f"SELECT equipped, bag FROM {db_backend.PLAYER_DATA}.player_accessory WHERE user_id=%s",
             (user_id,),
         ).fetchone()
         if row is None:
@@ -213,7 +214,7 @@ class AccessoryTransactionService:
 
     def _load_preset(self, conn, user_id: str, preset_idx: int) -> dict:
         row = conn.execute(
-            f"SELECT preset_{preset_idx} FROM player_data.player_accessory "
+            f"SELECT preset_{preset_idx} FROM {db_backend.PLAYER_DATA}.player_accessory "
             "WHERE user_id=%s",
             (user_id,),
         ).fetchone()
@@ -222,7 +223,7 @@ class AccessoryTransactionService:
     @staticmethod
     def _save_accessories(conn, user_id: str, equipped: dict, bag: list) -> None:
         conn.execute(
-            "INSERT INTO player_data.player_accessory (user_id, equipped, bag) "
+            f"INSERT INTO {db_backend.PLAYER_DATA}.player_accessory (user_id, equipped, bag) "
             "VALUES (%s, %s, %s) ON CONFLICT (user_id) DO UPDATE SET "
             "equipped=EXCLUDED.equipped, bag=EXCLUDED.bag",
             (
@@ -236,7 +237,7 @@ class AccessoryTransactionService:
     def _save_preset(conn, user_id: str, preset_idx: int, preset: dict) -> None:
         value = json.dumps(preset, ensure_ascii=False)
         conn.execute(
-            f"INSERT INTO player_data.player_accessory (user_id, preset_{preset_idx}) "
+            f"INSERT INTO {db_backend.PLAYER_DATA}.player_accessory (user_id, preset_{preset_idx}) "
             f"VALUES (%s, %s) ON CONFLICT (user_id) DO UPDATE SET "
             f"preset_{preset_idx}=EXCLUDED.preset_{preset_idx}",
             (user_id, value),

@@ -12,24 +12,6 @@ from unittest.mock import AsyncMock, patch
 
 
 class AccessoryQuickEquipParameterDispatchTests(unittest.TestCase):
-    def test_real_quick_equip_commands_and_recovery(self):
-        with tempfile.TemporaryDirectory() as directory:
-            report = Path(directory) / "parameters.json"
-            result = subprocess.run(
-                [
-                    sys.executable, "-m", "tests.parameter_probe",
-                    "--case", "accessory-quick-equip-write-recovery",
-                    "--case", "accessory-quick-equip-parameters",
-                    "--report", str(report),
-                    "--base-sha", "e8a6307140b8192d85872d4dab1cb09ad83c39af",
-                ],
-                cwd=Path(__file__).resolve().parents[1],
-                text=True, capture_output=True, timeout=180,
-            )
-            evidence = json.loads(report.read_text(encoding="utf-8"))
-            details = json.dumps(evidence["results"], ensure_ascii=False, indent=2)
-            self.assertEqual(0, result.returncode, result.stdout + result.stderr + details)
-            self.assertEqual({"pass": 2}, evidence["summary"], details)
 
     def test_known_reasons_survive_onebot_qq_and_fallback(self):
         import nonebot

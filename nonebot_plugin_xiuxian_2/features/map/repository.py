@@ -1,4 +1,5 @@
 from __future__ import annotations
+from nonebot_plugin_xiuxian_2.infrastructure.database import backend as db_backend
 
 from datetime import datetime, timedelta
 import logging
@@ -41,7 +42,7 @@ class MapMovementSqlRepository:
     @classmethod
     def _verify_position(cls, uow, user_id: str, expected: dict[str, Any]) -> None:
         row = uow.query_one(
-            "SELECT realm,heaven,node_id,visited_nodes FROM player_data.map_status WHERE user_id=?",
+            f"SELECT realm,heaven,node_id,visited_nodes FROM {db_backend.PLAYER_DATA}.map_status WHERE user_id=?",
             (user_id,),
         )
         if row is None:
@@ -105,7 +106,7 @@ class MapMovementSqlRepository:
                 return {"status": "state_changed", "stamina": stamina}
             if stamina < cost:
                 return {"status": "stamina_insufficient", "stamina": stamina}
-            row = uow.query_one("SELECT realm,heaven,node_id,visited_nodes FROM player_data.map_status WHERE user_id=?", (user_id,))
+            row = uow.query_one(f"SELECT realm,heaven,node_id,visited_nodes FROM {db_backend.PLAYER_DATA}.map_status WHERE user_id=?", (user_id,))
             if row is None or (str(row["realm"]), str(row["heaven"]), str(row["node_id"])) != tuple(expected.values()):
                 return {"status": "state_changed", "stamina": stamina}
             visited = row["visited_nodes"]
@@ -121,7 +122,7 @@ class MapMovementSqlRepository:
             try:
                 with uow.savepoint("map_movement"):
                     if uow.execute(
-                        "UPDATE player_data.map_status SET realm=?,heaven=?,node_id=?,visited_nodes=? "
+                        f"UPDATE {db_backend.PLAYER_DATA}.map_status SET realm=?,heaven=?,node_id=?,visited_nodes=? "
                         "WHERE user_id=? AND realm=? AND heaven=? AND node_id=?",
                         (*target.values(), json.dumps(visited, ensure_ascii=False), user_id, *expected.values()),
                     ).rowcount != 1:
@@ -868,7 +869,7 @@ class MapNearbyPlayersSqlQueryRepository:
                 {"reason": "map_nearby_target_read_failed", "subject": "nearby_target"},
             )
         scope = (
-            "FROM map_status JOIN game_data.user_xiuxian AS profile "
+            f"FROM map_status JOIN {db_backend.GAME_DATA}.user_xiuxian AS profile "
             "ON CAST(profile.user_id AS TEXT)=CAST(map_status.user_id AS TEXT) "
             "WHERE map_status.realm=? AND map_status.heaven=? AND map_status.node_id=? "
         )
@@ -915,10 +916,10 @@ class MapNearbyPlayersSqlQueryRepository:
         with DatabaseUnitOfWork(self.player_database) as uow:
             uow.attach_database(self.game_database, "game_data")
             rows = uow.query_all(
-                "SELECT map_status.user_id,game_data.user_xiuxian.user_name,"
-                "game_data.user_xiuxian.level,game_data.user_xiuxian.power "
-                "FROM map_status JOIN game_data.user_xiuxian "
-                "ON CAST(game_data.user_xiuxian.user_id AS TEXT)=CAST(map_status.user_id AS TEXT) "
+                f"SELECT map_status.user_id,{db_backend.GAME_DATA}.user_xiuxian.user_name,"
+                f"{db_backend.GAME_DATA}.user_xiuxian.level,{db_backend.GAME_DATA}.user_xiuxian.power "
+                f"FROM map_status JOIN {db_backend.GAME_DATA}.user_xiuxian "
+                f"ON CAST({db_backend.GAME_DATA}.user_xiuxian.user_id AS TEXT)=CAST(map_status.user_id AS TEXT) "
                 "WHERE map_status.realm=? AND map_status.heaven=? AND map_status.node_id=? "
                 "ORDER BY map_status.rowid ASC",
                 (realm, heaven, node_id),
@@ -953,7 +954,7 @@ class MapInteractiveStartSqlRepository:
     @classmethod
     def _verify_cooldown(cls, uow, user_id: str, expected: str) -> None:
         row = uow.query_one(
-            "SELECT gather_cd_until FROM player_data.map_cooldown WHERE user_id=?",
+            f"SELECT gather_cd_until FROM {db_backend.PLAYER_DATA}.map_cooldown WHERE user_id=?",
             (user_id,),
         )
         actual = "" if row is None or row["gather_cd_until"] is None else str(row["gather_cd_until"])
@@ -967,7 +968,7 @@ class MapInteractiveStartSqlRepository:
         row = uow.query_one(
             "SELECT action_id,action_type,status,state_json,settlement_json,ready_at,"
             "expires_at,cooldown_seconds,updated_at "
-            "FROM player_data.map_interactive_actions WHERE user_id=?",
+            f"FROM {db_backend.PLAYER_DATA}.map_interactive_actions WHERE user_id=?",
             (user_id,),
         )
         expected = (
@@ -1048,16 +1049,16 @@ class MapInteractiveStartSqlRepository:
                         status, reason = "state_changed", "map_interactive_stamina_invalid"
                         stamina = expected_stamina
 
-                row = uow.query_one("SELECT realm,heaven,node_id FROM player_data.map_status WHERE user_id=?", (user_id,))
+                row = uow.query_one(f"SELECT realm,heaven,node_id FROM {db_backend.PLAYER_DATA}.map_status WHERE user_id=?", (user_id,))
                 if not status and (row is None or (str(row["realm"]), str(row["heaven"]), str(row["node_id"])) != tuple(expected.values())):
                     status, reason = "state_changed", "position_changed"
-                limit_row = uow.query_one("SELECT date,gather_count,resource_total_count FROM player_data.map_daily_limit WHERE user_id=?", (user_id,))
+                limit_row = uow.query_one(f"SELECT date,gather_count,resource_total_count FROM {db_backend.PLAYER_DATA}.map_daily_limit WHERE user_id=?", (user_id,))
                 if not status and (limit_row is None or (str(limit_row["date"]), str(limit_row["gather_count"]), str(limit_row["resource_total_count"])) != (daily["date"], daily.get("gather_count", "0"), daily.get("resource_total_count", "0"))):
                     status, reason = "state_changed", "daily_changed"
                 if not status and limit_row is not None and int(limit_row["gather_count"] or 0) >= daily_limit:
                     status, reason = "limit_reached", "limit_reached"
                 if not status:
-                    cooldown_row = uow.query_one("SELECT gather_cd_until FROM player_data.map_cooldown WHERE user_id=?", (user_id,))
+                    cooldown_row = uow.query_one(f"SELECT gather_cd_until FROM {db_backend.PLAYER_DATA}.map_cooldown WHERE user_id=?", (user_id,))
                     current_cooldown = "" if cooldown_row is None or cooldown_row["gather_cd_until"] is None else str(cooldown_row["gather_cd_until"])
                     if current_cooldown != expected_cooldown:
                         status, reason = "state_changed", "cooldown_changed"
@@ -1065,7 +1066,7 @@ class MapInteractiveStartSqlRepository:
                         status, reason, action = "cooldown", "cooldown_changed", {"cooldown_until": current_cooldown}
                 expired_action = None
                 if not status:
-                    active = uow.query_one("SELECT action_id,state_json,expires_at,cooldown_seconds FROM player_data.map_interactive_actions WHERE user_id=? AND status='active'", (user_id,))
+                    active = uow.query_one(f"SELECT action_id,state_json,expires_at,cooldown_seconds FROM {db_backend.PLAYER_DATA}.map_interactive_actions WHERE user_id=? AND status='active'", (user_id,))
                     if active is not None:
                         try:
                             previous_action = json.loads(str(active["state_json"]))
@@ -1097,20 +1098,20 @@ class MapInteractiveStartSqlRepository:
                     if expired_action is not None:
                         old_action_id, cooldown_until, changed_at = expired_action
                         cursor = uow.execute(
-                            "UPDATE player_data.map_interactive_actions SET status='expired',updated_at=? "
+                            f"UPDATE {db_backend.PLAYER_DATA}.map_interactive_actions SET status='expired',updated_at=? "
                             "WHERE user_id=? AND action_id=? AND status='active'",
                             (changed_at, user_id, old_action_id),
                         )
                         if cursor.rowcount != 1:
                             self._reject("terminal_action_write_rejected", "map_interactive_actions")
                         expired_row = uow.query_one(
-                            "SELECT status,updated_at FROM player_data.map_interactive_actions "
+                            f"SELECT status,updated_at FROM {db_backend.PLAYER_DATA}.map_interactive_actions "
                             "WHERE user_id=? AND action_id=?", (user_id, old_action_id)
                         )
                         if expired_row is None or (str(expired_row["status"]), str(expired_row["updated_at"])) != ("expired", changed_at):
                             self._reject("terminal_action_projection_mismatch", "map_interactive_actions")
                         cursor = uow.execute(
-                            "INSERT INTO player_data.map_cooldown(user_id,gather_cd_until) VALUES(?,?) "
+                            f"INSERT INTO {db_backend.PLAYER_DATA}.map_cooldown(user_id,gather_cd_until) VALUES(?,?) "
                             "ON CONFLICT(user_id) DO UPDATE SET gather_cd_until=excluded.gather_cd_until",
                             (user_id, cooldown_until),
                         )
@@ -1127,7 +1128,7 @@ class MapInteractiveStartSqlRepository:
                             self._reject("stamina_write_rejected", "stamina")
                         self._verify_stamina(uow, user_id, remaining)
                         cursor = uow.execute(
-                            "INSERT INTO player_data.map_interactive_actions "
+                            f"INSERT INTO {db_backend.PLAYER_DATA}.map_interactive_actions "
                             "(user_id,action_id,action_type,status,state_json,settlement_json,ready_at,expires_at,cooldown_seconds,updated_at) "
                             "VALUES(?,?,?,'active',?,'',?,?,?,?) ON CONFLICT(user_id) DO UPDATE SET "
                             "action_id=excluded.action_id,action_type=excluded.action_type,status='active',"
@@ -1290,7 +1291,7 @@ class MapResourceRewardSqlRepository:
     @classmethod
     def _verify_daily(cls, uow, user_id: str, expected: tuple[str, int, int]) -> None:
         row = uow.query_one(
-            "SELECT date,gather_count,resource_total_count FROM player_data.map_daily_limit WHERE user_id=?",
+            f"SELECT date,gather_count,resource_total_count FROM {db_backend.PLAYER_DATA}.map_daily_limit WHERE user_id=?",
             (user_id,),
         )
         actual = (
@@ -1325,7 +1326,7 @@ class MapResourceRewardSqlRepository:
     @classmethod
     def _verify_action(cls, uow, user_id: str, action_id: str, updated_at: str) -> None:
         row = uow.query_one(
-            "SELECT status,updated_at FROM player_data.map_interactive_actions WHERE user_id=? AND action_id=?",
+            f"SELECT status,updated_at FROM {db_backend.PLAYER_DATA}.map_interactive_actions WHERE user_id=? AND action_id=?",
             (user_id, action_id),
         )
         if row is None or (str(row["status"]), str(row["updated_at"])) != ("completed", updated_at):
@@ -1334,7 +1335,7 @@ class MapResourceRewardSqlRepository:
     @classmethod
     def _verify_cooldown(cls, uow, user_id: str, expected: str) -> None:
         row = uow.query_one(
-            "SELECT gather_cd_until FROM player_data.map_cooldown WHERE user_id=?", (user_id,)
+            f"SELECT gather_cd_until FROM {db_backend.PLAYER_DATA}.map_cooldown WHERE user_id=?", (user_id,)
         )
         actual = "" if row is None or row["gather_cd_until"] is None else str(row["gather_cd_until"])
         if actual != expected:
@@ -1370,10 +1371,10 @@ class MapResourceRewardSqlRepository:
                 old_stone = exact_crystal_integer(user["stone"])
                 if old_stone is None:
                     return {"status": "state_changed", "reason": "map_resource_reward_stone_invalid", "subject": "stone_wallet", "stone": 0, "rewards": ()}
-                action = uow.query_one("SELECT status,settlement_json FROM player_data.map_interactive_actions WHERE user_id=? AND action_id=?", (user_id, action_id))
+                action = uow.query_one(f"SELECT status,settlement_json FROM {db_backend.PLAYER_DATA}.map_interactive_actions WHERE user_id=? AND action_id=?", (user_id, action_id))
                 if action is None or str(action["status"]) != "active" or str(action["settlement_json"] or "") != settlement_json:
                     return {"status": "state_changed", "reason": "action_changed", "subject": "actor", "stone": 0, "rewards": ()}
-                daily = uow.query_one("SELECT date,gather_count,resource_total_count FROM player_data.map_daily_limit WHERE user_id=?", (user_id,))
+                daily = uow.query_one(f"SELECT date,gather_count,resource_total_count FROM {db_backend.PLAYER_DATA}.map_daily_limit WHERE user_id=?", (user_id,))
                 if daily is None or (str(daily["date"]), str(daily["gather_count"]), str(daily["resource_total_count"])) != (expected["date"], expected.get("gather_count", "0"), expected.get("resource_total_count", "0")):
                     return {"status": "state_changed", "reason": "daily_changed", "subject": "actor", "stone": 0, "rewards": ()}
                 current_daily = (
@@ -1414,7 +1415,7 @@ class MapResourceRewardSqlRepository:
                 compact = tuple(sorted(totals.items()))
                 rewards_json = json.dumps(compact)
                 with uow.savepoint("map_resource_reward"):
-                    cursor = uow.execute("UPDATE player_data.map_daily_limit SET gather_count=?,resource_total_count=? WHERE user_id=?", (expected_daily_after[1], expected_daily_after[2], user_id))
+                    cursor = uow.execute(f"UPDATE {db_backend.PLAYER_DATA}.map_daily_limit SET gather_count=?,resource_total_count=? WHERE user_id=?", (expected_daily_after[1], expected_daily_after[2], user_id))
                     if cursor.rowcount != 1:
                         self._reject("daily_write_rejected", "map_daily_limit")
                     self._verify_daily(uow, user_id, expected_daily_after)
@@ -1429,11 +1430,11 @@ class MapResourceRewardSqlRepository:
                         if cursor.rowcount != 1:
                             self._reject("inventory_write_rejected", f"item:{item_id}")
                         self._verify_inventory(uow, user_id, item_id, (name, item_type, before_num + amount, before_bind + amount))
-                    cursor = uow.execute("UPDATE player_data.map_interactive_actions SET status='completed',updated_at=? WHERE user_id=? AND action_id=? AND status='active'", (action_updated_at, user_id, action_id))
+                    cursor = uow.execute(f"UPDATE {db_backend.PLAYER_DATA}.map_interactive_actions SET status='completed',updated_at=? WHERE user_id=? AND action_id=? AND status='active'", (action_updated_at, user_id, action_id))
                     if cursor.rowcount != 1:
                         self._reject("action_write_rejected", "map_interactive_actions")
                     self._verify_action(uow, user_id, action_id, action_updated_at)
-                    cursor = uow.execute("INSERT INTO player_data.map_cooldown(user_id,gather_cd_until) VALUES(?,?) ON CONFLICT(user_id) DO UPDATE SET gather_cd_until=excluded.gather_cd_until", (user_id, cooldown_until))
+                    cursor = uow.execute(f"INSERT INTO {db_backend.PLAYER_DATA}.map_cooldown(user_id,gather_cd_until) VALUES(?,?) ON CONFLICT(user_id) DO UPDATE SET gather_cd_until=excluded.gather_cd_until", (user_id, cooldown_until))
                     if cursor.rowcount != 1:
                         self._reject("cooldown_write_rejected", "map_cooldown")
                     self._verify_cooldown(uow, user_id, cooldown_until)
@@ -1473,7 +1474,7 @@ class MapExploreStartSqlRepository:
     def _verify_status(cls, uow, user_id: str, target: dict[str, str]) -> None:
         row = uow.query_one(
             "SELECT running,node_type,node_name,start_time,duration_min,settlement,max_duration_min,interval_min "
-            "FROM player_data.map_explore_status WHERE user_id=?", (user_id,),
+            f"FROM {db_backend.PLAYER_DATA}.map_explore_status WHERE user_id=?", (user_id,),
         )
         integer_fields = {"running", "duration_min", "max_duration_min", "interval_min"}
         if row is None:
@@ -1487,7 +1488,7 @@ class MapExploreStartSqlRepository:
     @classmethod
     def _verify_cooldown(cls, uow, user_id: str, cooldown_until: str) -> None:
         row = uow.query_one(
-            "SELECT explore_start_cd_until FROM player_data.map_cooldown WHERE user_id=?", (user_id,),
+            f"SELECT explore_start_cd_until FROM {db_backend.PLAYER_DATA}.map_cooldown WHERE user_id=?", (user_id,),
         )
         if row is None or str(row["explore_start_cd_until"] or "") != cooldown_until:
             cls._reject("cooldown_projection_mismatch", "map_cooldown")
@@ -1528,15 +1529,15 @@ class MapExploreStartSqlRepository:
                 current_stamina = exact_crystal_integer(user["user_stamina"])
                 if current_stamina is None or current_stamina != stamina: return {"status": "state_changed", "reason": "stamina_changed", "subject": "stamina", "stamina": stamina if current_stamina is None else current_stamina}
                 if current_stamina < cost: return {"status": "stamina_insufficient", "reason": "stamina_insufficient", "subject": "actor", "stamina": current_stamina}
-                pos = uow.query_one("SELECT realm,heaven,node_id FROM player_data.map_status WHERE user_id=?", (user_id,))
+                pos = uow.query_one(f"SELECT realm,heaven,node_id FROM {db_backend.PLAYER_DATA}.map_status WHERE user_id=?", (user_id,))
                 if pos is None or tuple(str(pos[key]) for key in position) != tuple(position.values()): return {"status": "state_changed", "reason": "position_changed", "subject": "map_status", "stamina": current_stamina}
-                state = uow.query_one("SELECT running,node_type,node_name,start_time,duration_min,settlement,max_duration_min,interval_min FROM player_data.map_explore_status WHERE user_id=?", (user_id,))
+                state = uow.query_one(f"SELECT running,node_type,node_name,start_time,duration_min,settlement,max_duration_min,interval_min FROM {db_backend.PLAYER_DATA}.map_explore_status WHERE user_id=?", (user_id,))
                 if state is None or any(str("" if state[key] is None else state[key]) != wanted for key, wanted in status.items()):
                     return {"status": "already_running" if state is not None and int(state["running"] or 0) == 1 else "state_changed", "reason": "explore_changed", "subject": "map_explore_status", "stamina": current_stamina}
-                daily_row = uow.query_one("SELECT date,explore_count,resource_total_count FROM player_data.map_daily_limit WHERE user_id=?", (user_id,))
+                daily_row = uow.query_one(f"SELECT date,explore_count,resource_total_count FROM {db_backend.PLAYER_DATA}.map_daily_limit WHERE user_id=?", (user_id,))
                 if daily_row is None or (str(daily_row["date"]), str(daily_row["explore_count"]), str(daily_row["resource_total_count"])) != (daily["date"], daily.get("explore_count", "0"), daily.get("resource_total_count", "0")): return {"status": "state_changed", "reason": "daily_changed", "subject": "map_daily_limit", "stamina": current_stamina}
                 if int(daily_row["explore_count"] or 0) >= limit: return {"status": "limit_reached", "reason": "limit_reached", "subject": "actor", "stamina": current_stamina}
-                cd = uow.query_one("SELECT explore_start_cd_until FROM player_data.map_cooldown WHERE user_id=?", (user_id,))
+                cd = uow.query_one(f"SELECT explore_start_cd_until FROM {db_backend.PLAYER_DATA}.map_cooldown WHERE user_id=?", (user_id,))
                 current_cd = "" if cd is None or cd["explore_start_cd_until"] is None else str(cd["explore_start_cd_until"])
                 if current_cd != expected_cooldown: return {"status": "state_changed", "reason": "cooldown_changed", "subject": "map_cooldown", "stamina": current_stamina}
                 remaining = current_stamina - cost
@@ -1545,10 +1546,10 @@ class MapExploreStartSqlRepository:
                     if uow.execute("UPDATE user_xiuxian SET user_stamina=? WHERE user_id=?", (remaining, user_id)).rowcount != 1:
                         self._reject("stamina_write_rejected", "stamina")
                     self._verify_stamina(uow, user_id, remaining)
-                    if uow.execute("UPDATE player_data.map_explore_status SET " + ",".join(f"{key}=?" for key in fields) + " WHERE user_id=?", tuple(target.get(key, "") for key in fields) + (user_id,)).rowcount != 1:
+                    if uow.execute(f"UPDATE {db_backend.PLAYER_DATA}.map_explore_status SET " + ",".join(f"{key}=?" for key in fields) + " WHERE user_id=?", tuple(target.get(key, "") for key in fields) + (user_id,)).rowcount != 1:
                         self._reject("status_write_rejected", "map_explore_status")
                     self._verify_status(uow, user_id, target)
-                    if uow.execute("INSERT INTO player_data.map_cooldown(user_id,explore_start_cd_until) VALUES(?,?) ON CONFLICT(user_id) DO UPDATE SET explore_start_cd_until=excluded.explore_start_cd_until", (user_id, str(cooldown_until))).rowcount != 1:
+                    if uow.execute(f"INSERT INTO {db_backend.PLAYER_DATA}.map_cooldown(user_id,explore_start_cd_until) VALUES(?,?) ON CONFLICT(user_id) DO UPDATE SET explore_start_cd_until=excluded.explore_start_cd_until", (user_id, str(cooldown_until))).rowcount != 1:
                         self._reject("cooldown_write_rejected", "map_cooldown")
                     self._verify_cooldown(uow, user_id, str(cooldown_until))
                     if uow.execute("INSERT INTO map_explore_start_operations(operation_id,payload,stamina) VALUES(?,?,?)", (operation_id, payload, remaining)).rowcount != 1:
@@ -1583,7 +1584,7 @@ class MapExploreSettlementSqlRepository:
     def _verify_daily(cls, uow, user_id: str, expected: tuple[str, int, int]) -> None:
         row = uow.query_one(
             "SELECT date,explore_count,resource_total_count "
-            "FROM player_data.map_daily_limit WHERE user_id=?",
+            f"FROM {db_backend.PLAYER_DATA}.map_daily_limit WHERE user_id=?",
             (user_id,),
         )
         actual = (
@@ -1599,7 +1600,7 @@ class MapExploreSettlementSqlRepository:
         row = uow.query_one(
             "SELECT running,node_type,node_name,start_time,duration_min,settlement,"
             "max_duration_min,interval_min "
-            "FROM player_data.map_explore_status WHERE user_id=?",
+            f"FROM {db_backend.PLAYER_DATA}.map_explore_status WHERE user_id=?",
             (user_id,),
         )
         cleared = (0, "", "", "", 0, "", 0, 0)
@@ -1769,10 +1770,10 @@ class MapExploreSettlementSqlRepository:
                     return {"status": "duplicate", "stone": old_stone, "rewards": old_rewards}
                 if uow.query_one("SELECT 1 FROM user_xiuxian WHERE user_id=?", (user_id,)) is None:
                     return {"status": "user_missing", "reason": "user_missing", "subject": "actor", "stone": 0, "rewards": ()}
-                current = uow.query_one("SELECT running,node_type,node_name,start_time,duration_min,settlement,max_duration_min,interval_min FROM player_data.map_explore_status WHERE user_id=?", (user_id,))
+                current = uow.query_one(f"SELECT running,node_type,node_name,start_time,duration_min,settlement,max_duration_min,interval_min FROM {db_backend.PLAYER_DATA}.map_explore_status WHERE user_id=?", (user_id,))
                 if current is None or any(str("" if current[k] is None else current[k]) != wanted for k, wanted in state.items()):
                     return {"status": "state_changed", "reason": "explore_changed", "subject": "map_explore_status", "stone": 0, "rewards": ()}
-                daily_row = uow.query_one("SELECT date,explore_count,resource_total_count FROM player_data.map_daily_limit WHERE user_id=?", (user_id,))
+                daily_row = uow.query_one(f"SELECT date,explore_count,resource_total_count FROM {db_backend.PLAYER_DATA}.map_daily_limit WHERE user_id=?", (user_id,))
                 if daily_row is None or (str(daily_row["date"]), str(daily_row["explore_count"]), str(daily_row["resource_total_count"])) != (daily["date"], daily.get("explore_count", "0"), daily.get("resource_total_count", "0")):
                     return {"status": "state_changed", "reason": "daily_changed", "subject": "map_daily_limit", "stone": 0, "rewards": ()}
                 old_count = exact_crystal_integer(daily_row["explore_count"])
@@ -1806,14 +1807,14 @@ class MapExploreSettlementSqlRepository:
                 now = self.clock.now().isoformat()
                 with uow.savepoint("map_explore_settlement"):
                     cursor = uow.execute(
-                        "UPDATE player_data.map_daily_limit SET explore_count=?,resource_total_count=? WHERE user_id=?",
+                        f"UPDATE {db_backend.PLAYER_DATA}.map_daily_limit SET explore_count=?,resource_total_count=? WHERE user_id=?",
                         (expected_daily[1], expected_daily[2], user_id),
                     )
                     if cursor.rowcount != 1:
                         self._reject("daily_write_rejected", "map_daily_limit")
                     self._verify_daily(uow, user_id, expected_daily)
                     cursor = uow.execute(
-                        "UPDATE player_data.map_explore_status SET running=0,node_type='',node_name='',start_time='',duration_min=0,settlement='',max_duration_min=0,interval_min=0 WHERE user_id=?",
+                        f"UPDATE {db_backend.PLAYER_DATA}.map_explore_status SET running=0,node_type='',node_name='',start_time='',duration_min=0,settlement='',max_duration_min=0,interval_min=0 WHERE user_id=?",
                         (user_id,),
                     )
                     if cursor.rowcount != 1:
@@ -1882,7 +1883,7 @@ class MapMissionClaimSqlRepository:
     ) -> None:
         row = uow.query_one(
             "SELECT date,mission_type,target,claimed,settlement "
-            "FROM player_data.map_mission WHERE user_id=?",
+            f"FROM {db_backend.PLAYER_DATA}.map_mission WHERE user_id=?",
             (user_id,),
         )
         actual = (
@@ -1960,13 +1961,13 @@ class MapMissionClaimSqlRepository:
                     result['effects_event_id'] = effects_event_id
                 return result
             if uow.query_one('SELECT 1 FROM user_xiuxian WHERE user_id=?',(user_id,)) is None:return {'status':'user_missing','reason':'user_missing','subject':'actor','stone':0,'rewards':()}
-            row=uow.query_one('SELECT date,mission_type,target,claimed,settlement FROM player_data.map_mission WHERE user_id=?',(user_id,))
+            row=uow.query_one(f'SELECT date,mission_type,target,claimed,settlement FROM {db_backend.PLAYER_DATA}.map_mission WHERE user_id=?',(user_id,))
             if row is None or any(str('' if row[k] is None else row[k])!=v for k,v in mission.items()):return {'status':'state_changed','reason':'mission_changed','subject':'actor','stone':0,'rewards':()}
             expected_mission_after = (
                 mission.get("date", ""), mission.get("mission_type", ""),
                 int(mission.get("target", "0")), 1, mission.get("settlement", ""),
             )
-            progress=uow.query_one(f'SELECT date,"{progress_key}" AS progress FROM player_data.map_daily_limit WHERE user_id=?',(user_id,))
+            progress=uow.query_one(f'SELECT date,"{progress_key}" AS progress FROM {db_backend.PLAYER_DATA}.map_daily_limit WHERE user_id=?',(user_id,))
             if progress is None or (str(progress['date']),str(progress['progress']))!=(daily.get('date',''),daily.get(progress_key,'0')):return {'status':'state_changed','reason':'progress_changed','subject':'actor','stone':0,'rewards':()}
             if int(mission.get('claimed','0'))!=0:return {'status':'already_claimed','reason':'already_claimed','subject':'actor','stone':0,'rewards':()}
             if int(progress['progress'] or 0)<int(mission.get('target','0')):return {'status':'not_completed','reason':'not_completed','subject':'actor','stone':0,'rewards':()}
@@ -1991,7 +1992,7 @@ class MapMissionClaimSqlRepository:
                     return {'status':'inventory_full','reason':'inventory_full','subject':'actor','stone':0,'rewards':()}
                 inventory_before[item_id] = (before_num, before_bind)
             cursor = uow.execute(
-                "UPDATE player_data.map_mission SET claimed=1 WHERE user_id=? AND date=? "
+                f"UPDATE {db_backend.PLAYER_DATA}.map_mission SET claimed=1 WHERE user_id=? AND date=? "
                 "AND mission_type=? AND target=? AND claimed=? AND settlement=?",
                 (user_id, mission.get("date", ""), mission.get("mission_type", ""),
                  int(mission.get("target", "0")), int(mission.get("claimed", "0")),
@@ -2341,7 +2342,7 @@ class MapDongfuBuildSqlRepository:
     def _verify_dongfu(cls, uow, user_id: str, expected: dict[str, str]) -> None:
         row = uow.query_one(
             "SELECT built,realm,heaven,node_id,node_name,node_type "
-            "FROM player_data.dongfu_status WHERE user_id=?",
+            f"FROM {db_backend.PLAYER_DATA}.dongfu_status WHERE user_id=?",
             (user_id,),
         )
         if row is None:
@@ -2419,7 +2420,7 @@ class MapDongfuBuildSqlRepository:
                 return {"status": "stone_insufficient", "stone": stone}
 
             current_position = uow.query_one(
-                "SELECT realm,heaven,node_id FROM player_data.map_status WHERE user_id=?",
+                f"SELECT realm,heaven,node_id FROM {db_backend.PLAYER_DATA}.map_status WHERE user_id=?",
                 (user_id,),
             )
             if current_position is None or any(
@@ -2430,7 +2431,7 @@ class MapDongfuBuildSqlRepository:
                     "reason": "map_dongfu_build_position_changed", "subject": "map_position",
                 }
             existing = uow.query_one(
-                "SELECT built FROM player_data.dongfu_status WHERE user_id=?", (user_id,)
+                f"SELECT built FROM {db_backend.PLAYER_DATA}.dongfu_status WHERE user_id=?", (user_id,)
             )
             if existing is not None and as_int_like(existing["built"] or 0) == 1:
                 return {"status": "already_built", "stone": stone}
@@ -2448,7 +2449,7 @@ class MapDongfuBuildSqlRepository:
 
                     fields = ("built", "realm", "heaven", "node_id", "node_name", "node_type")
                     if uow.execute(
-                        "INSERT INTO player_data.dongfu_status "
+                        f"INSERT INTO {db_backend.PLAYER_DATA}.dongfu_status "
                         "(user_id,built,realm,heaven,node_id,node_name,node_type) "
                         "VALUES(?,?,?,?,?,?,?) ON CONFLICT(user_id) DO UPDATE SET "
                         "built=excluded.built,realm=excluded.realm,heaven=excluded.heaven,"
@@ -2550,15 +2551,15 @@ class MapCombatLifecycleStartSqlRepository:
                     if user is None: return self._record(uow, operation_id, payload, "user_missing", expected_stamina, {})
                     stamina = int(user["user_stamina"] or 0)
                     if stamina != expected_stamina: return self._record(uow, operation_id, payload, "state_changed", stamina, {}, reason="stamina_changed")
-                    pos = uow.query_one("SELECT realm,heaven,node_id FROM player_data.map_status WHERE user_id=?", (user_id,))
+                    pos = uow.query_one(f"SELECT realm,heaven,node_id FROM {db_backend.PLAYER_DATA}.map_status WHERE user_id=?", (user_id,))
                     if pos is None or tuple(str(pos[k]) for k in position) != tuple(position.values()): return self._record(uow, operation_id, payload, "state_changed", stamina, {}, reason="position_changed")
-                    dr = uow.query_one("SELECT date,combat_count,resource_total_count FROM player_data.map_daily_limit WHERE user_id=?", (user_id,))
+                    dr = uow.query_one(f"SELECT date,combat_count,resource_total_count FROM {db_backend.PLAYER_DATA}.map_daily_limit WHERE user_id=?", (user_id,))
                     if dr is None or (str(dr["date"]), str(dr["combat_count"]), str(dr["resource_total_count"])) != (daily.get("date", ""), daily.get("combat_count", "0"), daily.get("resource_total_count", "0")): return self._record(uow, operation_id, payload, "state_changed", stamina, {}, reason="daily_changed")
                     if int(dr["combat_count"] or 0) >= daily_limit: return self._record(uow, operation_id, payload, "limit_reached", stamina, {})
-                    cd = uow.query_one("SELECT combat_cd_until FROM player_data.map_cooldown WHERE user_id=?", (user_id,)); current_cd = "" if cd is None or cd["combat_cd_until"] is None else str(cd["combat_cd_until"])
+                    cd = uow.query_one(f"SELECT combat_cd_until FROM {db_backend.PLAYER_DATA}.map_cooldown WHERE user_id=?", (user_id,)); current_cd = "" if cd is None or cd["combat_cd_until"] is None else str(cd["combat_cd_until"])
                     if current_cd != expected_cooldown: return self._record(uow, operation_id, payload, "state_changed", stamina, {}, reason="cooldown_changed")
                     if current_cd and current_cd > str(task["started_at"]): return self._record(uow, operation_id, payload, "cooldown", stamina, {"cooldown_until": current_cd})
-                    pending = uow.query_one("SELECT snapshot FROM player_data.map_combat_settlement WHERE user_id=?", (user_id,))
+                    pending = uow.query_one(f"SELECT snapshot FROM {db_backend.PLAYER_DATA}.map_combat_settlement WHERE user_id=?", (user_id,))
                     if pending is not None and str(pending["snapshot"] or ""): return self._record(uow, operation_id, payload, "already_running", stamina, self._parse(pending["snapshot"]))
                     if stamina < stamina_cost: return self._record(uow, operation_id, payload, "stamina_insufficient", stamina, {})
                     remaining = stamina - stamina_cost
@@ -2568,13 +2569,13 @@ class MapCombatLifecycleStartSqlRepository:
                         "map_combat_start_stamina", "stamina",
                     )
                     _verify_map_combat_write(
-                        uow, "INSERT INTO player_data.map_cooldown(user_id,combat_cd_until) VALUES(?,?) ON CONFLICT(user_id) DO UPDATE SET combat_cd_until=excluded.combat_cd_until", (user_id, str(task["cooldown_until"])),
-                        "SELECT combat_cd_until FROM player_data.map_cooldown WHERE user_id=?", (user_id,), (str(task["cooldown_until"]),),
+                        uow, f"INSERT INTO {db_backend.PLAYER_DATA}.map_cooldown(user_id,combat_cd_until) VALUES(?,?) ON CONFLICT(user_id) DO UPDATE SET combat_cd_until=excluded.combat_cd_until", (user_id, str(task["cooldown_until"])),
+                        f"SELECT combat_cd_until FROM {db_backend.PLAYER_DATA}.map_cooldown WHERE user_id=?", (user_id,), (str(task["cooldown_until"]),),
                         "map_combat_start_cooldown", "cooldown",
                     )
                     _verify_map_combat_write(
-                        uow, "INSERT INTO player_data.map_combat_settlement(user_id,snapshot) VALUES(?,?) ON CONFLICT(user_id) DO UPDATE SET snapshot=excluded.snapshot", (user_id, task_json),
-                        "SELECT snapshot FROM player_data.map_combat_settlement WHERE user_id=?", (user_id,), (task_json,),
+                        uow, f"INSERT INTO {db_backend.PLAYER_DATA}.map_combat_settlement(user_id,snapshot) VALUES(?,?) ON CONFLICT(user_id) DO UPDATE SET snapshot=excluded.snapshot", (user_id, task_json),
+                        f"SELECT snapshot FROM {db_backend.PLAYER_DATA}.map_combat_settlement WHERE user_id=?", (user_id,), (task_json,),
                         "map_combat_start_snapshot", "snapshot",
                     )
                     return self._record(uow, operation_id, payload, "applied", remaining, task)

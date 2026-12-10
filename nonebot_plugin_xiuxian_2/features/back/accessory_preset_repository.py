@@ -1,4 +1,5 @@
 from __future__ import annotations
+from nonebot_plugin_xiuxian_2.infrastructure.database import backend as db_backend
 
 import json
 from pathlib import Path
@@ -145,13 +146,13 @@ class AccessoryPresetSqlRepository:
 
                 columns = {
                     str(item[1])
-                    for item in uow.execute("PRAGMA player_data.table_info(player_accessory)").fetchall()
+                    for item in uow.execute(f"PRAGMA {db_backend.PLAYER_DATA}.table_info(player_accessory)").fetchall()
                 }
                 if column not in columns:
                     return AccessoryPresetChange("schema_missing", "save_preset", user_id)
 
                 row = uow.query_one(
-                    "SELECT * FROM player_data.player_accessory WHERE user_id=?",
+                    f"SELECT * FROM {db_backend.PLAYER_DATA}.player_accessory WHERE user_id=?",
                     (user_id,),
                 )
                 if row is None:
@@ -186,7 +187,7 @@ class AccessoryPresetSqlRepository:
                 expected_state[column] = json.dumps(preset, ensure_ascii=False)
                 if row is None:
                     write = uow.execute(
-                        f"INSERT INTO player_data.player_accessory(user_id,equipped,bag,{column}) "
+                        f"INSERT INTO {db_backend.PLAYER_DATA}.player_accessory(user_id,equipped,bag,{column}) "
                         "VALUES(?,?,?,?)",
                         (
                             user_id,
@@ -197,13 +198,13 @@ class AccessoryPresetSqlRepository:
                     )
                 else:
                     write = uow.execute(
-                        f"UPDATE player_data.player_accessory SET {column}=? WHERE user_id=?",
+                        f"UPDATE {db_backend.PLAYER_DATA}.player_accessory SET {column}=? WHERE user_id=?",
                         (expected_state[column], user_id),
                     )
                 if write.rowcount != 1:
                     raise _PresetWriteRejected("accessory_preset_state_write_rejected", subject)
                 state_row = uow.query_one(
-                    "SELECT * FROM player_data.player_accessory WHERE user_id=?",
+                    f"SELECT * FROM {db_backend.PLAYER_DATA}.player_accessory WHERE user_id=?",
                     (user_id,),
                 )
                 if not self._state_matches(state_row, expected_state, column):
@@ -238,7 +239,7 @@ class AccessoryPresetSqlRepository:
                 ) != {"action": "save_preset", "payload": payload_json, "result_json": result_json}:
                     raise _PresetWriteRejected("accessory_preset_receipt_projection_mismatch", subject)
                 state_row = uow.query_one(
-                    "SELECT * FROM player_data.player_accessory WHERE user_id=?",
+                    f"SELECT * FROM {db_backend.PLAYER_DATA}.player_accessory WHERE user_id=?",
                     (user_id,),
                 )
                 if not self._state_matches(state_row, expected_state, column):

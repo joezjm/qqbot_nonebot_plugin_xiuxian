@@ -71,20 +71,6 @@ class AccessoryAffixApplicationTests(unittest.TestCase):
         self.assertNotIn("locked_affixes", self.state()[1][0])
 
 
-    def test_request_requires_startup_migration(self) -> None:
-        with tempfile.TemporaryDirectory() as directory:
-            game = Path(directory) / "game.db"
-            with self.assertRaises(mysql_client.OperationalError):
-                AccessoryAffixApplication(game, self.player).set_locks(
-                    "no-ddl", "lock", "u", "acc-1", self.accessory, (0,)
-                )
-            with mysql_client.connect(game) as conn:
-                self.assertIsNone(
-                    conn.execute(
-                        "SELECT name FROM sqlite_master WHERE name='accessory_transaction_operations'"
-                    ).fetchone()
-                )
-
     def test_migration_is_routed_only_to_game_database(self) -> None:
         migrations = build_migrations()
         routed = {

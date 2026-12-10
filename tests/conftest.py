@@ -1,16 +1,22 @@
 """Shared fixtures of the MySQL-backed test suite.
 
-Tests run against the existing local database (``XIUXIAN_MYSQL_USER`` plus
-``XIUXIAN_MYSQL_SOCKET`` or ``XIUXIAN_MYSQL_HOST``) and never create tables.
-The local database holds test data only.  All tests share its tables, so the
-autouse fixture below empties, before and after every test, the tables the
-test file writes to directly: each test then starts from the same empty state
-the per-test SQLite file used to give it.
+The suite runs against the dedicated test schemas (``test_game_data`` and the
+other four, created by ``scripts/create_test_database.py``) on the same MySQL
+instance as the real schemas.  ``XIUXIAN_MYSQL_SCHEMA_PREFIX`` routes every
+schema name behind ``test_``; the real schemas are never read or written.
+
+All tests share those tables, so the autouse fixture below empties, before and
+after every test, the tables the test file and the feature under it write to.
+A guard in ``_empty`` refuses any schema whose name does not carry the prefix.
 """
 
 from __future__ import annotations
 
+# Must be set before the plugin's settings are first read.
 import os
+
+os.environ.setdefault("XIUXIAN_MYSQL_SCHEMA_PREFIX", "test_")
+
 import pathlib
 import re
 
@@ -26,8 +32,111 @@ MYSQL_CONFIGURED = bool(
     and os.environ.get("XIUXIAN_MYSQL_USER")
     and (os.environ.get("XIUXIAN_MYSQL_SOCKET") or os.environ.get("XIUXIAN_MYSQL_HOST"))
 )
+WRITTEN = re.compile(r"\bINSERT\s+(?:OR\s+\w+\s+)?INTO\s+[`\"']?(\w+)", re.IGNORECASE)
+
+
+MAIN_MODULE = re.compile(r"nonebot_plugin_xiuxian_2((?:\.\w+)+)")
+TEST_MODULE = re.compile(r"(?<![\w.])tests(\.\w+)+")
+_written_cache: dict[str, set[str]] = {}
+
+
+# Migration receipts are structural, not test data: startup refuses to run
+# when they are missing while the data they describe exists (a live Bot keeps
+# writing rows such as NewAPI history).
+STRUCTURAL = re.compile(r"migration|schema_version|migration_receipt|legacy_migration", re.IGNORECASE)
+
+
+def _tables_written_by_code() -> list[tuple[str, str]]:
+    """The (schema, table) pairs the plugin's own code inserts into."""
+    return sorted(set(_written_tables()))
+
+
+def _written_tables() -> dict[str, set[str]]:
+    """table -> schemas, for every table the package inserts into."""
+    if "all" not in _written_cache:
+        names: set[str] = set()
+        for path in PACKAGE_ROOT.rglob("*.py"):
+            if "__pycache__" not in path.parts:
+                names.update(WRITTEN.findall(path.read_text(encoding="utf-8")))
+        located: dict[str, set[str]] = {}
+        if names:
+            connection = _connect()
+            cursor = connection.cursor()
+            placeholders = ",".join(["%s"] * len(names))
+            cursor.execute(
+                "SELECT TABLE_SCHEMA, TABLE_NAME FROM information_schema.TABLES "
+                f"WHERE TABLE_SCHEMA IN {SCHEMAS} AND TABLE_NAME IN ({placeholders})",
+                tuple(sorted(names)),
+            )
+            for schema, name in cursor.fetchall():
+                located.setdefault(name, set()).add(schema)
+            cursor.close()
+            connection.close()
+        _written_cache["all"] = located
+    return _written_cache["all"]
+
+
+def _package_tables(package: str) -> set[str]:
+    """Tables written anywhere under a package path such as ``features/trade``."""
+    if package not in _written_cache:
+        names: set[str] = set()
+        directory = PACKAGE_ROOT / package
+        candidates = [PACKAGE_ROOT / (package + ".py")]
+        if directory.is_dir():
+            candidates += sorted(directory.rglob("*.py"))
+        for path in candidates:
+            if path.is_file() and "__pycache__" not in path.parts:
+                names.update(WRITTEN.findall(path.read_text(encoding="utf-8")))
+        _written_cache[package] = names
+    return _written_cache[package]
+
+
+def _main_modules_of(path: pathlib.Path, seen: set[pathlib.Path]) -> set[str]:
+    """Plugin modules a test file imports, directly or through other test modules."""
+    found: set[str] = set()
+    if path in seen or not path.exists():
+        return found
+    seen.add(path)
+    source = path.read_text(encoding="utf-8")
+    found.update(MAIN_MODULE.findall(source))
+    for name in TEST_MODULE.findall(source):
+        found |= _main_modules_of(TESTS_ROOT / (name.replace(".", "/") + ".py"), seen)
+        found |= _main_modules_of(TESTS_ROOT / name.replace(".", "/") / "__init__.py", seen)
+    return found
+
+
+def _tables_written_by(source: str, path: pathlib.Path) -> set[str]:
+    """Tables the code under test writes to, narrowed to the feature under test.
+
+    A plugin import ``nonebot_plugin_xiuxian_2.features.trade.x`` covers the
+    package ``features/trade``.  Without any plugin import the range is unknown
+    and every table the package writes to is cleared.
+    """
+    modules = _main_modules_of(path, set())
+    if not modules:
+        return set(_written_tables())
+    names: set[str] = set()
+    for module in sorted(modules):
+        parts = module.split(".")[1:]
+        package = "/".join(parts[:2] if len(parts) > 2 else parts)
+        names |= _package_tables(package)
+    return {name for name in names if not STRUCTURAL.search(name)}
+
+
+_WRITTEN_BY_CODE: list[tuple[str, str]] | None = None
+
+PACKAGE_ROOT = pathlib.Path(__file__).resolve().parents[1] / "nonebot_plugin_xiuxian_2"
+TESTS_ROOT = pathlib.Path(__file__).resolve().parent
+
 INSERT_TABLE = re.compile(r"INSERT\s+(?:OR\s+\w+\s+)?INTO\s+[`\"']?(\w+)", re.IGNORECASE)
-SCHEMAS = ("game_data", "player_data", "trade_data", "impart_data", "message_data")
+BASE_SCHEMAS = ("game_data", "player_data", "trade_data", "impart_data", "message_data")
+TEST_PREFIX = os.environ["XIUXIAN_MYSQL_SCHEMA_PREFIX"]
+SCHEMAS = tuple(TEST_PREFIX + base for base in BASE_SCHEMAS)
+
+
+def _is_test_schema(schema: str) -> bool:
+    """Only schemas behind the test prefix may be emptied."""
+    return bool(TEST_PREFIX) and schema.startswith(TEST_PREFIX) and schema not in BASE_SCHEMAS
 
 
 def _quote(name: str) -> str:
@@ -61,6 +170,8 @@ def _locate(cursor, tables: set[str]) -> list[tuple[str, str]]:
 
 def _empty(cursor, located: list[tuple[str, str]]) -> None:
     for schema, name in located:
+        if not _is_test_schema(schema):
+            continue  # never a row of the real schemas
         try:
             cursor.execute(f"DELETE FROM {_quote(schema)}.{_quote(name)}")
         except mysql.connector.Error:
@@ -95,9 +206,36 @@ def _release_idle_sessions() -> None:
     mysql_uow.close_pool()
 
 
+@pytest.fixture(scope="module", autouse=True)
+def _module_starts_empty():
+    """Empty every table the plugin writes to, once before each test module.
+
+    The per-test fixture below only covers the feature under test; rows an
+    earlier module left in another feature's tables (for instance NewAPI
+    history, whose startup migration then refuses) are cleared here.
+    """
+    if not MYSQL_CONFIGURED:
+        yield
+        return
+    connection = _connect()
+    cursor = connection.cursor()
+    try:
+        cursor.execute("SET SESSION lock_wait_timeout = 2")
+        located = _locate(cursor, set(_written_tables()))
+        _release_idle_sessions()
+        _empty(cursor, located)
+        yield
+    finally:
+        cursor.close()
+        connection.close()
+
+
 @pytest.fixture(autouse=True)
 def _tables_the_test_writes_to_start_empty(request):
-    """Empty the tables the test file inserts into, before and after the test."""
+    """Empty the tables the test file and the feature under it write to.
+
+    Runs before and after every test.
+    """
     if not MYSQL_CONFIGURED:
         yield
         return
@@ -106,7 +244,14 @@ def _tables_the_test_writes_to_start_empty(request):
     except OSError:
         source = ""
     tables = set(INSERT_TABLE.findall(source))
-    if not tables:
+    # The code under test writes to tables of its own; a test needs them
+    # empty as well, or rows left by an earlier test meet it as duplicates.
+    try:
+        path = pathlib.Path(request.node.path)
+        written = _tables_written_by(source, path)
+    except Exception:  # noqa: BLE001 - unknown range: clear every written table
+        written = set(_written_tables())
+    if not tables and not written:
         yield
         return
     connection = _connect()
@@ -114,7 +259,7 @@ def _tables_the_test_writes_to_start_empty(request):
     try:
         # Bound the wait for a table lock; the server default is one day.
         cursor.execute("SET SESSION lock_wait_timeout = 2")
-        located = _locate(cursor, tables)
+        located = sorted(set(_locate(cursor, tables | written)) | {(schema, name) for name in written for schema in _written_tables().get(name, ())})
         _release_idle_sessions()
         _empty(cursor, located)
         try:

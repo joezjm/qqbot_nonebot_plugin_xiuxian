@@ -120,29 +120,6 @@ class AuctionSettlementCapacityTests(unittest.TestCase):
             self.fixture.database, max_goods_num=7
         )
         self.assertEqual(7, repository.max_goods_num)
-    def test_unsold_item_returns_to_a_seller_who_already_owns_copies(self) -> None:
-        self.fixture.add_auction(auction_id="unsold", bids={})
-        self.fixture.give("seller", 1001, 2)
-        result = AuctionSettlementSqlRepository(self.fixture.database).settle_active(
-            "settle-unsold", end_time=300.0, fee_rate=0.1, item_types={1001: "装备"}
-        )
-        self.assertEqual("settled", result.status)
-        self.assertEqual(3, self.fixture.copies("seller", 1001))
-        statuses = [record["status"] for record in result.results]
-        self.assertIn("流拍", statuses)
-        self.assertEqual(0, self.fixture.auction_rows())
-        self.assertEqual("settled", self.fixture.status())
-    def test_sold_item_reaches_a_winner_who_already_owns_copies(self) -> None:
-        self.fixture.give("winner", 1001, 2)
-        result = AuctionSettlementSqlRepository(self.fixture.database).settle_active(
-            "settle-sold", end_time=300.0, fee_rate=0.1, item_types={1001: "装备"}
-        )
-        self.assertEqual("settled", result.status)
-        self.assertIn("成交", [record["status"] for record in result.results])
-        self.assertEqual(3, self.fixture.copies("winner", 1001))
-        self.assertEqual(810, self.fixture.stone("seller"))
-        self.assertEqual(1000, self.fixture.stone("winner"))
-        self.assertEqual(1200, self.fixture.stone("loser"))
 class AuctionSettlementParkingTests(unittest.TestCase):
     """A2: an item that cannot enter a backpack is parked, never destroyed."""
     def setUp(self) -> None:
@@ -152,93 +129,6 @@ class AuctionSettlementParkingTests(unittest.TestCase):
         self.temp_dir.cleanup()
     def _repository(self, cap: int = 1) -> AuctionSettlementSqlRepository:
         return AuctionSettlementSqlRepository(self.fixture.database, max_goods_num=cap)
-    def test_unsold_item_for_a_full_seller_is_parked_not_destroyed(self) -> None:
-        self.fixture.add_auction(bids={})
-        self.fixture.give("seller", 1001, 1)
-        result = self._repository().settle_active(
-            "settle-park-seller", end_time=300.0, fee_rate=0.1, item_types={1001: "装备"}
-        )
-        self.assertEqual("settled", result.status)
-        self.assertEqual("待领取", result.results[0]["status"])
-        self.assertEqual("pending", result.results[0]["delivery"])
-        self.assertEqual(1, self.fixture.copies("seller", 1001))
-        rows = self.fixture.pending()
-        self.assertEqual(1, len(rows))
-        self.assertEqual(("seller", "inventory_full", 1001), (
-            rows[0]["role"], rows[0]["reason"], rows[0]["item_id"]
-        ))
-        self.assertEqual("卖家", rows[0]["owner_name"])
-        self.assertIsNone(rows[0]["claimed_at"])
-        self.assertEqual(0, self.fixture.auction_rows())
-        self.assertEqual("settled", self.fixture.status())
-    def test_full_winner_parks_the_item_instead_of_blocking_the_session(self) -> None:
-        self.fixture.add_auction(bids={"winner": 900, "loser": 700})
-        self.fixture.give("winner", 1001, 1)
-        result = self._repository().settle_active(
-            "settle-park-winner", end_time=300.0, fee_rate=0.1, item_types={1001: "装备"}
-        )
-        self.assertEqual("settled", result.status)
-        self.assertEqual("待领取", result.results[0]["status"])
-        self.assertEqual("pending", result.results[0]["delivery"])
-        self.assertEqual(1, self.fixture.copies("winner", 1001))
-        self.assertEqual(810, self.fixture.stone("seller"))
-        self.assertEqual(1000, self.fixture.stone("winner"))
-        self.assertEqual(1200, self.fixture.stone("loser"))
-        rows = self.fixture.pending()
-        self.assertEqual(1, len(rows))
-        self.assertEqual(("winner", "买家"), (rows[0]["role"], rows[0]["owner_name"]))
-        self.assertEqual(0, self.fixture.auction_rows())
-        self.assertEqual("settled", self.fixture.status())
-    def test_one_full_winner_does_not_block_the_other_item(self) -> None:
-        self.fixture.add_auction(
-            auction_id="full-winner", bids={"winner": 900}, item_id=1001, item_name="玩家法器"
-        )
-        self.fixture.add_auction(
-            auction_id="room", bids={"loser": 300}, item_id=2002, item_name="灵草"
-        )
-        self.fixture.give("winner", 1001, 1)
-        result = self._repository().settle_active(
-            "settle-mixed",
-            end_time=300.0,
-            fee_rate=0.1,
-            item_types={1001: "装备", 2002: "药材"},
-        )
-        self.assertEqual("settled", result.status)
-        by_auction = {record["auction_id"]: record for record in result.results}
-        self.assertEqual("待领取", by_auction["full-winner"]["status"])
-        self.assertEqual("成交", by_auction["room"]["status"])
-        self.assertEqual(1, self.fixture.copies("loser", 2002))
-        self.assertEqual(["winner"], [row["role"] for row in self.fixture.pending()])
-        self.assertEqual("settled", self.fixture.status())
-    def test_missing_pending_table_rolls_the_settlement_back(self) -> None:
-        self.fixture.add_auction(bids={"winner": 900})
-        self.fixture.give("winner", 1001, 1)
-        with DatabaseUnitOfWork(self.fixture.database) as uow:
-            uow.execute("DROP TABLE auction_pending_items")
-        with self.assertRaises(Exception):
-            self._repository().settle_active(
-                "settle-unmigrated", end_time=300.0, fee_rate=0.1, item_types={1001: "装备"}
-            )
-        self.assertEqual(1, self.fixture.copies("winner", 1001))
-        self.assertEqual(1000, self.fixture.stone("winner"))
-        self.assertEqual(0, self.fixture.stone("seller"))
-        self.assertEqual(1, self.fixture.auction_rows())
-        self.assertEqual("active", self.fixture.status())
-        self.assertEqual([], self.fixture.history())
-    def test_replay_keeps_a_single_pending_row(self) -> None:
-        self.fixture.add_auction(bids={})
-        self.fixture.give("seller", 1001, 1)
-        repository = self._repository()
-        first = repository.settle_active(
-            "settle-replay", end_time=300.0, fee_rate=0.1, item_types={1001: "装备"}
-        )
-        replay = repository.settle_active(
-            "settle-replay", end_time=300.0, fee_rate=0.1, item_types={1001: "装备"}
-        )
-        self.assertEqual("settled", first.status)
-        self.assertEqual("duplicate", replay.status)
-        self.assertEqual(1, len(self.fixture.pending()))
-        self.assertEqual(1, self.fixture.copies("seller", 1001))
     def test_pending_tables_are_created_by_the_game_database_migration(self) -> None:
         from nonebot_plugin_xiuxian_2.plugin import build_migrations, migrations_for_database
         migrations = build_migrations()

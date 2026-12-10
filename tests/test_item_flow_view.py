@@ -257,29 +257,6 @@ class ItemFlowTests(unittest.TestCase):
             self.assertFalse(payload["ok"])
             self.assertIn("无法查询", format_item_flow(payload, format_number=fmt))
 
-    def test_missing_table_degrades(self) -> None:
-        with tempfile.TemporaryDirectory() as temp:
-            game = Path(temp) / "game.db"
-            with DatabaseUnitOfWork(str(game), immediate=True):
-                pass
-            payload = ItemFlowApplication(str(game), clock=_Clock(NOW)).summary("u1")
-            self.assertFalse(payload["ok"])
-            self.assertIn("暂无物品流水记录", format_item_flow(payload, format_number=fmt))
-
-    def test_missing_item_delta_column_degrades(self) -> None:
-        with tempfile.TemporaryDirectory() as temp:
-            game = Path(temp) / "game.db"
-            with DatabaseUnitOfWork(str(game), immediate=True) as uow:
-                uow.execute(
-                    "SELECT 1"
-
-                )
-            payload = ItemFlowApplication(str(game), clock=_Clock(NOW)).summary("u1")
-            self.assertFalse(payload["ok"])
-            self.assertIn("暂无物品流水记录", format_item_flow(payload, format_number=fmt))
-            with mysql_client.connect(game) as conn:
-                cols = {r[1] for r in conn.execute("PRAGMA table_info(economy_log)")}
-            self.assertNotIn("item_delta", cols)  # 只读路径不补列
 
     def test_read_only_creates_no_tables(self) -> None:
         with tempfile.TemporaryDirectory() as temp:

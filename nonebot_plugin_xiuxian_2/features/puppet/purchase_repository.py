@@ -1,4 +1,5 @@
 from __future__ import annotations
+from nonebot_plugin_xiuxian_2.infrastructure.database import backend as db_backend
 
 from ...core.numeric import as_int_like
 from dataclasses import dataclass
@@ -81,7 +82,7 @@ class PuppetPurchaseSqlRepository:
                 return PuppetPurchaseResult("user_missing", user_id)
             if int(user["blessed_spot_flag"] or 0) == 0:
                 return PuppetPurchaseResult("blessed_spot_missing", user_id)
-            player = uow.query_one('SELECT "灵田傀儡" FROM player_data.mix_elixir_info WHERE user_id=?', (user_id,))
+            player = uow.query_one(f'SELECT "灵田傀儡" FROM {db_backend.PLAYER_DATA}.mix_elixir_info WHERE user_id=?', (user_id,))
             if player is None:
                 return PuppetPurchaseResult("player_info_missing", user_id)
             previous_level = int(player["灵田傀儡"] or 0)
@@ -91,7 +92,7 @@ class PuppetPurchaseSqlRepository:
                 return PuppetPurchaseResult("stone_insufficient", user_id, stone_cost=stone_cost)
             if uow.execute("UPDATE user_xiuxian SET stone=xiuxian_int_store(xiuxian_int_sub(stone,?,'stone','actor')) WHERE user_id=? AND xiuxian_int_cmp(stone,?,1,'stone','actor')>=0", (stone_cost, user_id, stone_cost)).rowcount != 1:
                 return PuppetPurchaseResult("stone_changed", user_id, stone_cost=stone_cost)
-            if uow.execute('UPDATE player_data.mix_elixir_info SET "灵田傀儡"=1 WHERE user_id=? AND CAST(COALESCE("灵田傀儡",0) AS INTEGER)=0', (user_id,)).rowcount != 1:
+            if uow.execute(f'UPDATE {db_backend.PLAYER_DATA}.mix_elixir_info SET "灵田傀儡"=1 WHERE user_id=? AND CAST(COALESCE("灵田傀儡",0) AS INTEGER)=0', (user_id,)).rowcount != 1:
                 return PuppetPurchaseResult("puppet_level_changed", user_id, stone_cost=stone_cost)
             uow.execute("INSERT INTO puppet_operations(operation_id,user_id,action,previous_level,current_level,stone_cost) VALUES(?,?, 'purchase',0,1,?)", (operation_id, user_id, stone_cost))
             return PuppetPurchaseResult("purchased", user_id, previous_level=0, current_level=1, stone_cost=stone_cost)
@@ -106,7 +107,7 @@ class PuppetPurchaseSqlRepository:
             if previous is not None:
                 return self._duplicate(previous, user_id)
             user = uow.query_one("SELECT stone,blessed_spot_flag FROM user_xiuxian WHERE user_id=?", (user_id,))
-            player = uow.query_one('SELECT "灵田傀儡" FROM player_data.mix_elixir_info WHERE user_id=?', (user_id,))
+            player = uow.query_one(f'SELECT "灵田傀儡" FROM {db_backend.PLAYER_DATA}.mix_elixir_info WHERE user_id=?', (user_id,))
             if user is None or player is None:
                 return PuppetPurchaseResult("user_missing", user_id, action="upgrade")
             if int(user["blessed_spot_flag"] or 0) == 0:
@@ -124,7 +125,7 @@ class PuppetPurchaseSqlRepository:
             if uow.execute("UPDATE user_xiuxian SET stone=xiuxian_int_store(xiuxian_int_sub(stone,?,'stone','actor')) WHERE user_id=? AND xiuxian_int_cmp(stone,?,1,'stone','actor')>=0", (cost, user_id, cost)).rowcount != 1:
                 return PuppetPurchaseResult("stone_changed", user_id, action="upgrade", previous_level=previous_level, stone_cost=cost)
             current_level = previous_level + 1
-            if uow.execute('UPDATE player_data.mix_elixir_info SET "灵田傀儡"=? WHERE user_id=? AND CAST(COALESCE("灵田傀儡",0) AS INTEGER)=?', (current_level, user_id, previous_level)).rowcount != 1:
+            if uow.execute(f'UPDATE {db_backend.PLAYER_DATA}.mix_elixir_info SET "灵田傀儡"=? WHERE user_id=? AND CAST(COALESCE("灵田傀儡",0) AS INTEGER)=?', (current_level, user_id, previous_level)).rowcount != 1:
                 return PuppetPurchaseResult("puppet_level_changed", user_id, action="upgrade", previous_level=previous_level, stone_cost=cost)
             uow.execute("INSERT INTO puppet_operations(operation_id,user_id,action,previous_level,current_level,stone_cost) VALUES(?,?, 'upgrade',?,?,?)", (operation_id, user_id, previous_level, current_level, cost))
             return PuppetPurchaseResult("upgraded", user_id, action="upgrade", previous_level=previous_level, current_level=current_level, stone_cost=cost)

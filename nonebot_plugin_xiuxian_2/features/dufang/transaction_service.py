@@ -1,4 +1,5 @@
 from __future__ import annotations
+from nonebot_plugin_xiuxian_2.infrastructure.database import backend as db_backend
 
 import json
 from contextlib import closing
@@ -96,7 +97,7 @@ class DufangBetService:
                     return result("stone_insufficient", wallet_stone)
 
                 conn.execute(
-                    "CREATE TABLE IF NOT EXISTS player_data.unseal_data ("
+                    f"CREATE TABLE IF NOT EXISTS {db_backend.PLAYER_DATA}.unseal_data ("
                     "user_id TEXT PRIMARY KEY, count INTEGER, total_cost INTEGER, profit INTEGER, loss INTEGER, "
                     "shared_profit INTEGER, shared_loss INTEGER, received_profit INTEGER, received_loss INTEGER, last_update TEXT)"
                 )
@@ -109,7 +110,7 @@ class DufangBetService:
                     conn.rollback()
                     return result("state_changed", wallet_stone)
                 conn.execute(
-                    "INSERT INTO player_data.unseal_data (user_id,count,total_cost,last_update) VALUES (%s,1,%s,%s) "
+                    f"INSERT INTO {db_backend.PLAYER_DATA}.unseal_data (user_id,count,total_cost,last_update) VALUES (%s,1,%s,%s) "
                     "ON CONFLICT(user_id) DO UPDATE SET count=COALESCE(count,0)+1, "
                     "total_cost=COALESCE(total_cost,0)+EXCLUDED.total_cost,last_update=EXCLUDED.last_update",
                     (user_id, cost, placed_at),
@@ -205,7 +206,7 @@ class DufangPayoutService:
                 wallet = wallet + actual_gain - actual_loss
                 conn.execute("UPDATE user_xiuxian SET stone=xiuxian_int_store(%s,'stone','actor') WHERE user_id=%s", (wallet, user_id))
                 field, amount = ("profit", actual_gain) if outcome == "win" else ("loss", actual_loss)
-                conn.execute(f"UPDATE player_data.unseal_data SET {db_backend.quote_ident(field)}=COALESCE({db_backend.quote_ident(field)},0)+%s,last_update=%s WHERE user_id=%s", (amount, settled_at, user_id))
+                conn.execute(f"UPDATE {db_backend.PLAYER_DATA}.unseal_data SET {db_backend.quote_ident(field)}=COALESCE({db_backend.quote_ident(field)},0)+%s,last_update=%s WHERE user_id=%s", (amount, settled_at, user_id))
                 if conn.execute("UPDATE dufang_bets SET status=%s,settled_at=%s WHERE bet_id=%s AND status=%s", (outcome, settled_at, bet_id, "pending")).rowcount != 1:
                     conn.rollback()
                     return DufangPayoutResult("state_changed", 0, 0, 0)
@@ -290,7 +291,7 @@ class DufangShareSettlementService:
     @staticmethod
     def _ensure_player_schema(conn) -> None:
         conn.execute(
-            "CREATE TABLE IF NOT EXISTS player_data.unseal_data("
+            f"CREATE TABLE IF NOT EXISTS {db_backend.PLAYER_DATA}.unseal_data("
             "user_id TEXT PRIMARY KEY,count INTEGER,total_cost INTEGER,profit INTEGER,loss INTEGER,"
             "shared_profit INTEGER,shared_loss INTEGER,received_profit INTEGER,"
             "received_loss INTEGER,last_update TEXT)"
@@ -514,13 +515,13 @@ class DufangShareSettlementService:
                         "shared_profit" if frozen_event_type == "profit" else "shared_loss"
                     )
                     conn.execute(
-                        f"INSERT INTO player_data.unseal_data(user_id,{received_field},last_update) "
+                        f"INSERT INTO {db_backend.PLAYER_DATA}.unseal_data(user_id,{received_field},last_update) "
                         f"VALUES(%s,%s,%s) ON CONFLICT(user_id) DO UPDATE SET {received_field}="
                         f"COALESCE({received_field},0)+EXCLUDED.{received_field},last_update=EXCLUDED.last_update",
                         (target_id, actual_amount, occurred_at),
                     )
                     conn.execute(
-                        f"INSERT INTO player_data.unseal_data(user_id,{shared_field},last_update) "
+                        f"INSERT INTO {db_backend.PLAYER_DATA}.unseal_data(user_id,{shared_field},last_update) "
                         f"VALUES(%s,%s,%s) ON CONFLICT(user_id) DO UPDATE SET {shared_field}="
                         f"COALESCE({shared_field},0)+EXCLUDED.{shared_field},last_update=EXCLUDED.last_update",
                         (source_id, actual_amount, occurred_at),

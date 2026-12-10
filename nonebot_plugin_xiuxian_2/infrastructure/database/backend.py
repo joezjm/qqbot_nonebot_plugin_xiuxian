@@ -15,7 +15,21 @@ from typing import Any, Iterable, Iterator
 from mysql.connector import Error as _MySQLError
 from mysql.connector import DatabaseError, DataError, IntegrityError, OperationalError, ProgrammingError
 
-from .mysql_settings import read_settings, schema_for
+from .mysql_settings import (
+    GAME_DATA,
+    IMPART_DATA,
+    MESSAGE_DATA,
+    PLAYER_DATA,
+    TRADE_DATA,
+    read_settings,
+    schema_for,
+)
+
+# Schema names come from ``schemas.json`` through ``mysql_settings``; code
+# writes them as ``f"... FROM {db_backend.PLAYER_DATA}.statistics ..."``. They
+# are the base names: the unit of work puts the schema prefix (the test
+# schemas) in front of them.
+__all__ = ["GAME_DATA", "PLAYER_DATA", "TRADE_DATA", "IMPART_DATA", "MESSAGE_DATA"]
 from .mysql_uow import MySQLOperationalError, get_pool
 
 Error = _MySQLError

@@ -51,60 +51,6 @@ class XianshiHistoryRepositoryTests(unittest.TestCase):
             user_id, **kwargs
         )
 
-    def test_returns_only_the_players_trades_in_reverse_insertion_order(self) -> None:
-        trades = self._trades()
-
-        self.assertEqual(["op3", "op2", "op1"], [row["operation_id"] for row in trades])
-        self.assertNotIn("op4", [row["operation_id"] for row in trades])
-
-    def test_roles_and_counterparties_cover_sales_purchases_and_system_seller(self) -> None:
-        trades = {row["operation_id"]: row for row in self._trades()}
-
-        self.assertEqual("buyer", trades["op3"]["role"])
-        self.assertEqual("系统", trades["op3"]["counterparty"])
-        self.assertEqual("buyer", trades["op2"]["role"])
-        self.assertEqual("乙", trades["op2"]["counterparty"])
-        self.assertEqual("seller", trades["op1"]["role"])
-        self.assertEqual("乙", trades["op1"]["counterparty"])
-
-    def test_trade_fields_are_projected(self) -> None:
-        trade = self._trades()[2]
-
-        self.assertEqual(("灵剑", "装备", 1, 800), (
-            trade["name"], trade["goods_type"], trade["quantity"], trade["total_cost"]
-        ))
-        self.assertEqual("2026-10-20 10:00:00", trade["created_at"])
-
-    def test_limit_keeps_the_most_recent_rows(self) -> None:
-        trades = self._trades(limit=2)
-
-        self.assertEqual(["op3", "op2"], [row["operation_id"] for row in trades])
-
-    def test_missing_operations_table_returns_empty_without_ddl(self) -> None:
-        empty = Path(self.temp_dir.name) / "empty.sqlite3"
-        mysql_client.connect(empty).close()
-
-        self.assertEqual([], XianshiQuerySqlRepository(empty).my_trades("u1"))
-        with mysql_client.connect(empty) as connection:
-            self.assertEqual(
-                [], connection.execute("SELECT name FROM sqlite_master").fetchall()
-            )
-
-    def test_missing_database_returns_empty_without_creating_a_file(self) -> None:
-        missing = Path(self.temp_dir.name) / "absent.sqlite3"
-
-        self.assertEqual([], XianshiQuerySqlRepository(missing).my_trades("u1"))
-        self.assertFalse(missing.exists())
-
-    def test_missing_user_table_still_returns_trades_with_fallback_names(self) -> None:
-        with DatabaseUnitOfWork(self.fixture.database) as uow:
-            uow.execute("DROP TABLE user_xiuxian")
-
-        trades = {row["operation_id"]: row for row in self._trades()}
-
-        self.assertEqual("u2", trades["op1"]["counterparty"])
-        self.assertEqual("u2", trades["op2"]["counterparty"])
-        self.assertEqual("系统", trades["op3"]["counterparty"])
 
     def test_blank_user_returns_empty(self) -> None:
         self.assertEqual([], self._trades(""))

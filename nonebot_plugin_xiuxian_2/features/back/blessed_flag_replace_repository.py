@@ -1,4 +1,5 @@
 from __future__ import annotations
+from nonebot_plugin_xiuxian_2.infrastructure.database import backend as db_backend
 
 import json
 from dataclasses import dataclass
@@ -139,7 +140,7 @@ class BlessedFlagReplaceSqlRepository:
 
             speed_column = '"药材速度"'
             speed_row = uow.query_one(
-                f"SELECT {speed_column} AS herb_speed FROM player_data.mix_elixir_info "
+                f"SELECT {speed_column} AS herb_speed FROM {db_backend.PLAYER_DATA}.mix_elixir_info "
                 "WHERE user_id=?",
                 (user_id,),
             )
@@ -171,7 +172,7 @@ class BlessedFlagReplaceSqlRepository:
                 (target_level, user_id, expected_level),
             )
             speed_updated = uow.execute(
-                f"UPDATE player_data.mix_elixir_info SET {speed_column}=? "
+                f"UPDATE {db_backend.PLAYER_DATA}.mix_elixir_info SET {speed_column}=? "
                 f"WHERE user_id=? AND CAST(COALESCE({speed_column},0) AS INTEGER)=?",
                 (str(herb_speed), user_id, expected_herb_speed),
             )

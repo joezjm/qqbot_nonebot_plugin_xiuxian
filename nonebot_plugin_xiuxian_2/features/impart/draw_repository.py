@@ -1,4 +1,5 @@
 from __future__ import annotations
+from nonebot_plugin_xiuxian_2.infrastructure.database import backend as db_backend
 
 from ...core.numeric import as_int_like
 import json
@@ -181,7 +182,7 @@ class ImpartDrawSqlRepository:
             )
             state = effective_state_row(uow, user_id, schema="impart_data")
             cards_table = uow.query_one(
-                "SELECT 1 AS present FROM impart_data.sqlite_master "
+                f"SELECT 1 AS present FROM {db_backend.IMPART_DATA}.sqlite_master "
                 "WHERE type='table' AND name='impart_cards'"
             )
             if cards_table is None:
@@ -213,7 +214,7 @@ class ImpartDrawSqlRepository:
             if charged.rowcount != 1:
                 return ImpartDrawResult("state_changed", reason="stone_changed")
             changed = uow.execute(
-                "UPDATE impart_data.xiuxian_impart SET wish=?,impart_num=impart_num+? "
+                f"UPDATE {db_backend.IMPART_DATA}.xiuxian_impart SET wish=?,impart_num=impart_num+? "
                 "WHERE rowid=? AND user_id=? AND wish=? AND impart_num=?",
                 (new_wish, pulls, effective_state_row_id(state), user_id,
                  expected_wish, expected_count),
@@ -222,7 +223,7 @@ class ImpartDrawSqlRepository:
                 raise DomainError("impart_write_rejected", "effective impart row changed inside draw transaction")
             for card_name, quantity in Counter(cards).items():
                 uow.execute(
-                    "INSERT INTO impart_data.impart_cards(user_id,card_name,quantity) "
+                    f"INSERT INTO {db_backend.IMPART_DATA}.impart_cards(user_id,card_name,quantity) "
                     "VALUES(?,?,?) ON CONFLICT(user_id,card_name) DO UPDATE SET "
                     "quantity=impart_cards.quantity+excluded.quantity",
                     (user_id, card_name, quantity),
@@ -262,7 +263,7 @@ class ImpartDrawSqlRepository:
     def _statistics_schema_ready(uow: DatabaseUnitOfWork) -> bool:
         columns = {
             str(row[1])
-            for row in uow.execute("PRAGMA player_data.table_info(statistics)").fetchall()
+            for row in uow.execute(f"PRAGMA {db_backend.PLAYER_DATA}.table_info(statistics)").fetchall()
         }
         return "user_id" in columns
 
@@ -276,17 +277,17 @@ class ImpartDrawSqlRepository:
             return
         columns = {
             str(row[1])
-            for row in uow.execute("PRAGMA player_data.table_info(statistics)").fetchall()
+            for row in uow.execute(f"PRAGMA {db_backend.PLAYER_DATA}.table_info(statistics)").fetchall()
         }
         if not set(values).issubset(columns):
             raise RuntimeError("Impart draw statistics schema is incomplete")
         uow.execute(
-            "INSERT OR IGNORE INTO player_data.statistics(user_id) VALUES(?)",
+            f"INSERT OR IGNORE INTO {db_backend.PLAYER_DATA}.statistics(user_id) VALUES(?)",
             (str(user_id),),
         )
         for field, increment in values.items():
             uow.execute(
-                f'UPDATE player_data.statistics SET "{field}"=COALESCE("{field}",0)+? WHERE user_id=?',
+                f'UPDATE {db_backend.PLAYER_DATA}.statistics SET "{field}"=COALESCE("{field}",0)+? WHERE user_id=?',
                 (int(increment), str(user_id)),
             )
 

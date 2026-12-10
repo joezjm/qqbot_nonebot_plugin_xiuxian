@@ -1,4 +1,5 @@
 from __future__ import annotations
+from nonebot_plugin_xiuxian_2.infrastructure.database import backend as db_backend
 
 from ...core.errors import DomainError
 from ...core.numeric import as_int_like, crystal_precision_reason
@@ -68,7 +69,7 @@ class LoveSandSqlRepository:
             )
             player_columns = {
                 str(row[1])
-                for row in uow.execute("PRAGMA player_data.table_info(statistics)").fetchall()
+                for row in uow.execute(f"PRAGMA {db_backend.PLAYER_DATA}.table_info(statistics)").fetchall()
             }
             if operation_table is None or not {
                 "user_id",
@@ -130,7 +131,7 @@ class LoveSandSqlRepository:
             if consumed.rowcount != 1:
                 return LoveSandResult("state_changed", reason="item_changed")
             updated = uow.execute(
-                "UPDATE impart_data.xiuxian_impart SET stone_num=?,stone_num_exact=?,"
+                f"UPDATE {db_backend.IMPART_DATA}.xiuxian_impart SET stone_num=?,stone_num_exact=?,"
                 "stone_num_precision_state='exact' WHERE rowid=? AND user_id=? "
                 "AND xiuxian_int_cmp(COALESCE(stone_num_exact,stone_num),?)=0 "
                 "AND stone_num_precision_state='exact'",
@@ -146,7 +147,7 @@ class LoveSandSqlRepository:
                 for column in LOVE_SAND_STATISTICS_COLUMNS
             )
             uow.execute(
-                f"INSERT INTO player_data.statistics(user_id,{stat_fields}) VALUES(?,?,?) "
+                f"INSERT INTO {db_backend.PLAYER_DATA}.statistics(user_id,{stat_fields}) VALUES(?,?,?) "
                 f"ON CONFLICT(user_id) DO UPDATE SET {stat_updates}",
                 (user_id, quantity, gained),
             )

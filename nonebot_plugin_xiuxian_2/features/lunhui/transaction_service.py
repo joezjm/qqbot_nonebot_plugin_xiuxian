@@ -1,4 +1,5 @@
 from __future__ import annotations
+from nonebot_plugin_xiuxian_2.infrastructure.database import backend as db_backend
 
 import json
 from contextlib import closing
@@ -188,7 +189,7 @@ class LunhuiRecallService:
                         return LunhuiRecallResult("state_changed")
                     return LunhuiRecallResult("duplicate", int(old[1] or 0))
                 memory = conn.execute(
-                    f"SELECT {skill_type},{retrieved_field} FROM player_data.reincarnation_memory WHERE user_id=%s",
+                    f"SELECT {skill_type},{retrieved_field} FROM {db_backend.PLAYER_DATA}.reincarnation_memory WHERE user_id=%s",
                     (user_id,),
                 ).fetchone()
                 if memory is None or int(memory[0] or 0) != expected_skill_id or int(memory[1] or 0):
@@ -199,7 +200,7 @@ class LunhuiRecallService:
                     conn.rollback()
                     return LunhuiRecallResult("state_changed")
                 conn.execute(
-                    f"UPDATE player_data.reincarnation_memory SET {retrieved_field}=1 WHERE user_id=%s",
+                    f"UPDATE {db_backend.PLAYER_DATA}.reincarnation_memory SET {retrieved_field}=1 WHERE user_id=%s",
                     (user_id,),
                 )
                 conn.execute(
@@ -248,15 +249,15 @@ class LunhuiSettlementResult:
 
 def _ensure_player_table(conn, table: str, fields: dict[str, str]) -> None:
     table_sql = db_backend.quote_ident(table)
-    conn.execute(f"CREATE TABLE IF NOT EXISTS player_data.{table_sql} (user_id TEXT PRIMARY KEY)")
+    conn.execute(f"CREATE TABLE IF NOT EXISTS {db_backend.PLAYER_DATA}.{table_sql} (user_id TEXT PRIMARY KEY)")
     columns = {
         str(row[1])
-        for row in conn.execute(f"PRAGMA player_data.table_info({table_sql})").fetchall()
+        for row in conn.execute(f"PRAGMA {db_backend.PLAYER_DATA}.table_info({table_sql})").fetchall()
     }
     for field, data_type in fields.items():
         if field not in columns:
             conn.execute(
-                f"ALTER TABLE player_data.{table_sql} ADD COLUMN "
+                f"ALTER TABLE {db_backend.PLAYER_DATA}.{table_sql} ADD COLUMN "
                 f"{db_backend.quote_ident(field)} {data_type}"
             )
 
@@ -268,7 +269,7 @@ def _set_player_fields(conn, table: str, user_id: str, values: dict[str, object]
     )
     table_sql = db_backend.quote_ident(table)
     changed = conn.execute(
-        f"UPDATE player_data.{table_sql} SET "
+        f"UPDATE {db_backend.PLAYER_DATA}.{table_sql} SET "
         + ",".join(f"{db_backend.quote_ident(key)}=%s" for key in values)
         + " WHERE user_id=%s",
         tuple(values.values()) + (user_id,),
@@ -276,7 +277,7 @@ def _set_player_fields(conn, table: str, user_id: str, values: dict[str, object]
     if changed.rowcount == 0:
         fields = ["user_id", *values]
         conn.execute(
-            f"INSERT INTO player_data.{table_sql}("
+            f"INSERT INTO {db_backend.PLAYER_DATA}.{table_sql}("
             + ",".join(db_backend.quote_ident(field) for field in fields)
             + ") VALUES("
             + ",".join("%s" for _ in fields)
@@ -288,12 +289,12 @@ def _increment_stat(conn, user_id: str, field: str) -> None:
     _ensure_player_table(conn, "statistics", {field: "INTEGER"})
     field_sql = db_backend.quote_ident(field)
     changed = conn.execute(
-        f"UPDATE player_data.statistics SET {field_sql}=COALESCE({field_sql},0)+1 WHERE user_id=%s",
+        f"UPDATE {db_backend.PLAYER_DATA}.statistics SET {field_sql}=COALESCE({field_sql},0)+1 WHERE user_id=%s",
         (user_id,),
     )
     if changed.rowcount == 0:
         conn.execute(
-            f"INSERT INTO player_data.statistics(user_id,{field_sql}) VALUES(%s,1)",
+            f"INSERT INTO {db_backend.PLAYER_DATA}.statistics(user_id,{field_sql}) VALUES(%s,1)",
             (user_id,),
         )
 
@@ -422,7 +423,7 @@ class LunhuiSettlementService:
                 if attached_impart:
                     impart = conn.execute(
                         "SELECT COALESCE(exp_day,0),stone_num,stone_num_exact,"
-                        "stone_num_precision_state FROM impart_data.xiuxian_impart WHERE user_id=%s",
+                        f"stone_num_precision_state FROM {db_backend.IMPART_DATA}.xiuxian_impart WHERE user_id=%s",
                         (user_id,),
                     ).fetchone()
                     impart_exp_day = int(impart[0]) if impart else 0
@@ -463,7 +464,7 @@ class LunhuiSettlementService:
                 if attached_impart:
                     retained_crystals = 0 if wishing_stones else int(impart_stone)
                     changed_impart = conn.execute(
-                        "UPDATE impart_data.xiuxian_impart SET exp_day=0,stone_num=%s,"
+                        f"UPDATE {db_backend.IMPART_DATA}.xiuxian_impart SET exp_day=0,stone_num=%s,"
                         "stone_num_exact=%s,stone_num_precision_state='exact' WHERE user_id=%s "
                         "AND stone_num_precision_state='exact' "
                         "AND xiuxian_int_cmp(COALESCE(stone_num_exact,stone_num,0),%s)=0",

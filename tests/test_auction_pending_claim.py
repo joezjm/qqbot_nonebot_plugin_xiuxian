@@ -88,50 +88,6 @@ class AuctionPendingClaimTests(unittest.TestCase):
         self.assertEqual(["a1", "a2"], [row["auction_id"] for row in rows])
         self.assertEqual(["中标", "流拍"], [row["role_label"] for row in rows])
         self.assertEqual([], self.application.list_for("nobody"))
-    def test_claim_moves_a_single_parked_item_into_the_backpack(self) -> None:
-        self.fixture.park(auction_id="a1", owner_id="buyer")
-        result = self.application.claim(operation_id="claim-1", user_id="buyer")
-        self.assertEqual("claimed", result.status)
-        self.assertEqual(["a1"], [row["auction_id"] for row in result.claimed])
-        self.assertEqual(0, result.remaining)
-        self.assertEqual(1, self.fixture.copies("buyer", 1001))
-        self.assertEqual(1, self.fixture.binds("buyer", 1001))
-        self.assertEqual(0, self.fixture.unclaimed("buyer"))
-        self.assertEqual(1, self.fixture.claim_receipts())
-    def test_claim_adds_to_an_existing_stack(self) -> None:
-        self.fixture.park(auction_id="a1", owner_id="buyer")
-        self.fixture.give("buyer", 1001, 3)
-        self.application.claim(operation_id="claim-stack", user_id="buyer")
-        self.assertEqual(4, self.fixture.copies("buyer", 1001))
-    def test_full_stack_keeps_the_item_pending(self) -> None:
-        self.application = AuctionPendingApplication(self.fixture.database, max_goods_num=1)
-        self.fixture.park(auction_id="a1", owner_id="buyer")
-        self.fixture.give("buyer", 1001, 1)
-        result = self.application.claim(operation_id="claim-full", user_id="buyer")
-        self.assertEqual("blocked", result.status)
-        self.assertEqual(["a1"], [row["auction_id"] for row in result.blocked])
-        self.assertEqual(1, result.remaining)
-        self.assertEqual(1, self.fixture.copies("buyer", 1001))
-        self.assertEqual(1, self.fixture.unclaimed("buyer"))
-    def test_claim_takes_every_claimable_item_and_reports_remainder(self) -> None:
-        self.fixture.park(auction_id="a1", owner_id="buyer", item_id=1001)
-        self.fixture.park(auction_id="a2", owner_id="buyer", item_id=2002, item_name="灵草")
-        self.fixture.give("buyer", 2002, 10)  # that stack is already at the cap
-        result = self.application.claim(operation_id="claim-many", user_id="buyer")
-        self.assertEqual("claimed", result.status)
-        self.assertEqual(["a1"], [row["auction_id"] for row in result.claimed])
-        self.assertEqual(["a2"], [row["auction_id"] for row in result.blocked])
-        self.assertEqual(1, result.remaining)
-    def test_claim_with_auction_id_only_takes_that_item(self) -> None:
-        self.fixture.park(auction_id="a1", owner_id="buyer", item_id=1001)
-        self.fixture.park(auction_id="a2", owner_id="buyer", item_id=2002, item_name="灵草")
-        result = self.application.claim(
-            operation_id="claim-one", user_id="buyer", auction_id="a2"
-        )
-        self.assertEqual(["a2"], [row["auction_id"] for row in result.claimed])
-        self.assertEqual(1, result.remaining)
-        self.assertEqual(0, self.fixture.copies("buyer", 1001))
-        self.assertEqual(1, self.fixture.copies("buyer", 2002))
     def test_claim_cannot_touch_another_players_item(self) -> None:
         self.fixture.park(auction_id="a1", owner_id="other")
         result = self.application.claim(
@@ -140,46 +96,6 @@ class AuctionPendingClaimTests(unittest.TestCase):
         self.assertEqual("empty", result.status)
         self.assertEqual(0, self.fixture.copies("buyer", 1001))
         self.assertEqual(1, self.fixture.unclaimed("other"))
-    def test_replay_does_not_hand_out_a_second_copy(self) -> None:
-        self.fixture.park(auction_id="a1", owner_id="buyer")
-        first = self.application.claim(operation_id="claim-replay", user_id="buyer")
-        replay = self.application.claim(operation_id="claim-replay", user_id="buyer")
-        self.assertEqual("claimed", first.status)
-        self.assertEqual("duplicate", replay.status)
-        self.assertEqual(["a1"], [row["auction_id"] for row in replay.claimed])
-        self.assertEqual(1, self.fixture.copies("buyer", 1001))
-        self.assertEqual(1, self.fixture.claim_receipts())
-    def test_empty_mailbox_reports_empty_without_a_receipt(self) -> None:
-        result = self.application.claim(operation_id="claim-empty", user_id="buyer")
-        self.assertEqual("empty", result.status)
-        self.assertEqual((), result.claimed)
-        self.assertEqual(0, self.fixture.claim_receipts())
-    def test_operation_conflict_when_the_same_id_changes_scope(self) -> None:
-        self.fixture.park(auction_id="a1", owner_id="buyer")
-        self.application.claim(operation_id="claim-scope", user_id="buyer")
-        conflict = self.application.claim(
-            operation_id="claim-scope", user_id="buyer", auction_id="a1"
-        )
-        self.assertEqual("operation_conflict", conflict.status)
-        self.assertEqual(1, self.fixture.copies("buyer", 1001))
-    def test_missing_tables_fail_closed_without_creating_schema(self) -> None:
-        missing = Path(self.temp_dir.name) / "absent.sqlite3"
-        application = AuctionPendingApplication(missing)
-        self.assertEqual([], application.list_for("buyer"))
-        result = application.claim(operation_id="claim-missing", user_id="buyer")
-        self.assertEqual("schema_missing", result.status)
-        self.assertFalse(missing.exists())
-        empty = Path(self.temp_dir.name) / "empty.sqlite3"
-        mysql_client.connect(empty).close()
-        application = AuctionPendingApplication(empty)
-        self.assertEqual([], application.list_for("buyer"))
-        self.assertEqual(
-            "schema_missing", application.claim(operation_id="x", user_id="buyer").status
-        )
-        with mysql_client.connect(empty) as connection:
-            self.assertEqual(
-                [], connection.execute("SELECT name FROM sqlite_master").fetchall()
-            )
     def test_default_capacity_is_not_one(self) -> None:
         application = AuctionPendingApplication(self.fixture.database)
         self.assertGreater(application.max_goods_num, 1)

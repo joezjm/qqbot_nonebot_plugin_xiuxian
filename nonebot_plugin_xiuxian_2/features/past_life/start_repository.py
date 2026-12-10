@@ -1,4 +1,5 @@
 from __future__ import annotations
+from nonebot_plugin_xiuxian_2.infrastructure.database import backend as db_backend
 
 import json
 from dataclasses import dataclass, asdict
@@ -95,7 +96,7 @@ class PastLifeStartSqlRepository:
         )
 
     def _read_state(self, uow, user_id):
-        row = uow.query_one("SELECT * FROM player_data.past_life WHERE user_id=?", (user_id,))
+        row = uow.query_one(f"SELECT * FROM {db_backend.PLAYER_DATA}.past_life WHERE user_id=?", (user_id,))
         if row is None:
             return self._normalize(None), False
         return self._normalize(dict(row)), True
@@ -104,11 +105,11 @@ class PastLifeStartSqlRepository:
         values = [self._encode(field, state[field]) for field in PAST_LIFE_FIELDS]
         if exists:
             assigns = ",".join(f'"{field}"=?' for field in PAST_LIFE_FIELDS)
-            uow.execute(f"UPDATE player_data.past_life SET {assigns} WHERE user_id=?", (*values, user_id))
+            uow.execute(f"UPDATE {db_backend.PLAYER_DATA}.past_life SET {assigns} WHERE user_id=?", (*values, user_id))
         else:
             fields = ",".join(["user_id", *[f'"{field}"' for field in PAST_LIFE_FIELDS]])
             marks = ",".join("?" for _ in range(len(PAST_LIFE_FIELDS) + 1))
-            uow.execute(f"INSERT INTO player_data.past_life({fields}) VALUES({marks})", (user_id, *values))
+            uow.execute(f"INSERT INTO {db_backend.PLAYER_DATA}.past_life({fields}) VALUES({marks})", (user_id, *values))
 
     def start(self, operation_id, user_id, *, expected_state, alloc, accumulated, talent, birth_scenario, event_indices, event_snapshots, first_stage_message, choices_count, refresh_slot_start):
         operation_id, user_id = str(operation_id).strip(), str(user_id).strip()
@@ -140,11 +141,11 @@ class PastLifeStartSqlRepository:
                 return PastLifeStartResult("state_changed")
             persisted = dict(current); persisted.update(plan); persisted.update({"state": 2, "stage": 0, "revision": int(current.get("revision", 0) or 0) + 1, "total_score": 0, "score_breakdown": {}, "early_death_rolls": {}, "history": []})
             self._write_state(uow, user_id, persisted, exists)
-            stat = uow.query_one('SELECT "前尘往事次数" AS count FROM player_data.statistics WHERE user_id=?', (user_id,))
+            stat = uow.query_one(f'SELECT "前尘往事次数" AS count FROM {db_backend.PLAYER_DATA}.statistics WHERE user_id=?', (user_id,))
             if stat is None:
-                uow.execute('INSERT INTO player_data.statistics(user_id,"前尘往事次数") VALUES(?,1)', (user_id,))
+                uow.execute(f'INSERT INTO {db_backend.PLAYER_DATA}.statistics(user_id,"前尘往事次数") VALUES(?,1)', (user_id,))
             else:
-                uow.execute('UPDATE player_data.statistics SET "前尘往事次数"=COALESCE("前尘往事次数",0)+1 WHERE user_id=?', (user_id,))
+                uow.execute(f'UPDATE {db_backend.PLAYER_DATA}.statistics SET "前尘往事次数"=COALESCE("前尘往事次数",0)+1 WHERE user_id=?', (user_id,))
             result = {"message": str(first_stage_message), "choices_count": int(choices_count), "alloc": dict(alloc), "talent": str(talent), "birth_scenario": str(birth_scenario), "revision": int(persisted["revision"])}
             uow.execute("INSERT INTO past_life_start_operations(operation_id,user_id,payload,result_json) VALUES(?,?,?,?)", (operation_id, user_id, payload, json.dumps(result, ensure_ascii=False, sort_keys=True, separators=(",", ":"))))
             return PastLifeStartResult("applied", **result)

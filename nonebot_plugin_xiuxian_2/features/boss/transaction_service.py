@@ -1,4 +1,5 @@
 from __future__ import annotations
+from nonebot_plugin_xiuxian_2.infrastructure.database import backend as db_backend
 
 import json
 from ...core.numeric import as_int_like
@@ -114,20 +115,20 @@ class BossPurchaseService:
                 required = ((weekly_table, {"weekly_purchases"}), ("boss_limit", {"integral"}))
                 for table, fields in required:
                     exists = conn.execute(
-                        "SELECT 1 FROM player_data.sqlite_master WHERE type='table' AND name=%s", (table,)
+                        f"SELECT 1 FROM {db_backend.PLAYER_DATA}.sqlite_master WHERE type='table' AND name=%s", (table,)
                     ).fetchone()
                     columns = (
-                        {str(column[1]) for column in conn.execute(f"PRAGMA player_data.table_info({table})").fetchall()}
+                        {str(column[1]) for column in conn.execute(f"PRAGMA {db_backend.PLAYER_DATA}.table_info({table})").fetchall()}
                         if exists is not None else set()
                     )
                     if not fields.issubset(columns):
                         conn.rollback()
                         return rejected("state_changed")
                 integral_row = conn.execute(
-                    "SELECT COALESCE(integral, 0) FROM player_data.boss_limit WHERE user_id=%s", (user_id,)
+                    f"SELECT COALESCE(integral, 0) FROM {db_backend.PLAYER_DATA}.boss_limit WHERE user_id=%s", (user_id,)
                 ).fetchone()
                 weekly_row = conn.execute(
-                    f"SELECT COALESCE(weekly_purchases, '{{}}') FROM player_data.{weekly_table} WHERE user_id=%s", (user_id,)
+                    f"SELECT COALESCE(weekly_purchases, '{{}}') FROM {db_backend.PLAYER_DATA}.{weekly_table} WHERE user_id=%s", (user_id,)
                 ).fetchone()
                 if integral_row is None or weekly_row is None:
                     conn.rollback()
@@ -163,12 +164,12 @@ class BossPurchaseService:
                 new_inventory = inventory + quantity
                 weekly[str(item_id)] = new_purchased
                 if conn.execute(
-                    "UPDATE player_data.boss_limit SET integral=xiuxian_int_store(%s,'boss_integral','actor') WHERE user_id=%s AND xiuxian_int_cmp(COALESCE(integral, 0),%s,1,'boss_integral','actor')=0",
+                    f"UPDATE {db_backend.PLAYER_DATA}.boss_limit SET integral=xiuxian_int_store(%s,'boss_integral','actor') WHERE user_id=%s AND xiuxian_int_cmp(COALESCE(integral, 0),%s,1,'boss_integral','actor')=0",
                     (new_integral, user_id, expected_integral),
                 ).rowcount != 1:
                     raise DomainError("boss_integral_write_rejected", "boss integral write did not affect one row")
                 conn.execute(
-                    f"UPDATE player_data.{weekly_table} SET weekly_purchases=%s WHERE user_id=%s",
+                    f"UPDATE {db_backend.PLAYER_DATA}.{weekly_table} SET weekly_purchases=%s WHERE user_id=%s",
                     (json.dumps(weekly, ensure_ascii=False), user_id),
                 )
                 now = datetime.now()
@@ -276,23 +277,23 @@ class WorldBossBattleSettlementService:
 
     @classmethod
     def _increment_stat(cls, conn, user_id: str, field: str, amount: int = 1) -> None:
-        conn.execute("CREATE TABLE IF NOT EXISTS player_data.statistics (user_id TEXT PRIMARY KEY)")
+        conn.execute(f"CREATE TABLE IF NOT EXISTS {db_backend.PLAYER_DATA}.statistics (user_id TEXT PRIMARY KEY)")
         cls._ensure_column(conn, "player_data", "statistics", field, "INTEGER")
         field_sql = db_backend.quote_ident(field)
         conn.execute(
-            f"INSERT INTO player_data.statistics(user_id,{field_sql}) VALUES (%s,%s) "
+            f"INSERT INTO {db_backend.PLAYER_DATA}.statistics(user_id,{field_sql}) VALUES (%s,%s) "
             f"ON CONFLICT(user_id) DO UPDATE SET {field_sql}=COALESCE({field_sql},0)+excluded.{field_sql}",
             (user_id, int(amount)),
         )
 
     @classmethod
     def _record_tasks(cls, conn, user_id: str, daily_period: str, weekly_period: str) -> None:
-        conn.execute("CREATE TABLE IF NOT EXISTS player_data.xiuxian_tasks (user_id TEXT PRIMARY KEY)")
+        conn.execute(f"CREATE TABLE IF NOT EXISTS {db_backend.PLAYER_DATA}.xiuxian_tasks (user_id TEXT PRIMARY KEY)")
         for field in ("daily_period", "daily_progress", "daily_claimed", "weekly_period", "weekly_progress", "weekly_claimed"):
             cls._ensure_column(conn, "player_data", "xiuxian_tasks", field, "TEXT")
         row = conn.execute(
             "SELECT daily_period,daily_progress,daily_claimed,weekly_period,weekly_progress,weekly_claimed "
-            "FROM player_data.xiuxian_tasks WHERE user_id=%s",
+            f"FROM {db_backend.PLAYER_DATA}.xiuxian_tasks WHERE user_id=%s",
             (user_id,),
         ).fetchone()
         values = list(row) if row else ["", "{}", "[]", "", "{}", "[]"]
@@ -306,7 +307,7 @@ class WorldBossBattleSettlementService:
             )
             values[offset:offset + 3] = [period, cls._json(progress), cls._json(claimed)]
         conn.execute(
-            "INSERT INTO player_data.xiuxian_tasks(user_id,daily_period,daily_progress,daily_claimed,"
+            f"INSERT INTO {db_backend.PLAYER_DATA}.xiuxian_tasks(user_id,daily_period,daily_progress,daily_claimed,"
             "weekly_period,weekly_progress,weekly_claimed) VALUES (%s,%s,%s,%s,%s,%s,%s) "
             "ON CONFLICT(user_id) DO UPDATE SET daily_period=excluded.daily_period,"
             "daily_progress=excluded.daily_progress,daily_claimed=excluded.daily_claimed,"
@@ -511,15 +512,15 @@ class WorldBossBattleSettlementService:
                     return result("duplicate", *map(as_int_like, previous[1:7]), tuple(self._loads(previous[7], [])))
 
                 conn.execute(
-                    "CREATE TABLE IF NOT EXISTS player_data.world_boss_state(state_key TEXT PRIMARY KEY,"
+                    f"CREATE TABLE IF NOT EXISTS {db_backend.PLAYER_DATA}.world_boss_state(state_key TEXT PRIMARY KEY,"
                     "bosses TEXT NOT NULL,updated_at TEXT NOT NULL)"
                 )
                 state = conn.execute(
-                    "SELECT bosses FROM player_data.world_boss_state WHERE state_key='global'"
+                    f"SELECT bosses FROM {db_backend.PLAYER_DATA}.world_boss_state WHERE state_key='global'"
                 ).fetchone()
                 if state is None:
                     conn.execute(
-                        "INSERT INTO player_data.world_boss_state(state_key,bosses,updated_at) VALUES ('global',%s,%s)",
+                        f"INSERT INTO {db_backend.PLAYER_DATA}.world_boss_state(state_key,bosses,updated_at) VALUES ('global',%s,%s)",
                         (self._json(expected_bosses), str(checked_at)),
                     )
                 elif self._loads(state[0], []) != expected_bosses:
@@ -547,17 +548,17 @@ class WorldBossBattleSettlementService:
                     conn.rollback()
                     return result("hp_insufficient")
 
-                conn.execute("CREATE TABLE IF NOT EXISTS player_data.boss(user_id TEXT PRIMARY KEY)")
+                conn.execute(f"CREATE TABLE IF NOT EXISTS {db_backend.PLAYER_DATA}.boss(user_id TEXT PRIMARY KEY)")
                 for field in ("boss_stone", "boss_integral", "boss_battle_count"):
                     self._ensure_column(conn, "player_data", "boss", field, "INTEGER")
-                conn.execute("CREATE TABLE IF NOT EXISTS player_data.boss_limit(user_id TEXT PRIMARY KEY)")
+                conn.execute(f"CREATE TABLE IF NOT EXISTS {db_backend.PLAYER_DATA}.boss_limit(user_id TEXT PRIMARY KEY)")
                 self._ensure_column(conn, "player_data", "boss_limit", "integral", "INTEGER")
                 daily = conn.execute(
                     "SELECT COALESCE(boss_stone,0),COALESCE(boss_integral,0),COALESCE(boss_battle_count,0) "
-                    "FROM player_data.boss WHERE user_id=%s", (user_id,)
+                    f"FROM {db_backend.PLAYER_DATA}.boss WHERE user_id=%s", (user_id,)
                 ).fetchone()
                 total = conn.execute(
-                    "SELECT COALESCE(integral,0) FROM player_data.boss_limit WHERE user_id=%s", (user_id,)
+                    f"SELECT COALESCE(integral,0) FROM {db_backend.PLAYER_DATA}.boss_limit WHERE user_id=%s", (user_id,)
                 ).fetchone()
                 actual_daily = tuple(map(as_int_like, daily)) if daily else (0, 0, 0)
                 if actual_daily != (int(expected_daily_stone), int(expected_daily_integral), int(expected_battle_count)) \
@@ -589,14 +590,14 @@ class WorldBossBattleSettlementService:
                 )
                 conn.execute("UPDATE user_cd SET last_check_info_time=%s WHERE user_id=%s", (str(checked_at), user_id))
                 conn.execute(
-                    "INSERT INTO player_data.boss(user_id,boss_stone,boss_integral,boss_battle_count) VALUES (%s,%s,%s,%s) "
+                    f"INSERT INTO {db_backend.PLAYER_DATA}.boss(user_id,boss_stone,boss_integral,boss_battle_count) VALUES (%s,%s,%s,%s) "
                     "ON CONFLICT(user_id) DO UPDATE SET boss_stone=excluded.boss_stone,"
                     "boss_integral=excluded.boss_integral,boss_battle_count=excluded.boss_battle_count",
                     (user_id, int(expected_daily_stone) + int(stone_reward),
                      int(expected_daily_integral) + int(integral_reward), count),
                 )
                 conn.execute(
-                    "INSERT INTO player_data.boss_limit(user_id,integral) VALUES(%s,xiuxian_int_store(%s,'boss_integral','actor')) "
+                    f"INSERT INTO {db_backend.PLAYER_DATA}.boss_limit(user_id,integral) VALUES(%s,xiuxian_int_store(%s,'boss_integral','actor')) "
                     "ON CONFLICT(user_id) DO UPDATE SET integral=excluded.integral", (user_id, integral),
                 )
                 if quantity:
@@ -610,7 +611,7 @@ class WorldBossBattleSettlementService:
                         (user_id, item_id, str(item.get("name", "")), str(item.get("type", "")), quantity, now, now, bound),
                     )
                 conn.execute(
-                    "UPDATE player_data.world_boss_state SET bosses=%s,updated_at=%s WHERE state_key='global'",
+                    f"UPDATE {db_backend.PLAYER_DATA}.world_boss_state SET bosses=%s,updated_at=%s WHERE state_key='global'",
                     (self._json(settled_bosses), str(checked_at)),
                 )
                 self._increment_stat(conn, user_id, "讨伐世界BOSS")
@@ -1402,12 +1403,12 @@ class BossRewardService:
                 if user is None:
                     conn.rollback(); return rejected("user_missing")
                 for table, fields in (("boss", {"boss_stone", "boss_integral"}), ("boss_limit", {"integral"})):
-                    exists = conn.execute("SELECT 1 FROM player_data.sqlite_master WHERE type='table' AND name=%s", (table,)).fetchone()
-                    columns = {str(row[1]) for row in conn.execute(f"PRAGMA player_data.table_info({table})").fetchall()} if exists else set()
+                    exists = conn.execute(f"SELECT 1 FROM {db_backend.PLAYER_DATA}.sqlite_master WHERE type='table' AND name=%s", (table,)).fetchone()
+                    columns = {str(row[1]) for row in conn.execute(f"PRAGMA {db_backend.PLAYER_DATA}.table_info({table})").fetchall()} if exists else set()
                     if not fields.issubset(columns):
                         conn.rollback(); return rejected("state_changed", user[0])
-                daily = conn.execute("SELECT COALESCE(boss_stone,0),COALESCE(boss_integral,0) FROM player_data.boss WHERE user_id=%s", (user_id,)).fetchone()
-                total = conn.execute("SELECT COALESCE(integral,0) FROM player_data.boss_limit WHERE user_id=%s", (user_id,)).fetchone()
+                daily = conn.execute(f"SELECT COALESCE(boss_stone,0),COALESCE(boss_integral,0) FROM {db_backend.PLAYER_DATA}.boss WHERE user_id=%s", (user_id,)).fetchone()
+                total = conn.execute(f"SELECT COALESCE(integral,0) FROM {db_backend.PLAYER_DATA}.boss_limit WHERE user_id=%s", (user_id,)).fetchone()
                 current = (int(daily[0]) if daily else 0, int(daily[1]) if daily else 0,
                            int(total[0]) if total else 0, int(user[1]))
                 if current != (expected_daily_stone, expected_daily_integral, expected_total_integral, expected_exp):
@@ -1424,13 +1425,13 @@ class BossRewardService:
                                                                expected_daily_integral + integral,
                                                                expected_total_integral + integral)
                 if daily is None:
-                    conn.execute("INSERT INTO player_data.boss (user_id,boss_stone,boss_integral) VALUES (%s,%s,%s)", (user_id, daily_stone, daily_integral))
+                    conn.execute(f"INSERT INTO {db_backend.PLAYER_DATA}.boss (user_id,boss_stone,boss_integral) VALUES (%s,%s,%s)", (user_id, daily_stone, daily_integral))
                 else:
-                    conn.execute("UPDATE player_data.boss SET boss_stone=%s,boss_integral=%s WHERE user_id=%s", (daily_stone, daily_integral, user_id))
+                    conn.execute(f"UPDATE {db_backend.PLAYER_DATA}.boss SET boss_stone=%s,boss_integral=%s WHERE user_id=%s", (daily_stone, daily_integral, user_id))
                 if total is None:
-                    conn.execute("INSERT INTO player_data.boss_limit (user_id,integral) VALUES(%s,xiuxian_int_store(%s,'boss_integral','actor'))", (user_id, total_integral))
+                    conn.execute(f"INSERT INTO {db_backend.PLAYER_DATA}.boss_limit (user_id,integral) VALUES(%s,xiuxian_int_store(%s,'boss_integral','actor'))", (user_id, total_integral))
                 else:
-                    conn.execute("UPDATE player_data.boss_limit SET integral=xiuxian_int_store(%s,'boss_integral','actor') WHERE user_id=%s", (total_integral, user_id))
+                    conn.execute(f"UPDATE {db_backend.PLAYER_DATA}.boss_limit SET integral=xiuxian_int_store(%s,'boss_integral','actor') WHERE user_id=%s", (total_integral, user_id))
                 if item_quantity:
                     now, bound = datetime.now(), item_quantity if item_bind else 0
                     conn.execute("INSERT INTO back (user_id,goods_id,goods_name,goods_type,goods_num,create_time,update_time,bind_num) VALUES (%s,%s,%s,%s,%s,%s,%s,%s) ON CONFLICT (user_id,goods_id) DO UPDATE SET goods_num=back.goods_num+EXCLUDED.goods_num,bind_num=COALESCE(back.bind_num,0)+EXCLUDED.bind_num,update_time=EXCLUDED.update_time",

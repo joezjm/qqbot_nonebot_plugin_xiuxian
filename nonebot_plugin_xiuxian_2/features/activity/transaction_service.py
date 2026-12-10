@@ -1,4 +1,5 @@
 from __future__ import annotations
+from nonebot_plugin_xiuxian_2.infrastructure.database import backend as db_backend
 
 import json
 from contextlib import closing
@@ -374,7 +375,7 @@ class ActivitySignSettlementService:
             try:
                 if not same_database:
                     conn.execute("ATTACH DATABASE %s AS game_data", (str(self._game_database),))
-                game_prefix = "" if same_database else "game_data."
+                game_prefix = "" if same_database else f"{db_backend.GAME_DATA}."
                 conn.execute("BEGIN IMMEDIATE")
                 self._assert_operation_schema(conn)
                 previous = conn.execute(
@@ -664,7 +665,7 @@ class ActivityPointShopPurchaseService:
                 if not same_database:
                     conn.execute("ATTACH DATABASE %s AS game_data", (str(self._game_database),))
                     attached = True
-                game_prefix = "" if same_database else "game_data."
+                game_prefix = "" if same_database else f"{db_backend.GAME_DATA}."
                 conn.execute("BEGIN IMMEDIATE")
                 self._assert_operation_schema(conn)
                 previous = conn.execute(
@@ -861,7 +862,7 @@ class ActivityCollectExchangeService:
                 same_database = self._activity_database.resolve() == self._game_database.resolve()
                 if not same_database:
                     conn.execute("ATTACH DATABASE %s AS game_data", (str(self._game_database),))
-                game_prefix = "" if same_database else "game_data."
+                game_prefix = "" if same_database else f"{db_backend.GAME_DATA}."
                 conn.execute("BEGIN IMMEDIATE")
                 self._assert_operation_schema(conn)
                 previous = conn.execute(
@@ -1360,28 +1361,28 @@ class BossRewardClaimService:
         return tuple((*key, amount) for key, amount in sorted(merged.items()))
 
     def _grant(self, conn, user_id, rewards):
-        if conn.execute("SELECT 1 FROM game_data.user_xiuxian WHERE user_id=%s", (user_id,)).fetchone() is None:
+        if conn.execute(f"SELECT 1 FROM {db_backend.GAME_DATA}.user_xiuxian WHERE user_id=%s", (user_id,)).fetchone() is None:
             return "user_missing"
         for kind, item_id, _, _, amount in rewards:
             if kind != "item":
                 continue
             row = conn.execute(
-                "SELECT COALESCE(goods_num,0) FROM game_data.back WHERE user_id=%s AND goods_id=%s",
+                f"SELECT COALESCE(goods_num,0) FROM {db_backend.GAME_DATA}.back WHERE user_id=%s AND goods_id=%s",
                 (user_id, item_id),
             ).fetchone()
             if (int(row[0]) if row else 0) + amount > self.max_goods_num:
                 return "inventory_full"
         stone = sum(row[4] for row in rewards if row[0] == "stone")
         if stone:
-            conn.execute("UPDATE game_data.user_xiuxian SET stone=xiuxian_int_store(xiuxian_int_add(COALESCE(stone,0),%s,'stone','actor')) WHERE user_id=%s", (stone, user_id))
+            conn.execute(f"UPDATE {db_backend.GAME_DATA}.user_xiuxian SET stone=xiuxian_int_store(xiuxian_int_add(COALESCE(stone,0),%s,'stone','actor')) WHERE user_id=%s", (stone, user_id))
         for kind, item_id, name, item_type, amount in rewards:
             if kind != "item":
                 continue
             conn.execute(
-                "INSERT INTO game_data.back(user_id,goods_id,goods_name,goods_type,goods_num,create_time,update_time,bind_num) "
+                f"INSERT INTO {db_backend.GAME_DATA}.back(user_id,goods_id,goods_name,goods_type,goods_num,create_time,update_time,bind_num) "
                 "VALUES(%s,%s,%s,%s,%s,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP,%s) "
-                "ON CONFLICT(user_id,goods_id) DO UPDATE SET goods_num=game_data.back.goods_num+excluded.goods_num,"
-                "bind_num=COALESCE(game_data.back.bind_num,0)+excluded.bind_num,update_time=CURRENT_TIMESTAMP",
+                f"ON CONFLICT(user_id,goods_id) DO UPDATE SET goods_num={db_backend.GAME_DATA}.back.goods_num+excluded.goods_num,"
+                f"bind_num=COALESCE({db_backend.GAME_DATA}.back.bind_num,0)+excluded.bind_num,update_time=CURRENT_TIMESTAMP",
                 (user_id, item_id, name, item_type, amount, amount),
             )
 

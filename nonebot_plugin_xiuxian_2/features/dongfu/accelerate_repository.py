@@ -1,4 +1,5 @@
 from __future__ import annotations
+from nonebot_plugin_xiuxian_2.infrastructure.database import backend as db_backend
 
 import json
 from dataclasses import dataclass
@@ -39,7 +40,7 @@ class DongfuAccelerateSqlRepository:
 
     @classmethod
     def _verify_state(cls, uow, user_id, expected, slot_no):
-        row = uow.query_one('SELECT * FROM player_data.dongfu_status WHERE user_id=?', (user_id,))
+        row = uow.query_one(f'SELECT * FROM {db_backend.PLAYER_DATA}.dongfu_status WHERE user_id=?', (user_id,))
         if row is None or dict(row) != expected:
             cls._reject('state_projection_mismatch', f'plot:{slot_no}')
 
@@ -65,7 +66,7 @@ class DongfuAccelerateSqlRepository:
             if old is not None:
                 return (DongfuAccelerateResult('duplicate') if str(old['payload']) == payload
                         else DongfuAccelerateResult('state_changed', reason='operation_conflict'))
-            row = uow.query_one('SELECT * FROM player_data.dongfu_status WHERE user_id=?', (user_id,))
+            row = uow.query_one(f'SELECT * FROM {db_backend.PLAYER_DATA}.dongfu_status WHERE user_id=?', (user_id,))
             if row is None or int(row['built'] or 0) != 1:
                 return DongfuAccelerateResult('dongfu_missing')
             slots = json.loads(str(row['plant_slots'] or ''))
@@ -101,7 +102,7 @@ class DongfuAccelerateSqlRepository:
             expected_state.update(plant_slots=self._canonical(slots), planting=legacy[0], plant_seed_id=legacy[1],
                                   plant_start=legacy[2], plant_finish=legacy[3])
             changed = uow.execute(
-                'UPDATE player_data.dongfu_status SET plant_slots=?,planting=?,plant_seed_id=?,plant_start=?,plant_finish=? WHERE user_id=?',
+                f'UPDATE {db_backend.PLAYER_DATA}.dongfu_status SET plant_slots=?,planting=?,plant_seed_id=?,plant_start=?,plant_finish=? WHERE user_id=?',
                 (expected_state['plant_slots'], *legacy, user_id),
             )
             if changed.rowcount != 1:

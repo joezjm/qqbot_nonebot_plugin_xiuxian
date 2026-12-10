@@ -1,4 +1,5 @@
 from __future__ import annotations
+from nonebot_plugin_xiuxian_2.infrastructure.database import backend as db_backend
 
 from ...core.numeric import as_int_like
 
@@ -70,7 +71,7 @@ class WorldEventClaimSqlRepository:
                 headroom = max(0, int(max_exp) - self._integer(user["exp"]))
                 applied_exp = max(0, min(exp, headroom))
             exp_param = self._sqlite_integer(applied_exp)
-            row = uow.query_one("SELECT event_id,claimed FROM player_data.world_event_state WHERE user_id=?", (event_key,))
+            row = uow.query_one(f"SELECT event_id,claimed FROM {db_backend.PLAYER_DATA}.world_event_state WHERE user_id=?", (event_key,))
             if row is None or str(row["event_id"]) != event_id:
                 return self._result("state_changed")
             try:
@@ -86,14 +87,14 @@ class WorldEventClaimSqlRepository:
                 if (int(inventory["goods_num"]) if inventory else 0) + amount > max_goods_num:
                     return self._result("inventory_full")
             current[user_id] = True
-            uow.execute("UPDATE player_data.world_event_state SET claimed=? WHERE user_id=?", (json.dumps(current, ensure_ascii=False), event_key))
+            uow.execute(f"UPDATE {db_backend.PLAYER_DATA}.world_event_state SET claimed=? WHERE user_id=?", (json.dumps(current, ensure_ascii=False), event_key))
             changed = uow.execute(
-                'UPDATE player_data.statistics SET "魔修入侵领奖"=COALESCE("魔修入侵领奖",0)+1 WHERE user_id=?',
+                f'UPDATE {db_backend.PLAYER_DATA}.statistics SET "魔修入侵领奖"=COALESCE("魔修入侵领奖",0)+1 WHERE user_id=?',
                 (user_id,),
             )
             if changed.rowcount == 0:
                 uow.execute(
-                    'INSERT INTO player_data.statistics(user_id,"魔修入侵领奖") VALUES(?,1)',
+                    f'INSERT INTO {db_backend.PLAYER_DATA}.statistics(user_id,"魔修入侵领奖") VALUES(?,1)',
                     (user_id,),
                 )
             uow.execute("UPDATE user_xiuxian SET stone=xiuxian_int_store(xiuxian_int_add(COALESCE(stone,0),?,'stone','actor')), exp=CAST(COALESCE(exp,0) AS REAL)+CAST(? AS REAL) WHERE user_id=?", (stone_param, exp_param, user_id))

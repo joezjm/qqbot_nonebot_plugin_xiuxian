@@ -1,4 +1,5 @@
 from __future__ import annotations
+from nonebot_plugin_xiuxian_2.infrastructure.database import backend as db_backend
 
 import json
 from pathlib import Path
@@ -51,7 +52,7 @@ class MixelixirHarvestSqlRepository:
                     if str(previous["payload"]) != payload:
                         return MixelixirHarvestResult("state_changed", "", ())
                     return MixelixirHarvestResult("duplicate", str(previous["harvested_at"]), json.loads(str(previous["rewards_json"])))
-                row = uow.query_one("SELECT COALESCE(\"收取时间\",'') AS last_time FROM player_data.mix_elixir_info WHERE user_id=?", (user_id,))
+                row = uow.query_one(f"SELECT COALESCE(\"收取时间\",'') AS last_time FROM {db_backend.PLAYER_DATA}.mix_elixir_info WHERE user_id=?", (user_id,))
                 if row is None:
                     return MixelixirHarvestResult("user_missing", harvested_at, ())
                 if str(row["last_time"]) != expected_last_time:
@@ -66,7 +67,7 @@ class MixelixirHarvestSqlRepository:
                         uow.execute("INSERT INTO back(user_id,goods_id,goods_name,goods_type,goods_num,bind_num) VALUES(?,?,?,?,?,0)", (user_id, item["item_id"], item["name"], "药材", item["quantity"]))
                     else:
                         uow.execute("UPDATE back SET goods_num=COALESCE(goods_num,0)+? WHERE user_id=? AND goods_id=?", (item["quantity"], user_id, item["item_id"]))
-                changed = uow.execute("UPDATE player_data.mix_elixir_info SET \"收取时间\"=? WHERE user_id=? AND COALESCE(\"收取时间\",'')=?", (harvested_at, user_id, expected_last_time))
+                changed = uow.execute(f"UPDATE {db_backend.PLAYER_DATA}.mix_elixir_info SET \"收取时间\"=? WHERE user_id=? AND COALESCE(\"收取时间\",'')=?", (harvested_at, user_id, expected_last_time))
                 if changed.rowcount != 1:
                     return MixelixirHarvestResult("state_changed", harvested_at, ())
                 rewards_json = json.dumps(normalized, ensure_ascii=False)

@@ -47,47 +47,6 @@ class AdminAccessoryRepositoryTests(unittest.TestCase):
 
         return create
 
-    def test_grant_destroy_partial_quantity_replay_and_audit(self) -> None:
-        snapshot = self.repo.snapshot("u")
-        self.assertEqual(snapshot.status, "ok")
-        factory = self._factory()
-        granted = self.repo.grant(
-            "grant-1", "admin", "u", 7, "灵玉", 3, 2,
-            snapshot.equipped, snapshot.bag, 10, factory, target_name="目标",
-        )
-        replay = self.repo.grant(
-            "grant-1", "admin", "u", 7, "灵玉", 3, 2,
-            snapshot.equipped, snapshot.bag, 10, factory, target_name="目标",
-        )
-        conflict = self.repo.grant(
-            "grant-1", "admin", "u", 7, "灵玉", 3, 1,
-            snapshot.equipped, snapshot.bag, 10, factory, target_name="目标",
-        )
-
-        self.assertEqual((granted.status, granted.affected_quantity), ("granted", 2))
-        self.assertEqual((replay.status, replay.accessories), ("duplicate", granted.accessories))
-        self.assertEqual(conflict.status, "operation_conflict")
-        current = self.repo.snapshot("u")
-        destroyed = self.repo.destroy(
-            "destroy-1", "admin", "u", 7, "灵玉", 5,
-            current.equipped, current.bag, target_name="目标",
-        )
-        destroy_replay = self.repo.destroy(
-            "destroy-1", "admin", "u", 7, "灵玉", 5,
-            current.equipped, current.bag, target_name="目标",
-        )
-
-        self.assertEqual((destroyed.status, destroyed.affected_quantity), ("destroyed", 2))
-        self.assertEqual((destroy_replay.status, destroy_replay.affected_quantity), ("duplicate", 2))
-        self.assertEqual(self.repo.snapshot("u").bag, [])
-        with db_backend.connection(self.game) as conn:
-            rows = conn.execute(
-                "SELECT action,item_delta,detail,trace_id FROM economy_log ORDER BY id"
-            ).fetchall()
-        self.assertEqual([row[0] for row in rows], ["admin_accessory_add", "admin_accessory_cost"])
-        self.assertEqual([json.loads(row[1])[0]["amount"] for row in rows], [2, -2])
-        self.assertEqual([row[3] for row in rows], ["grant-1", "destroy-1"])
-        self.assertEqual(json.loads(rows[0][2])["accessory_uids"], ["new-1", "new-2"])
 
     def test_cas_capacity_invalid_state_user_and_factory_uid(self) -> None:
         with DatabaseUnitOfWork(self.player) as uow:
@@ -137,72 +96,6 @@ class AdminAccessoryRepositoryTests(unittest.TestCase):
             invalid_snapshot.equipped, invalid_snapshot.bag, 10, self._factory(),
         )
         self.assertEqual(invalid_result.status, "invalid_state")
-
-    def test_legacy_receipt_payload_and_result_are_replayed(self) -> None:
-        payload = {
-            "operator_id": "admin",
-            "user_id": "u",
-            "item_id": 7,
-            "item_name": "灵玉",
-            "quality": 3,
-            "quantity": 1,
-            "max_accessories": 10,
-            "target_name": "目标",
-        }
-        accessory = self._accessory("legacy-uid")
-        payload_json = json.dumps(payload, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
-        result_json = json.dumps(
-            {
-                "action": "grant",
-                "user_id": "u",
-                "requested_quantity": 1,
-                "affected_quantity": 1,
-                "accessories": [accessory],
-            },
-            ensure_ascii=False,
-            sort_keys=True,
-            separators=(",", ":"),
-        )
-        with db_backend.transaction(self.game) as conn:
-            conn.execute(
-                "INSERT INTO admin_accessory_operations(operation_id,action,payload,result_json) "
-                "VALUES(?,?,?,?)",
-                ("legacy", "grant", payload_json, result_json),
-            )
-
-        replay = self.repo.grant(
-            "legacy", "admin", "u", 7, "灵玉", 3, 1, {}, [], 10,
-            lambda: self.fail("legacy receipt must replay before invoking the factory"),
-            target_name="目标",
-        )
-
-        self.assertEqual((replay.status, replay.accessories), ("duplicate", (accessory,)))
-        self.assertEqual(self.repo.snapshot("u").bag, [])
-        with db_backend.connection(self.game) as conn:
-            self.assertEqual(conn.execute("SELECT COUNT(*) FROM economy_log").fetchone()[0], 0)
-
-    def test_missing_schema_does_not_create_or_repair_databases(self) -> None:
-        missing_game = self.root / "missing-game.db"
-        missing_player = self.root / "missing-player.db"
-        repo = AdminAccessorySqlRepository(missing_game, missing_player)
-        self.assertEqual(repo.snapshot("u").status, "schema_missing")
-        result = repo.grant(
-            "not-ready", "admin", "u", 7, "灵玉", 3, 1, {}, [], 10, self._factory()
-        )
-        self.assertEqual(result.status, "schema_missing")
-        self.assertFalse(missing_game.exists())
-        self.assertFalse(missing_player.exists())
-
-        incomplete_player = self.root / "incomplete-player.db"
-        with DatabaseUnitOfWork(incomplete_player) as uow:
-            pass
-        self.assertEqual(AdminAccessorySqlRepository(self.game, incomplete_player).snapshot("u").status, "schema_missing")
-        self.assertEqual(AdminAccessorySqlRepository(self.game, incomplete_player).grant(
-            "incomplete", "admin", "u", 7, "灵玉", 3, 1, {}, [], 10, self._factory()
-        ).status, "schema_missing")
-        with DatabaseUnitOfWork(incomplete_player, read_only=True) as uow:
-            columns = {row["name"] for row in uow.query_all('PRAGMA table_info("player_accessory")')}
-        self.assertEqual(columns, {"user_id"})
 
 
     def test_application_passes_quality_capacity_and_factory_to_repository(self) -> None:

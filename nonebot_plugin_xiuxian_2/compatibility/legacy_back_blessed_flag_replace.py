@@ -1,4 +1,5 @@
 from __future__ import annotations
+from nonebot_plugin_xiuxian_2.infrastructure.database import backend as db_backend
 
 import json
 from contextlib import closing
@@ -168,7 +169,7 @@ class BlessedFlagReplaceService:
                 try:
                     speed_row = conn.execute(
                         f"SELECT {db_backend.quote_ident('药材速度')} FROM "
-                        "player_data.mix_elixir_info WHERE user_id=%s",
+                        f"{db_backend.PLAYER_DATA}.mix_elixir_info WHERE user_id=%s",
                         (user_id,),
                     ).fetchone()
                 except db_backend.OperationalError:
@@ -205,7 +206,7 @@ class BlessedFlagReplaceService:
                 )
                 speed_column = db_backend.quote_ident("药材速度")
                 speed_updated = conn.execute(
-                    f"UPDATE player_data.mix_elixir_info SET {speed_column}=%s "
+                    f"UPDATE {db_backend.PLAYER_DATA}.mix_elixir_info SET {speed_column}=%s "
                     f"WHERE user_id=%s AND CAST(COALESCE({speed_column},0) AS INTEGER)=%s",
                     (str(herb_speed), user_id, expected_herb_speed),
                 )

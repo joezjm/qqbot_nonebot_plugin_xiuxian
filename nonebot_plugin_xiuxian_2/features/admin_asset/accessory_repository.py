@@ -1,4 +1,5 @@
 from __future__ import annotations
+from nonebot_plugin_xiuxian_2.infrastructure.database import backend as db_backend
 from dataclasses import replace as _reason_replace
 
 import json
@@ -117,7 +118,7 @@ class AdminAccessorySqlRepository:
     @staticmethod
     def _load_owned(uow: DatabaseUnitOfWork, user_id: str) -> tuple[dict, list] | None:
         rows = uow.query_all(
-            "SELECT equipped,bag FROM player_data.player_accessory WHERE user_id=?",
+            f"SELECT equipped,bag FROM {db_backend.PLAYER_DATA}.player_accessory WHERE user_id=?",
             (user_id,),
         )
         if len(rows) > 1:
@@ -160,7 +161,7 @@ class AdminAccessorySqlRepository:
         uow: DatabaseUnitOfWork, user_id: str, equipped: dict, bag: list
     ) -> None:
         uow.execute(
-            "INSERT INTO player_data.player_accessory(user_id,equipped,bag) "
+            f"INSERT INTO {db_backend.PLAYER_DATA}.player_accessory(user_id,equipped,bag) "
             "VALUES(?,?,?) ON CONFLICT(user_id) DO UPDATE SET "
             "equipped=excluded.equipped,bag=excluded.bag",
             (

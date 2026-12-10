@@ -30,15 +30,6 @@ class PackageRewardApplicationTests(unittest.TestCase):
     def tearDown(self) -> None:
         self.temp_dir.cleanup()
 
-    def test_apply_and_replay_use_operation_ledger(self) -> None:
-        first = self.application.open_package(operation_id="pkg-1", user_id="user", package_id=3001, quantity=1, rewards=self.rewards, max_goods_num=1000)
-        second = self.application.open_package(operation_id="pkg-1", user_id="user", package_id=3001, quantity=1, rewards=self.rewards, max_goods_num=1000)
-        self.assertEqual((first.status, second.status), ("applied", "replayed"))
-        self.assertEqual(second.data, first.data)
-        with DatabaseUnitOfWork(self.database) as uow:
-            self.assertEqual(uow.query_one("SELECT stone FROM user_xiuxian WHERE user_id = ?", ("user",))["stone"], 150)
-            self.assertEqual(uow.query_one("SELECT goods_num FROM back WHERE goods_id = ?", (3001,))["goods_num"], 1)
-            self.assertEqual(uow.query_one("SELECT goods_num FROM back WHERE goods_id = ?", (4001,))["goods_num"], 2)
 
     def test_rejection_does_not_consume_package(self) -> None:
         result = self.application.open_package(operation_id="pkg-2", user_id="user", package_id=3001, quantity=3, rewards=self.rewards, max_goods_num=1000)

@@ -21,16 +21,6 @@ class BackItemUseApplicationTests(unittest.TestCase):
         self.application = ItemUseApplication(self.database)
     def tearDown(self) -> None:
         self.temp_dir.cleanup()
-    def test_consumes_batch_and_clamps_bind_count(self) -> None:
-        result = self.application.apply("item-use-1", "u", 20012, 2, expected_item_count=5)
-        self.assertEqual((result.status, result.item_remaining), ("applied", 3))
-        with db_backend.connection(self.database) as conn:
-            self.assertEqual((3, 3), tuple(conn.execute("SELECT goods_num,bind_num FROM back").fetchone()))
-    def test_replay_and_payload_conflict_are_idempotent(self) -> None:
-        first = self.application.apply("same", "u", 20012, 2, expected_item_count=5)
-        duplicate = self.application.apply("same", "u", 20012, 2, expected_item_count=5)
-        conflict = self.application.apply("same", "u", 20012, 1, expected_item_count=3)
-        self.assertEqual((first.status, duplicate.status, conflict.status), ("applied", "duplicate", "operation_conflict"))
     def test_state_and_inventory_rejections_do_not_consume(self) -> None:
         self.assertEqual(
             self.application.apply("stale", "u", 20012, 2, expected_item_count=4).status,

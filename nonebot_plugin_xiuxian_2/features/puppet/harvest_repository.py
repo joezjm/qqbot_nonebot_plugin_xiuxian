@@ -1,4 +1,5 @@
 from __future__ import annotations
+from nonebot_plugin_xiuxian_2.infrastructure.database import backend as db_backend
 
 import json
 from dataclasses import dataclass
@@ -162,7 +163,7 @@ class PuppetHarvestSqlRepository:
             elixir = uow.query_one(
                 'SELECT "收取时间" AS last_time,"收取等级" AS harvest_level,'
                 '"灵田数量" AS field_count,"药材速度" AS herb_speed,"灵田傀儡" AS puppet_level '
-                "FROM player_data.mix_elixir_info WHERE user_id=?",
+                f"FROM {db_backend.PLAYER_DATA}.mix_elixir_info WHERE user_id=?",
                 (user_id,),
             )
             if elixir is None:
@@ -226,7 +227,7 @@ class PuppetHarvestSqlRepository:
                     return PuppetHarvestResult("inventory_full", user_id, stone_cost=stone_cost)
 
             changed = uow.execute(
-                'UPDATE player_data.mix_elixir_info SET "收取时间"=? '
+                f'UPDATE {db_backend.PLAYER_DATA}.mix_elixir_info SET "收取时间"=? '
                 "WHERE user_id=? AND COALESCE(\"收取时间\",'')=?",
                 (harvested_at, user_id, str(elixir["last_time"] if elixir["last_time"] is not None else "")),
             )

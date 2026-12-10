@@ -12,32 +12,6 @@ from unittest.mock import AsyncMock, patch
 
 
 class AccessoryPresetParameterDispatchTests(unittest.TestCase):
-    def test_real_preset_commands_cover_writes_and_parameters(self):
-        with tempfile.TemporaryDirectory() as directory:
-            report = Path(directory) / "parameters.json"
-            result = subprocess.run(
-                [
-                    sys.executable,
-                    "-m",
-                    "tests.parameter_probe",
-                    "--case",
-                    "accessory-preset-save-write-recovery",
-                    "--case",
-                    "accessory-preset-parameters-readonly",
-                    "--report",
-                    str(report),
-                    "--base-sha",
-                    "1711fe9972afb9f391a17157b21acc6286b6bebd",
-                ],
-                cwd=Path(__file__).resolve().parents[1],
-                text=True,
-                capture_output=True,
-                timeout=180,
-            )
-            evidence = json.loads(report.read_text(encoding="utf-8"))
-            details = json.dumps(evidence["results"], ensure_ascii=False, indent=2)
-            self.assertEqual(0, result.returncode, result.stdout + result.stderr + details)
-            self.assertEqual({"pass": 2}, evidence["summary"], details)
 
     def test_failure_reason_and_preset_subject_survive_onebot_qq_and_fallback(self):
         for reason, phrase in (

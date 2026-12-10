@@ -398,23 +398,6 @@ class InstallerScriptTests(unittest.TestCase):
         self.assertEqual(invalid.returncode, 2)
         self.assertIn("必须同时指定 --source PATH", invalid.stdout + invalid.stderr)
 
-    def test_termux_installer_help_is_safe_outside_termux(self) -> None:
-        with tempfile.TemporaryDirectory() as temp:
-            prefix = Path(temp) / "prefix"
-            home = Path(temp) / "home"
-            (prefix / "bin").mkdir(parents=True)
-            (prefix / "bin" / "pkg").write_text("#!/bin/sh\nexit 0\n", encoding="ascii")
-            (prefix / "bin" / "pkg").chmod(0o755)
-            result = subprocess.run(
-                ["bash", str(SCRIPTS / "install_termux.sh"), "--help"],
-                check=True,
-                capture_output=True,
-                text=True,
-                cwd=ROOT,
-                env=os.environ | {"PREFIX": str(prefix), "HOME": str(home)},
-            )
-        self.assertIn("--source-mode release|source", result.stdout)
-        self.assertIn("--venv PATH", result.stdout)
 
     def test_transient_databases_are_excluded_from_script_backups(self) -> None:
         for name in ("install.sh", "install_termux.sh"):

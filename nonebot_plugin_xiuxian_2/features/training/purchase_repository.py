@@ -1,4 +1,5 @@
 from __future__ import annotations
+from nonebot_plugin_xiuxian_2.infrastructure.database import backend as db_backend
 
 import json
 import re
@@ -233,7 +234,7 @@ class TrainingPurchaseSqlRepository:
             player_tables = {
                 str(row["name"])
                 for row in uow.query_all(
-                    "SELECT name FROM player_data.sqlite_master WHERE type='table'"
+                    f"SELECT name FROM {db_backend.PLAYER_DATA}.sqlite_master WHERE type='table'"
                 )
             }
             if not {"user_xiuxian", "back", "training_purchase_operations"}.issubset(game_tables):
@@ -270,13 +271,13 @@ class TrainingPurchaseSqlRepository:
                 return self._result("user_missing", quantity, unit_cost, points=expected_points)
             training_columns = {
                 str(row["name"])
-                for row in uow.query_all("PRAGMA player_data.table_info(training)")
+                for row in uow.query_all(f"PRAGMA {db_backend.PLAYER_DATA}.table_info(training)")
             }
             if not {"points", "weekly_purchases"}.issubset(training_columns):
                 return self._result("state_changed", quantity, unit_cost, points=expected_points)
             training = uow.query_one(
                 "SELECT COALESCE(points,0) AS points,COALESCE(weekly_purchases,'{}') AS weekly "
-                "FROM player_data.training WHERE user_id=?",
+                f"FROM {db_backend.PLAYER_DATA}.training WHERE user_id=?",
                 (user_id,),
             )
             if training is None:
@@ -317,7 +318,7 @@ class TrainingPurchaseSqlRepository:
             weekly[str(item_id)] = purchased
             weekly_json = json.dumps(weekly, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
             changed = uow.execute(
-                "UPDATE player_data.training SET points=?,weekly_purchases=? "
+                f"UPDATE {db_backend.PLAYER_DATA}.training SET points=?,weekly_purchases=? "
                 "WHERE user_id=? AND xiuxian_int_cmp(COALESCE(points,0),?,1)=0",
                 (bind_sqlite_param(points, exact=True), weekly_json, user_id, bind_sqlite_param(expected_points, exact=True)),
             )
@@ -328,7 +329,7 @@ class TrainingPurchaseSqlRepository:
                     {"reason": "training_purchase_state_write_rejected", "subject": user_id},
                 )
             saved = uow.query_one(
-                "SELECT points,weekly_purchases FROM player_data.training WHERE user_id=?",
+                f"SELECT points,weekly_purchases FROM {db_backend.PLAYER_DATA}.training WHERE user_id=?",
                 (user_id,),
             )
             if saved is None:

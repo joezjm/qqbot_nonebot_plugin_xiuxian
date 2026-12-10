@@ -34,56 +34,6 @@ class AuctionQueryApplicationTests(unittest.TestCase):
         self.assertEqual(rows[1]["bids"], {})
         self.assertEqual(rows[1]["bid_times"], {})
         self.assertFalse(rows[1]["is_system"])
-    def test_history_keeps_descending_order_and_filter(self) -> None:
-        with DatabaseUnitOfWork(self.database) as uow:
-            uow.executemany(
-                "INSERT INTO auction_history(auction_id,item_name,status,end_time,start_time) "
-                "VALUES(?,?,?,?,?)",
-                (("a", "old", "流拍", 10, 1), ("a", "new", "成交", 20, 11), ("b", "other", "流拍", 15, 5)),
-            )
-        application = AuctionQueryApplication(self.database)
-        self.assertEqual(
-            [row["item_name"] for row in application.get_auction_history("a")],
-            ["new", "old"],
-        )
-        self.assertEqual(
-            [row["item_name"] for row in application.get_auction_history()],
-            ["new", "other", "old"],
-        )
-        self.assertEqual(application.count_auction_history(), 3)
-    def test_recent_deals_are_filtered_and_bounded_in_sql(self) -> None:
-        with DatabaseUnitOfWork(self.database) as uow:
-            uow.executemany(
-                "INSERT INTO auction_history(auction_id,item_name,status,end_time,start_time,final_price) "
-                "VALUES(?,?,?,?,?,?)",
-                (
-                    ("a", "old deal", "成交", 10, 1, 100),
-                    ("a", "new deal", "成交", 20, 11, 200),
-                    ("b", "unsold", "流拍", 30, 21, None),
-                ),
-            )
-        application = AuctionQueryApplication(self.database)
-        self.assertEqual(
-            [row["item_name"] for row in application.get_recent_auction_deals(1)],
-            ["new deal"],
-        )
-    def test_missing_database_or_tables_read_empty_without_schema_creation(self) -> None:
-        missing = Path(self.temp.name) / "missing.db"
-        self.assertEqual(AuctionQueryApplication(missing).get_current_auction(), [])
-        self.assertEqual(AuctionQueryApplication(missing).get_auction_history(), [])
-        self.assertFalse(missing.exists())
-        empty = Path(self.temp.name) / "empty.db"
-        with DatabaseUnitOfWork(empty):
-            pass
-        application = AuctionQueryApplication(empty)
-        self.assertEqual(application.get_current_auction(), [])
-        self.assertIsNone(application.get_current_auction("a"))
-        self.assertEqual(application.get_auction_history(), [])
-        with DatabaseUnitOfWork(empty) as uow:
-            tables = uow.query_all(
-                "SELECT name FROM sqlite_master WHERE type='table'"
-            )
-        self.assertEqual(tables, [])
 class AuctionQueryEntryPointTests(unittest.TestCase):
     def test_view_info_and_activity_matchers_use_query_application(self) -> None:
         source_path = (

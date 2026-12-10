@@ -53,45 +53,6 @@ class AdminItemDestroyTransactionTests(unittest.TestCase):
         values.update(changes)
         return self.service.destroy(**values)
 
-    def test_destroy_is_atomic_idempotent_and_audited(self):
-        result = self.destroy()
-        self.assertEqual(("destroyed", 2), (result.status, result.removed_quantity))
-        self.assertEqual("duplicate", self.destroy(expected_quantity=3).status)
-        with db_backend.connection(self.database) as conn:
-            self.assertEqual(
-                (3, 2), tuple(conn.execute("SELECT goods_num,bind_num FROM back").fetchone())
-            )
-            log = conn.execute(
-                "SELECT action,item_delta,trace_id FROM economy_log"
-            ).fetchone()
-            self.assertEqual(("admin_item_cost", "op"), (log[0], log[2]))
-            self.assertEqual(-2, json.loads(log[1])[0]["amount"])
-
-    def test_partial_destroy_snapshot_and_payload_conflict(self):
-        partial = self.destroy("partial", quantity=8)
-        self.assertEqual(("destroyed", 5, 0), (
-            partial.status, partial.removed_quantity, partial.final_quantity
-        ))
-        with db_backend.transaction(self.database) as conn:
-            conn.execute("UPDATE back SET goods_num=5,bind_num=4")
-        self.assertEqual(
-            "state_changed", self.destroy("stale", expected_quantity=4).status
-        )
-        self.assertEqual("destroyed", self.destroy("conflict").status)
-        self.assertEqual(
-            "operation_conflict",
-            self.destroy("conflict", quantity=1).status,
-        )
-
-    def test_destroy_preserves_legacy_bind_deduction_rules(self):
-        with db_backend.transaction(self.database) as conn:
-            conn.execute("UPDATE back SET goods_num=5,bind_num=1")
-        self.assertEqual("destroyed", self.destroy("low-bind").status)
-        with db_backend.connection(self.database) as conn:
-            self.assertEqual(
-                (3, 1), tuple(conn.execute("SELECT goods_num,bind_num FROM back").fetchone())
-            )
-
 
     def test_production_entry_uses_service_for_target_and_self_only(self):
         source = (

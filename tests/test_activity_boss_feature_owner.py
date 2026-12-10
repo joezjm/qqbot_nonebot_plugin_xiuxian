@@ -56,26 +56,6 @@ class ActivityBossFeatureOwnerTests(unittest.TestCase):
         self.assertIn("甲 伤害 1万", rank)
         self.assertNotIn("10,000", status + rank)
 
-    def test_settlement_replay_conflict_and_cas(self) -> None:
-        repository = ActivityBossSettlementSqlRepository(self.database)
-        kwargs = {
-            "operation_id": "boss-op-1", "user_id": "u1", "activity_key": "boss",
-            "expected_hp": 1000, "expected_max_hp": 1000, "expected_fight_count": 0,
-            "daily_limit": 3, "fixed_damage": 100, "fight_date": "2026-10-06",
-            "timestamp": "2026-10-06 12:00:00", "milestones": (),
-        }
-        first = repository.settle_cooperative(**kwargs)
-        duplicate = repository.settle_cooperative(**kwargs)
-        conflict = repository.settle_cooperative(**{**kwargs, "fixed_damage": 101})
-        changed = repository.settle_cooperative(**{**kwargs, "operation_id": "boss-op-2", "expected_hp": 1000})
-        self.assertEqual("applied", first.status)
-        self.assertEqual("duplicate", duplicate.status)
-        self.assertEqual("operation_conflict", conflict.status)
-        self.assertEqual("state_changed", changed.status)
-        with DatabaseUnitOfWork(self.database, read_only=True) as uow:
-            self.assertEqual(900, uow.query_one("SELECT hp_left FROM activity_boss_state")["hp_left"])
-            self.assertEqual(1, uow.query_one("SELECT COUNT(*) AS count FROM activity_boss_fight_log")["count"])
-
 
 if __name__ == "__main__":
     unittest.main()

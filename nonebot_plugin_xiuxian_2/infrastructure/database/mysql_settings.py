@@ -7,32 +7,72 @@ Settings come from the environment (never from code):
     XIUXIAN_MYSQL_CONFIG                          mysql-connector option file path
     XIUXIAN_MYSQL_USER / XIUXIAN_MYSQL_PASSWORD   credentials
     XIUXIAN_MYSQL_POOL_SIZE                       pooled connections per process
+    XIUXIAN_MYSQL_SCHEMA_PREFIX                    put every schema behind a prefix
+    XIUXIAN_MYSQL_SCHEMAS_FILE                     schema mapping file (schemas.json)
 
+Schema names live in ``schemas.json`` next to this module, never in code; every
+module takes them from the globals here (``GAME_DATA``, ``PLAYER_DATA`` ...).
+
+The prefix (for instance ``test_``, set by the test suite) keeps a dedicated set
+of schemas apart from the real ones on the same instance: all access goes
+through ``schema_name`` / ``schema_for``, so nothing reaches the real schemas.
 Credentials are read, never logged.
 """
 
 from __future__ import annotations
 
+import json
 import os
+import re
 from pathlib import Path
 from typing import Any
 from urllib.parse import unquote, urlsplit
 
-# Logical database names (the historical SQLite files) and the schemas the
-# SQL already uses as schema-qualified names (``player_data.statistics``).
-KNOWN_SCHEMAS = {
-    "xiuxian.db": "game_data",
-    "player.db": "player_data",
-    "trade.db": "trade_data",
-    "xiuxian_impart.db": "impart_data",
-    "message.db": "message_data",
-}
+SCHEMAS_FILE = Path(os.environ.get("XIUXIAN_MYSQL_SCHEMAS_FILE") or Path(__file__).with_name("schemas.json"))
 
-DEFAULT_SCHEMA = "game_data"
+# Logical database names (the historical SQLite files) and the schemas the
+# SQL uses as schema-qualified names, as declared in the mapping file.
+KNOWN_SCHEMAS: dict[str, str]
+DEFAULT_SCHEMA: str
+
+
+def _load_schemas() -> tuple[dict[str, str], str]:
+    document = json.loads(SCHEMAS_FILE.read_text(encoding="utf-8"))
+    schemas = {str(key): str(value) for key, value in document["schemas"].items()}
+    default = str(document["default"])
+    if not schemas or default not in schemas.values():
+        raise ValueError(f"{SCHEMAS_FILE.name}: default 必须是 schemas 中的一个库名")
+    return schemas, default
+
+
+KNOWN_SCHEMAS, DEFAULT_SCHEMA = _load_schemas()
+
+# The globals every module reads schema names from.
+GAME_DATA = KNOWN_SCHEMAS["xiuxian.db"]
+PLAYER_DATA = KNOWN_SCHEMAS["player.db"]
+TRADE_DATA = KNOWN_SCHEMAS["trade.db"]
+IMPART_DATA = KNOWN_SCHEMAS["xiuxian_impart.db"]
+MESSAGE_DATA = KNOWN_SCHEMAS["message.db"]
+
+BASE_SCHEMAS = frozenset(KNOWN_SCHEMAS.values()) | {DEFAULT_SCHEMA}
+_PREFIX_RE = re.compile(r"^[A-Za-z0-9_]{1,24}_$")
 
 
 class MySQLNotConfigured(RuntimeError):
     """The MySQL backend was selected but no endpoint is configured."""
+
+
+def schema_prefix() -> str:
+    """The schema name prefix from the environment; ``""`` for the real schemas."""
+    prefix = os.environ.get("XIUXIAN_MYSQL_SCHEMA_PREFIX", "").strip()
+    if prefix and not _PREFIX_RE.match(prefix):
+        raise ValueError("XIUXIAN_MYSQL_SCHEMA_PREFIX 必须形如 test_：字母、数字、下划线，以 _ 结尾")
+    return prefix
+
+
+def schema_name(base: str) -> str:
+    """The schema that holds ``base``: the prefixed one when a prefix is set."""
+    return schema_prefix() + base if base in BASE_SCHEMAS else base
 
 
 def schema_for(database: str | Path) -> tuple[str, bool]:
@@ -40,17 +80,16 @@ def schema_for(database: str | Path) -> tuple[str, bool]:
 
     The unit of work API is keyed by the historical database file name. The
     five catalogued names map to their schemas; any other name is the game
-    database, because the local instance is the only database and nothing is
-    created on demand.  Tables exist before the code runs: the plugin never
-    creates or replaces a schema.
+    database.  Tables exist before the code runs: the plugin never creates or
+    replaces a schema.
     """
     raw = str(database)
     if raw.startswith("file:"):
         raw = unquote(urlsplit(raw).path)
     name = Path(raw).name
     if name in KNOWN_SCHEMAS:
-        return KNOWN_SCHEMAS[name], True
-    return DEFAULT_SCHEMA, False
+        return schema_name(KNOWN_SCHEMAS[name]), True
+    return schema_name(DEFAULT_SCHEMA), False
 
 
 def read_settings() -> dict[str, Any]:
@@ -96,4 +135,4 @@ def pool_size() -> int:
         return 8
 
 
-__all__ = ["KNOWN_SCHEMAS", "MySQLNotConfigured", "pool_size", "read_settings", "schema_for"]
+__all__ = ["BASE_SCHEMAS", "DEFAULT_SCHEMA", "GAME_DATA", "IMPART_DATA", "KNOWN_SCHEMAS", "MESSAGE_DATA", "MySQLNotConfigured", "PLAYER_DATA", "SCHEMAS_FILE", "TRADE_DATA", "pool_size", "read_settings", "schema_for", "schema_name", "schema_prefix"]

@@ -1,4 +1,5 @@
 from __future__ import annotations
+from nonebot_plugin_xiuxian_2.infrastructure.database import backend as db_backend
 
 import json
 from contextlib import closing
@@ -308,11 +309,11 @@ class TowerPurchaseService:
                     conn.rollback()
                     return result("user_missing")
                 table = conn.execute(
-                    "SELECT 1 FROM player_data.sqlite_master WHERE type='table' AND name=%s",
+                    f"SELECT 1 FROM {db_backend.PLAYER_DATA}.sqlite_master WHERE type='table' AND name=%s",
                     ("tower",),
                 ).fetchone()
                 columns = (
-                    {str(column[1]) for column in conn.execute("PRAGMA player_data.table_info(tower)").fetchall()}
+                    {str(column[1]) for column in conn.execute(f"PRAGMA {db_backend.PLAYER_DATA}.table_info(tower)").fetchall()}
                     if table is not None
                     else set()
                 )
@@ -320,7 +321,7 @@ class TowerPurchaseService:
                     conn.rollback()
                     return result("state_changed")
                 tower = conn.execute(
-                    "SELECT COALESCE(score, 0), COALESCE(weekly_purchases, '{}') FROM player_data.tower WHERE user_id=%s",
+                    f"SELECT COALESCE(score, 0), COALESCE(weekly_purchases, '{{}}') FROM {db_backend.PLAYER_DATA}.tower WHERE user_id=%s",
                     (user_id,),
                 ).fetchone()
                 if tower is None:
@@ -354,7 +355,7 @@ class TowerPurchaseService:
                 weekly[str(item_id)] = new_purchased
                 if (
                     conn.execute(
-                        "UPDATE player_data.tower SET score=%s, weekly_purchases=%s WHERE user_id=%s AND xiuxian_int_cmp(COALESCE(score, 0),%s)=0",
+                        f"UPDATE {db_backend.PLAYER_DATA}.tower SET score=%s, weekly_purchases=%s WHERE user_id=%s AND xiuxian_int_cmp(COALESCE(score, 0),%s)=0",
                         (new_score, json.dumps(weekly, ensure_ascii=False), user_id, expected_score),
                     ).rowcount
                     != 1
@@ -565,12 +566,12 @@ class TowerSettlementService:
                 if player is not None and player["user_stamina"] < stamina_cost:
                     conn.rollback()
                     return result("stamina_insufficient")
-                columns = {str(column[1]) for column in conn.execute("PRAGMA player_data.table_info(tower)").fetchall()}
+                columns = {str(column[1]) for column in conn.execute(f"PRAGMA {db_backend.PLAYER_DATA}.table_info(tower)").fetchall()}
                 if not {"current_floor", "max_floor", "score"}.issubset(columns):
                     conn.rollback()
                     return result("state_changed")
                 tower = conn.execute(
-                    "SELECT current_floor, max_floor, score FROM player_data.tower WHERE user_id=%s",
+                    f"SELECT current_floor, max_floor, score FROM {db_backend.PLAYER_DATA}.tower WHERE user_id=%s",
                     (user_id,),
                 ).fetchone()
                 if tower is None or any(sqlite_int_compare(actual, expected[key]) != 0 for actual, key in zip(tower, ("current_floor", "max_floor", "score"))):
@@ -588,7 +589,7 @@ class TowerSettlementService:
                     new_max_floor = max(expected["max_floor"], floor)
                     if (
                         conn.execute(
-                            "UPDATE player_data.tower SET current_floor=%s, max_floor=%s, score=%s WHERE user_id=%s",
+                            f"UPDATE {db_backend.PLAYER_DATA}.tower SET current_floor=%s, max_floor=%s, score=%s WHERE user_id=%s",
                             (floor, new_max_floor, expected["score"] + score, user_id),
                         ).rowcount
                         != 1

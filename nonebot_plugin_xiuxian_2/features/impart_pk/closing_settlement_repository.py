@@ -1,4 +1,5 @@
 from __future__ import annotations
+from nonebot_plugin_xiuxian_2.infrastructure.database import backend as db_backend
 
 from ...core.numeric import as_int_like
 from ...core.errors import DomainError
@@ -35,8 +36,8 @@ class ImpartClosingSettlementSqlRepository:
             if as_int_like(impart['exp_day'] or 0)!=expected_exp_day: return ImpartClosingSettlementResult('state_changed', reason='impart_time_changed')
             if uow.execute('UPDATE user_xiuxian SET exp=COALESCE(exp,0)+?,hp=?,mp=?,atk=?,power=? WHERE user_id=?',(exp_gain,hp,mp,atk,power,user_id)).rowcount!=1: raise DomainError("closing_player_write_rejected", 'closing player write count mismatch')
             if uow.execute('UPDATE user_cd SET type=0,create_time=0,scheduled_time=NULL WHERE user_id=? AND type=4',(user_id,)).rowcount!=1: raise DomainError("closing_session_write_rejected", 'closing session write count mismatch')
-            changed_impart = uow.execute('UPDATE impart_data.xiuxian_impart SET exp_day=exp_day-? WHERE rowid=? AND user_id=? AND xiuxian_int_cmp(exp_day,?)=0 AND xiuxian_int_cmp(exp_day,?)>=0',(blessing_cost,effective_state_row_id(impart),user_id,expected_exp_day,blessing_cost))
+            changed_impart = uow.execute(f'UPDATE {db_backend.IMPART_DATA}.xiuxian_impart SET exp_day=exp_day-? WHERE rowid=? AND user_id=? AND xiuxian_int_cmp(exp_day,?)=0 AND xiuxian_int_cmp(exp_day,?)>=0',(blessing_cost,effective_state_row_id(impart),user_id,expected_exp_day,blessing_cost))
             if changed_impart.rowcount != 1: raise DomainError("impart_write_rejected", "effective impart row changed inside closing transaction")
             for field,amount in zip(CLOSING_SETTLEMENT_FIELDS,(closing_minutes,exp_gain,blessing_cost)):
-                if uow.execute(f'UPDATE player_data.statistics SET "{field}"=COALESCE("{field}",0)+? WHERE user_id=?',(amount,user_id)).rowcount==0: uow.execute(f'INSERT INTO player_data.statistics(user_id,"{field}") VALUES(?,?)',(user_id,amount))
+                if uow.execute(f'UPDATE {db_backend.PLAYER_DATA}.statistics SET "{field}"=COALESCE("{field}",0)+? WHERE user_id=?',(amount,user_id)).rowcount==0: uow.execute(f'INSERT INTO {db_backend.PLAYER_DATA}.statistics(user_id,"{field}") VALUES(?,?)',(user_id,amount))
             saved=[exp_gain,blessing_cost,expected_exp_day-blessing_cost]; uow.execute('INSERT INTO impart_closing_operations(operation_id,payload,result_json) VALUES(?,?,?)',(operation_id,payload,json.dumps(saved,separators=(',',':')))); return ImpartClosingSettlementResult('applied',*saved)

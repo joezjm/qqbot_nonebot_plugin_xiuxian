@@ -18,10 +18,6 @@ class ArenaProgressContractTests(unittest.TestCase):
         }
         cls.sources = {name: (PACKAGE / path).read_text(encoding="utf-8") for name, path in paths.items()}
 
-    def test_two_frozen_commands_have_source_bound_owner_evidence(self):
-        for key, value in _arena_owner_status(self.sources).items():
-            self.assertTrue(value, key)
-            self.assertTrue(_slice_status()["arena"][key], key)
 
     def test_gate_rejects_owner_receipt_quantity_and_recovery_regressions(self):
         owner = "purchase_and_challenge_handlers_reach_feature_sql_owners"

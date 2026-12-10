@@ -1,4 +1,5 @@
 from __future__ import annotations
+from nonebot_plugin_xiuxian_2.infrastructure.database import backend as db_backend
 
 from ...core.numeric import as_int_like
 import json
@@ -70,7 +71,7 @@ class MixelixirFireControlUpgradeSqlRepository:
                 state = uow.query_one(
                     f"SELECT COALESCE({level_field},'0') AS level,"
                     f"COALESCE({experience_field},'0') AS experience "
-                    "FROM player_data.mix_elixir_info WHERE user_id=?",
+                    f"FROM {db_backend.PLAYER_DATA}.mix_elixir_info WHERE user_id=?",
                     (user_id,),
                 )
                 if row is None or state is None:
@@ -82,7 +83,7 @@ class MixelixirFireControlUpgradeSqlRepository:
                     return MixelixirFireControlUpgradeResult("experience_insufficient", wallet_stone=current_stone, level=current_level, experience=current_exp)
                 remaining = current_exp - cost
                 changed = uow.execute(
-                    f"UPDATE player_data.mix_elixir_info SET {level_field}=?,{experience_field}=? "
+                    f"UPDATE {db_backend.PLAYER_DATA}.mix_elixir_info SET {level_field}=?,{experience_field}=? "
                     f"WHERE user_id=? AND xiuxian_int_cmp({level_field},?)=0 AND xiuxian_int_cmp({experience_field},?)=0",
                     (str(next_level), str(remaining), user_id, expected_level, expected_experience),
                 )

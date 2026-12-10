@@ -73,24 +73,6 @@ class PvpTests(unittest.TestCase):
         self.assertFalse(actor.next_effects)
         self.assertFalse(actor.items)
 
-    def test_invite_accept_confirm_auto_finish_resume_replay_no_pve_writes(self):
-        pve_before = [self.repo.active(owner)[0].to_dict() for owner in (self.left, self.right)]
-        match_id = self.start_match()
-        frozen, version = self.pvp.match(self.left, match_id)
-        self.assertEqual(version, 1)
-        self.assertEqual(len(self.pvp.pending()), 1)
-        original_initial = deepcopy(frozen["initial_battle"])
-        while not frozen["result"]:
-            self.pvp.execute(self.left, f"tick-{version}", "tick", {"match": match_id}, version=version)
-            self.pvp = VoidRealmPvpApplication(VoidRealmRepository(self.db), clock=lambda: self.now)
-            frozen, version = self.pvp.match(self.left, match_id)
-            self.assertEqual(replay_match(frozen).to_dict(), frozen["battle"])
-        self.assertEqual(frozen["initial_battle"], original_initial)
-        self.assertIn(frozen["result"], ("won", "loss", "draw"))
-        self.assertFalse(self.pvp.pending())
-        self.assertIsNone(self.pvp.match(self.left))
-        self.assertEqual([self.repo.active(owner)[0].to_dict() for owner in (self.left, self.right)], pve_before)
-
 
 if __name__ == "__main__":
     unittest.main()

@@ -1,4 +1,5 @@
 from __future__ import annotations
+from nonebot_plugin_xiuxian_2.infrastructure.database import backend as db_backend
 
 import json
 from ...core.numeric import as_int_like
@@ -280,7 +281,7 @@ class MixelixirHarvestService:
                     conn.rollback()
                     return MixelixirHarvestResult("user_missing", harvested_at, ())
                 table = conn.execute(
-                    "SELECT 1 FROM player_data.sqlite_master WHERE type='table' AND name=%s",
+                    f"SELECT 1 FROM {db_backend.PLAYER_DATA}.sqlite_master WHERE type='table' AND name=%s",
                     ("mix_elixir_info",),
                 ).fetchone()
                 if table is None:
@@ -288,13 +289,13 @@ class MixelixirHarvestService:
                     return MixelixirHarvestResult("state_changed", harvested_at, ())
                 columns = {
                     str(column[1])
-                    for column in conn.execute("PRAGMA player_data.table_info(mix_elixir_info)").fetchall()
+                    for column in conn.execute(f"PRAGMA {db_backend.PLAYER_DATA}.table_info(mix_elixir_info)").fetchall()
                 }
                 if "收取时间" not in columns:
                     conn.rollback()
                     return MixelixirHarvestResult("state_changed", harvested_at, ())
                 row = conn.execute(
-                    f"SELECT {db_backend.quote_ident('收取时间')} FROM player_data.mix_elixir_info WHERE user_id=%s",
+                    f"SELECT {db_backend.quote_ident('收取时间')} FROM {db_backend.PLAYER_DATA}.mix_elixir_info WHERE user_id=%s",
                     (user_id,),
                 ).fetchone()
                 if row is None or str(row[0]) != expected_last_time:
@@ -316,7 +317,7 @@ class MixelixirHarvestService:
                         (user_id, reward.item_id, reward.name, "药材", reward.quantity, max_goods_num),
                     )
                 updated = conn.execute(
-                    f"UPDATE player_data.mix_elixir_info SET {db_backend.quote_ident('收取时间')}=%s "
+                    f"UPDATE {db_backend.PLAYER_DATA}.mix_elixir_info SET {db_backend.quote_ident('收取时间')}=%s "
                     f"WHERE user_id=%s AND {db_backend.quote_ident('收取时间')}=%s",
                     (harvested_at, user_id, expected_last_time),
                 )
@@ -448,7 +449,7 @@ class MixelixirHarvestLevelUpgradeService:
                     return result("user_missing", stone=0)
 
                 table = conn.execute(
-                    "SELECT 1 FROM player_data.sqlite_master WHERE type='table' AND name=%s",
+                    f"SELECT 1 FROM {db_backend.PLAYER_DATA}.sqlite_master WHERE type='table' AND name=%s",
                     ("mix_elixir_info",),
                 ).fetchone()
                 if table is None:
@@ -456,7 +457,7 @@ class MixelixirHarvestLevelUpgradeService:
                     return result("state_changed", stone=int(user[0]))
                 columns = {
                     str(column[1])
-                    for column in conn.execute("PRAGMA player_data.table_info(mix_elixir_info)").fetchall()
+                    for column in conn.execute(f"PRAGMA {db_backend.PLAYER_DATA}.table_info(mix_elixir_info)").fetchall()
                 }
                 if not {self._LEVEL_FIELD, self._EXPERIENCE_FIELD}.issubset(columns):
                     conn.rollback()
@@ -465,7 +466,7 @@ class MixelixirHarvestLevelUpgradeService:
                 quoted_level = db_backend.quote_ident(self._LEVEL_FIELD)
                 quoted_experience = db_backend.quote_ident(self._EXPERIENCE_FIELD)
                 mix_state = conn.execute(
-                    f"SELECT {quoted_level},{quoted_experience} FROM player_data.mix_elixir_info WHERE user_id=%s",
+                    f"SELECT {quoted_level},{quoted_experience} FROM {db_backend.PLAYER_DATA}.mix_elixir_info WHERE user_id=%s",
                     (user_id,),
                 ).fetchone()
                 current_stone = as_int_like(user[0])
@@ -487,7 +488,7 @@ class MixelixirHarvestLevelUpgradeService:
 
                 remaining_experience = expected_experience - cost
                 upgraded = conn.execute(
-                    f"UPDATE player_data.mix_elixir_info "
+                    f"UPDATE {db_backend.PLAYER_DATA}.mix_elixir_info "
                     f"SET {quoted_level}=%s,{quoted_experience}=%s "
                     f"WHERE user_id=%s AND xiuxian_int_cmp({quoted_level},%s)=0 "
                     f"AND xiuxian_int_cmp({quoted_experience},%s)=0",
@@ -630,7 +631,7 @@ class MixelixirFireControlUpgradeService:
                     return result("user_missing", stone=0)
 
                 table = conn.execute(
-                    "SELECT 1 FROM player_data.sqlite_master WHERE type='table' AND name=%s",
+                    f"SELECT 1 FROM {db_backend.PLAYER_DATA}.sqlite_master WHERE type='table' AND name=%s",
                     ("mix_elixir_info",),
                 ).fetchone()
                 if table is None:
@@ -638,7 +639,7 @@ class MixelixirFireControlUpgradeService:
                     return result("state_changed", stone=int(user[0]))
                 columns = {
                     str(column[1])
-                    for column in conn.execute("PRAGMA player_data.table_info(mix_elixir_info)").fetchall()
+                    for column in conn.execute(f"PRAGMA {db_backend.PLAYER_DATA}.table_info(mix_elixir_info)").fetchall()
                 }
                 if not {self._LEVEL_FIELD, self._EXPERIENCE_FIELD}.issubset(columns):
                     conn.rollback()
@@ -647,7 +648,7 @@ class MixelixirFireControlUpgradeService:
                 quoted_level = db_backend.quote_ident(self._LEVEL_FIELD)
                 quoted_experience = db_backend.quote_ident(self._EXPERIENCE_FIELD)
                 mix_state = conn.execute(
-                    f"SELECT {quoted_level},{quoted_experience} FROM player_data.mix_elixir_info WHERE user_id=%s",
+                    f"SELECT {quoted_level},{quoted_experience} FROM {db_backend.PLAYER_DATA}.mix_elixir_info WHERE user_id=%s",
                     (user_id,),
                 ).fetchone()
                 current_stone = as_int_like(user[0])
@@ -669,7 +670,7 @@ class MixelixirFireControlUpgradeService:
 
                 remaining_experience = expected_experience - cost
                 upgraded = conn.execute(
-                    f"UPDATE player_data.mix_elixir_info "
+                    f"UPDATE {db_backend.PLAYER_DATA}.mix_elixir_info "
                     f"SET {quoted_level}=%s,{quoted_experience}=%s "
                     f"WHERE user_id=%s AND xiuxian_int_cmp({quoted_level},%s)=0 "
                     f"AND xiuxian_int_cmp({quoted_experience},%s)=0",
@@ -1082,21 +1083,21 @@ class MixelixirRefineRewardService:
                 expected, updated = json.loads(str(task[4])), json.loads(str(task[5]))
 
                 table = conn.execute(
-                    "SELECT 1 FROM player_data.sqlite_master WHERE type='table' AND name=%s", ("mix_elixir_info",)
+                    f"SELECT 1 FROM {db_backend.PLAYER_DATA}.sqlite_master WHERE type='table' AND name=%s", ("mix_elixir_info",)
                 ).fetchone()
                 if table is None:
                     conn.rollback()
                     return MixelixirRefineRewardResult("state_changed")
                 columns = {
                     str(column[1])
-                    for column in conn.execute("PRAGMA player_data.table_info(mix_elixir_info)").fetchall()
+                    for column in conn.execute(f"PRAGMA {db_backend.PLAYER_DATA}.table_info(mix_elixir_info)").fetchall()
                 }
                 if not set(self._MIX_FIELDS).issubset(columns):
                     conn.rollback()
                     return MixelixirRefineRewardResult("state_changed")
                 quoted = ",".join(db_backend.quote_ident(field) for field in self._MIX_FIELDS)
                 current = conn.execute(
-                    f"SELECT {quoted} FROM player_data.mix_elixir_info WHERE user_id=%s", (user_id,)
+                    f"SELECT {quoted} FROM {db_backend.PLAYER_DATA}.mix_elixir_info WHERE user_id=%s", (user_id,)
                 ).fetchone()
                 # 旧逻辑用 str(db值) vs sort_keys JSON，炼丹记录键序不同会误判 state_changed
                 # （材料已扣、丹药未发）。改为语义归一化比对。
@@ -1127,26 +1128,26 @@ class MixelixirRefineRewardService:
                 )
                 assignments = ",".join(f"{db_backend.quote_ident(field)}=%s" for field in self._MIX_FIELDS)
                 changed = conn.execute(
-                    f"UPDATE player_data.mix_elixir_info SET {assignments} WHERE user_id=%s",
+                    f"UPDATE {db_backend.PLAYER_DATA}.mix_elixir_info SET {assignments} WHERE user_id=%s",
                     tuple(self._state_value(field, updated[field]) for field in self._MIX_FIELDS) + (user_id,),
                 )
                 if changed.rowcount != 1:
                     conn.rollback()
                     return MixelixirRefineRewardResult("state_changed")
 
-                conn.execute("CREATE TABLE IF NOT EXISTS player_data.statistics (user_id TEXT PRIMARY KEY)")
+                conn.execute(f"CREATE TABLE IF NOT EXISTS {db_backend.PLAYER_DATA}.statistics (user_id TEXT PRIMARY KEY)")
                 statistics_columns = {
                     str(column[1])
-                    for column in conn.execute("PRAGMA player_data.table_info(statistics)").fetchall()
+                    for column in conn.execute(f"PRAGMA {db_backend.PLAYER_DATA}.table_info(statistics)").fetchall()
                 }
                 if "炼丹次数" not in statistics_columns:
                     conn.execute(
-                        f"ALTER TABLE player_data.statistics ADD COLUMN {db_backend.quote_ident('炼丹次数')} INTEGER DEFAULT NULL"
+                        f"ALTER TABLE {db_backend.PLAYER_DATA}.statistics ADD COLUMN {db_backend.quote_ident('炼丹次数')} INTEGER DEFAULT NULL"
                     )
                 conn.execute(
-                    f"INSERT INTO player_data.statistics (user_id,{db_backend.quote_ident('炼丹次数')}) VALUES (%s,1) "
+                    f"INSERT INTO {db_backend.PLAYER_DATA}.statistics (user_id,{db_backend.quote_ident('炼丹次数')}) VALUES (%s,1) "
                     f"ON CONFLICT(user_id) DO UPDATE SET {db_backend.quote_ident('炼丹次数')}="
-                    f"COALESCE(player_data.statistics.{db_backend.quote_ident('炼丹次数')},0)+1",
+                    f"COALESCE({db_backend.PLAYER_DATA}.statistics.{db_backend.quote_ident('炼丹次数')},0)+1",
                     (user_id,),
                 )
                 changed = conn.execute(

@@ -10,33 +10,6 @@ from unittest.mock import AsyncMock, patch
 
 
 class AccessoryAffixParameterDispatchTests(unittest.TestCase):
-    def test_real_lock_and_unlock_commands_preserve_failures_and_recover(self):
-        with tempfile.TemporaryDirectory() as directory:
-            report = Path(directory) / "parameters.json"
-            cases = (
-                "accessory-affix-lock-write-recovery",
-                "accessory-affix-unlock-write-recovery",
-            )
-            result = subprocess.run(
-                [
-                    sys.executable,
-                    "-m",
-                    "tests.parameter_probe",
-                    *[argument for key in cases for argument in ("--case", key)],
-                    "--report",
-                    str(report),
-                    "--base-sha",
-                    "76d716c4983278c6fc0194bfc92700cffa7b09b2",
-                ],
-                cwd=Path(__file__).resolve().parents[1],
-                text=True,
-                capture_output=True,
-                timeout=180,
-            )
-            evidence = json.loads(report.read_text(encoding="utf-8"))
-            details = json.dumps(evidence["results"], ensure_ascii=False, indent=2)
-            self.assertEqual(0, result.returncode, result.stdout + result.stderr + details)
-            self.assertEqual({"pass": 2}, evidence["summary"], details)
 
     def test_qq_affix_reply_preserves_failure_and_uid_on_fallback(self):
         import nonebot

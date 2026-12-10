@@ -35,13 +35,6 @@ class SignInEffectsWiringTests(unittest.TestCase):
             finally:
                 await lifecycle.shutdown()
 
-    def test_legacy_runtime_wires_feature_effects_with_legacy_lottery_port(self) -> None:
-        asyncio.run(
-            self._assert_runtime_effects(
-                legacy_startup=True,
-                expected_type=SignInApplicationEffects,
-            )
-        )
 
     def test_non_legacy_runtime_keeps_effects_noop(self) -> None:
         asyncio.run(

@@ -1,6 +1,7 @@
 """
 前尘往事 - 状态管理
 """
+from nonebot_plugin_xiuxian_2.infrastructure.database import backend as db_backend
 import json
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -189,14 +190,14 @@ class PastLifeLimit:
                     game_tables = {
                         str(row["name"]).casefold()
                         for row in uow.query_all(
-                            "SELECT name FROM game_data.sqlite_master WHERE type='table'"
+                            f"SELECT name FROM {db_backend.GAME_DATA}.sqlite_master WHERE type='table'"
                         )
                     }
                     if "user_xiuxian" in game_tables:
                         game_columns = {
                             str(row["name"]).casefold(): str(row["name"])
                             for row in uow.query_all(
-                                'PRAGMA game_data.table_info("user_xiuxian")'
+                                f'PRAGMA {db_backend.GAME_DATA}.table_info("user_xiuxian")'
                             )
                         }
                         game_user_column = game_columns.get("user_id")
@@ -208,7 +209,7 @@ class PastLifeLimit:
                                 name_rows = uow.query_all(
                                     f"SELECT {self._quote_identifier(game_user_column)} AS user_id, "
                                     f"{self._quote_identifier(game_name_column)} AS user_name "
-                                    "FROM game_data.user_xiuxian "
+                                    f"FROM {db_backend.GAME_DATA}.user_xiuxian "
                                     f"WHERE {self._quote_identifier(game_user_column)} IN ({placeholders}) "
                                     "ORDER BY rowid ASC",
                                     tuple(batch),

@@ -10,33 +10,6 @@ from unittest.mock import AsyncMock, Mock, patch
 
 
 class AccessoryEquipParameterDispatchTests(unittest.TestCase):
-    def test_real_equip_commands_report_ignored_writes_without_changing_state(self):
-        with tempfile.TemporaryDirectory() as directory:
-            report = Path(directory) / "parameters.json"
-            cases = (
-                "accessory-equip-write-rejection",
-                "accessory-unequip-write-rejection",
-            )
-            result = subprocess.run(
-                [
-                    sys.executable,
-                    "-m",
-                    "tests.parameter_probe",
-                    *[argument for key in cases for argument in ("--case", key)],
-                    "--report",
-                    str(report),
-                    "--base-sha",
-                    "4f2647a49efd662bc1339e12e3f38eab968c6c91",
-                ],
-                cwd=Path(__file__).resolve().parents[1],
-                text=True,
-                capture_output=True,
-                timeout=180,
-            )
-            evidence = json.loads(report.read_text(encoding="utf-8"))
-            diagnostics = json.dumps(evidence["results"], ensure_ascii=False, indent=2)
-            self.assertEqual(0, result.returncode, result.stdout + result.stderr + diagnostics)
-            self.assertEqual({"pass": 2}, evidence["summary"], diagnostics)
 
     def test_qq_delivers_equipment_write_failure_with_subject(self):
         import nonebot

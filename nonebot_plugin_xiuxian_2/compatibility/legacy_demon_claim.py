@@ -1,4 +1,5 @@
 from __future__ import annotations
+from nonebot_plugin_xiuxian_2.infrastructure.database import backend as db_backend
 
 import json
 from contextlib import closing
@@ -114,7 +115,7 @@ class DemonClaimService:
                     conn.rollback()
                     return DemonClaimResult("user_missing")
                 row = conn.execute(
-                    "SELECT event_id, claimed FROM player_data.world_event_state WHERE user_id=%s",
+                    f"SELECT event_id, claimed FROM {db_backend.PLAYER_DATA}.world_event_state WHERE user_id=%s",
                     (event_key,),
                 ).fetchone()
                 if row is None or str(row[0]) != event_id:
@@ -141,7 +142,7 @@ class DemonClaimService:
                         return DemonClaimResult("inventory_full")
                 current[user_id] = True
                 conn.execute(
-                    "UPDATE player_data.world_event_state SET claimed=%s WHERE user_id=%s",
+                    f"UPDATE {db_backend.PLAYER_DATA}.world_event_state SET claimed=%s WHERE user_id=%s",
                     (json.dumps(current, ensure_ascii=False), event_key),
                 )
                 conn.execute(

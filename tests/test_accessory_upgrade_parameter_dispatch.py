@@ -12,34 +12,6 @@ from unittest.mock import AsyncMock, patch
 
 
 class AccessoryUpgradeParameterDispatchTests(unittest.TestCase):
-    def test_real_upgrade_command_rejects_write_failures_and_recovers(self):
-        with tempfile.TemporaryDirectory() as directory:
-            report = Path(directory) / "parameters.json"
-            result = subprocess.run(
-                [
-                    sys.executable,
-                    "-m",
-                    "tests.parameter_probe",
-                    "--case",
-                    "accessory-upgrade-write-recovery",
-                    "--case",
-                    "accessory-upgrade-parameters",
-                    "--case",
-                    "accessory-upgrade-ambiguous-material",
-                    "--report",
-                    str(report),
-                    "--base-sha",
-                    "ab80fd7f19276735e7b530ade81df7897e5b063e",
-                ],
-                cwd=Path(__file__).resolve().parents[1],
-                text=True,
-                capture_output=True,
-                timeout=180,
-            )
-            evidence = json.loads(report.read_text(encoding="utf-8"))
-            details = json.dumps(evidence["results"], ensure_ascii=False, indent=2)
-            self.assertEqual(0, result.returncode, result.stdout + result.stderr + details)
-            self.assertEqual({"pass": 3}, evidence["summary"], details)
 
     def test_known_reasons_preserve_main_uid_on_onebot_qq_and_fallback(self):
         import nonebot

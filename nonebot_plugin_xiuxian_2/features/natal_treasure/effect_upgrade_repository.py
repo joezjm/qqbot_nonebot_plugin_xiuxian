@@ -1,4 +1,5 @@
 from __future__ import annotations
+from nonebot_plugin_xiuxian_2.infrastructure.database import backend as db_backend
 
 from ...core.errors import DomainError
 
@@ -50,16 +51,16 @@ class NatalEffectUpgradeSqlRepository:
             old = uow.query_one("SELECT user_id,scripture_id,scripture_cost,slot,effect_type,level FROM natal_effect_upgrade_operations WHERE operation_id=?", (operation_id,))
             if old is not None:
                 return self._result("duplicate", old["slot"], old["effect_type"], old["level"]) if str(old["user_id"]) == user_id and int(old["scripture_id"]) == scripture_id and int(old["scripture_cost"]) == scripture_cost else self._result("state_changed", reason="operation_conflict")
-            columns = {str(row["name"]) for row in uow.query_all("PRAGMA player_data.table_info(natal_treasure)")}
+            columns = {str(row["name"]) for row in uow.query_all(f"PRAGMA {db_backend.PLAYER_DATA}.table_info(natal_treasure)")}
             required = {"form"} | {f"effect{slot}_{field}" for slot in range(1, max_slots + 1) for field in ("type", "level")}
             if not required.issubset(columns):
                 return self._result("treasure_missing", reason="schema_missing")
-            treasure = uow.query_one("SELECT form FROM player_data.natal_treasure WHERE user_id=?", (user_id,))
+            treasure = uow.query_one(f"SELECT form FROM {db_backend.PLAYER_DATA}.natal_treasure WHERE user_id=?", (user_id,))
             if treasure is None or int(treasure["form"] or 0) == 0:
                 return self._result("treasure_missing")
             effects = []
             for slot in range(1, max_slots + 1):
-                row = uow.query_one(f"SELECT effect{slot}_type AS effect_type,effect{slot}_level AS level FROM player_data.natal_treasure WHERE user_id=?", (user_id,))
+                row = uow.query_one(f"SELECT effect{slot}_type AS effect_type,effect{slot}_level AS level FROM {db_backend.PLAYER_DATA}.natal_treasure WHERE user_id=?", (user_id,))
                 if row and int(row["effect_type"] or 0) and int(row["level"] or 0) < max_effect_level:
                     effects.append((int(row["level"] or 0), slot, int(row["effect_type"])))
             if not effects:
@@ -71,7 +72,7 @@ class NatalEffectUpgradeSqlRepository:
             level = min(max_effect_level, min(effects)[0] + 1)
             if uow.execute("UPDATE back SET goods_num=goods_num-? WHERE user_id=? AND goods_id=? AND goods_num>=?", (scripture_cost, user_id, scripture_id, scripture_cost)).rowcount != 1:
                 raise DomainError("item_write_rejected", "natal treasure write count mismatch")
-            if uow.execute(f"UPDATE player_data.natal_treasure SET effect{slot}_level=? WHERE user_id=?", (level, user_id)).rowcount != 1:
+            if uow.execute(f"UPDATE {db_backend.PLAYER_DATA}.natal_treasure SET effect{slot}_level=? WHERE user_id=?", (level, user_id)).rowcount != 1:
                 raise DomainError("treasure_effect_write_rejected", "natal treasure write count mismatch")
             uow.execute("INSERT INTO natal_effect_upgrade_operations VALUES(?,?,?,?,?,?,?,?,?,?)", (operation_id, user_id, scripture_id, scripture_cost, max_slots, max_effect_level, choice_seed, slot, effect_type, level))
             return self._result("upgraded", slot, effect_type, level)

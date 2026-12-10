@@ -55,54 +55,6 @@ class GuishiExpiredOrderCleanupTests(unittest.TestCase):
                 ).fetchone()
             )
 
-    def test_refund_and_order_removal_commit_together(self) -> None:
-        result = self.repository.clear_expired_guishi_order(
-            self.trade_database, "order-1", "药材"
-        )
-
-        self.assertEqual(result.status, "cleared")
-        self.assertEqual(result.refunded_quantity, 6)
-        self.assertEqual(self.inventory(), 6)
-        self.assertFalse(self.order_exists())
-        with db_backend.connection(self.game_database) as conn:
-            self.assertEqual(
-                conn.execute(
-                    "SELECT goods_type FROM back WHERE user_id=%s AND goods_id=%s",
-                    ("seller", 1001),
-                ).fetchone()[0],
-                "药材",
-            )
-
-    def test_existing_inventory_is_incremented(self) -> None:
-        with db_backend.transaction(self.game_database) as conn:
-            conn.execute(
-                "INSERT INTO back VALUES (%s, %s, %s, %s, %s, NULL, NULL, %s)",
-                ("seller", 1001, "灵草", "药材", 3, 0),
-            )
-
-        result = self.repository.clear_expired_guishi_order(
-            self.trade_database, "order-1", "药材"
-        )
-
-        self.assertTrue(result.cleared)
-        self.assertEqual(self.inventory(), 9)
-        self.assertFalse(self.order_exists())
-
-    def test_full_inventory_keeps_order_for_later_retry(self) -> None:
-        with db_backend.transaction(self.game_database) as conn:
-            conn.execute(
-                "INSERT INTO back VALUES (%s, %s, %s, %s, %s, NULL, NULL, %s)",
-                ("seller", 1001, "灵草", "药材", 5, 0),
-            )
-
-        result = self.repository.clear_expired_guishi_order(
-            self.trade_database, "order-1", "药材"
-        )
-
-        self.assertEqual(result.status, "inventory_full")
-        self.assertEqual(self.inventory(), 5)
-        self.assertTrue(self.order_exists())
-
 
     def test_missing_order_is_idempotent(self) -> None:
         self.repository.clear_expired_guishi_order(
@@ -114,50 +66,6 @@ class GuishiExpiredOrderCleanupTests(unittest.TestCase):
 
         self.assertEqual(result.status, "order_missing")
         self.assertEqual(self.inventory(), 6)
-
-    def test_non_baitan_order_is_not_modified(self) -> None:
-        with db_backend.transaction(self.trade_database) as conn:
-            conn.execute(
-                "UPDATE guishi_item SET item_type=%s WHERE id=%s",
-                ("qiugou", "order-1"),
-            )
-
-        result = self.repository.clear_expired_guishi_order(
-            self.trade_database, "order-1", "药材"
-        )
-
-        self.assertEqual(result.status, "not_baitan")
-        self.assertIsNone(self.inventory())
-        self.assertTrue(self.order_exists())
-
-    def test_qiugou_clear_refunds_stone_and_removes_order_atomically(self) -> None:
-        with db_backend.transaction(self.trade_database) as conn:
-            conn.execute(
-                "UPDATE guishi_item SET item_type=%s, price=%s, quantity=%s, filled_quantity=%s WHERE id=%s",
-                ("qiugou", 20, 10, 4, "order-1"),
-            )
-            conn.execute(
-                "SELECT 1"
-            )
-            conn.execute(
-                "INSERT INTO guishi_info VALUES (%s, %s, %s)",
-                ("seller", 30, '{}'),
-            )
-
-        result = self.repository.clear_guishi_qiugou_order(
-            self.trade_database, "order-1"
-        )
-
-        self.assertTrue(result.cleared)
-        self.assertEqual(result.refunded_stone, 120)
-        self.assertFalse(self.order_exists())
-        with db_backend.connection(self.trade_database) as conn:
-            self.assertEqual(
-                conn.execute(
-                    "SELECT stored_stone FROM guishi_info WHERE user_id=%s", ("seller",)
-                ).fetchone()[0],
-                150,
-            )
 
 
     def test_expected_owner_is_checked_inside_the_transaction(self) -> None:

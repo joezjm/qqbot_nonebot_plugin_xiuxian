@@ -1,4 +1,5 @@
 from __future__ import annotations
+from nonebot_plugin_xiuxian_2.infrastructure.database import backend as db_backend
 
 import json
 from collections import Counter
@@ -117,7 +118,7 @@ class ImpartDrawService:
                 ).fetchone()
                 state = conn.execute(
                     "SELECT rowid AS state_row_id,wish,impart_num "
-                    "FROM impart_data.xiuxian_impart WHERE user_id=%s "
+                    f"FROM {db_backend.IMPART_DATA}.xiuxian_impart WHERE user_id=%s "
                     "ORDER BY rowid ASC LIMIT 1",
                     (user_id,),
                 ).fetchone()
@@ -142,13 +143,13 @@ class ImpartDrawService:
                     conn.rollback()
                     return ImpartDrawResult("state_changed")
                 conn.execute(
-                    "UPDATE impart_data.xiuxian_impart SET wish=%s,impart_num=impart_num+%s "
+                    f"UPDATE {db_backend.IMPART_DATA}.xiuxian_impart SET wish=%s,impart_num=impart_num+%s "
                     "WHERE rowid=%s AND user_id=%s",
                     (new_wish, pulls, state[0], user_id),
                 )
                 for card_name, quantity in Counter(cards).items():
                     conn.execute(
-                        "INSERT INTO impart_data.impart_cards(user_id,card_name,quantity) VALUES (%s,%s,%s) "
+                        f"INSERT INTO {db_backend.IMPART_DATA}.impart_cards(user_id,card_name,quantity) VALUES (%s,%s,%s) "
                         "ON CONFLICT(user_id,card_name) DO UPDATE SET "
                         "quantity=impart_cards.quantity+EXCLUDED.quantity",
                         (user_id, card_name, quantity),
@@ -545,11 +546,11 @@ class LoveSandUseService:
                     "stone_num INTEGER NOT NULL,item_remaining INTEGER NOT NULL,"
                     "stone_num_exact TEXT,stone_num_precision_state TEXT NOT NULL DEFAULT 'exact')"
                 )
-                conn.execute("CREATE TABLE IF NOT EXISTS player_data.statistics(user_id TEXT PRIMARY KEY)")
+                conn.execute(f"CREATE TABLE IF NOT EXISTS {db_backend.PLAYER_DATA}.statistics(user_id TEXT PRIMARY KEY)")
                 for column in ("思恋流沙使用", "思恋结晶获取"):
                     try:
                         conn.execute(
-                            f'ALTER TABLE player_data.statistics ADD COLUMN "{column}" INTEGER DEFAULT 0'
+                            f'ALTER TABLE {db_backend.PLAYER_DATA}.statistics ADD COLUMN "{column}" INTEGER DEFAULT 0'
                         )
                     except db_backend.Error:
                         pass
@@ -580,7 +581,7 @@ class LoveSandUseService:
                 impart = conn.execute(
                     "SELECT rowid AS state_row_id,stone_num,stone_num_exact,"
                     "stone_num_precision_state,typeof(stone_num) FROM "
-                    "impart_data.xiuxian_impart WHERE user_id=%s ORDER BY rowid ASC LIMIT 1",
+                    f"{db_backend.IMPART_DATA}.xiuxian_impart WHERE user_id=%s ORDER BY rowid ASC LIMIT 1",
                     (user_id,),
                 ).fetchone()
                 try:
@@ -635,7 +636,7 @@ class LoveSandUseService:
                     conn.rollback()
                     return LoveSandUseResult("state_changed")
                 updated = conn.execute(
-                    "UPDATE impart_data.xiuxian_impart SET stone_num=?,stone_num_exact=?,"
+                    f"UPDATE {db_backend.IMPART_DATA}.xiuxian_impart SET stone_num=?,stone_num_exact=?,"
                     "stone_num_precision_state='exact' WHERE rowid=? AND user_id=? "
                     "AND xiuxian_int_cmp(COALESCE(stone_num_exact,stone_num,0),?)=0 "
                     "AND stone_num_precision_state='exact'",
@@ -645,7 +646,7 @@ class LoveSandUseService:
                     conn.rollback()
                     return LoveSandUseResult("state_changed", reason="crystal_changed")
                 conn.execute(
-                    'INSERT INTO player_data.statistics(user_id,"思恋流沙使用","思恋结晶获取") '
+                    f'INSERT INTO {db_backend.PLAYER_DATA}.statistics(user_id,"思恋流沙使用","思恋结晶获取") '
                     "VALUES (%s,%s,%s) ON CONFLICT(user_id) DO UPDATE SET "
                     '"思恋流沙使用"=COALESCE(statistics."思恋流沙使用",0)+EXCLUDED."思恋流沙使用",'
                     '"思恋结晶获取"=COALESCE(statistics."思恋结晶获取",0)+EXCLUDED."思恋结晶获取"',
@@ -790,7 +791,7 @@ class ImpartPrayerSettlementService:
                     conn.rollback()
                     return ImpartPrayerSettlementResult("item_missing")
                 impart_user = conn.execute(
-                    "SELECT 1 FROM impart_data.xiuxian_impart WHERE user_id=%s",
+                    f"SELECT 1 FROM {db_backend.IMPART_DATA}.xiuxian_impart WHERE user_id=%s",
                     (user_id,),
                 ).fetchone()
                 if impart_user is None:
@@ -820,7 +821,7 @@ class ImpartPrayerSettlementService:
                 existing = {
                     str(row[0]): int(row[1])
                     for row in conn.execute(
-                        "SELECT card_name,quantity FROM impart_data.impart_cards WHERE user_id=%s",
+                        f"SELECT card_name,quantity FROM {db_backend.IMPART_DATA}.impart_cards WHERE user_id=%s",
                         (user_id,),
                     ).fetchall()
                 }
@@ -828,7 +829,7 @@ class ImpartPrayerSettlementService:
                 increments = Counter(cards)
                 for card_name, amount in increments.items():
                     conn.execute(
-                        "INSERT INTO impart_data.impart_cards(user_id,card_name,quantity) "
+                        f"INSERT INTO {db_backend.IMPART_DATA}.impart_cards(user_id,card_name,quantity) "
                         "VALUES (%s,%s,%s) ON CONFLICT(user_id,card_name) DO UPDATE SET "
                         "quantity=impart_cards.quantity+EXCLUDED.quantity",
                         (user_id, card_name, amount),

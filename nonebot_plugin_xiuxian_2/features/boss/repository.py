@@ -1,4 +1,5 @@
 from __future__ import annotations
+from nonebot_plugin_xiuxian_2.infrastructure.database import backend as db_backend
 
 from pathlib import Path
 from typing import Any, Protocol
@@ -197,14 +198,14 @@ class BossPurchaseSqlRepository:
                 if values["quantity"] != quantity or values["cost"] != quantity * unit_cost:raise corrupt()
                 return {"status":"duplicate","reason":"","subject":user_id,**values}
             if uow.query_one("SELECT 1 AS ok FROM user_xiuxian WHERE user_id=?",(user_id,)) is None:return self._record(uow,operation_id,payload,result("user_missing"))
-            integral=uow.query_one("SELECT COALESCE(integral,0) AS integral FROM player_data.boss_limit WHERE user_id=?",(user_id,));boss_columns=sqlite_table_columns(uow, self.player_database, "boss", schema="player_data")
+            integral=uow.query_one(f"SELECT COALESCE(integral,0) AS integral FROM {db_backend.PLAYER_DATA}.boss_limit WHERE user_id=?",(user_id,));boss_columns=sqlite_table_columns(uow, self.player_database, "boss", schema="player_data")
             if "weekly_purchases" in boss_columns:
                 weekly_table = "boss"
-                boss = uow.query_one("SELECT COALESCE(weekly_purchases,'{}') AS weekly FROM player_data.boss WHERE user_id=?", (user_id,))
+                boss = uow.query_one(f"SELECT COALESCE(weekly_purchases,'{{}}') AS weekly FROM {db_backend.PLAYER_DATA}.boss WHERE user_id=?", (user_id,))
                 boss = boss or {"weekly": "{}"}
             else:
                 weekly_table = "boss_weekly_purchases"
-                weekly_row = uow.query_one("SELECT weekly_purchases AS weekly FROM player_data.boss_weekly_purchases WHERE user_id=?", (user_id,))
+                weekly_row = uow.query_one(f"SELECT weekly_purchases AS weekly FROM {db_backend.PLAYER_DATA}.boss_weekly_purchases WHERE user_id=?", (user_id,))
                 boss = weekly_row or {"weekly": "{}"}
             if integral is None:return self._record(uow,operation_id,payload,result("state_changed"))
             current=self._weekly(boss["weekly"],today)
@@ -216,20 +217,20 @@ class BossPurchaseSqlRepository:
             item=uow.query_one("SELECT COALESCE(goods_num,0) AS n,bind_num FROM back WHERE user_id=? AND goods_id=?",(user_id,item_id));inventory=int(item["n"]) if item else 0
             if inventory+quantity>max_goods_num:return self._record(uow,operation_id,payload,result("inventory_full",purchased=purchased,inventory=inventory))
             new_integral,new_purchased,new_inventory=expected_integral-cost,purchased+quantity,inventory+quantity;weekly[str(item_id)]=new_purchased
-            changed = uow.execute("UPDATE player_data.boss_limit SET integral=xiuxian_int_store(?,'boss_integral','actor') WHERE user_id=? AND xiuxian_int_cmp(COALESCE(integral,0),?,1,'boss_integral','actor')=0", (bind_sqlite_param(new_integral,exact=True),user_id,bind_sqlite_param(expected_integral,exact=True)))
+            changed = uow.execute(f"UPDATE {db_backend.PLAYER_DATA}.boss_limit SET integral=xiuxian_int_store(?,'boss_integral','actor') WHERE user_id=? AND xiuxian_int_cmp(COALESCE(integral,0),?,1,'boss_integral','actor')=0", (bind_sqlite_param(new_integral,exact=True),user_id,bind_sqlite_param(expected_integral,exact=True)))
             if changed.rowcount != 1:
                 raise DomainError("boss_integral_write_rejected", "boss integral write did not affect one row",
                                   {"reason": "boss_integral_write_rejected", "subject": user_id})
-            saved = uow.query_one("SELECT integral FROM player_data.boss_limit WHERE user_id=?", (user_id,))
+            saved = uow.query_one(f"SELECT integral FROM {db_backend.PLAYER_DATA}.boss_limit WHERE user_id=?", (user_id,))
             if saved is None or require_exact_integer(saved["integral"], field="boss_integral", subject=user_id) != new_integral:
                 raise DomainError("boss_integral_write_rejected", "boss integral purchase did not persist exactly", {"reason": "boss_integral_write_rejected", "subject": user_id})
             encoded_weekly = json.dumps(weekly, ensure_ascii=True)
             if weekly_table == "boss":
-                changed = uow.execute("INSERT INTO player_data.boss(user_id,weekly_purchases) VALUES(?,?) ON CONFLICT(user_id) DO UPDATE SET weekly_purchases=excluded.weekly_purchases", (user_id, encoded_weekly))
-                weekly_sql = "SELECT weekly_purchases AS weekly FROM player_data.boss WHERE user_id=?"
+                changed = uow.execute(f"INSERT INTO {db_backend.PLAYER_DATA}.boss(user_id,weekly_purchases) VALUES(?,?) ON CONFLICT(user_id) DO UPDATE SET weekly_purchases=excluded.weekly_purchases", (user_id, encoded_weekly))
+                weekly_sql = f"SELECT weekly_purchases AS weekly FROM {db_backend.PLAYER_DATA}.boss WHERE user_id=?"
             else:
-                changed = uow.execute("INSERT INTO player_data.boss_weekly_purchases(user_id,weekly_purchases) VALUES(?,?) ON CONFLICT(user_id) DO UPDATE SET weekly_purchases=excluded.weekly_purchases", (user_id, encoded_weekly))
-                weekly_sql = "SELECT weekly_purchases AS weekly FROM player_data.boss_weekly_purchases WHERE user_id=?"
+                changed = uow.execute(f"INSERT INTO {db_backend.PLAYER_DATA}.boss_weekly_purchases(user_id,weekly_purchases) VALUES(?,?) ON CONFLICT(user_id) DO UPDATE SET weekly_purchases=excluded.weekly_purchases", (user_id, encoded_weekly))
+                weekly_sql = f"SELECT weekly_purchases AS weekly FROM {db_backend.PLAYER_DATA}.boss_weekly_purchases WHERE user_id=?"
             saved_weekly = uow.query_one(weekly_sql, (user_id,))
             if changed.rowcount != 1 or saved_weekly is None or self._weekly(saved_weekly["weekly"], today) != weekly:
                 raise self._write_rejected("weekly", user_id)
@@ -246,7 +247,7 @@ class BossPurchaseSqlRepository:
                 raise self._write_rejected("inventory", user_id)
             outcome = self._record(uow, operation_id, payload, result("applied", new_integral, new_purchased, new_inventory))
             # Later triggers can change assets already checked by an earlier step.
-            saved_integral = uow.query_one("SELECT integral FROM player_data.boss_limit WHERE user_id=?", (user_id,))
+            saved_integral = uow.query_one(f"SELECT integral FROM {db_backend.PLAYER_DATA}.boss_limit WHERE user_id=?", (user_id,))
             if saved_integral is None or require_exact_integer(saved_integral["integral"], field="boss_integral", subject=user_id) != new_integral:
                 raise self._write_rejected("integral", user_id)
             final_weekly = uow.query_one(weekly_sql, (user_id,))

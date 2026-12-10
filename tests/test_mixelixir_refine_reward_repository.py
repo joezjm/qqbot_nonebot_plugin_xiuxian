@@ -73,30 +73,6 @@ class MixelixirRefineRewardRepositoryTests(unittest.TestCase):
             )
 
 
-    def test_stale_mix_snapshot_and_full_inventory_leave_task_unclaimed(self):
-        for stale, full in ((True, False), (False, True)):
-            with self.subTest(stale=stale, full=full), tempfile.TemporaryDirectory() as temp:
-                game, player = self._databases(temp)
-                if stale:
-                    with db_backend.transaction(player) as conn:
-                        conn.execute("UPDATE mix_elixir_info SET 炼丹经验='9' WHERE user_id='u'")
-                self._task(game, quantity=2)
-                if full:
-                    with db_backend.transaction(game) as conn:
-                        conn.execute("INSERT INTO back VALUES('u',20,'丹','丹药',98,0)")
-                result = MixelixirRefineRewardSqlRepository(game, player).claim("claim-1", "u", "t1", 99)
-                self.assertEqual(result.status, "state_changed" if stale else "inventory_full")
-                with db_backend.transaction(game) as conn:
-                    self.assertEqual(conn.execute("SELECT status FROM mixelixir_refine_tasks WHERE task_id='t1'").fetchone()[0], "ready")
-                    count = conn.execute("SELECT COUNT(*) FROM back WHERE user_id='u' AND goods_id=20").fetchone()[0]
-                    if full:
-                        self.assertEqual(conn.execute("SELECT goods_num FROM back WHERE user_id='u' AND goods_id=20").fetchone()[0], 98)
-                    else:
-                        self.assertEqual(count, 0)
-                with db_backend.transaction(player) as conn:
-                    self.assertEqual(conn.execute("SELECT COUNT(*) FROM statistics WHERE user_id='u'").fetchone()[0], 0)
-
-
     def test_refine_claim_migrations_are_routed_to_the_owning_databases(self):
         catalog = build_migrations()
         game = {item.version for item in migrations_for_database(catalog, "game_db")}

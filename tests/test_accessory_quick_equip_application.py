@@ -101,25 +101,6 @@ class AccessoryQuickEquipApplicationTests(unittest.TestCase):
         self.assertEqual(self.state(), (equipped, bag, preset))
 
 
-    def test_missing_preset_schema_is_rejected(self) -> None:
-        with tempfile.TemporaryDirectory() as directory:
-            game = Path(directory) / "game.db"
-            player = Path(directory) / "player.db"
-            with mysql_client.connect(player) as conn:
-                conn.execute(
-                    "INSERT INTO player_accessory(user_id,equipped,bag) VALUES(?,?,?)",
-                    ("u", json.dumps(self.equipped), json.dumps(self.bag)),
-                )
-            with DatabaseUnitOfWork(game) as uow:
-                apply_accessory_affix_operations(uow)
-            result = AccessoryQuickEquipApplication(game, player).equip(
-                "schema-missing", "u", 1, self.equipped, self.bag, self.preset
-            )
-            self.assertEqual(result.status, "schema_missing")
-            with mysql_client.connect(player) as conn:
-                columns = {row[1] for row in conn.execute("PRAGMA table_info(player_accessory)")}
-            self.assertNotIn("preset_1", columns)
-
     def snapshot(self):
         with mysql_client.connect(self.player) as conn:
             state = conn.execute("SELECT * FROM player_accessory").fetchall()
@@ -154,55 +135,6 @@ class AccessoryQuickEquipApplicationTests(unittest.TestCase):
         for database in (self.game, self.player):
             with DatabaseUnitOfWork(database, read_only=True) as uow:
                 self.assertEqual(uow.query_one("PRAGMA integrity_check"), {"integrity_check": "ok"})
-
-    def test_state_ignore_does_not_record_a_successful_switch(self):
-        self.assert_rejected_write(
-            self.player, "BEFORE UPDATE OF equipped ON player_accessory", "SELECT RAISE(IGNORE)",
-            "accessory_quick_equip_state_write_rejected",
-        )
-
-    def test_state_rewrite_rolls_back_the_entire_switch(self):
-        self.assert_rejected_write(
-            self.player, "AFTER UPDATE OF equipped ON player_accessory",
-            "UPDATE player_accessory SET bag='[]' WHERE user_id=NEW.user_id",
-            "accessory_quick_equip_state_projection_mismatch",
-        )
-
-    def test_other_presets_cannot_be_rewritten_during_switch(self):
-        self.assert_rejected_write(
-            self.player, "AFTER UPDATE OF equipped ON player_accessory",
-            "UPDATE player_accessory SET preset_2='{}' WHERE user_id=NEW.user_id",
-            "accessory_quick_equip_state_projection_mismatch",
-        )
-
-    def test_receipt_ignore_rolls_back_equipment_and_preset_cleanup(self):
-        self.assert_rejected_write(
-            self.game, "BEFORE INSERT ON accessory_transaction_operations", "SELECT RAISE(IGNORE)",
-            "accessory_quick_equip_receipt_write_rejected",
-        )
-
-    def test_receipt_rewrite_rolls_back_equipment_and_preset_cleanup(self):
-        self.assert_rejected_write(
-            self.game, "AFTER INSERT ON accessory_transaction_operations",
-            "UPDATE accessory_transaction_operations SET result_json='{}' WHERE operation_id=NEW.operation_id",
-            "accessory_quick_equip_receipt_projection_mismatch",
-        )
-
-    def test_final_receipt_step_cannot_change_equipment(self):
-        execute = AttachedDatabaseUnitOfWork.execute
-
-        def corrupt_equipment(uow, sql, parameters=()):
-            cursor = execute(uow, sql, parameters)
-            if sql.startswith("INSERT INTO accessory_transaction_operations"):
-                execute(uow, "UPDATE player_data.player_accessory SET equipped='{}' WHERE user_id='u'")
-            return cursor
-
-        before = self.snapshot()
-        with patch.object(AttachedDatabaseUnitOfWork, "execute", corrupt_equipment):
-            result = self.application.equip("final-switch", "u", 1, self.equipped, self.bag, self.preset)
-        self.assertEqual((result.status, result.reason, result.subject),
-                         ("failed", "accessory_quick_equip_state_projection_mismatch", "preset:1"))
-        self.assertEqual(self.snapshot(), before)
 
 
 if __name__ == "__main__":

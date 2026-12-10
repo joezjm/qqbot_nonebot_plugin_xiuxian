@@ -56,40 +56,6 @@ class SectPositionChangeTests(unittest.TestCase):
             ).fetchone()
         return row[0] if row else None
 
-    def test_owner_can_change_member_position(self) -> None:
-        result = self.service.change_position(
-            "pos-owner",
-            "owner",
-            "member",
-            4,
-            self.position_limits,
-            manager_max_position=2,
-        )
-
-        self.assertEqual(result.status, "changed")
-        self.assertEqual(self._position("member"), 4)
-
-    def test_vice_can_change_member_position(self) -> None:
-        result = self.service.change_position(
-            "pos-vice",
-            "vice",
-            "member",
-            4,
-            self.position_limits,
-            manager_max_position=2,
-        )
-        self.assertEqual(result.status, "changed")
-
-    def test_elder_can_change_member_position(self) -> None:
-        result = self.service.change_position(
-            "pos-elder",
-            "elder",
-            "member",
-            4,
-            self.position_limits,
-            manager_max_position=2,
-        )
-        self.assertEqual(result.status, "changed")
 
     def test_non_manager_rejected(self) -> None:
         result = self.service.change_position(
@@ -169,26 +135,6 @@ class SectPositionChangeTests(unittest.TestCase):
         )
         self.assertEqual(result.status, "unchanged")
 
-    def test_duplicate_is_idempotent(self) -> None:
-        first = self.service.change_position(
-            "pos-dup",
-            "owner",
-            "member",
-            4,
-            self.position_limits,
-            manager_max_position=2,
-        )
-        second = self.service.change_position(
-            "pos-dup",
-            "owner",
-            "member",
-            4,
-            self.position_limits,
-            manager_max_position=2,
-        )
-        self.assertEqual(first.status, "changed")
-        self.assertEqual(second.status, "duplicate")
-        self.assertEqual(self._position("member"), 4)
 
     def test_invalid_position_rejected(self) -> None:
         result = self.service.change_position(

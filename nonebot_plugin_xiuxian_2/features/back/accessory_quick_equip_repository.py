@@ -1,4 +1,5 @@
 from __future__ import annotations
+from nonebot_plugin_xiuxian_2.infrastructure.database import backend as db_backend
 
 import json
 from pathlib import Path
@@ -114,7 +115,7 @@ class AccessoryQuickEquipSqlRepository:
         receipt_sql = (
             "SELECT action,payload,result_json FROM accessory_transaction_operations WHERE operation_id=?"
         )
-        state_sql = "SELECT * FROM player_data.player_accessory WHERE user_id=?"
+        state_sql = f"SELECT * FROM {db_backend.PLAYER_DATA}.player_accessory WHERE user_id=?"
         try:
             with AttachedDatabaseUnitOfWork(
                 self.game_database,
@@ -132,7 +133,7 @@ class AccessoryQuickEquipSqlRepository:
 
                 columns = {
                     str(item[1])
-                    for item in uow.execute("PRAGMA player_data.table_info(player_accessory)").fetchall()
+                    for item in uow.execute(f"PRAGMA {db_backend.PLAYER_DATA}.table_info(player_accessory)").fetchall()
                 }
                 if column not in columns:
                     return AccessoryQuickEquipChange("schema_missing", "quick_equip_preset", user_id)
@@ -169,7 +170,7 @@ class AccessoryQuickEquipSqlRepository:
                 )
                 expected_state[column] = json.dumps(plan.preset, ensure_ascii=False)
                 write = uow.execute(
-                    f"UPDATE player_data.player_accessory SET equipped=?,bag=?,{column}=? WHERE user_id=?",
+                    f"UPDATE {db_backend.PLAYER_DATA}.player_accessory SET equipped=?,bag=?,{column}=? WHERE user_id=?",
                     (expected_state["equipped"], expected_state["bag"], expected_state[column], user_id),
                 )
                 if write.rowcount != 1:

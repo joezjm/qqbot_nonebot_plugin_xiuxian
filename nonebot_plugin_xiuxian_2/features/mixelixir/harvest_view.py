@@ -10,6 +10,7 @@
 """
 
 from __future__ import annotations
+from nonebot_plugin_xiuxian_2.infrastructure.database import backend as db_backend
 
 from dataclasses import dataclass
 from pathlib import Path
@@ -86,7 +87,7 @@ class MixelixirHarvestFieldApplication:
                 if "user_xiuxian" not in tables:
                     return FieldSnapshot(False, "未找到修仙数据。")
                 row = uow.query_one(
-                    "SELECT 1 AS present FROM player_data.sqlite_master "
+                    f"SELECT 1 AS present FROM {db_backend.PLAYER_DATA}.sqlite_master "
                     "WHERE type='table' AND name=?",
                     ("mix_elixir_info",),
                 )
@@ -98,7 +99,7 @@ class MixelixirHarvestFieldApplication:
                     return FieldSnapshot(False, "洞天福地数据尚未就绪，请稍后再试。")
                 projection = ",".join(f'"{field}"' for field in selected)
                 state_row = uow.query_one(
-                    f"SELECT {projection} FROM player_data.mix_elixir_info WHERE user_id=?",
+                    f"SELECT {projection} FROM {db_backend.PLAYER_DATA}.mix_elixir_info WHERE user_id=?",
                     (user_id,),
                 )
         except Exception:  # pragma: no cover - defensive: any read failure is fail-soft

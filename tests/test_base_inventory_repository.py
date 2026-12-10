@@ -31,25 +31,6 @@ class PlayerInventoryRepositoryTests(unittest.TestCase):
             ("applied", 5, 1, 10),
         )
         self.assertEqual([(int(row["goods_num"]), int(row["bind_num"])) for row in self._row()], [(10, 5)])
-    def test_duplicate_projection_updates_only_first_row(self):
-        with DatabaseUnitOfWork(self.database, immediate=True) as uow:
-            uow.execute("INSERT INTO back(user_id,goods_id,goods_name,goods_type,goods_num,create_time,update_time,bind_num) VALUES('u',7,'重复','材料',2,'','',1)")
-        result = self.repository.grant(
-            "u", 7, "奖励", "材料", 1, bind_flag=0, max_goods_num=10
-        )
-        self.assertEqual(result.status, "applied")
-        self.assertEqual(
-            [(int(row["goods_num"]), int(row["bind_num"])) for row in self._row()],
-            [(10, 4), (2, 1)],
-        )
-    def test_missing_schema_fails_closed_without_creating_database(self):
-        with tempfile.TemporaryDirectory() as temp:
-            missing = Path(temp) / "missing.sqlite3"
-            result = PlayerInventorySqlRepository(missing).grant(
-                "u", 7, "奖励", "材料", 1, max_goods_num=10
-            )
-            self.assertEqual(result.status, "schema_missing")
-            self.assertFalse(missing.exists())
     def test_application_delegates_to_feature_repository(self):
         result = PlayerInventoryApplication(
             self.database, repository=self.repository

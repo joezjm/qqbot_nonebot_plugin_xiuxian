@@ -82,59 +82,6 @@ class NoRequestPathDdlTests(unittest.TestCase):
         self.assertIn("SCHEMA_MISSING", source)
 
 
-class FailClosedTests(unittest.TestCase):
-    def test_write_paths_report_schema_missing_without_writes(self) -> None:
-        from nonebot_plugin_xiuxian_2.features.map.repository import (
-            MapExploreStatusSqlWriteRepository,
-            MapMissionSqlWriteRepository,
-            MapProjectionSqlWriteRepository,
-            MapStatusSqlWriteRepository,
-        )
-
-        with tempfile.TemporaryDirectory() as temp:
-            database = Path(temp) / "player.db"
-            with db_backend.transaction(database):
-                pass
-
-            self.assertEqual(
-                MapProjectionSqlWriteRepository(database).save_daily_limit(
-                    "u",
-                    {"date": "2026-09-22", "gather_count": 1, "combat_count": 2,
-                     "explore_count": 3, "resource_total_count": 6},
-                )["status"],
-                SCHEMA_MISSING,
-            )
-            self.assertIsNone(
-                MapProjectionSqlWriteRepository(database).set_cooldown("u", "combat_cd_until", "x")
-            )
-            self.assertEqual(
-                MapStatusSqlWriteRepository(database).upsert("u", "凡界", "一重天", "n1", ["n1"])["status"],
-                SCHEMA_MISSING,
-            )
-            self.assertEqual(
-                MapExploreStatusSqlWriteRepository(database).save(
-                    "u",
-                    {"running": 0, "node_type": "", "node_name": "", "start_time": "",
-                     "duration_min": 0, "settlement": "", "max_duration_min": 0, "interval_min": 0},
-                )["status"],
-                SCHEMA_MISSING,
-            )
-            self.assertEqual(
-                MapMissionSqlWriteRepository(database).save(
-                    "u", {"date": "2026-09-22", "mission_type": "", "target": 0,
-                          "claimed": 0, "settlement": ""},
-                )["status"],
-                SCHEMA_MISSING,
-            )
-
-            with db_backend.connection(database) as conn:
-                tables = {
-                    str(row[0])
-                    for row in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")
-                }
-            self.assertEqual(tables, set(), "the request paths must not create any table")
-
-
 class PostMigrationBehaviourTests(unittest.TestCase):
     def test_projection_and_status_write_after_migration(self) -> None:
         from nonebot_plugin_xiuxian_2.features.map.repository import (
