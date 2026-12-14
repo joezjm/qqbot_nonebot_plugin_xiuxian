@@ -70,7 +70,7 @@ class MigratedFeatureApplication:
         with trace_context(operation_id=operation_id, user_scope=user_id):
             reservation = None
             try:
-                # Legacy services open their own SQLite connections.  Keep the
+                # Legacy services open their own legacy engine connections.  Keep the
                 # ledger reservation short so those connections never contend
                 # with the reservation transaction itself.
                 with DatabaseUnitOfWork(self.database, immediate=True) as uow:

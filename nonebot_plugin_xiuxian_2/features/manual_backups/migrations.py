@@ -1,4 +1,4 @@
-"""Manual backups delegate every write and own no SQLite schema."""
+"""Manual backups delegate every write and own no legacy engine schema."""
 
 MIGRATIONS = ()
 

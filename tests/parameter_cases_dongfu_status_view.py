@@ -122,8 +122,8 @@ def register(case):
     @case(
         "dongfu-status-read-denied-not-missing",
         "我的洞府",
-        "对真实状态SELECT施加SQLite authorizer拒绝",
-        "有效洞府，隔离player SQLite在读取built列时返回SQLITE_DENY",
+        "对真实状态SELECT施加原文件引擎 authorizer拒绝",
+        "有效洞府，隔离player 原文件引擎在读取built列时返回SQLITE_DENY",
         "必须报告状态读取失败且保留SQL异常，不得伪装成未建设洞府",
         group="dongfu-status-view",
         outcome="rejection",

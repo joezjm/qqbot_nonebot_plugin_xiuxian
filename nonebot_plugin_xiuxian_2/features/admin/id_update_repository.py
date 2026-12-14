@@ -32,7 +32,7 @@ def _entry_exists(path: Path) -> bool:
 
 
 class AdminIdUpdateSqlRepository:
-    """Recoverable single-direction ID migration across legacy SQLite files."""
+    """Recoverable single-direction ID migration across legacy legacy engine files."""
 
     def __init__(
         self,

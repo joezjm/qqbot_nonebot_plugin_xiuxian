@@ -220,7 +220,7 @@ def _seed_features(paths, actors):
 
 
 def seed(context, managers, *, participants=PARTICIPANTS):
-    from nonebot_plugin_xiuxian_2.core.numeric import bind_sqlite_param
+    from nonebot_plugin_xiuxian_2.core.numeric import bind_int_param
     from nonebot_plugin_xiuxian_2.infrastructure.cache.shared_read_cache import process_read_cache
 
     if participants != PARTICIPANTS:
@@ -246,8 +246,8 @@ def seed(context, managers, *, participants=PARTICIPANTS):
             uow.execute("UPDATE user_xiuxian SET exp=?,stone=? WHERE user_id=?", (row["exp"], row["stone"], actor))
         for actor, scores in zip(groups["exact_blob"], exact):
             uow.execute("UPDATE user_xiuxian SET exp=?,stone=? WHERE user_id=?",
-                        (bind_sqlite_param(scores["exp"], exact=True),
-                         bind_sqlite_param(scores["stone"], exact=True), actor))
+                        (bind_int_param(scores["exp"], exact=True),
+                         bind_int_param(scores["stone"], exact=True), actor))
     _seed_features(paths, actors)
     scores = _score_evidence(_raw_scores(paths.game_db, actors))
     original = _score_evidence(source)

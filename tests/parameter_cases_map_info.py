@@ -1,4 +1,4 @@
-"""Registered map browser queries through isolated SQLite and message transport."""
+"""Registered map browser queries through isolated legacy engine and message transport."""
 
 import json
 from tests import mysql_client

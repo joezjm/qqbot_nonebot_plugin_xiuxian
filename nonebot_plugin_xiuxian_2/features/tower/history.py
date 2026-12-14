@@ -126,7 +126,7 @@ class TowerHistoryApplication:
                 (user_id, since),
             )
         except Exception:
-            # Very old SQLite builds may not expose JSON1; fall back to a
+            # Very old legacy engine builds may not expose JSON1; fall back to a
             # bounded scan and filter from the parsed payload.
             rows = uow.query_all(
                 "SELECT payload, result_json, created_at "

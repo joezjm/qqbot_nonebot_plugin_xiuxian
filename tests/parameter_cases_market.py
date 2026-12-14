@@ -236,7 +236,7 @@ def register(case):
         "鬼市求购",
         "物品名 价格 数量 -> 摆摊撮合 -> 周末取回",
         "买卖双方有真实钱包/背包，鬼市账户由命令创建，固定到本地周六21:00",
-        "求购冻结灵石、摆摊即时撮合、物品暂存、取回和重复消息均落隔离SQLite",
+        "求购冻结灵石、摆摊即时撮合、物品暂存、取回和重复消息均落隔离原文件引擎",
         group="market-guishi-parameters",
     )
     async def guishi_match_take(probe):

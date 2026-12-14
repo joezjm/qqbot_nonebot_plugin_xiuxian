@@ -1,4 +1,4 @@
-"""Image upload is a pass-through to the QQ adapter; this slice owns no SQLite schema."""
+"""Image upload is a pass-through to the QQ adapter; this slice owns no legacy engine schema."""
 
 MIGRATIONS = ()
 

@@ -46,7 +46,7 @@ VALIDATION_FAILURE_TEXT = "命令参数未通过校验，请检查命令格式�
 
 
 def _looks_busy(exc: BaseException) -> bool:
-    """Busy/locked detection that also works without ``sqlite_errorcode``.
+    """Busy/locked detection that also works without ``driver_errorcode``.
 
     ``is_database_busy`` inspects the driver-provided error code, which is absent
     on errors re-raised or constructed by callers.  The wording must not depend

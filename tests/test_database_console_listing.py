@@ -57,14 +57,14 @@ class DatabaseConsoleListingTests(unittest.TestCase):
         self.assertIs(web_core.TRADE_DB, tables["交易数据库"]["path"])
         self.assertIs(web_core.ACTIVITY_DB, tables["活动数据库"]["path"])
 
-    def test_sqlite_keeps_the_preset_console_groups(self) -> None:
+    def test_console_keeps_the_preset_groups(self) -> None:
         with (
             patch.object(web_core.db_backend, "get_active_database_backend", return_value="sqlite"),
             patch.object(web_core, "get_database_tables", side_effect=AssertionError("preset lists expected")),
         ):
             tables = web_core.get_config_tables()
         self.assertIn("user_xiuxian", tables["主数据库"]["tables"])
-        # Unchanged legacy shape: the SQLite file is passed through as a Path.
+        # Unchanged legacy shape: the legacy engine file is passed through as a Path.
         self.assertEqual(web_core.DATABASE, tables["主数据库"]["path"])
 
 

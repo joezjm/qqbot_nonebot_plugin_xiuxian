@@ -53,7 +53,7 @@ class DongfuNearbyTargetSqlQueryRepository:
                     f"{self.game_database.resolve().as_uri()}?mode=ro", "game_data"
                 )
                 # Match the first profile for each ID before filtering its name.
-                # Legacy SQLite user_xiuxian tables may have no explicit id;
+                # Legacy legacy engine user_xiuxian tables may have no explicit id;
                 # the generated MySQL table aliases rowid through id.
                 profile_id = "id" if db_backend.get_active_database_backend() == "mysql" else "rowid"
                 target = uow.query_one(

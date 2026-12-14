@@ -1,5 +1,5 @@
 from __future__ import annotations
-from ...core.numeric import as_int_like, sqlite_int_compare
+from ...core.numeric import as_int_like, exact_int_compare
 
 import json
 from datetime import date
@@ -47,7 +47,7 @@ class ArenaStateRepository:
 
     @staticmethod
     def _integer(value: Any, default: int) -> tuple[int, bool]:
-        if value is None or sqlite_int_compare(value, value) is None:
+        if value is None or exact_int_compare(value, value) is None:
             return default, True
         return as_int_like(value), False
 

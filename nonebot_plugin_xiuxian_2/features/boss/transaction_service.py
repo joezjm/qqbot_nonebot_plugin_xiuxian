@@ -322,9 +322,9 @@ class WorldBossBattleSettlementService:
     ) -> list[str]:
         if not activities:
             return []
-        # SQLite INTEGER is signed 64-bit; activity max_hp derived from eternal-realm
+        # legacy engine INTEGER is signed 64-bit; activity max_hp derived from eternal-realm
         # totals can overflow and abort the whole world-boss settlement.
-        sqlite_max = 2**63 - 1
+        int64_upper = 2**63 - 1
 
         def _safe_int(value, default=0) -> int:
             try:
@@ -333,7 +333,7 @@ class WorldBossBattleSettlementService:
                 number = int(default)
             if number < 0:
                 return 0
-            return min(number, sqlite_max)
+            return min(number, int64_upper)
 
         state_table = f"{table_prefix}activity_boss_state"
         damage_table = f"{table_prefix}activity_boss_damage"
@@ -384,7 +384,7 @@ class WorldBossBattleSettlementService:
             multiplier = max(0.0, float(activity.get("multiplier", 1.0)))
             cap = max(1, _safe_int(max_hp * float(activity.get("hit_hp_cap_ratio", 0.01)), 1))
             scaled = max(1, _safe_int(raw_damage * multiplier, 1))
-            damage = min(scaled, cap, hp_left, sqlite_max)
+            damage = min(scaled, cap, hp_left, int64_upper)
             if damage <= 0:
                 continue
             new_hp = max(0, hp_left - damage)
@@ -397,7 +397,7 @@ class WorldBossBattleSettlementService:
                 "VALUES (%s,%s,%s,%s) ON CONFLICT(activity_key,user_id) DO UPDATE SET "
                 "total_damage=MIN(%s, COALESCE(activity_boss_damage.total_damage,0)+excluded.total_damage),"
                 "update_time=excluded.update_time",
-                (key, user_id, damage, now_text, sqlite_max),
+                (key, user_id, damage, now_text, int64_upper),
             )
             conn.execute(
                 f"INSERT INTO {fight_table}(activity_key,user_id,damage,fight_date,source,create_time) "

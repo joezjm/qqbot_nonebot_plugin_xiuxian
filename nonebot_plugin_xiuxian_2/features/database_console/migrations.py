@@ -1,4 +1,4 @@
-"""The console edits tables that other owners created; it owns no SQLite schema."""
+"""The console edits tables that other owners created; it owns no legacy engine schema."""
 
 MIGRATIONS = ()
 

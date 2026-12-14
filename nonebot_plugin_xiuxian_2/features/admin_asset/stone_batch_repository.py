@@ -4,7 +4,7 @@ import json
 import shutil
 from dataclasses import dataclass
 from pathlib import Path
-from ...core.numeric import require_exact_integer, bind_sqlite_param
+from ...core.numeric import require_exact_integer, bind_int_param
 
 from ...infrastructure.database import DatabaseUnitOfWork, backend as db_backend
 
@@ -249,7 +249,7 @@ class AdminStoneBatchSqlRepository:
                     "UPDATE admin_stone_batch_progress SET status='applied',previous_stone=?,"
                     "final_stone=xiuxian_int_store(?,'stone','actor'),applied_delta=xiuxian_int_store(?,'stone_delta','actor'),updated_at=CURRENT_TIMESTAMP "
                     "WHERE operation_id=? AND user_id=?",
-                    (bind_sqlite_param(previous_stone, exact=True), bind_sqlite_param(final_stone, exact=True), bind_sqlite_param(delta, exact=True), operation_id, user_id),
+                    (bind_int_param(previous_stone, exact=True), bind_int_param(final_stone, exact=True), bind_int_param(delta, exact=True), operation_id, user_id),
                 )
                 applied_users += 1
                 applied_delta += delta

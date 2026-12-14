@@ -196,8 +196,8 @@ def download_xiuxian_data():
 
 class UpdateManager:
     def __init__(self):
-        self.repo_owner = "liyw0205"
-        self.repo_name = "nonebot_plugin_xiuxian_2_pmv"
+        self.repo_owner = "joezjm"
+        self.repo_name = "qqbot_nonebot_plugin_xiuxian"
         self.api_url = f"https://api.github.com/repos/{self.repo_owner}/{self.repo_name}/releases"
         self.current_version = self.get_current_version()
 
@@ -499,7 +499,7 @@ class UpdateManager:
             if item.is_dir():
                 self._merge_directories(item, target_item)
             else:
-                if self._is_sqlite_sidecar_name(item.name):
+                if self._is_legacy_sidecar_file_name(item.name):
                     continue
                 if item.name in self._database_names():
                     # Update archives never carry data. A packaged database file
@@ -938,14 +938,14 @@ class UpdateManager:
         return build_plugin_backup_restore_application(self).restore_backup(backup_filename)
 
     def restore_plugin_backup_database(self, source_path, target_path, database_name):
-        """Import a schema export of a plugin backup; a SQLite file is refused."""
+        """Import a schema export of a plugin backup; a legacy engine file is refused."""
         from ..database.mysql_dump import MySQLDumpEngine
         from ..database.mysql_settings import schema_for
 
         source = Path(source_path)
         if source.suffixes[-2:] != [".sql", ".gz"]:
             raise ValueError(
-                f"插件备份中的 {source.name} 是 SQLite 数据库文件，不会恢复到 MySQL；"
+                f"插件备份中的 {source.name} 是 原文件引擎 数据库文件，不会恢复到 MySQL；"
                 "请使用数据库备份页面的 MySQL 备份恢复"
             )
         MySQLDumpEngine().restore_schema(schema_for(database_name)[0], source)

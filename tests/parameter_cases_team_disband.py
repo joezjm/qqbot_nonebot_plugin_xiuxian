@@ -1,4 +1,4 @@
-"""Bounded team dissolution through real matchers and isolated SQLite."""
+"""Bounded team dissolution through real matchers and isolated legacy engine."""
 
 from unittest.mock import AsyncMock, patch
 

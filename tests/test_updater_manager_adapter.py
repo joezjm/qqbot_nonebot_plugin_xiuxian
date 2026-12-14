@@ -138,12 +138,12 @@ class UpdateManagerAdapterTests(unittest.TestCase):
             self.assertEqual((plugin_root / "features/boss/presentation/boss_info.json").read_text(), '{"hp":103}')
             self.assertEqual((paths.data / "version.txt").read_text(), "v2.0.0")
 
-    def test_plugin_backup_refuses_a_sqlite_file_instead_of_restoring_it(self) -> None:
+    def test_plugin_backup_refuses_a_db_file_instead_of_restoring_it(self) -> None:
         with tempfile.TemporaryDirectory(prefix="updater-sqlite-restore-") as directory:
             root = Path(directory)
             source = root / "staged" / "player.db"
             source.parent.mkdir()
-            source.write_bytes(b"SQLite format 3")
+            source.write_bytes(b"legacy engine format 3")
             target = root / "data" / "xiuxian" / "player.db"
 
             with self.assertRaises(ValueError) as caught:

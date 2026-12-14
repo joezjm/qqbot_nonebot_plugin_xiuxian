@@ -997,7 +997,7 @@ class Phase2LegacyPathGateTests(unittest.TestCase):
         )
         self.assertEqual(newapi_delete["status"], "已迁移")
         self.assertTrue(any("EntertainmentApplication.delete_accounts" in edge for edge in newapi_delete["call_graph"]))
-        self.assertTrue(any("immediate SQLite UoW" in edge for edge in newapi_delete["call_graph"]))
+        self.assertTrue(any("immediate legacy engine UoW" in edge for edge in newapi_delete["call_graph"]))
         newapi_help = next(
             item for item in report["items"] if item["id"] == "command:entertainment:newapi帮助"
         )

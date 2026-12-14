@@ -31,13 +31,13 @@
 - Secret 不会返回到浏览器、写入日志或保存到插件数据目录。
 - 原 `.env.dev` 会备份为 `.env.dev.bak`。
 - 同 AppID 重新绑定时保留它原有的 `intent` 等扩展字段；不同 AppID 会替换原机器人列表。
-- 完成后面板常驻显示“立即重启”按钮，由管理员主动点击确认。Linux/Termux 一键安装和存在可验证 `manage.sh restart` 的部署可自动重启；Docker、Windows、普通裸 `nb run` 只显示人工命令，不会结束无法自动拉起的宿主进程。
+- 完成后面板常驻显示“立即重启”按钮，由管理员主动点击确认。Linux 一键安装和存在可验证 `manage.sh restart` 的部署可自动重启；Docker、Windows、普通裸 `nb run` 只显示人工命令，不会结束无法自动拉起的宿主进程。
 
 
 | 模块 | 路径 | 说明 |
 |:-----|:-----|:-----|
 | 首页 | `/` | Bot / 玩家 / 资源概览 |
-| 数据库 | `/database` | 浏览编辑 SQLite（受写入开关约束） |
+| 数据库 | `/database` | 浏览编辑 MySQL 数据（受写入开关约束） |
 | 指令中心 | `/commands` | Web 执行管理类指令 |
 | 指令开关 | `/command-registry` 等 | 按模块批量启停命令（若已启用） |
 | 活动 | `/activity` | 活动与模板 |
@@ -51,7 +51,7 @@
 | 更新 | `/update` | GitHub Release 检查与更新（管理员权限） |
 | 终端 | `/terminal` | 浏览器终端（管理员权限并需二次确认，高风险） |
 
-关闭面板：Linux/Termux 编辑项目根 `runtime.env`，Docker 编辑 `config/runtime.env`，设置 `XIUXIAN_WEB_STATUS=false` 后重启。Windows 设置同名系统环境变量后重新运行启动脚本。
+关闭面板：Linux 编辑项目根 `runtime.env`，Docker 编辑 `config/runtime.env`，设置 `XIUXIAN_WEB_STATUS=false` 后重启。
 
 ## 定时任务页
 

@@ -6,7 +6,7 @@ from tests.parameter_cases_team_view import database_projection
 
 def register(case):
     @case("title-help-live-readonly", "称号帮助", "真实帮助内容/群聊私聊/只读",
-          "真实matcher/DI/handler、隔离game/player SQLite与OneBot transport mock",
+          "真实matcher/DI/handler、隔离game/player 原文件引擎与OneBot transport mock",
           "标题、指令说明和快捷入口可见；群聊/私聊内容一致且两库零写",
           group="title-help-parameters")
     async def help_live_readonly(probe):

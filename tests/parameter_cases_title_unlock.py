@@ -1,4 +1,4 @@
-"""Unlock genuine eligible titles through live commands and isolated SQLite."""
+"""Unlock genuine eligible titles through live commands and isolated legacy engine."""
 
 import json
 from unittest.mock import AsyncMock, patch

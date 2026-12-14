@@ -8,7 +8,7 @@ from tests.parameter_cases_team_view import database_projection
 
 def register(case):
     @case("title-refresh-cache-validation", "刷新称号", "有效/坏/缺失/替换配置下缓存原子刷新",
-          "真实matcher/DI/handler，隔离称号JSON与game/player SQLite",
+          "真实matcher/DI/handler，隔离称号JSON与game/player 原文件引擎",
           "错误配置不伪报成功且保留旧缓存；恢复有效配置后原命令刷新生效",
           group="title-refresh-parameters")
     async def refresh_cache_validation(probe):

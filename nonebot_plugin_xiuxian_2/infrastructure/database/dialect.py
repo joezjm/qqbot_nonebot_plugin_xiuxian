@@ -1,4 +1,4 @@
-"""SQL dialect boundary for the SQLite -> MySQL migration.
+"""SQL dialect boundary for the legacy engine -> MySQL migration.
 
 This module is the single place that knows how a SQL statement has to be
 shaped for a concrete database engine.  It is deliberately a **standalone
@@ -176,9 +176,9 @@ class MySQLDialect(Dialect):
     Differences that matter for this codebase:
 
     * ``FOR UPDATE SKIP LOCKED`` is native, so the compatibility rewrite that
-      strips it for SQLite is **not** applied here.
+      strips it for legacy engine is **not** applied here.
     * ``SET LOCAL`` does not exist; it is folded into a no-op statement exactly
-      like the SQLite path so callers keep working unchanged.
+      like the legacy engine path so callers keep working unchanged.
     * Parameters beyond ``DECIMAL(65,0)`` are refused instead of being
       silently stringified: a loud failure beats a lost balance.
     """

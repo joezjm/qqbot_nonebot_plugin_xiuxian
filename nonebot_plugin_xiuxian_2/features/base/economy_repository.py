@@ -3,7 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
-from ...core.numeric import as_int_like, bind_sqlite_param, require_exact_integer
+from ...core.numeric import as_int_like, bind_int_param, require_exact_integer
 from ...infrastructure.database import DatabaseUnitOfWork, backend as db_backend
 
 
@@ -113,7 +113,7 @@ class PlayerEconomySqlRepository:
                 f'xiuxian_int_cmp(COALESCE("{field}",0),?,1,?,?)=0'
                 if money else f'xiuxian_int_cmp(COALESCE("{field}",0),?)=0'
             )
-            parameters = (bind_sqlite_param(target, exact=True) if money else target,
+            parameters = (bind_int_param(target, exact=True) if money else target,
                           row["_rowid"], user_id, current)
             if money:
                 parameters += (field, user_id)

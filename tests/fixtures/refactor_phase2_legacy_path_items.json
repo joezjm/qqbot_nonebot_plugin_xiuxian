@@ -876,7 +876,7 @@
         "nonebot_plugin_xiuxian_2/features/entertainment/presentation/mod/newapi_commands.py:280 newapi_del_cmd = on_command('newapi删除') aliases=newapi解绑 -> compatibility matcher",
         "nonebot_plugin_xiuxian_2/features/entertainment/presentation/mod/newapi_commands.py:446 newapi_del_ -> parse requested account indices -> run_blocking_io(newapi_store.delete_accounts, deterministic message operation_id)",
         "newapi_store.delete_accounts -> EntertainmentApplication.delete_accounts -> EntertainmentRepository.delete_accounts",
-        "EntertainmentRepository._write_operation -> one immediate SQLite UoW begins the operation ledger, mutates entertainment_newapi_accounts, and writes the outcome receipt before commit",
+        "EntertainmentRepository._write_operation -> one immediate legacy engine UoW begins the operation ledger, mutates entertainment_newapi_accounts, and writes the outcome receipt before commit",
         "EntertainmentRepository.delete_accounts -> remove all rows or reindex surviving rows in entertainment_newapi_accounts; no runtime JSON read/write",
         "a legacy started operation whose outcome cannot be confirmed is recorded as rejected and returned without blindly replaying a delete; callers must check account state",
         "successful outcome -> newapi_del_ handle_send -> adapter sender/message-history path; legacy JSON remains retained migration source data"

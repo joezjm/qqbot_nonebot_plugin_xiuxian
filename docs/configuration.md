@@ -77,7 +77,7 @@ nonebot_plugin_xiuxian_2/infrastructure/config/main.py
 
 也可在 Web 面板 `/config` 修改。保存后需要重启 NoneBot 的配置，页面会提示。
 
-Linux 和 Termux 更新脚本会保留旧 `xiuxian/xiuxian_config.py` 或新入口中的自定义配置，再写入新路径。`data/xiuxian` 仍是运行数据目录，数据库和群配置 `config.json` 的位置不变。
+Linux 更新脚本会保留旧 `xiuxian/xiuxian_config.py` 或新入口中的自定义配置，再写入新路径。`data/xiuxian` 仍是运行数据目录，数据库和群配置 `config.json` 的位置不变。
 
 常用项：
 
@@ -116,13 +116,12 @@ self.layout_bot_dict = {
 | `XIUXIAN_PROJECT_DIR` | 自动探测 | Web 日志页项目根目录 | 重启 |
 | `XIUXIAN_PIP_INDEX` | 清华 PyPI 镜像 | 自动依赖安装的 pip 源 | 下次安装 |
 | `XIUXIAN_SKIP_AUTO_PIP` | 空 | `1` / `true` / `yes` 时跳过自动 pip | 重启 |
-| `XIUXIAN_FAST_DB_POOL_SIZE` | `64` | SQLite 快速连接池上限 | 重启 |
+| `XIUXIAN_FAST_DB_POOL_SIZE` | `64` | 快速连接池上限 | 重启 |
 | `XIUXIAN_READ_CACHE_TTL` | `2` | 高频读取缓存秒数，`0` 关闭 | 重启 |
 | `XIUXIAN_STAMINA_RECOVERY_BATCH_SIZE` | `1000` | 体力恢复单批人数 | 重启 |
 | `XIUXIAN_MESSAGE_DB_QUEUE_MAXSIZE` | `100000` | 消息异步写队列容量 | 重启 |
 | `XIUXIAN_MESSAGE_DB_BATCH_SIZE` | `200` | 消息单次批写数量 | 重启 |
 
-`PREFIX` 是 Termux 提供的系统变量，只用于识别 Termux，不需要手动设置。
 
 以下旧变量不再生效，应从本地 `.env` 删除：
 

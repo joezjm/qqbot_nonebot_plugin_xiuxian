@@ -15,7 +15,7 @@ from ..database.economy import (
 )
 from ..filesystem.json_store import safe_json_dumps as _json_dumps
 from ..database.game_storage import XiuxianDateManage
-from ...core.numeric import bind_sqlite_param, require_exact_integer
+from ...core.numeric import bind_int_param, require_exact_integer
 
 
 def _to_int(value: Any, default: int = 0) -> int:
@@ -94,11 +94,11 @@ def log_economy_change(
             sect_id_int,
             str(source),
             str(action),
-            bind_sqlite_param(require_exact_integer(stone_delta, field="stone_delta", subject=user_id_text or "ledger"), exact=True),
-            bind_sqlite_param(require_exact_integer(exp_delta, field="exp_delta", subject=user_id_text or "ledger"), exact=True),
-            bind_sqlite_param(require_exact_integer(sect_contribution_delta, field="sect_contribution_delta", subject=user_id_text or "ledger"), exact=True),
-            bind_sqlite_param(require_exact_integer(sect_scale_delta, field="sect_scale_delta", subject=user_id_text or "ledger"), exact=True),
-            bind_sqlite_param(require_exact_integer(sect_materials_delta, field="sect_materials_delta", subject=user_id_text or "ledger"), exact=True),
+            bind_int_param(require_exact_integer(stone_delta, field="stone_delta", subject=user_id_text or "ledger"), exact=True),
+            bind_int_param(require_exact_integer(exp_delta, field="exp_delta", subject=user_id_text or "ledger"), exact=True),
+            bind_int_param(require_exact_integer(sect_contribution_delta, field="sect_contribution_delta", subject=user_id_text or "ledger"), exact=True),
+            bind_int_param(require_exact_integer(sect_scale_delta, field="sect_scale_delta", subject=user_id_text or "ledger"), exact=True),
+            bind_int_param(require_exact_integer(sect_materials_delta, field="sect_materials_delta", subject=user_id_text or "ledger"), exact=True),
             item_delta_text,
             detail_text,
             None if trace_id in (None, "") else str(trace_id),

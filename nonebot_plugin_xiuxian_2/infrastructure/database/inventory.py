@@ -17,9 +17,9 @@ def read_inventory_rows(
 ) -> list[dict[str, Any] | None]:
     """Return one point-read result per requested ID, including missing rows.
 
-    Keep SQLite's comparison affinity and first matching legacy row rather
+    Keep the legacy engine's comparison affinity and first matching legacy row rather
     than collapsing duplicate rows or numeric aliases into a Python ID map.
-    Each chunk still performs per-ID lookups inside one SQLite statement.
+    Each chunk still performs per-ID lookups inside one legacy engine statement.
     """
     bound = "b.bind_num" if has_bind_num else "0 AS bind_num"
     state = "COALESCE(b.state,0)" if has_state else "0"
@@ -39,7 +39,7 @@ def read_inventory_rows(
         )
         return [dict(row) if row is not None else None]
     result: list[dict[str, Any] | None] = []
-    # Two binds per ID plus one user bind stay below SQLite's legacy 999 cap.
+    # Two binds per ID plus one user bind stay below the legacy engine's legacy 999 cap.
     for start in range(0, len(requested), 400):
         chunk = requested[start:start + 400]
         values = ",".join("(?,?)" for _ in chunk)

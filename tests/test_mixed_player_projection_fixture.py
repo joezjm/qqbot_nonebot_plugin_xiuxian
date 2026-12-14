@@ -6,7 +6,7 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock, patch
 
-from nonebot_plugin_xiuxian_2.core.numeric import sqlite_int_sort_key
+from nonebot_plugin_xiuxian_2.core.numeric import exact_int_sort_key
 from tests import mixed_player_projection_fixture as fixture
 from tests.test_mixed_multiwriter_fixture import profile_result, score
 from tests.test_mixed_relation_fixture import manifest as relation_manifest
@@ -25,7 +25,7 @@ def manifest():
         scores[actor] = score(10**20 + index * 65_536, 10**21 + index * 65_536, storage="real")
     for index, actor in enumerate(high):
         scores[actor] = score(10**30 + index, 10**31 + index, storage="blob")
-    histograms = {column: Counter(sqlite_int_sort_key(values[column]["canonical"])
+    histograms = {column: Counter(exact_int_sort_key(values[column]["canonical"])
                                   for values in scores.values()) for column in ("exp", "stone")}
     actors = low[:32] + high[:24]
     saved.update(score_evidence=scores, rank_stability={
@@ -60,7 +60,7 @@ class PlayerProjectionOracleTests(unittest.TestCase):
                    "low": (-huge - 10_000, -huge), "high": (huge + 10_000, huge),
                    "tied_high": (huge + 10_000, huge)}
         scores = {actor: score(*values) for actor, values in numbers.items()}
-        histogram = {column: Counter(sqlite_int_sort_key(values[index]) for values in numbers.values())
+        histogram = {column: Counter(exact_int_sort_key(values[index]) for values in numbers.values())
                      for index, column in enumerate(("exp", "stone"))}
         original = deepcopy(histogram)
         actors = writers + ["low", "high", "tied_high"]
@@ -79,7 +79,7 @@ class PlayerProjectionOracleTests(unittest.TestCase):
                                            for value in {row[index] for row in current.values()})
                         with self.subTest(changed=changed, actor=actor, column=column):
                             self.assertEqual(expected, selected[column])
-                            self.assertEqual(sqlite_int_sort_key(current[actor][index]).hex(),
+                            self.assertEqual(exact_int_sort_key(current[actor][index]).hex(),
                                              selected[column + "_key"])
         for actor in writers:
             old, new = states[actor][0][0], states[actor][2][0]
@@ -90,7 +90,7 @@ class PlayerProjectionOracleTests(unittest.TestCase):
         saved = manifest()
         writers, actors = saved["dynamic_rank_oracle"]["writers"], list(saved["dynamic_rank_oracle"]["actors"])
         pivots, scores = saved["rank_stability"]["fixed_pivots"], saved["score_evidence"]
-        histogram = {column: Counter(sqlite_int_sort_key(values[column]["canonical"])
+        histogram = {column: Counter(exact_int_sort_key(values[column]["canonical"])
                                      for values in scores.values()) for column in ("exp", "stone")}
         with self.assertRaisesRegex(ValueError, "bounded"):
             fixture._rank_states(histogram, scores, writers, actors + [pivots[0]], pivots)
@@ -100,11 +100,11 @@ class PlayerProjectionOracleTests(unittest.TestCase):
             fixture._rank_states(histogram, overlapping, writers, actors, pivots)
         for key, count in ((832_000, 2), (832_100, 1)):
             bad = deepcopy(histogram)
-            bad["exp"][sqlite_int_sort_key(key)] = count
+            bad["exp"][exact_int_sort_key(key)] = count
             with self.subTest(key=key), self.assertRaisesRegex(ValueError, "endpoint"):
                 fixture._rank_states(bad, scores, writers, actors, pivots)
         extra_pivot = deepcopy(histogram)
-        extra_pivot["exp"][sqlite_int_sort_key(832_025)] = 1
+        extra_pivot["exp"][exact_int_sort_key(832_025)] = 1
         with self.assertRaisesRegex(ValueError, "unique fixed pivot"):
             fixture._rank_states(extra_pivot, scores, writers, actors, pivots)
         for bound in (0, fixture.ORACLE_GROUPS + 1):
@@ -194,7 +194,7 @@ class PlayerProjectionSeedTests(unittest.TestCase):
             yield SimpleNamespace(execute=execute)
 
         def oracle(database, scores, writers, actors, pivots):
-            histogram = {column: Counter(sqlite_int_sort_key(values[column]["canonical"])
+            histogram = {column: Counter(exact_int_sort_key(values[column]["canonical"])
                                          for values in scores.values()) for column in ("exp", "stone")}
             base = {"generation": 100, "exp_generation": 80, "stone_generation": 90}
             return {"base_generation": base, "writers": writers, "max_writes": 32,

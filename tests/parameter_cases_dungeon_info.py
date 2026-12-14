@@ -1,4 +1,4 @@
-"""Read published dungeon information through real matchers and SQLite."""
+"""Read published dungeon information through real matchers and legacy engine."""
 
 import json
 from unittest.mock import patch

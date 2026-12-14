@@ -339,7 +339,7 @@ class WorldBossBattleSettlementSqlRepository:
     ) -> list[str]:
         if not activities:
             return []
-        sqlite_max = 2**63 - 1
+        int64_upper = 2**63 - 1
         stamp = self.clock.now().strftime("%Y-%m-%d %H:%M:%S")
         today = self.clock.now().strftime("%Y-%m-%d")
         state_table = f"{prefix}activity_boss_state"
@@ -353,7 +353,7 @@ class WorldBossBattleSettlementSqlRepository:
                 number = as_int_like(value, default)
             except (TypeError, ValueError):
                 number = int(default)
-            return min(sqlite_max, max(0, number))
+            return min(int64_upper, max(0, number))
 
         for activity in activities:
             key = str(activity["key"])
@@ -382,7 +382,7 @@ class WorldBossBattleSettlementSqlRepository:
             multiplier = max(0.0, float(activity.get("multiplier", 1.0)))
             cap = max(1, safe_int(max_hp * float(activity.get("hit_hp_cap_ratio", 0.01)), 1))
             scaled = max(1, safe_int(raw_damage * multiplier, 1))
-            damage = min(scaled, cap, hp_left, sqlite_max)
+            damage = min(scaled, cap, hp_left, int64_upper)
             if damage <= 0:
                 continue
             new_hp = max(0, hp_left - damage)
@@ -401,13 +401,13 @@ class WorldBossBattleSettlementSqlRepository:
                 (key, user_id),
             )
             prior_total = 0 if prior_damage is None else safe_int(prior_damage["total_damage"])
-            expected_total = min(sqlite_max, prior_total + damage)
+            expected_total = min(int64_upper, prior_total + damage)
             changed = uow.execute(
                 f"INSERT INTO {damage_table}(activity_key,user_id,total_damage,update_time) VALUES (?,?,?,?) "
                 "ON CONFLICT(activity_key,user_id) DO UPDATE SET "
                 "total_damage=MIN(?,COALESCE(activity_boss_damage.total_damage,0)+excluded.total_damage),"
                 "update_time=excluded.update_time",
-                (key, user_id, damage, stamp, sqlite_max),
+                (key, user_id, damage, stamp, int64_upper),
             )
             log_changed = uow.execute(
                 f"INSERT INTO {fight_table}(activity_key,user_id,damage,fight_date,source,create_time) "

@@ -40,7 +40,7 @@ def _skip_index_ddl(conn, table_name: str, index_name: str, *, repairable: bool)
     DDL, and any refused statement poisons the connection for the rest of the
     transaction, so absence is inspected first instead of being caught.
     ``repairable`` indexes are plain ones that ``91-core-runtime.sql`` provides;
-    the others are SQLite expression indexes without a MySQL equivalent.
+    the others are legacy engine expression indexes without a MySQL equivalent.
     """
     if not _is_mysql():
         return False
@@ -268,7 +268,7 @@ def _create_sect_owner_numeric_index(conn) -> None:
 def _create_numeric_rank_generation(conn) -> None:
     """Track score-set changes so cached exact personal ranks stay current."""
     if _is_mysql():
-        # The counting triggers are SQLite-only on MySQL.  Without them the
+        # The counting triggers are legacy engine-only on MySQL.  Without them the
         # generation never advances, so the row must not exist either: readers
         # then fall back to uncached exact ranks instead of stale ones.
         return

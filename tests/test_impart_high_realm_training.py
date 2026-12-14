@@ -2,16 +2,16 @@
 
 线上/代码证据（用户在 v1.2.8 后指出，已核对本仓库当前实现）：
 
-* 训练 handler 曾用 ``power=min(SQLITE_MAX_INT, int(round(...)))`` 把战力压到 int64；
+* 训练 handler 曾用 ``power=min(INT64_MAX, int(round(...)))`` 把战力压到 int64；
 * ``ImpartTrainingSettlementService.settle`` 曾把 ``power``/``expected_exp``/``exp_gain``
-  一律 ``min(..., SQLITE_MAX_INT)``，并把新修为写成
-  ``new_exp = min(SQLITE_MAX_INT, expected_exp + exp_gain)``。
+  一律 ``min(..., INT64_MAX)``，并把新修为写成
+  ``new_exp = min(INT64_MAX, expected_exp + exp_gain)``。
 
 ``expected_exp`` 同时是**并发校验令牌**（与库内 ``user_xiuxian.exp`` 比对）。
 一旦境界高到修为超过 int64，库内值读回来是 REAL（约 15–17 位有效数字），
 ``int(...)`` 得到的仍是超过 int64 的整数；它被 clamp 成 int64 后必然与库内值不等，
 于是一次正常修炼被判成 ``state_changed``——「高境界修炼必然失败」。
-存储层的溢出保护由共享绑定 ``bind_sqlite_param`` 在绑定参数时完成，
+存储层的溢出保护由共享绑定 ``bind_int_param`` 在绑定参数时完成，
 不需要也不允许在业务层按存储上限截断数值。
 
 保留的仍是**玩法上限与校验**：exp_gain 必须为正、exp_cost 必须为正、
@@ -103,7 +103,7 @@ class HighRealmTrainingTests(unittest.TestCase):
 
 
 class NoStorageLimitClampTests(unittest.TestCase):
-    """结算路径不得再按 SQLite 存储上限截断数值。"""
+    """结算路径不得再按 原文件引擎 存储上限截断数值。"""
 
     def test_training_settlement_source_has_no_int64_clamp(self) -> None:
         source = Path(
@@ -112,8 +112,8 @@ class NoStorageLimitClampTests(unittest.TestCase):
         start = source.index("class ImpartTrainingSettlementService")
         section = source[start:]
 
-        self.assertNotIn("SQLITE_MAX_INT", section)
-        self.assertNotIn("min(SQLITE_MAX_INT", section)
+        self.assertNotIn("INT64_MAX", section)
+        self.assertNotIn("min(INT64_MAX", section)
 
     def test_training_handler_does_not_clamp_power(self) -> None:
         source = Path(
@@ -123,7 +123,7 @@ class NoStorageLimitClampTests(unittest.TestCase):
             source.index("async def impart_pk_exp_") : source.index("async def impart_pk_go_")
         ]
 
-        self.assertNotIn("min(SQLITE_MAX_INT", handler)
+        self.assertNotIn("min(INT64_MAX", handler)
         self.assertIn("power=int(round((current_exp + exp) * level_rate * realm_rate))", handler)
 
 

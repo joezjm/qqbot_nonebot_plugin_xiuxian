@@ -1,7 +1,7 @@
 """战力拆解：三因子公式、升境预估与降级行为。
 
 战力公式来自 `xiuxian2_handle.py::update_power2`：
-`power = round(exp × root_rate × level_spend, 0)`，SQLite 的 `round(x,0)` 对 .5
+`power = round(exp × root_rate × level_spend, 0)`，原文件引擎 的 `round(x,0)` 对 .5
 是远离零方向。本套件钉住：
 
 1. 计算值与公式逐值一致（含 .5 舍入）；

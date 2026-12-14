@@ -14,7 +14,7 @@ from ...paths import get_paths
 from . import backend as db_backend
 from ..cache.shared_read_cache import process_read_cache
 from ...core.errors import DomainError
-from ...core.numeric import as_int_like, sqlite_int_compare, require_exact_integer, bind_sqlite_param, exact_crystal_integer
+from ...core.numeric import as_int_like, exact_int_compare, require_exact_integer, bind_int_param, exact_crystal_integer
 
 
 DATABASE = get_paths().data
@@ -66,7 +66,7 @@ def _decode_field(table, field, value):
     if money and value is not None:
         return require_exact_integer(value, field=money, subject="actor")
     if field in _INTEGER_FIELDS.get(table, ()) and value is not None:
-        if sqlite_int_compare(value, value) is not None:
+        if exact_int_compare(value, value) is not None:
             return as_int_like(value)
     if isinstance(value, str):
         try:
@@ -217,7 +217,7 @@ class PlayerDataManager:
 
         money = _MONEY_FIELDS.get(table_name, {}).get(field)
         if money:
-            value = bind_sqlite_param(require_exact_integer(value, field=money, subject=str(user_id)), exact=True)
+            value = bind_int_param(require_exact_integer(value, field=money, subject=str(user_id)), exact=True)
         elif isinstance(value, (dict, list)):
             value = json.dumps(value, ensure_ascii=False)
         else:
@@ -278,7 +278,7 @@ class PlayerDataManager:
                 written = self.conn.execute(
                     f"INSERT INTO statistics(user_id, {columns}) VALUES(%s, {placeholders}) "
                     f"ON CONFLICT(user_id) DO UPDATE SET {assignments}",
-                    (str(user_id), *(bind_sqlite_param(value, exact=True) for value in values)),
+                    (str(user_id), *(bind_int_param(value, exact=True) for value in values)),
                 )
                 saved = self.conn.execute(
                     f"SELECT {columns} FROM statistics WHERE user_id=%s", (str(user_id),)
@@ -455,7 +455,7 @@ class PlayerDataManager:
 
         money = _MONEY_FIELDS.get(table_name, {}).get(field)
         if money:
-            value = bind_sqlite_param(require_exact_integer(value, field=money, subject="batch"), exact=True)
+            value = bind_int_param(require_exact_integer(value, field=money, subject="batch"), exact=True)
         elif isinstance(value, (dict, list)):
             value = json.dumps(value, ensure_ascii=False)
         else:

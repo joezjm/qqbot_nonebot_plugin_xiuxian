@@ -1,5 +1,5 @@
 from __future__ import annotations
-from ...core.numeric import require_exact_integer, bind_sqlite_param
+from ...core.numeric import require_exact_integer, bind_int_param
 
 from pathlib import Path
 from typing import Any
@@ -491,7 +491,7 @@ class ActivityAdminDataSqlRepository:
                 "INSERT INTO activity_point_balance(activity_key,user_id,points,total_points,update_time) "
                 "VALUES(?,?,xiuxian_int_store(?,'activity_points','actor'),xiuxian_int_store(?,'activity_points','actor'),?) ON CONFLICT(activity_key,user_id) DO UPDATE SET "
                 "points=excluded.points,total_points=excluded.total_points,update_time=excluded.update_time",
-                (activity_key, user_id, bind_sqlite_param(points, exact=True), bind_sqlite_param(total_points, exact=True), timestamp),
+                (activity_key, user_id, bind_int_param(points, exact=True), bind_int_param(total_points, exact=True), timestamp),
             )
         return {"points": points, "total_points": total_points}
 

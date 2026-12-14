@@ -95,7 +95,7 @@ def _oracle(paths, actors):
 
 
 def seed(context, managers, *, participants=PARTICIPANTS):
-    from nonebot_plugin_xiuxian_2.core.numeric import bind_sqlite_param
+    from nonebot_plugin_xiuxian_2.core.numeric import bind_int_param
     from nonebot_plugin_xiuxian_2.features.arena.migrations import apply_arena_state
     from nonebot_plugin_xiuxian_2.features.arena.state_repository import ARENA_FIELDS, ArenaStateRepository
     from nonebot_plugin_xiuxian_2.features.training.migrations import apply_training_state
@@ -142,7 +142,7 @@ def seed(context, managers, *, participants=PARTICIPANTS):
                 points = 10 ** 40 + index
             uow.execute("INSERT INTO training(user_id,completed,points) VALUES(?,?,?) "
                         "ON CONFLICT(user_id) DO UPDATE SET completed=excluded.completed,points=excluded.points",
-                        (actor, completed, bind_sqlite_param(points, exact=True)))
+                        (actor, completed, bind_int_param(points, exact=True)))
     manifest["feature_snapshot"] = player.strata._feature_snapshot(context.paths, actors)
     manifest.update(fixture_version="mixed-arena-training-v18", phase_specs=phase_specs(),
         arena_training={"oracle": _oracle(context.paths, set(actors)),

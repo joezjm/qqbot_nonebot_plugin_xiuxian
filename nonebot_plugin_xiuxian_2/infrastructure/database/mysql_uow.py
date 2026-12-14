@@ -1,6 +1,6 @@
 """MySQL implementation of ``DatabaseUnitOfWork``.
 
-Same contract as the SQLite class it replaces: entering opens a transaction,
+Same contract as the legacy engine class it replaces: entering opens a transaction,
 leaving without an exception commits, leaving with one rolls back, ``commit()``
 commits early (for post-transaction effects), ``savepoint()`` gives a nested
 rollback point, and ``attach_database`` brings a second schema into the same
@@ -8,7 +8,7 @@ transaction.
 
 Differences the code relies on, and how they are preserved:
 
-* ``immediate=True`` asked SQLite for the database-wide write lock. MySQL has
+* ``immediate=True`` asked legacy engine for the database-wide write lock. MySQL has
   row locks, so the same serialization is taken explicitly with a named lock
   (``GET_LOCK``) per schema, in sorted order so two multi-schema transactions
   cannot deadlock on the locks themselves. Named locks survive ``COMMIT``
@@ -120,11 +120,11 @@ class _NoopCursor:
         return False
 
 
-def _sqlite_rowcount(cursor, normalize_count: bool) -> int | None:
-    """The affected-row count the same statement reports on SQLite.
+def _normalize_rowcount(cursor, normalize_count: bool) -> int | None:
+    """The affected-row count the same statement reports on legacy engine.
 
     A statement that returns rows reports -1 (the driver says 1). For an
-    upsert or a replace SQLite counts one row whether it inserted or updated;
+    upsert or a replace legacy engine counts one row whether it inserted or updated;
     MySQL reports 2 on update and 0 when nothing changed.
     """
     if getattr(cursor, "description", None) is not None:
@@ -138,7 +138,7 @@ def _wrap(cursor, rowcount: int | None = None, rows: list | None = None):
     """Proxy over a driver cursor so rows behave like ``sqlite3.Row``.
 
     ``rowcount`` overrides the driver's count when the rewritten statement
-    reports affected rows differently from SQLite. ``rows`` are the already
+    reports affected rows differently from legacy engine. ``rows`` are the already
     fetched result rows (see ``MySQLUnitOfWork.execute``).
     """
 
@@ -243,9 +243,9 @@ class _Fetched:
 
 
 class _SessionCursor:
-    """SQLite-style cursor over an open unit of work.
+    """legacy engine-style cursor over an open unit of work.
 
-    Statements go through ``MySQLUnitOfWork.execute`` so the SQLite dialect
+    Statements go through ``MySQLUnitOfWork.execute`` so the legacy engine dialect
     (``?`` parameters, ``sqlite_master``, ``INSERT OR ...``) is rewritten the
     same way it is for ``uow.execute``; a raw driver cursor would not be.
     """
@@ -270,7 +270,7 @@ class _Session:
     """The object exposed as ``uow.connection``: commit/rollback on the transaction.
 
     Presenters of read repositories receive this object in place of the
-    ``sqlite3.Connection`` they would get on SQLite, so it also offers
+    ``sqlite3.Connection`` they would get on legacy engine, so it also offers
     ``cursor()``; the rows it returns are ``sqlite3.Row``-like already.
     """
 
@@ -306,7 +306,7 @@ class _Session:
 def business_refusal(exc: BaseException) -> Exception | None:
     """The ``DomainError`` a stored-function refusal stands for, or ``None``.
 
-    The SQLite functions raise ``currency_precision_unavailable`` with the
+    The legacy engine functions raise ``currency_precision_unavailable`` with the
     reason, field and subject; the MySQL functions ``SIGNAL`` the same
     information in the message and it is restored here, so that a known
     rejection keeps its specific reason all the way to the player's reply.
@@ -329,7 +329,7 @@ def business_refusal(exc: BaseException) -> Exception | None:
 
 
 def bind_named_params(sql: str, params: Any) -> tuple[str, Any]:
-    """Bind SQLite ``:name`` parameters as positional MySQL prepared values.
+    """Bind legacy engine ``:name`` parameters as positional MySQL prepared values.
 
     Scan only SQL code, not string literals or comments; repeated names must
     bind the same value each time, just as sqlite3 does.
@@ -434,9 +434,9 @@ def get_pool(settings: dict[str, Any]):
             if key != "get_timeout" and value is not None
         }
         # The application SQL uses ``||`` for concatenation and double quotes
-        # for identifiers, exactly as SQLite does.
+        # for identifiers, exactly as legacy engine does.
         options["sql_mode"] = mysql_rewrite.SESSION_SQL_MODE
-        # rowcount of an UPDATE must count matched rows, as in SQLite, not only
+        # rowcount of an UPDATE must count matched rows, as in legacy engine, not only
         # rows whose values changed; the repositories guard optimistic writes
         # with ``rowcount != 1`` and a no-op update (e.g. 灵庄结算 with no
         # interest) must not look like a lost race.
@@ -488,7 +488,7 @@ def functions_installed(cnx, schema: str) -> bool:
 
 
 def install_functions(cnx, schema: str) -> None:
-    """Create the SQLite-compatible functions inside ``schema`` when missing.
+    """Create the legacy engine-compatible functions inside ``schema`` when missing.
 
     A schema whose functions carry another version is rebuilt: dropped and
     created again. DDL: only ever called before a transaction starts
@@ -736,7 +736,7 @@ class MySQLUnitOfWork:
     def _rewrite(self, sql: str) -> str:
         """``guishi_trade.x`` -> ``trade_data.x`` for aliases that are not schemas.
 
-        SQLite's fixed ``main``/``temp`` qualifiers stand for the current schema
+        the legacy engine's fixed ``main``/``temp`` qualifiers stand for the current schema
         as well (see ``_resolve``).  They must be rewritten here too: MySQL has
         no ``main`` database, and through a prepared statement that reports as a
         misleading ``2006 MySQL server has gone away`` instead of ``1049``.
@@ -788,12 +788,12 @@ class MySQLUnitOfWork:
         if not found:
             raise FileNotFoundError(schema)
 
-    # -- SQLite-statement compatibility (see mysql_compat.py) ----------------
+    # -- legacy engine-statement compatibility (see mysql_compat.py) ----------------
 
     def _resolve(self, qualifier: str | None) -> str:
         """Schema for a qualifier in a statement: none = current, else alias.
 
-        ``main`` is SQLite's fixed name for the database the connection was
+        ``main`` is the legacy engine's fixed name for the database the connection was
         opened on, and ``temp`` for its scratch database: both stand for the
         current schema here (an ATTACH alias of the same name still wins).
         """
@@ -925,7 +925,7 @@ class MySQLUnitOfWork:
             if params:
                 raise ValueError("changes() does not accept parameters")
             return _fetched([{changes.group("alias") or "changes()": self._last_changes}])
-        # Transaction-control statements the SQLite path issues are already
+        # Transaction-control statements the legacy engine path issues are already
         # handled by the unit of work itself.
         if head.startswith("PRAGMA"):
             return self._pragma(text)
@@ -956,9 +956,9 @@ class MySQLUnitOfWork:
     def _plain_statement(self, sql, params: Any):
         text = str(sql)
         head = text.lstrip().upper()
-        if compat.sqlite_master_target(text):
-            text = compat.rewrite_sqlite_master(text, self.schema, self._resolve)
-        # SQLite-only functions and insert forms become their MySQL forms.
+        if compat.catalog_table_target(text):
+            text = compat.rewrite_master_catalog(text, self.schema, self._resolve)
+        # legacy engine-only functions and insert forms become their MySQL forms.
         text, upsert = mysql_rewrite.rewrite(text)
         if head.startswith("DETACH DATABASE"):
             return _noop()
@@ -985,7 +985,7 @@ class MySQLUnitOfWork:
                 # the rows are sent, so a refusal raised by a function would
                 # surface only on the first fetch (and an unread result would
                 # break the next statement and the commit). Read it all now:
-                # errors appear where the statement ran, as they do on SQLite.
+                # errors appear where the statement ran, as they do on legacy engine.
                 rows = cursor.fetchall()
         except BaseException as exc:
             self._read_failed = True
@@ -993,7 +993,7 @@ class MySQLUnitOfWork:
             if refusal is not None:
                 raise refusal from exc
             raise
-        rowcount = _sqlite_rowcount(cursor, upsert)
+        rowcount = _normalize_rowcount(cursor, upsert)
         if cursor.description is None and head.startswith(("INSERT", "REPLACE", "UPDATE", "DELETE")):
             self._last_changes = cursor.rowcount if rowcount is None else rowcount
         return _wrap(cursor, rowcount, rows)
@@ -1033,7 +1033,7 @@ class MySQLUnitOfWork:
         # schema must have been installed by the migration (or apply_ddl).
         if not functions_installed(self.connection.cnx, target_schema):
             raise DDLNotAllowedError(
-                f"SQLite-compatible functions are not installed in schema {target_schema}; "
+                f"legacy engine-compatible functions are not installed in schema {target_schema}; "
                 "run the migration step first"
             )
 

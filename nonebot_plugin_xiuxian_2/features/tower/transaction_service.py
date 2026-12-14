@@ -8,7 +8,7 @@ from pathlib import Path
 from threading import RLock
 from datetime import date, datetime
 from ...infrastructure.database import backend as db_backend
-from ...core.numeric import as_int_like, sqlite_int_compare
+from ...core.numeric import as_int_like, exact_int_compare
 from datetime import datetime
 
 TOWER_FIELDS = ("current_floor", "max_floor", "score", "weekly_purchases")
@@ -560,7 +560,7 @@ class TowerSettlementService:
                 if user is None:
                     conn.rollback()
                     return result("user_missing")
-                if player is not None and any(sqlite_int_compare(actual, player[key]) != 0 for actual, key in zip(user, ("hp", "mp", "user_stamina"))):
+                if player is not None and any(exact_int_compare(actual, player[key]) != 0 for actual, key in zip(user, ("hp", "mp", "user_stamina"))):
                     conn.rollback()
                     return result("state_changed")
                 if player is not None and player["user_stamina"] < stamina_cost:
@@ -574,7 +574,7 @@ class TowerSettlementService:
                     f"SELECT current_floor, max_floor, score FROM {db_backend.PLAYER_DATA}.tower WHERE user_id=%s",
                     (user_id,),
                 ).fetchone()
-                if tower is None or any(sqlite_int_compare(actual, expected[key]) != 0 for actual, key in zip(tower, ("current_floor", "max_floor", "score"))):
+                if tower is None or any(exact_int_compare(actual, expected[key]) != 0 for actual, key in zip(tower, ("current_floor", "max_floor", "score"))):
                     conn.rollback()
                     return result("state_changed")
                 for item_id, _, _, amount in rewards:

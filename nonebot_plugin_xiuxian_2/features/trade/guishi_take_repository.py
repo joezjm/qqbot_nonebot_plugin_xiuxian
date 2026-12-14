@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Any
 
 from ...core.errors import DomainError
-from ...core.numeric import bind_sqlite_param, exact_crystal_integer
+from ...core.numeric import bind_int_param, exact_crystal_integer
 from ...infrastructure.clock import SystemClock
 from ...infrastructure.database import DatabaseUnitOfWork
 from .guishi_operation_replay import order_receipts
@@ -174,8 +174,8 @@ class GuishiStoredItemTakeSqlRepository:
                         "goods_name=excluded.goods_name,goods_type=excluded.goods_type,"
                         "goods_num=excluded.goods_num,bind_num=excluded.bind_num,update_time=excluded.update_time",
                         (user_id, goods_id, item_name, goods_type,
-                         bind_sqlite_param(expected_inventory["goods_num"], exact=True), now, now,
-                         bind_sqlite_param(expected_inventory["bind_num"], exact=True)),
+                         bind_int_param(expected_inventory["goods_num"], exact=True), now, now,
+                         bind_int_param(expected_inventory["bind_num"], exact=True)),
                     )
                     if granted.rowcount != 1:
                         raise DomainError("guishi_take_inventory_write_rejected", "Inventory grant rejected")

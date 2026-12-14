@@ -10,7 +10,7 @@ def register(case):
         "statistics-view-empty",
         "修仙数据",
         "没有统计行",
-        "隔离 player SQLite 中当前玩家无 statistics 记录",
+        "隔离 player 原文件引擎 中当前玩家无 statistics 记录",
         "返回空态且不新建/改写统计数据",
         group="statistics-view-parameters",
     )
@@ -36,7 +36,7 @@ def register(case):
         "statistics-view-values-and-isolation",
         "修仙数据",
         "排序/格式/本人/别名/重复只读查询",
-        "隔离 player SQLite 中两名玩家有不同统计值",
+        "隔离 player 原文件引擎 中两名玩家有不同统计值",
         "展示本人的排序与格式化数值，别名重复查询不写库",
         group="statistics-view-parameters",
     )
@@ -103,8 +103,8 @@ def register(case):
     @case(
         "statistics-view-read-error",
         "修仙数据",
-        "已有统计数据的 SQLite 读取失败",
-        "隔离 player SQLite 中存在实际统计行",
+        "已有统计数据的 原文件引擎 读取失败",
+        "隔离 player 原文件引擎 中存在实际统计行",
         "读取错误不得伪装成暂无统计数据或改写源数据",
         group="statistics-view-parameters",
         outcome="rejection",

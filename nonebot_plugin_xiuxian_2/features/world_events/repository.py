@@ -27,7 +27,7 @@ class WorldEventClaimSqlRepository:
         return WorldEventClaimResult(status, int(stone), int(exp))
 
     @staticmethod
-    def _sqlite_integer(value: int) -> int | str:
+    def _int64_value(value: int) -> int | str:
         value = int(value)
         return value if -(2**63) <= value <= 2**63 - 1 else str(value)
 
@@ -52,7 +52,7 @@ class WorldEventClaimSqlRepository:
     def claim(self, operation_id: str, event_key: str, event_id: str, user_id: str, expected_claimed: Mapping[str, Any], stone: int, exp: int, items: Sequence[Mapping[str, Any]], max_goods_num: int, *, max_exp: int | None = None) -> WorldEventClaimResult:
         operation_id, event_key, event_id, user_id = map(str, (operation_id, event_key, event_id, user_id))
         stone, exp, max_goods_num = max(0, int(stone)), max(0, int(exp)), int(max_goods_num)
-        stone_param = self._sqlite_integer(stone)
+        stone_param = self._int64_value(stone)
         rewards = tuple((int(item["id"]), str(item.get("name", "")), str(item.get("type", item.get("item_type", ""))), int(item["amount"])) for item in items if int(item.get("amount", 0)) > 0)
         payload = json.dumps([event_key, event_id, user_id], ensure_ascii=True, separators=(",", ":"))
         with DatabaseUnitOfWork(self.game_database, immediate=True) as uow:
@@ -70,7 +70,7 @@ class WorldEventClaimSqlRepository:
                 # 与悬赏令/宗门任务/历练同一规则：单次奖励不得把修为推过本境上限。
                 headroom = max(0, int(max_exp) - self._integer(user["exp"]))
                 applied_exp = max(0, min(exp, headroom))
-            exp_param = self._sqlite_integer(applied_exp)
+            exp_param = self._int64_value(applied_exp)
             row = uow.query_one(f"SELECT event_id,claimed FROM {db_backend.PLAYER_DATA}.world_event_state WHERE user_id=?", (event_key,))
             if row is None or str(row["event_id"]) != event_id:
                 return self._result("state_changed")

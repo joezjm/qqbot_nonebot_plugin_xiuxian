@@ -9,7 +9,7 @@ from threading import RLock
 from typing import Literal
 
 from ...infrastructure.database import backend as db_backend
-from ...core.numeric import bind_sqlite_param, require_exact_integer
+from ...core.numeric import bind_int_param, require_exact_integer
 from ...core.errors import DomainError
 
 
@@ -423,7 +423,7 @@ class TradeRepository:
                             int(goods_id),
                             str(name),
                             str(goods_type),
-                            bind_sqlite_param(int(price), exact=True),
+                            bind_int_param(int(price), exact=True),
                             int(quantity),
                         ),
                     )
@@ -2461,14 +2461,14 @@ class TradeRepository:
 
                 cur.execute(
                     "UPDATE user_xiuxian SET stone=xiuxian_int_store(%s,'stone','actor') WHERE user_id=%s AND xiuxian_int_cmp(COALESCE(stone,0),%s,1,'stone','actor')=0",
-                    (bind_sqlite_param(buyer_stone - total_cost, exact=True), buyer_id, bind_sqlite_param(buyer_stone, exact=True)),
+                    (bind_int_param(buyer_stone - total_cost, exact=True), buyer_id, bind_int_param(buyer_stone, exact=True)),
                 )
                 if cur.rowcount != 1:
                     raise DomainError("stone_write_rejected", "Xianshi buyer settlement rejected", {"reason": "stone_write_rejected", "subject": "buyer"})
                 if seller_id != "0":
                     cur.execute(
                         "UPDATE user_xiuxian SET stone=xiuxian_int_store(%s,'stone','actor') WHERE user_id=%s AND xiuxian_int_cmp(COALESCE(stone,0),%s,1,'stone','actor')=0",
-                        (bind_sqlite_param(seller_stone + total_cost, exact=True), seller_id, bind_sqlite_param(seller_stone, exact=True)),
+                        (bind_int_param(seller_stone + total_cost, exact=True), seller_id, bind_int_param(seller_stone, exact=True)),
                     )
                     if cur.rowcount != 1:
                         raise DomainError("stone_write_rejected", "Xianshi seller settlement rejected", {"reason": "stone_write_rejected", "subject": "seller"})
@@ -2522,7 +2522,7 @@ class TradeRepository:
                         name,
                         goods_type,
                         quantity,
-                        bind_sqlite_param(total_cost, exact=True),
+                        bind_int_param(total_cost, exact=True),
                         stamina_operation_id,
                         stamina_cost,
                         result.stamina_charged,

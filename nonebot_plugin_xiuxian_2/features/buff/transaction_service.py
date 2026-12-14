@@ -492,7 +492,7 @@ class PartnerCultivationService:
         operation_id = str(operation_id).strip()
         user_id_1, user_id_2 = str(user_id_1), str(user_id_2)
         # expected_exp concurrency snapshot + used_count/affection/rate stay int;
-        # combat write fields may exceed SQLite INTEGER (high-realm dual cultivation).
+        # combat write fields may exceed legacy engine INTEGER (high-realm dual cultivation).
         expected_exp_1 = int(expected_exp_1)
         expected_exp_2 = int(expected_exp_2)
         used_count = int(used_count)
@@ -604,7 +604,7 @@ class PartnerCultivationService:
                     (user_id_1, user_id_2),
                 ).fetchall()
                 # High-realm exp may be REAL/scientific TEXT. Do NOT use SQL
-                # CAST(exp)=CAST(%s) with huge ints — bind_sqlite_param rewrites
+                # CAST(exp)=CAST(%s) with huge ints — bind_int_param rewrites
                 # them to "5.65e+19" and loses precision → false state_changed.
                 current = {
                     str(row[0]): _as_int_like_num(row[1]) for row in rows

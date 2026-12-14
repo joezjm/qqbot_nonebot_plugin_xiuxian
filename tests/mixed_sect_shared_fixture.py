@@ -269,7 +269,7 @@ def _read_oracles(actors, user_rows, sect_rows, rules, tasks):
 
 
 def seed(context, managers, *, participants=PARTICIPANTS):
-    from nonebot_plugin_xiuxian_2.core.numeric import bind_sqlite_param
+    from nonebot_plugin_xiuxian_2.core.numeric import bind_int_param
     from nonebot_plugin_xiuxian_2.infrastructure.cache.shared_read_cache import process_read_cache
 
     if participants != PARTICIPANTS:
@@ -320,7 +320,7 @@ def seed(context, managers, *, participants=PARTICIPANTS):
                 stone = WALLET if actor in actor_set else BACKGROUND_WALLET + index * MEMBERS_PER_SECT + member_index
                 changed = uow.execute("UPDATE user_xiuxian SET sect_id=?,sect_position=?,sect_contribution=?,"
                                       "stone=? WHERE user_id=?", (sect_id, position, rules["contribution"],
-                                       bind_sqlite_param(stone, exact=True), actor))
+                                       bind_int_param(stone, exact=True), actor))
                 if changed.rowcount != 1:
                     raise ValueError("sect shared member identity is not unique")
                 if actor in actor_set:

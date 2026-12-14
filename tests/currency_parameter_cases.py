@@ -8,11 +8,11 @@ def register(case):
     @case("currency-xianshi-bilateral", "仙肆购买", "真实挂单ID 数量1", "合法药材挂单，双方精确超int64余额", "双边精确扣增、发货、operation和重放", group=group)
     async def xianshi(probe):
         from tests.parameter_cases_market import listing
-        from nonebot_plugin_xiuxian_2.core.numeric import bind_sqlite_param, as_int_like
+        from nonebot_plugin_xiuxian_2.core.numeric import bind_int_param, as_int_like
         item_id, name, offer = await listing(probe)
         value = 10**30 + 123
-        probe.player(stone=bind_sqlite_param(value, exact=True))
-        probe.player("900002", stone=bind_sqlite_param(value + 2, exact=True))
+        probe.player(stone=bind_int_param(value, exact=True))
+        probe.player("900002", stone=bind_int_param(value + 2, exact=True))
         db = probe.context.paths.game_db
         text = await probe.command("仙肆购买", f"仙肆购买 {offer['id']} 1", number=991001)
         sql = "SELECT user_id,stone FROM user_xiuxian WHERE user_id IN ('900001','900002') ORDER BY user_id"
@@ -42,9 +42,9 @@ def register(case):
 
     @case("currency-bank-deposit-withdraw", "灵庄", "存灵石1000 -> 取灵石400", "合法余额10**30+123，无银行账户", "钱包/存款精确重读、成功回执、存款重放不扣两次", group=group)
     async def bank(probe):
-        from nonebot_plugin_xiuxian_2.core.numeric import as_int_like, bind_sqlite_param
+        from nonebot_plugin_xiuxian_2.core.numeric import as_int_like, bind_int_param
         value = 10**30 + 123
-        probe.player(stone=bind_sqlite_param(value, exact=True))
+        probe.player(stone=bind_int_param(value, exact=True))
         db = probe.context.paths.game_db
         sql = "SELECT stone FROM user_xiuxian WHERE user_id='900001'"
         text = await probe.command("灵庄", "灵庄 存灵石 1000", number=991003)
@@ -61,13 +61,13 @@ def register(case):
     @case("currency-activity-shop", "活动购买", "随包真实商品名 数量2", "活动启用，精确超int64积分及钱包", "精确扣积分与灵石奖励、库存/回执和重放", group=group)
     async def activity(probe):
         from tests.parameter_cases_activity import active_config, points
-        from nonebot_plugin_xiuxian_2.core.numeric import as_int_like, bind_sqlite_param
+        from nonebot_plugin_xiuxian_2.core.numeric import as_int_like, bind_int_param
         value = 10**30 + 123
         with active_config() as (cfg, service):
             definition, item = points(probe, cfg)
             db = probe.context.paths.game_db
-            probe.seed(db, "UPDATE activity_point_balance SET points=? WHERE activity_key=?", (bind_sqlite_param(value, exact=True), definition["key"]))
-            probe.player(stone=bind_sqlite_param(value, exact=True))
+            probe.seed(db, "UPDATE activity_point_balance SET points=? WHERE activity_key=?", (bind_int_param(value, exact=True), definition["key"]))
+            probe.player(stone=bind_int_param(value, exact=True))
             text = await probe.command("活动购买", f"活动购买 {item['name']} 2", number=991005)
             sql = "SELECT points FROM activity_point_balance WHERE activity_key=? AND user_id='900001'"
             after = as_int_like(probe.rows(db, sql, (definition["key"],))[0][0])
@@ -83,9 +83,9 @@ def register(case):
     async def exchange(probe):
         from collections import Counter
         from tests.parameter_cases_activity import active_config
-        from nonebot_plugin_xiuxian_2.core.numeric import as_int_like, bind_sqlite_param
+        from nonebot_plugin_xiuxian_2.core.numeric import as_int_like, bind_int_param
         value = 10**30 + 123
-        probe.player(stone=bind_sqlite_param(value, exact=True))
+        probe.player(stone=bind_int_param(value, exact=True))
         db = probe.context.paths.game_db
         with active_config() as (cfg, service):
             definition = next(row for row in cfg["gameplay_activities"] if row["type"] == "collect_words")
@@ -112,9 +112,9 @@ def register(case):
           "指定奖励精确入账、claimed/永久operation、回复与重放", group=group)
     async def task_reward(probe):
         from tests.parameter_cases_activity import active_config
-        from nonebot_plugin_xiuxian_2.core.numeric import as_int_like, bind_sqlite_param
+        from nonebot_plugin_xiuxian_2.core.numeric import as_int_like, bind_int_param
         value = 10**30 + 123
-        probe.player(stone=bind_sqlite_param(value, exact=True))
+        probe.player(stone=bind_int_param(value, exact=True))
         db = probe.context.paths.game_db
         with active_config() as (cfg, service):
             task = cfg["daily_tasks"][0]
@@ -177,9 +177,9 @@ def register(case):
 
     @case("currency-admin-large", "神秘力量", "超int64精确金额 实际目标道号", "虚构管理员权限，目标超大余额", "精确入账、账本/operation、重放和payload冲突", group=group)
     async def admin(probe):
-        from nonebot_plugin_xiuxian_2.core.numeric import as_int_like, bind_sqlite_param
+        from nonebot_plugin_xiuxian_2.core.numeric import as_int_like, bind_int_param
         value = 10**30 + 123
-        probe.player("900002", stone=bind_sqlite_param(value, exact=True))
+        probe.player("900002", stone=bind_int_param(value, exact=True))
         text = await probe.command("神秘力量", f"神秘力量 {value} 诊断对手", actor="900003", number=991011)
         db = probe.context.paths.game_db
         sql = "SELECT stone FROM user_xiuxian WHERE user_id='900002'"

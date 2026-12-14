@@ -4,7 +4,7 @@ from pathlib import Path
 from loguru import logger
 
 from ...core.errors import DomainError
-from ..base.schema_catalog import sqlite_table_columns
+from ..base.schema_catalog import schema_table_columns
 from ...infrastructure.database import DatabaseUnitOfWork, backend as db_backend
 from ...infrastructure.database.uow import PLAYER_PROJECTION_READ_OWNER
 from ...paths import get_paths
@@ -52,7 +52,7 @@ class NatalTreasure:
                 database, read_only=True,
                 read_owner=PLAYER_PROJECTION_READ_OWNER.when_unscoped(),
             ) as uow:
-                columns = sqlite_table_columns(uow, database, "natal_treasure")
+                columns = schema_table_columns(uow, database, "natal_treasure")
                 if not columns:
                     return None
                 if not {"user_id", "form"}.issubset(columns):

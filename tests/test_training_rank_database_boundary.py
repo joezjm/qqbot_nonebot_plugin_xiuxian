@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from nonebot_plugin_xiuxian_2.core.numeric import bind_sqlite_param
+from nonebot_plugin_xiuxian_2.core.numeric import bind_int_param
 from nonebot_plugin_xiuxian_2.features.base.ranking_position import PersonalRank
 from nonebot_plugin_xiuxian_2.features.training.leaderboard_repository import TrainingLeaderboardSqlRepository
 from nonebot_plugin_xiuxian_2.infrastructure.database import DatabaseUnitOfWork
@@ -30,7 +30,7 @@ class TrainingRankDatabaseBoundaryTests(unittest.TestCase):
                     ("zero", 0, "0"), ("negative", -1, "-1"), (None, self.huge + 500, "500"),
                     (" ", self.huge + 600, "600"))
             uow.executemany("INSERT INTO training VALUES(?,?,?)",
-                            ((actor, bind_sqlite_param(value, exact=True), completed)
+                            ((actor, bind_int_param(value, exact=True), completed)
                              for actor, value, completed in rows))
         self.repository = TrainingLeaderboardSqlRepository(self.game, self.player)
 

@@ -136,7 +136,7 @@ bot, event = patch_context(bot, event)
 OneBot v11：
 
 - 包装适配器已有的 `send`、`send_group_msg`、`send_private_msg`、`call_api`。
-- 记录发送消息到本地 SQLite 文件 `message.db`。
+- 记录发送消息到 MySQL 消息库 `message_data`。
 - 支持 `revoke_time` / `revoke_after` 自动撤回。
 
 QQ 官方适配器：
@@ -287,7 +287,7 @@ await send_group_message(
 
 消息记录能力位于 `adapters/nonebot/message_records.py`：
 
-- 默认逻辑库：本地 SQLite 文件 `message.db`。
+- 默认逻辑库：MySQL 消息库 `message_data`。
 - 接收消息：`patch_event_inplace` 后会记录 recv。
 - 发送消息：包装后的事件发送和 `message_sender.py` 会记录 send。
 - Web 主动发送：使用 `record_web_send_message(...)`。

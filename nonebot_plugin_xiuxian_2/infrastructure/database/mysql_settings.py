@@ -30,7 +30,7 @@ from urllib.parse import unquote, urlsplit
 
 SCHEMAS_FILE = Path(os.environ.get("XIUXIAN_MYSQL_SCHEMAS_FILE") or Path(__file__).with_name("schemas.json"))
 
-# Logical database names (the historical SQLite files) and the schemas the
+# Logical database names (the historical legacy engine files) and the schemas the
 # SQL uses as schema-qualified names, as declared in the mapping file.
 KNOWN_SCHEMAS: dict[str, str]
 DEFAULT_SCHEMA: str

@@ -1,7 +1,7 @@
-"""MySQL stored functions that stand in for the SQLite-only functions in the SQL.
+"""MySQL stored functions that stand in for the legacy engine-only functions in the SQL.
 
 The application SQL calls ``xiuxian_int_add`` / ``_sub`` / ``_cmp`` / ``_store``
-/ ``_text`` / ``_abs``, ``strftime`` and ``typeof`` in about 800 places. SQLite
+/ ``_text`` / ``_abs``, ``strftime`` and ``typeof`` in about 800 places. legacy engine
 has the first group as Python callbacks; on MySQL the same names are stored
 functions, so the SQL keeps working unchanged.
 
@@ -13,7 +13,7 @@ rewritten to ``SUM`` by the unit of work instead.
 Semantics copied from ``core/numeric.py``:
 
 * ``NULL`` counts as ``0``.
-* A value that is not an exact integer is refused (the SQLite version raises).
+* A value that is not an exact integer is refused (the legacy engine version raises).
 * Results are decimal strings, never floating point.
 * Arithmetic never passes through a 64-bit integer.
 
@@ -51,7 +51,7 @@ _TEXT = "VARCHAR(66) CHARACTER SET ascii"
 _NOT_EXACT = "'xiuxian: value is not an exact integer'"
 
 # A refusal that names a currency field. ``mysql_uow`` turns this message back
-# into the same ``DomainError`` (reason / subject / field) SQLite raises.
+# into the same ``DomainError`` (reason / subject / field) legacy engine raises.
 CURRENCY_SIGNAL = "xiuxian:currency|"
 
 
@@ -139,7 +139,7 @@ def statements() -> list[str]:
     out.append(_create("xiuxian_int_nonneg_1", _params("a", "VARCHAR(128)"), _NUM,
                        _refuse("a") + f"  RETURN GREATEST({_exact('a')}, 0);\n"))
 
-    # Comparison: -1 / 0 / 1, as sqlite_int_compare. An operand that is not a
+    # Comparison: -1 / 0 / 1, as exact_int_compare. An operand that is not a
     # number gives NULL, so a guard built on it can never be satisfied. A bare
     # NULL is distinct and orders below every number (NULL = NULL).
     for arity, args in ARGUMENTS["xiuxian_int_cmp"].items():
@@ -165,17 +165,17 @@ def statements() -> list[str]:
   IF {_not_exact("a")} THEN RETURN 'invalid_numeric_value'; END IF;
   RETURN 'exact';"""))
 
-    # SQLite typeof(): exact decimal storage has no REAL rounding, so an
+    # legacy engine typeof(): exact decimal storage has no REAL rounding, so an
     # integer is 'integer', another number is 'real' and anything else 'text'.
     out.append(_create("xiuxian_typeof_1", _params("a"), "VARCHAR(16)", f"""  IF a IS NULL THEN RETURN 'null'; END IF;
   IF a REGEXP '^-?[0-9]+$' THEN RETURN 'integer'; END IF;
   IF a REGEXP {_NUMERIC_TEXT} THEN RETURN 'real'; END IF;
   RETURN 'text';"""))
 
-    # SQLite strftime() over the formats the application uses. 'now' is UTC
-    # as in SQLite; %s is whole seconds since the epoch (computed without the
-    # session time zone); %f is SQLite's SS.SSS; %% is a literal percent.
-    # A directive SQLite does not know makes the whole result NULL there, and
+    # legacy engine strftime() over the formats the application uses. 'now' is UTC
+    # as in legacy engine; %s is whole seconds since the epoch (computed without the
+    # session time zone); %f is the legacy engine's SS.SSS; %% is a literal percent.
+    # A directive legacy engine does not know makes the whole result NULL there, and
     # does here too.
     out.append(_create("strftime_2", _params("format_string ts", "VARCHAR(255)"), "VARCHAR(255)", """  DECLARE d DATETIME(6);
   DECLARE result VARCHAR(255);

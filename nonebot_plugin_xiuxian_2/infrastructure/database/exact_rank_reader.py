@@ -48,7 +48,7 @@ class ExactRankReader:
                 worker.add_done_callback(self._worker_done)
                 future = asyncio.wrap_future(worker, loop=loop)
                 cancelled = False
-                # Cancellation cannot release a slot while SQLite is still reading.
+                # Cancellation cannot release a slot while legacy engine is still reading.
                 while not future.done():
                     try:
                         await asyncio.shield(future)

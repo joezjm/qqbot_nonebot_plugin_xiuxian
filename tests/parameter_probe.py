@@ -76,10 +76,10 @@ class Probe:
         return "\n".join(result["replies"])
 
     def player(self, uid="900001", **values):
-        from nonebot_plugin_xiuxian_2.core.numeric import adapt_sqlite_params
+        from nonebot_plugin_xiuxian_2.core.numeric import adapt_int_params
         game = self.managers[0]
         game.conn.execute("UPDATE user_xiuxian SET " + ",".join(f"{key}=?" for key in values)
-                          + " WHERE user_id=?", adapt_sqlite_params((*values.values(), uid)))
+                          + " WHERE user_id=?", adapt_int_params((*values.values(), uid)))
         game.conn.commit()
         game._clear_read_cache()
 
@@ -88,12 +88,12 @@ class Probe:
             return connection.execute(sql, params).fetchall()
 
     def seed(self, database, sql, params=()):
-        from nonebot_plugin_xiuxian_2.core.numeric import adapt_sqlite_params, register_numeric_functions
+        from nonebot_plugin_xiuxian_2.core.numeric import adapt_int_params, register_numeric_functions
         with mysql_client.connect(database) as connection:
             # Startup migrations add exact-rank expression indexes over the
             # project's numeric UDFs; writes to those tables need them too.
             register_numeric_functions(connection)
-            connection.execute(sql, adapt_sqlite_params(params))
+            connection.execute(sql, adapt_int_params(params))
 
     def impart(self, uid="900001", **values):
         from nonebot_plugin_xiuxian_2.features.impart.repository import ImpartRepository

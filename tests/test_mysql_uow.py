@@ -123,7 +123,7 @@ class _MySQLEnv(unittest.TestCase):
 
 
 @unittest.skipUnless(SUPPORTED, "needs XIUXIAN_TEST_MYSQL_SOCKET or XIUXIAN_TEST_MYSQL_HOST")
-class MySQLWithoutSQLiteFilesTests(_MySQLEnv):
+class MySQLWithoutLegacyFilesTests(_MySQLEnv):
     """Fresh MySQL installs have no ``.db`` files; repositories must not gate on them."""
 
 
@@ -131,7 +131,7 @@ class MySQLWithoutSQLiteFilesTests(_MySQLEnv):
 class MySQLSessionCursorTests(_MySQLEnv):
     """Read repositories hand ``uow.connection`` to presenters that call ``cursor()``.
 
-    On SQLite that object is a ``mysql_client.Connection``. The admin message panel and
+    On legacy engine that object is a ``mysql_client.Connection``. The admin message panel and
     the log page failed on MySQL with ``'_Session' object has no attribute
     'cursor'`` because the session only offered commit/rollback.
     """
@@ -158,7 +158,7 @@ class MySQLSessionCursorTests(_MySQLEnv):
 
 @unittest.skipUnless(SUPPORTED, "needs XIUXIAN_TEST_MYSQL_SOCKET or XIUXIAN_TEST_MYSQL_HOST")
 class MySQLMainQualifierTests(_MySQLEnv):
-    """SQLite's ``main``/``temp`` qualifiers are the current schema on MySQL too.
+    """the legacy engine's ``main``/``temp`` qualifiers are the current schema on MySQL too.
 
     Left untranslated, ``SELECT ... FROM main.t`` reaches MySQL as an unknown
     database; through a prepared statement the driver reports that as ``2006
@@ -222,7 +222,7 @@ class MySQLUnitOfWorkTests(_MySQLEnv):
     # -- attached schemas --------------------------------------------------
 
 
-    # -- SQLite-only statements --------------------------------------------
+    # -- legacy engine-only statements --------------------------------------------
 
 
     def test_unconfigured_endpoint_is_reported(self) -> None:

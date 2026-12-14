@@ -1,4 +1,4 @@
-"""Query actual title definitions through live matchers and isolated SQLite."""
+"""Query actual title definitions through live matchers and isolated legacy engine."""
 
 import json
 from unittest.mock import patch

@@ -7,7 +7,7 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock, patch
 
-from nonebot_plugin_xiuxian_2.core.numeric import register_numeric_functions, sqlite_int_sort_key
+from nonebot_plugin_xiuxian_2.core.numeric import register_numeric_functions, exact_int_sort_key
 from tests import mixed_dynamic_relation_fixture as fixture
 from tests.test_mixed_relation_fixture import manifest as relation_manifest, reply_for
 
@@ -17,7 +17,7 @@ def manifest():
     scores = {actor: {"power": 1, "exp": {"canonical": 1000 + index * 100},
                       "stone": {"canonical": 1_000_000 + index * 1000}}
               for index, actor in enumerate(saved["actors"])}
-    histograms = {column: Counter(sqlite_int_sort_key(values[column]["canonical"])
+    histograms = {column: Counter(exact_int_sort_key(values[column]["canonical"])
                                   for values in scores.values()) for column in ("exp", "stone")}
     low, high = (saved["groups"][name] for name in ("training_low", "exact_blob"))
     actors = [low[0], *low[1:17], *high[:8]]
@@ -130,7 +130,7 @@ class DynamicRankOracleTests(unittest.TestCase):
                    "zero": (0, 0)}
         scores = {actor: {column: {"canonical": value} for column, value in zip(("exp", "stone"), values)}
                   for actor, values in numbers.items()}
-        histograms = {column: Counter(sqlite_int_sort_key(values[index]) for values in numbers.values())
+        histograms = {column: Counter(exact_int_sort_key(values[index]) for values in numbers.values())
                       for index, column in enumerate(("exp", "stone"))}
         original = deepcopy(histograms)
         states = fixture._rank_states(histograms, scores, "writer", list(numbers), max_writes=8)
@@ -142,7 +142,7 @@ class DynamicRankOracleTests(unittest.TestCase):
                     expected = 1 + sum(value > values[index] for value in {row[index] for row in current.values()})
                     with self.subTest(number=number, actor=actor, column=column):
                         self.assertEqual(expected, states[actor][number][column])
-                        self.assertEqual(sqlite_int_sort_key(values[index]).hex(), states[actor][number][column + "_key"])
+                        self.assertEqual(exact_int_sort_key(values[index]).hex(), states[actor][number][column + "_key"])
         self.assertEqual(states["writer"][1]["exp"], states["tie"][1]["exp"])
         self.assertEqual(states["writer"][1]["stone"], states["tie"][1]["stone"])
         with self.assertRaisesRegex(ValueError, "absent"):

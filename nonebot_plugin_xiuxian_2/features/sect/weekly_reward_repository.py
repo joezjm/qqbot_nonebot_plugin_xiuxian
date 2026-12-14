@@ -9,7 +9,7 @@ from threading import RLock
 from typing import Any, Iterable, Mapping, Protocol
 
 from ...core.errors import DomainError
-from ...core.numeric import bind_sqlite_param, require_exact_integer
+from ...core.numeric import bind_int_param, require_exact_integer
 from ...infrastructure.clock import SystemClock
 from ...infrastructure.database import AttachedDatabaseUnitOfWork
 
@@ -435,9 +435,9 @@ class SectWeeklyRewardSqlRepository:
                 "exp=CAST(COALESCE(exp,0) AS REAL)+CAST(? AS REAL),"
                 "sect_contribution=xiuxian_int_store(xiuxian_int_add(COALESCE(sect_contribution,0),?,'sect_contribution','actor')) WHERE user_id=?",
                 (
-                    bind_sqlite_param(totals["stone"], exact=True),
+                    bind_int_param(totals["stone"], exact=True),
                     totals["exp"],
-                    bind_sqlite_param(totals["sect_contribution"], exact=True),
+                    bind_int_param(totals["sect_contribution"], exact=True),
                     user_id,
                 ),
             )
@@ -448,7 +448,7 @@ class SectWeeklyRewardSqlRepository:
             changed = uow.execute(
                 "UPDATE sects SET sect_scale=CAST(COALESCE(sect_scale,0) AS REAL)+CAST(? AS REAL),"
                 "sect_materials=xiuxian_int_store(xiuxian_int_add(COALESCE(sect_materials,0),?,'sect_materials','actor')) WHERE sect_id=?",
-                (totals["sect_scale"], bind_sqlite_param(totals["sect_materials"], exact=True), sect_id),
+                (totals["sect_scale"], bind_int_param(totals["sect_materials"], exact=True), sect_id),
             )
             self._write_saved(changed, "sect_assets", sect_id)
             if not self._sect_assets_match(uow, sect_id, sect_expected):
@@ -457,7 +457,7 @@ class SectWeeklyRewardSqlRepository:
             changed = uow.execute(
                 f"INSERT INTO {db_backend.PLAYER_DATA}.boss_limit(user_id,integral) VALUES(?,xiuxian_int_store(?,'boss_integral','actor')) "
                 "ON CONFLICT(user_id) DO UPDATE SET integral=xiuxian_int_store(xiuxian_int_add(COALESCE(integral,0),excluded.integral,'boss_integral','actor'))",
-                (user_id, bind_sqlite_param(totals["boss_integral"], exact=True)),
+                (user_id, bind_int_param(totals["boss_integral"], exact=True)),
             )
             self._write_saved(changed, "boss_integral", user_id)
             if not self._boss_integral_matches(uow, user_id, boss_expected):

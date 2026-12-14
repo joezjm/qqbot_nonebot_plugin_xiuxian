@@ -158,7 +158,7 @@ class XiuxianDateManage:
                 self._fast_conn_count = 0
 
     def reconnect(self):
-        """恢复数据库文件后重建当前单例持有的 SQLite 连接。"""
+        """恢复数据库文件后重建当前单例持有的 原文件引擎 连接。"""
         from .exact_rank_reader import wait_for_exact_rank_reads
 
         wait_for_exact_rank_reads()
@@ -384,7 +384,7 @@ class XiuxianDateManage:
         if temporary_name in table_names:
             raise RuntimeError(f"检测到未完成的 BuffInfo 表迁移: {temporary_name}")
 
-        # SQLite 标识符不区分大小写，大小写改名需要经过一个临时表名。
+        # 原文件引擎 标识符不区分大小写，大小写改名需要经过一个临时表名。
         cur.execute(
             f"ALTER TABLE {_quote_ident('BuffInfo')} RENAME TO {_quote_ident(temporary_name)}"
         )
@@ -1602,7 +1602,7 @@ class XiuxianDateManage:
                 version = int(connection.execute("PRAGMA schema_version").fetchone()[0])
                 cached = getattr(connection, "_xiuxian_numeric_rank_seek_plans", None)
                 if cached is None or cached[0] != version:
-                    # EXPLAIN alone does not refresh SQLite's parsed schema after DDL.
+                    # EXPLAIN alone does not refresh the legacy engine's parsed schema after DDL.
                     connection.execute("SELECT 1 FROM sqlite_master LIMIT 1").fetchone()
                     # Only the current schema's four column/ceiling shapes are retained.
                     cached = (version, {})
@@ -3960,7 +3960,7 @@ class XIUXIAN_IMPART_BUFF:
         user_id = str(user_id)
         with self._conn_lock:
             # Legacy databases do not constrain user_id.  Recheck under the
-            # SQLite write lock so concurrent readers cannot create duplicate
+            # legacy engine write lock so concurrent readers cannot create duplicate
             # default rows for a player.
             started = False
             try:
@@ -5005,14 +5005,14 @@ def _safe_parse_dt(dt_str):
 def number_count(num):
     """
     数据库安全处理：
-    如果数值超过 SQLite INTEGER 限制 (9,223,372,036,854,775,807)，
+    如果数值超过 原文件引擎 INTEGER 限制 (9,223,372,036,854,775,807)，
     返回**纯十进制数字**字符串（避免 ``{:.2e}`` 只保留 3 位有效数字的精度损失）；
     否则原样返回 int。超过 int64 的值不会被截断到上限。
 
     实现迁至 ``numeric_bind``（唯一实现），供 ``db_backend`` 绑定层
-    （``bind_sqlite_param``）与原子 service 共用；本函数只做转发。
+    （``bind_int_param``）与原子 service 共用；本函数只做转发。
 
-    注意：绑定纯数字只是让语句不因 OverflowError 中断，SQLite 的
+    注意：绑定纯数字只是让语句不因 OverflowError 中断，原文件引擎 的
     NUMERIC/INTEGER 亲和性仍会把超 int64 的值存成 REAL（约 15–17 位有效数字），
     该存储上限见 ``docs/features/base.md``。
     """

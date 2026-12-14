@@ -1,6 +1,6 @@
 """Gate-accuracy regressions for ``scripts/check_architecture.py``.
 
-These checks read source text only, so they run without NoneBot, Flask or SQLite.
+These checks read source text only, so they run without NoneBot, Flask or legacy engine.
 """
 
 from __future__ import annotations

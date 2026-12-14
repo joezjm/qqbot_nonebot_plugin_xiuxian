@@ -13,7 +13,7 @@ from .domain import DailyFortuneResult, ExpRewardResult, GreetingClaimResult, St
 
 
 class InteractiveRepository:
-    """SQLite projections for daily interactive rewards and greetings."""
+    """legacy engine projections for daily interactive rewards and greetings."""
 
     def __init__(self, failure_hook: Callable[[str], None] | None = None) -> None:
         self.failure_hook = failure_hook

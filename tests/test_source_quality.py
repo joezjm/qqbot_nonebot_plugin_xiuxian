@@ -20,7 +20,7 @@ class SourceQualityTests(unittest.TestCase):
         self.assertIn("registration_batcher.submit(", registration)
         self.assertNotIn("sql_message.get_user_info_with_name(user_name)", registration)
 
-    def test_runtime_sqlite_sidecars_are_ignored(self) -> None:
+    def test_runtime_legacy_sidecar_files_are_ignored(self) -> None:
         source = (PROJECT_ROOT / ".gitignore").read_text(encoding="utf-8")
         self.assertIn("data/xiuxian/*.db-*", source)
         self.assertIn("data/xiuxian/activity/*.db-*", source)

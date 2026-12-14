@@ -74,7 +74,7 @@ def _identities(now):
 
 
 def _seed_rank_tables(paths, actors, owners, now):
-    from nonebot_plugin_xiuxian_2.core.numeric import bind_sqlite_param
+    from nonebot_plugin_xiuxian_2.core.numeric import bind_int_param
     from nonebot_plugin_xiuxian_2.features.boss.migrations import apply_boss_player_schema
     from nonebot_plugin_xiuxian_2.infrastructure.database import message_store
 
@@ -113,7 +113,7 @@ def _seed_rank_tables(paths, actors, owners, now):
                     "ON CONFLICT(rank_key,user_id,sect_id) DO UPDATE SET "
                     "mode=excluded.mode,period_key=excluded.period_key,rank_type=excluded.rank_type,"
                     "score=excluded.score,extra=excluded.extra,updated_at=excluded.updated_at",
-                    (rank_key, mode, period, kind, owner, bind_sqlite_param(score, exact=True),
+                    (rank_key, mode, period, kind, owner, bind_int_param(score, exact=True),
                      f"{now:%Y-%m-%d} 00:{index // 60:02}:{index % 60:02}"))
         storage = {str(row["storage"]): int(row["n"]) for row in uow.query_all(
             "SELECT typeof(score) AS storage,COUNT(*) AS n FROM season_rank GROUP BY typeof(score)")}
@@ -124,7 +124,7 @@ def _seed_rank_tables(paths, actors, owners, now):
             integral = 10 ** 40 + index // 2 if index < 8 else (BOSS_POPULATION - index) // 3
             uow.execute("INSERT INTO boss_limit(user_id,integral) VALUES(?,?) "
                         "ON CONFLICT(user_id) DO UPDATE SET integral=excluded.integral",
-                        (owner, bind_sqlite_param(integral, exact=True)))
+                        (owner, bind_int_param(integral, exact=True)))
     return {"identities": identities, "season_owners": season_owners,
             "boss_owners": boss_owners, "season_storage_classes": storage}
 

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import json
 from ...core.errors import DomainError
-from ...core.numeric import as_int_like, bind_sqlite_param, require_exact_integer
+from ...core.numeric import as_int_like, bind_int_param, require_exact_integer
 from pathlib import Path
 from typing import Any, Mapping, Protocol
 
@@ -445,8 +445,8 @@ class SectRenameSqlRepository:
                     member_write = uow.execute(
                         "UPDATE user_xiuxian SET sect_contribution=xiuxian_int_store(?,'sect_contribution','actor') "
                         "WHERE user_id=? AND sect_id=? AND xiuxian_int_cmp(sect_contribution,?,1,'sect_contribution','actor')=0",
-                        (bind_sqlite_param(contribution, exact=True), user_id, sect_id,
-                         bind_sqlite_param(before_contribution, exact=True)),
+                        (bind_int_param(contribution, exact=True), user_id, sect_id,
+                         bind_int_param(before_contribution, exact=True)),
                     )
                     saved_member = uow.query_one("SELECT sect_contribution FROM user_xiuxian WHERE user_id=?", (user_id,))
                     if member_write.rowcount != 1 or saved_member is None or require_exact_integer(saved_member["sect_contribution"], field="sect_contribution", subject=user_id) != contribution:
@@ -454,7 +454,7 @@ class SectRenameSqlRepository:
                     sect_write = uow.execute(
                         "UPDATE sects SET sect_materials=xiuxian_int_store(?,'sect_materials','actor') "
                         "WHERE sect_id=? AND xiuxian_int_cmp(sect_materials,?,1,'sect_materials','actor')=0",
-                        (bind_sqlite_param(materials, exact=True), sect_id, bind_sqlite_param(before_materials, exact=True)),
+                        (bind_int_param(materials, exact=True), sect_id, bind_int_param(before_materials, exact=True)),
                     )
                     saved_sect = uow.query_one("SELECT sect_materials FROM sects WHERE sect_id=?", (sect_id,))
                     if sect_write.rowcount != 1 or saved_sect is None or require_exact_integer(saved_sect["sect_materials"], field="sect_materials", subject="sect") != materials:
@@ -487,8 +487,8 @@ class SectRenameSqlRepository:
                     receipt = uow.execute(
                         "INSERT INTO sect_shop_purchase_operations(operation_id,payload,quantity,cost,contribution,materials,purchased) "
                         "VALUES(?,?,?,xiuxian_int_store(?,'stone','actor'),?,?,?)",
-                        (operation_id, payload, quantity, bind_sqlite_param(cost, exact=True),
-                         bind_sqlite_param(contribution, exact=True), bind_sqlite_param(materials, exact=True), purchased),
+                        (operation_id, payload, quantity, bind_int_param(cost, exact=True),
+                         bind_int_param(contribution, exact=True), bind_int_param(materials, exact=True), purchased),
                     )
                     saved_receipt = uow.query_one(
                         "SELECT payload,quantity,cost,contribution,materials,purchased "

@@ -10,7 +10,7 @@ from ...core.result import OperationOutcome, ReplyPlan
 from ...infrastructure.database import DatabaseUnitOfWork, OperationLedger
 from ...infrastructure.database.ledger import request_hash
 from ...infrastructure.observability import trace_context
-from ..base.schema_catalog import read_sqlite_table_names
+from ..base.schema_catalog import read_schema_table_names
 from .domain import HarvestRequest, SettlementRequest, normalize_rewards
 from .repository import MixelixirRepository
 from .harvest_repository import MixelixirHarvestSqlRepository
@@ -192,7 +192,7 @@ class MixelixirApplication:
     def refine_cost_replay(self, *, operation_id: str, recipe_key: str):
         """Return a terminal cost result before the handler checks consumed materials."""
         with DatabaseUnitOfWork(self.game_database, read_only=True) as uow:
-            tables = read_sqlite_table_names(uow)
+            tables = read_schema_table_names(uow)
             return self._refine_cost_replay_in(uow, tables, operation_id, recipe_key)
 
     def _refine_cost_replay_in(self, uow, tables, operation_id, recipe_key):
@@ -216,7 +216,7 @@ class MixelixirApplication:
     ) -> tuple[OperationOutcome | None, str | None]:
         """Read only the initial recovery stage; settlement must read live again."""
         with DatabaseUnitOfWork(self.game_database, read_only=True) as uow:
-            tables = read_sqlite_table_names(uow)
+            tables = read_schema_table_names(uow)
             replay = (self._refine_cost_replay_in(uow, tables, operation_id, recipe_key)
                       if operation_id is not None else None)
             if replay is not None:

@@ -1,4 +1,4 @@
-"""Map movement through registered OneBot commands and isolated SQLite."""
+"""Map movement through registered OneBot commands and isolated legacy engine."""
 
 import json
 

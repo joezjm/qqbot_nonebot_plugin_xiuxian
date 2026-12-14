@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from ...core.numeric import as_int_like, bind_sqlite_param, require_exact_integer
+from ...core.numeric import as_int_like, bind_int_param, require_exact_integer
 from typing import Any
 
 from ...infrastructure.database import DatabaseUnitOfWork
@@ -163,7 +163,7 @@ class StoneGiftRepository:
                 charged = uow.execute(
                     "UPDATE user_xiuxian SET stone = xiuxian_int_store(?,'stone','actor') "
                     "WHERE user_id = ? AND xiuxian_int_cmp(COALESCE(stone, 0),?,1,'stone','actor')=0",
-                    (bind_sqlite_param(expected[record.sender_id], exact=True), record.sender_id, bind_sqlite_param(sender_stone, exact=True)),
+                    (bind_int_param(expected[record.sender_id], exact=True), record.sender_id, bind_int_param(sender_stone, exact=True)),
                 )
                 if charged.rowcount != 1:
                     sender = uow.query_all("SELECT stone FROM user_xiuxian WHERE user_id=?", (record.sender_id,))
@@ -171,7 +171,7 @@ class StoneGiftRepository:
                     raise _TransferRejected(TransferStatus("stone_insufficient", reason, "sender"))
                 credited = uow.execute(
                     "UPDATE user_xiuxian SET stone = xiuxian_int_store(?,'stone','actor') WHERE user_id = ? AND xiuxian_int_cmp(COALESCE(stone,0),?,1,'stone','actor')=0",
-                    (bind_sqlite_param(expected[record.recipient_id], exact=True), record.recipient_id, bind_sqlite_param(recipient_stone, exact=True)),
+                    (bind_int_param(expected[record.recipient_id], exact=True), record.recipient_id, bind_int_param(recipient_stone, exact=True)),
                 )
                 if credited.rowcount != 1:
                     raise _TransferRejected(TransferStatus("state_changed", "stone_write_rejected", "recipient"))
@@ -188,7 +188,7 @@ class StoneGiftRepository:
                 "INSERT INTO stone_gift_limits(limit_date, user_id, sent_amount, received_amount) "
                 "VALUES (?, ?, ?, 0) ON CONFLICT(limit_date, user_id) DO UPDATE SET "
                 "sent_amount = xiuxian_int_store(xiuxian_int_add(sent_amount,excluded.sent_amount)), updated_at = CURRENT_TIMESTAMP",
-                (transfer_date, record.sender_id, bind_sqlite_param(sent_initial + record.gross_amount, exact=True)),
+                (transfer_date, record.sender_id, bind_int_param(sent_initial + record.gross_amount, exact=True)),
             )
             if sent_write.rowcount != 1:
                 return TransferStatus("state_changed", "gift_send_limit_write_rejected", "sender")
@@ -196,7 +196,7 @@ class StoneGiftRepository:
                 "INSERT INTO stone_gift_limits(limit_date, user_id, sent_amount, received_amount) "
                 "VALUES (?, ?, 0, ?) ON CONFLICT(limit_date, user_id) DO UPDATE SET "
                 "received_amount = xiuxian_int_store(xiuxian_int_add(received_amount,excluded.received_amount)), updated_at = CURRENT_TIMESTAMP",
-                (transfer_date, record.recipient_id, bind_sqlite_param(received_initial + record.net_amount, exact=True)),
+                (transfer_date, record.recipient_id, bind_int_param(received_initial + record.net_amount, exact=True)),
             )
             if received_write.rowcount != 1:
                 return TransferStatus("state_changed", "gift_receive_limit_write_rejected", "recipient")
@@ -207,9 +207,9 @@ class StoneGiftRepository:
                 record.operation_id,
                 record.sender_id,
                 record.recipient_id,
-                bind_sqlite_param(record.gross_amount, exact=True),
-                bind_sqlite_param(record.net_amount, exact=True),
-                bind_sqlite_param(record.fee_amount, exact=True),
+                bind_int_param(record.gross_amount, exact=True),
+                bind_int_param(record.net_amount, exact=True),
+                bind_int_param(record.fee_amount, exact=True),
             ),
         )
         if receipt_write.rowcount != 1:

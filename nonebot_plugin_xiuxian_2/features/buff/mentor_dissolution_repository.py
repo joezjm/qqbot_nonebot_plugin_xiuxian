@@ -145,7 +145,7 @@ class MentorDissolutionService:
         except Exception:
             rows = None
         if rows is None:
-            # 旧 SQLite/坏 payload：有界回退扫描。
+            # 旧 原文件引擎/坏 payload：有界回退扫描。
             try:
                 raw = uow.query_all(
                     f"SELECT payload, reward_exp FROM {LEDGER_TABLE} LIMIT ?",

@@ -1,4 +1,4 @@
-"""Database backups copy SQLite files and own no schema of their own."""
+"""Database backups copy legacy engine files and own no schema of their own."""
 
 MIGRATIONS = ()
 

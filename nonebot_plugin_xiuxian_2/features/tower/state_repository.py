@@ -13,7 +13,7 @@ from ..base.public_display_snapshot import (
     shared_display_snapshot_with_live_value,
 )
 from ..base.ranking_position import PersonalRank
-from ..base.schema_catalog import sqlite_table_columns
+from ..base.schema_catalog import schema_table_columns
 
 
 TOWER_FIELDS = ("current_floor", "max_floor", "score", "weekly_purchases")
@@ -251,7 +251,7 @@ class TowerStateRepository:
         if limit == 0 or not db_backend.database_exists(self.player_database):
             return []
         with DatabaseUnitOfWork(self.player_database) as uow:
-            columns = sqlite_table_columns(uow, self.player_database, "tower")
+            columns = schema_table_columns(uow, self.player_database, "tower")
             if not {"user_id", field} <= columns:
                 return []
             rows = uow.query_all(
@@ -299,7 +299,7 @@ class TowerStateRepository:
         if not db_backend.database_exists(self.player_database):
             return [], PersonalRank()
         with DatabaseUnitOfWork(self.player_database, read_only=True) as uow:
-            columns = sqlite_table_columns(uow, self.player_database, "tower")
+            columns = schema_table_columns(uow, self.player_database, "tower")
             if not {"user_id", field} <= columns:
                 return [], PersonalRank()
             rows = uow.query_all(
@@ -318,7 +318,7 @@ class TowerStateRepository:
         if not user_id or not db_backend.database_exists(self.player_database):
             return PersonalRank()
         with DatabaseUnitOfWork(self.player_database, read_only=True) as uow:
-            columns = sqlite_table_columns(uow, self.player_database, "tower")
+            columns = schema_table_columns(uow, self.player_database, "tower")
             if not {"user_id", field} <= columns:
                 return PersonalRank()
             return self._rank_in_uow(uow, user_id, field)

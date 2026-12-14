@@ -7,7 +7,7 @@ from typing import Any, Mapping
 
 from ...infrastructure.database import DatabaseUnitOfWork, OperationLedger, backend as db_backend
 from ...infrastructure.database.ledger import request_hash
-from ..base.schema_catalog import sqlite_table_columns, sqlite_table_names
+from ..base.schema_catalog import schema_table_columns, schema_table_names
 
 
 class BossPurchaseCommandSchemaError(RuntimeError):
@@ -71,7 +71,7 @@ class BossPurchaseCommandRepository:
 
     @staticmethod
     def _columns(uow: DatabaseUnitOfWork, table: str) -> frozenset[str]:
-        return sqlite_table_columns(uow, uow.database, table)
+        return schema_table_columns(uow, uow.database, table)
 
     @staticmethod
     def _number(value: Any, *, positive: bool = False) -> int:
@@ -485,7 +485,7 @@ class BossPurchaseCommandRepository:
         if not db_backend.database_exists(self.database):
             raise BossPurchaseCommandSchemaError("boss purchase database missing")
         with DatabaseUnitOfWork(self.database, read_only=True) as uow:
-            tables = sqlite_table_names(uow, self.database)
+            tables = schema_table_names(uow, self.database)
             has_ledger = "operation_ledger" in tables
             has_legacy = self._LEGACY_TABLE in tables
             legacy_columns = self._columns(uow, self._LEGACY_TABLE) if has_legacy else frozenset()
@@ -592,7 +592,7 @@ class BossPurchaseCommandRepository:
             raise BossPurchaseCommandSchemaError("boss purchase database missing")
         required = {"user_id"}
         with DatabaseUnitOfWork(self.database, read_only=True) as uow:
-            if "user_xiuxian" not in sqlite_table_names(uow, self.database):
+            if "user_xiuxian" not in schema_table_names(uow, self.database):
                 raise BossPurchaseCommandSchemaError("boss purchase player schema missing")
             columns = self._columns(uow, "user_xiuxian")
             if not required <= columns:

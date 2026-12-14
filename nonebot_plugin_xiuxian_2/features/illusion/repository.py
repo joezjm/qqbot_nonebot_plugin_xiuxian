@@ -10,7 +10,7 @@ from .domain import IllusionChoiceResult
 
 
 class IllusionRepository:
-    """SQLite repository for the daily illusion choice projection."""
+    """legacy engine repository for the daily illusion choice projection."""
 
     def ensure_schema(self, uow: DatabaseUnitOfWork) -> None:
         # The user projection is the feature owner for the daily question and

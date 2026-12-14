@@ -1,6 +1,6 @@
-"""SQLite-statement compatibility for the MySQL unit of work.
+"""legacy engine-statement compatibility for the MySQL unit of work.
 
-About 1,800 call sites send SQLite-only statements through the unit of work:
+About 1,800 call sites send legacy engine-only statements through the unit of work:
 ``PRAGMA table_info`` (~470), ``sqlite_master`` lookups (272), ``CREATE TABLE
 IF NOT EXISTS`` (986), ``CREATE INDEX IF NOT EXISTS`` (107) and ``ALTER TABLE
 ... ADD COLUMN`` (210). They are handled at this single choke point instead of
@@ -105,7 +105,7 @@ _TEMP_SCHEMA = "(SELECT 'main' AS db)"  # unused placeholder for clarity
 _BARE_SQL_COLUMN_RE = re.compile(r"(?<![\w.`])sql(?![\w`(])", re.IGNORECASE)
 
 
-SQLITE_MASTER_RE = re.compile(
+_CATALOG_NAME_RE = re.compile(
     # optional "<qualifier>." then sqlite_master itself
     r"(?<![\w.])(?:(?:(?P<schema>main|temp|player_data|game_data|trade_data|impart_data|message_data)"
     r"|(?P<quoted>[A-Za-z_]\w*))\s*\.\s*)?sqlite_master\b",
@@ -178,7 +178,7 @@ class IndexPragma(NamedTuple):
     target: str
 
 
-# SQLite columns: seq, name, unique, origin, partial. MySQL has no partial
+# legacy engine columns: seq, name, unique, origin, partial. MySQL has no partial
 # indexes, so ``partial`` is always 0 and the origin is always ``c`` (created).
 _INDEX_LIST_SQL = """
 SELECT 0 AS seq, s.INDEX_NAME AS name, IF(s.NON_UNIQUE = 0, 1, 0) AS `unique`,
@@ -188,7 +188,7 @@ WHERE s.table_schema = %s AND s.table_name = %s
 GROUP BY s.INDEX_NAME, s.NON_UNIQUE
 ORDER BY s.INDEX_NAME
 """
-# SQLite columns: seqno, cid, name. ``cid`` is the 0-based ordinal of the column
+# legacy engine columns: seqno, cid, name. ``cid`` is the 0-based ordinal of the column
 # in its table, as ``PRAGMA table_info`` reports it.
 _INDEX_INFO_SQL = """
 SELECT s.SEQ_IN_INDEX - 1 AS seqno, c.ORDINAL_POSITION - 1 AS cid, s.COLUMN_NAME AS name
@@ -275,7 +275,7 @@ def trigger_statement(sql: str) -> TriggerTarget | None:
 def index_is_expression_only(sql: str) -> bool:
     """A non-unique index over an expression (``CASE``, ``CAST``, a call).
 
-    SQLite uses such indexes to order columns that may hold numbers beyond int64.
+    legacy engine uses such indexes to order columns that may hold numbers beyond int64.
     MySQL stores those columns as ``DECIMAL(65,0)``, which orders natively, and
     has no plain equivalent of an expression index. They only speed up reads, so
     a missing one is not an error; a UNIQUE one enforces a rule and is never
@@ -317,7 +317,7 @@ def index_is_expression_only(sql: str) -> bool:
     return any(not _PLAIN_INDEX_COLUMN_RE.match(part.strip()) for part in parts if part.strip())
 
 
-def rewrite_sqlite_master(sql: str, current_schema: str, schema_of_alias) -> str:
+def rewrite_master_catalog(sql: str, current_schema: str, schema_of_alias) -> str:
     """Replace ``sqlite_master`` with an information_schema derived table.
 
     ``main.sqlite_master`` and bare ``sqlite_master`` mean the current schema;
@@ -337,7 +337,7 @@ def rewrite_sqlite_master(sql: str, current_schema: str, schema_of_alias) -> str
     out = []
     for is_code, text in sql_segments(str(sql)):
         if is_code:
-            text = SQLITE_MASTER_RE.sub(replacement, text)
+            text = _CATALOG_NAME_RE.sub(replacement, text)
             # ``sql`` (the DDL text column) is a reserved word in MySQL 8.0;
             # the caller's own ``SELECT sql FROM sqlite_master`` needs quoting.
             text = _BARE_SQL_COLUMN_RE.sub("`sql`", text)
@@ -345,7 +345,7 @@ def rewrite_sqlite_master(sql: str, current_schema: str, schema_of_alias) -> str
     return "".join(out)
 
 
-def sqlite_master_target(sql: str) -> bool:
+def catalog_table_target(sql: str) -> bool:
     """True when the statement reads ``sqlite_master`` in code (not in a literal)."""
     from .dialect import sql_segments
 
@@ -366,8 +366,8 @@ __all__ = [
     "index_is_expression_only",
     "is_ddl",
     "pragma_setting",
-    "rewrite_sqlite_master",
-    "sqlite_master_target",
+    "rewrite_master_catalog",
+    "catalog_table_target",
     "strip_ident",
     "table_info",
     "table_info_sql",

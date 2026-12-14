@@ -107,7 +107,7 @@ def _initial_accessory(actor, ordinal, definition):
 
 
 def _seed_rows(paths, actors, batch):
-    """The bounded setup is also exercised with a small isolated SQLite schema."""
+    """The bounded setup is also exercised with a small isolated legacy engine schema."""
     from nonebot_plugin_xiuxian_2.features.accessory_package.repository import (
         AccessoryPackageGameRepository, AccessoryPackagePlayerRepository)
     from nonebot_plugin_xiuxian_2.features.package_reward.repository import PackageRewardRepository

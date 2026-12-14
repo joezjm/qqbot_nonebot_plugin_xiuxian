@@ -194,16 +194,16 @@ def test_restore_rejects_traversal_before_touching_mysql(tmp_path: Path) -> None
     assert engine.restored == {}
 
 
-def test_restore_rejects_legacy_sqlite_archive(tmp_path: Path) -> None:
+def test_restore_rejects_legacy_file_archive(tmp_path: Path) -> None:
     engine = FakeEngine()
     repository = _repository(tmp_path, engine)
     _write_archive(
         tmp_path / "backups" / "db_backup" / "db_backup_20261006_010203.zip",
-        {"xiuxian.db": b"SQLite format 3"},
+        {"xiuxian.db": b"legacy engine format 3"},
         manifest=False,
     )
 
-    with pytest.raises(InvalidDatabaseBackup, match="旧 SQLite 文件归档"):
+    with pytest.raises(InvalidDatabaseBackup, match="旧 原文件引擎 文件归档"):
         with repository.stage_restore("db_backup_20261006_010203.zip", ["xiuxian.db"]):
             pytest.fail("legacy archive must not be staged")
     assert engine.restored == {}

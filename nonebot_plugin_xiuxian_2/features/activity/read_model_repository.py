@@ -10,7 +10,7 @@ from typing import Any
 from ...infrastructure.database import DatabaseUnitOfWork, backend as db_backend
 from ...infrastructure.database.uow import LIVE_PROJECTION_READ_OWNER
 from ...core.numeric import as_int_like
-from ..base.schema_catalog import sqlite_table_names
+from ..base.schema_catalog import schema_table_names
 from ..base.public_display_snapshot import shared_display_snapshot
 from .claim_receipt_view import ActivityClaimReceiptView
 from .sign_history_view import ActivitySignDayView
@@ -24,7 +24,7 @@ class ActivityReadModelSqlRepository:
 
     @staticmethod
     def _table_names(uow: DatabaseUnitOfWork) -> set[str]:
-        return set(sqlite_table_names(uow, uow.database))
+        return set(schema_table_names(uow, uow.database))
 
     @classmethod
     def _assert_tables(cls, uow: DatabaseUnitOfWork, required: set[str]) -> set[str]:

@@ -7,7 +7,7 @@ from .uow import DatabaseUnitOfWork
 
 
 class AttachedDatabaseUnitOfWork(DatabaseUnitOfWork):
-    """Transaction UoW with explicit SQLite attached databases."""
+    """Transaction UoW with explicit legacy engine attached databases."""
 
     def __init__(self, database: str | Path, *, attachments: Mapping[str, str | Path], timeout: float = 30, immediate: bool = False, read_only: bool = False) -> None:
         super().__init__(database, timeout=timeout, immediate=immediate, read_only=read_only)
@@ -18,7 +18,7 @@ class AttachedDatabaseUnitOfWork(DatabaseUnitOfWork):
         try:
             for alias, database in self.attachments.items():
                 if not alias.replace("_", "").isalnum():
-                    raise ValueError("invalid SQLite attachment alias")
+                    raise ValueError("invalid legacy engine attachment alias")
                 if not database.exists():
                     raise FileNotFoundError(database)
                 self.execute(f'ATTACH DATABASE ? AS "{alias}"', (str(database),))

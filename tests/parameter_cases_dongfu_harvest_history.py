@@ -47,7 +47,7 @@ def register(case):
         "dongfu-harvest-history-parameters-window-isolation",
         "我的洞府收获记录",
         "真实投递三个别名并查询确定的历史/边界数据",
-        "隔离game SQLite含本玩家窗口边界/内外、其他玩家和未来记录",
+        "隔离game 原文件引擎含本玩家窗口边界/内外、其他玩家和未来记录",
         "汇总本玩家下界内记录、最近顺序和奖励数量，不泄漏其他玩家且全库只读",
         group="dongfu-harvest-history",
     )
@@ -85,7 +85,7 @@ def register(case):
     @case(
         "dongfu-harvest-history-read-denied-recovery",
         "我的洞府收获记录",
-        "真实历史SELECT经SQLite authorizer拒绝后解除并用同一消息恢复",
+        "真实历史SELECT经原文件引擎 authorizer拒绝后解除并用同一消息恢复",
         "本玩家有有效收获记录，读取payload列被SQLITE_DENY",
         "数据库读取故障不得伪装成无记录；保留traceback/定位号且故障解除后恢复",
         group="dongfu-harvest-history",

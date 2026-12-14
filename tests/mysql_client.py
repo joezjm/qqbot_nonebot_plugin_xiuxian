@@ -1,6 +1,6 @@
 """MySQL stand-in for the direct database access of tests.
 
-Tests used to open the SQLite file of a test with ``mysql_client.connect`` to seed
+Tests used to open the legacy engine file of a test with ``mysql_client.connect`` to seed
 rows or to check what the code wrote.  MySQL is the only engine now, so this
 module gives the same call shape on the MySQL schema that the logical database
 name maps to (``tests/conftest.py`` drops those schemas after each test).
@@ -32,7 +32,7 @@ from nonebot_plugin_xiuxian_2.infrastructure.database.mysql_connection import My
 
 
 def connect(database: str | Path, *args: Any, **kwargs: Any):
-    """Open the MySQL schema of ``database``; SQLite-only options are ignored."""
+    """Open the MySQL schema of ``database``; legacy engine-only options are ignored."""
     kwargs.pop("check_same_thread", None)
     kwargs.pop("isolation_level", None)
     kwargs.pop("timeout", None)

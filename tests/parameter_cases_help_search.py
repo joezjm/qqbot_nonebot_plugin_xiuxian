@@ -6,7 +6,7 @@ from tests.parameter_cases_team_view import database_projection
 
 def register(case):
     @case("help-search-live-contracts", "修仙帮助", "菜单/关键词/别名/边界",
-          "真实matcher/DI/handler、隔离game/player SQLite与OneBot transport mock",
+          "真实matcher/DI/handler、隔离game/player 原文件引擎与OneBot transport mock",
           "菜单、查询排序/上限/错误提示正常且群聊私聊只读",
           group="help-search-parameters")
     async def help_search_contracts(probe):

@@ -17,34 +17,34 @@ https://github.com/liyw0205/nonebot_plugin_xiuxian_2_pmv_file/releases/tag/docke
 - 插件目录挂载到容器：`DIR/plugin/nonebot_plugin_xiuxian_2` → `/app/src/plugins/nonebot_plugin_xiuxian_2`（可写，**Web 更新可直接写插件**）
 
 > 教程与脚本以主仓库为准：  
-> https://github.com/liyw0205/nonebot_plugin_xiuxian_2_pmv
+> https://github.com/joezjm/qqbot_nonebot_plugin_xiuxian
 
 ## 一键安装
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/liyw0205/nonebot_plugin_xiuxian_2_pmv/main/scripts/install_docker.sh | bash
+curl -fsSL https://raw.githubusercontent.com/joezjm/qqbot_nonebot_plugin_xiuxian/main/scripts/install_docker.sh | bash
 
 # 自定义目录
-curl -fsSL https://raw.githubusercontent.com/liyw0205/nonebot_plugin_xiuxian_2_pmv/main/scripts/install_docker.sh | bash -s -- install /root/xiuxian2-docker
+curl -fsSL https://raw.githubusercontent.com/joezjm/qqbot_nonebot_plugin_xiuxian/main/scripts/install_docker.sh | bash -s -- install /root/xiuxian2-docker
 ```
 
 ## 更新
 
 ```bash
 # smart：对比 manifest md5，base 不变则只下 plugin
-curl -fsSL https://raw.githubusercontent.com/liyw0205/nonebot_plugin_xiuxian_2_pmv/main/scripts/install_docker.sh | bash -s -- update
+curl -fsSL https://raw.githubusercontent.com/joezjm/qqbot_nonebot_plugin_xiuxian/main/scripts/install_docker.sh | bash -s -- update
 
 # 仅插件
-curl -fsSL https://raw.githubusercontent.com/liyw0205/nonebot_plugin_xiuxian_2_pmv/main/scripts/install_docker.sh | bash -s -- update --plugin
+curl -fsSL https://raw.githubusercontent.com/joezjm/qqbot_nonebot_plugin_xiuxian/main/scripts/install_docker.sh | bash -s -- update --plugin
 
 # 强制 base + plugin
-curl -fsSL https://raw.githubusercontent.com/liyw0205/nonebot_plugin_xiuxian_2_pmv/main/scripts/install_docker.sh | bash -s -- update --full
+curl -fsSL https://raw.githubusercontent.com/joezjm/qqbot_nonebot_plugin_xiuxian/main/scripts/install_docker.sh | bash -s -- update --full
 ```
 
 ## 管理
 
 ```bash
-curl -fsSLo install_docker.sh https://raw.githubusercontent.com/liyw0205/nonebot_plugin_xiuxian_2_pmv/main/scripts/install_docker.sh
+curl -fsSLo install_docker.sh https://raw.githubusercontent.com/joezjm/qqbot_nonebot_plugin_xiuxian/main/scripts/install_docker.sh
 chmod +x install_docker.sh
 ./install_docker.sh start|stop|status|logs
 ```
@@ -59,6 +59,24 @@ chmod +x install_docker.sh
 `runtime.env` 默认只启用 `XIUXIAN_PROJECT_DIR=/app`，其余变量按需取消注释。支持的插件变量、默认值和重启要求见主仓库 README 的“环境变量”章节。
 
 Web 监听、适配器来源和消息保留策略不放在 `runtime.env`，请在插件 Web 配置页管理。
+
+### MySQL（必填）
+
+插件只使用 MySQL 存储。容器**不安装、不启动 MySQL**，只连接已有实例：
+
+- 首次 `install` / `start` 会询问 `XIUXIAN_MYSQL_HOST`、`XIUXIAN_MYSQL_PORT`、`XIUXIAN_MYSQL_USER`、`XIUXIAN_MYSQL_PASSWORD`，写入 `config/runtime.env`（权限 0600），并用镜像内的 Python 连接检查。
+- 要求 MySQL 8.0+，且 `lower_case_table_names=1` 或 `2`。实例上没有业务库时导入随插件发布的建库 SQL；已有完整业务库则直接使用。
+- 连不上时打印错误码和原因（地址不可达、账号被拒、主机无权限等），并引导修改实例信息重试，或保留配置退出。已停止的容器再次 `start` 会重建，使新配置生效。
+- 容器内的 `127.0.0.1` 是容器自己：宿主机上的实例填 `host.docker.internal`，其他机器填其 IP。
+
+没有实例时可用 Docker 启动一个，必须带 `--lower-case-table-names=1`（只能在创建容器时指定）：
+
+```bash
+docker run -d --name xiuxian-mysql -p 3306:3306 -e MYSQL_ROOT_PASSWORD=你的密码 \
+  mysql:8.0 --lower-case-table-names=1
+```
+
+之后地址填 `host.docker.internal`、端口 `3306`、账号 `root`。
 
 ## 本地构建发布物
 
@@ -89,6 +107,7 @@ docker run -d --name xiuxian2 --restart unless-stopped \
   -v "$PWD/config/.env:/app/.env:ro" \
   -v "$PWD/config/.env.dev:/app/.env.dev:ro" \
   -v "$PWD/plugin/nonebot_plugin_xiuxian_2:/app/src/plugins/nonebot_plugin_xiuxian_2" \
+  --add-host host.docker.internal:host-gateway \
   --env-file "$PWD/config/runtime.env" \
   xiuxian2:latest
 ```

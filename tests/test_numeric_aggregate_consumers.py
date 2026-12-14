@@ -12,7 +12,7 @@ from nonebot_plugin_xiuxian_2.infrastructure.database import DatabaseUnitOfWork
 from nonebot_plugin_xiuxian_2.features.economy_ledger.contribution_flow import ContributionFlowApplication
 from nonebot_plugin_xiuxian_2.features.puppet.field_view import PuppetFieldApplication
 from nonebot_plugin_xiuxian_2.core.errors import DomainError
-from nonebot_plugin_xiuxian_2.core.numeric import bind_sqlite_param
+from nonebot_plugin_xiuxian_2.core.numeric import bind_int_param
 
 
 class NumericAggregateConsumerTests(unittest.TestCase):

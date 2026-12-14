@@ -7,10 +7,10 @@
 回退至 GitHub 直连，全部下载失败则停止，不覆盖数据目录。最新正式版为 [`v1.3.28`](releases/v1.3.28.md)。
 
 安装器下载地址：
-`https://github.com/liyw0205/nonebot_plugin_xiuxian_2_pmv/releases/latest/download/project.tar.gz`。
+`https://github.com/joezjm/qqbot_nonebot_plugin_xiuxian/releases/latest/download/project.tar.gz`。
 可用的加速源包括 `gh-proxy.com`、`ghfast.top`、`ghproxy.vip` 和 `gh-proxy.org`。
 
-新部署优先使用一键脚本。项目使用本地 SQLite，无需单独安装数据库服务。
+新部署优先使用一键脚本。插件只使用 MySQL：安装器不安装、不启动 MySQL 本体，只连接已有实例（MySQL 8.0+，`lower_case_table_names=1` 或 `2`），连不上时打印错误并引导配置。
 
 v1.3.25 将插件源码统一到新目录，主配置入口为
 `nonebot_plugin_xiuxian_2/infrastructure/config/main.py`，旧源码目录 `nonebot_plugin_xiuxian_2/xiuxian` 已移除。
@@ -38,13 +38,13 @@ xiuxian2-plugin-latest.tar.gz
 一键安装：
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/liyw0205/nonebot_plugin_xiuxian_2_pmv/main/scripts/install_docker.sh | bash
+curl -fsSL https://raw.githubusercontent.com/joezjm/qqbot_nonebot_plugin_xiuxian/main/scripts/install_docker.sh | bash
 ```
 
 自定义目录：
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/liyw0205/nonebot_plugin_xiuxian_2_pmv/main/scripts/install_docker.sh \
+curl -fsSL https://raw.githubusercontent.com/joezjm/qqbot_nonebot_plugin_xiuxian/main/scripts/install_docker.sh \
   | bash -s -- install /root/xiuxian2-docker
 ```
 
@@ -52,22 +52,22 @@ curl -fsSL https://raw.githubusercontent.com/liyw0205/nonebot_plugin_xiuxian_2_p
 
 ```bash
 # 智能判断 base/plugin
-curl -fsSL https://raw.githubusercontent.com/liyw0205/nonebot_plugin_xiuxian_2_pmv/main/scripts/install_docker.sh \
+curl -fsSL https://raw.githubusercontent.com/joezjm/qqbot_nonebot_plugin_xiuxian/main/scripts/install_docker.sh \
   | bash -s -- update
 
 # 仅插件
-curl -fsSL https://raw.githubusercontent.com/liyw0205/nonebot_plugin_xiuxian_2_pmv/main/scripts/install_docker.sh \
+curl -fsSL https://raw.githubusercontent.com/joezjm/qqbot_nonebot_plugin_xiuxian/main/scripts/install_docker.sh \
   | bash -s -- update --plugin
 
 # 强制 base + plugin
-curl -fsSL https://raw.githubusercontent.com/liyw0205/nonebot_plugin_xiuxian_2_pmv/main/scripts/install_docker.sh \
+curl -fsSL https://raw.githubusercontent.com/joezjm/qqbot_nonebot_plugin_xiuxian/main/scripts/install_docker.sh \
   | bash -s -- update --full
 ```
 
 管理命令需要先将脚本保存到本地：
 
 ```bash
-curl -fsSLo install_docker.sh https://raw.githubusercontent.com/liyw0205/nonebot_plugin_xiuxian_2_pmv/main/scripts/install_docker.sh
+curl -fsSLo install_docker.sh https://raw.githubusercontent.com/joezjm/qqbot_nonebot_plugin_xiuxian/main/scripts/install_docker.sh
 chmod +x install_docker.sh
 ./install_docker.sh start
 ./install_docker.sh stop
@@ -82,20 +82,20 @@ chmod +x install_docker.sh
 ## Linux 一键安装
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/liyw0205/nonebot_plugin_xiuxian_2_pmv/main/scripts/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/joezjm/qqbot_nonebot_plugin_xiuxian/main/scripts/install.sh | bash
 ```
 
 自定义目录：
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/liyw0205/nonebot_plugin_xiuxian_2_pmv/main/scripts/install.sh \
+curl -fsSL https://raw.githubusercontent.com/joezjm/qqbot_nonebot_plugin_xiuxian/main/scripts/install.sh \
   | bash -s -- install /root/xiuxian
 ```
 
 更新：
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/liyw0205/nonebot_plugin_xiuxian_2_pmv/main/scripts/install.sh \
+curl -fsSL https://raw.githubusercontent.com/joezjm/qqbot_nonebot_plugin_xiuxian/main/scripts/install.sh \
   | bash -s -- update
 xiu2 update
 ```
@@ -133,10 +133,10 @@ xiu2 update-deps
 xiu2 format [log_file]
 ```
 
-Linux / Termux 安装器统一接受 `--source-mode release|source`、`--source PATH`、`--mirror auto|direct|accelerated|custom`、`--target PATH` 和 `--venv PATH`。自定义镜像前缀使用 `--mirror-url URL`。Linux 安装/运行默认虚拟环境为 `/root/myenv`；`XIUXIAN_VENV_PATH` 可覆盖默认，命令行 `--venv PATH` 优先于环境变量。Termux 默认仍为 `$HOME/myenv`，不使用 Linux 共享路径。例如：
+Linux 安装器统一接受 `--source-mode release|source`、`--source PATH`、`--mirror auto|direct|accelerated|custom`、`--target PATH` 和 `--venv PATH`。自定义镜像前缀使用 `--mirror-url URL`。Linux 安装/运行默认虚拟环境为 `/root/myenv`；`XIUXIAN_VENV_PATH` 可覆盖默认，命令行 `--venv PATH` 优先于环境变量。例如：
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/liyw0205/nonebot_plugin_xiuxian_2_pmv/main/scripts/install.sh \
+curl -fsSL https://raw.githubusercontent.com/joezjm/qqbot_nonebot_plugin_xiuxian/main/scripts/install.sh \
   | bash -s -- install --source-mode release --mirror accelerated \
       --target "$HOME/xiuxian"
 ```
@@ -146,54 +146,18 @@ curl -fsSL https://raw.githubusercontent.com/liyw0205/nonebot_plugin_xiuxian_2_p
 
 checkout 模式从本地 Git `HEAD` 打包，只接受没有已跟踪未提交改动的 checkout。`uninstall` 会删除安装目录及其中的数据，需要显式 `--yes`；先备份数据和配置。`login` 输出 QQ 官方机器人绑定面板地址，OneBot 登录仍由 NapCat 等客户端完成。
 
-Linux 与 Termux 的插件环境变量保存在项目根 `runtime.env`，Docker 保存在 `config/runtime.env`。例如关闭 Web 面板：
+Linux 的插件环境变量保存在项目根 `runtime.env`，Docker 保存在 `config/runtime.env`。例如关闭 Web 面板：
 
 ```dotenv
 XIUXIAN_WEB_STATUS=false
 ```
 
-保存后执行 `xiu2 restart`；Docker 执行安装脚本的 `stop` / `start` 或更新命令重建容器。Windows 请设置系统环境变量 `XIUXIAN_WEB_STATUS=false` 后重新运行“启动修仙.bat”。
-
-## Termux 原生安装
+保存后执行 `xiu2 restart`；Docker 执行安装脚本的 `stop` / `start` 或更新命令重建容器。MySQL 实例信息同样写在 `runtime.env`：`XIUXIAN_MYSQL_HOST`、`XIUXIAN_MYSQL_PORT`、`XIUXIAN_MYSQL_USER`、`XIUXIAN_MYSQL_PASSWORD`。实例就绪后重新执行 `xiu2 update` 或 `bash install.sh update`，安装器会重新检查；没有实例时可用 Docker 启动一个，必须带 `--lower-case-table-names=1`：
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/liyw0205/nonebot_plugin_xiuxian_2_pmv/main/scripts/install_termux.sh | bash
+docker run -d --name xiuxian-mysql -p 3306:3306 -e MYSQL_ROOT_PASSWORD=你的密码 \
+  mysql:8.0 --lower-case-table-names=1
 ```
-
-自定义目录：
-
-```bash
-curl -fsSL https://raw.githubusercontent.com/liyw0205/nonebot_plugin_xiuxian_2_pmv/main/scripts/install_termux.sh \
-  | bash -s -- install "$HOME/xiuxian"
-```
-
-也可显式指定共同参数：
-
-```bash
-curl -fsSL https://raw.githubusercontent.com/liyw0205/nonebot_plugin_xiuxian_2_pmv/main/scripts/install_termux.sh \
-  | bash -s -- install --source-mode release --mirror accelerated \
-      --target "$HOME/xiuxian" --venv "$HOME/myenv"
-```
-
-更新和依赖：
-
-```bash
-xiu2 update
-xiu2 update-deps
-termux-wake-lock
-```
-
-Termux 的 `xiu2 update` 会自动下载最新安装器。本机保存的 `install_termux.sh` 不会随插件包更新；手动运行前请从上方地址重新下载最新版脚本。
-
-若使用 proot 容器，进入容器后使用 Linux 安装脚本，不要在容器中执行原生 Termux 脚本。
-
-## Windows
-
-一键脚本：
-
-https://raw.githubusercontent.com/liyw0205/nonebot_plugin_xiuxian_2_pmv/main/scripts/install.bat
-
-Windows 更新时请从上方地址重新下载最新版 `install.bat` 再运行。已保存的批处理文件不会由 `project.tar.gz` 自动更新。
 
 需要 Python 3.11、Git 和可用的 NoneBot 环境。详细配置格式见 [配置与环境变量](configuration.md)。
 

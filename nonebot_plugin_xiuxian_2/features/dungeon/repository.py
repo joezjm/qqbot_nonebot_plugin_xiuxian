@@ -1,7 +1,7 @@
 from __future__ import annotations
 from ...infrastructure.database import backend as db_backend
 
-from ...core.numeric import as_int_like, sqlite_int_compare
+from ...core.numeric import as_int_like, exact_int_compare
 from ...core.errors import DomainError
 
 from pathlib import Path
@@ -776,7 +776,7 @@ class DungeonSessionSqlRepository(DungeonPurchaseSqlRepository):
             def check(sql, params, expected, reason, subject, integers=()):
                 actual = uow.query_one(sql, params)
                 if actual is None or any(
-                    sqlite_int_compare(actual.get(key), value, strict=True) != 0 if key in integers
+                    exact_int_compare(actual.get(key), value, strict=True) != 0 if key in integers
                     else actual.get(key) != value for key, value in expected.items()
                 ):
                     self._explore_write_rejected(reason, subject)

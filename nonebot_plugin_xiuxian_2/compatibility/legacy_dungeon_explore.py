@@ -43,7 +43,7 @@ class DungeonExploreOperationService:
     """Persist one resolved exploration and settle every business write once."""
 
     # Canonical cross-database settlement statements. The implementation
-    # expands numeric casts for SQLite compatibility while preserving the
+    # expands numeric casts for legacy engine compatibility while preserving the
     # repository contract used by adapters.
     _PLAYER_REWARD_SQL = "UPDATE user_xiuxian SET hp=%s,mp=%s,stone=xiuxian_int_store(xiuxian_int_add(stone,%s,'stone','actor')),exp=exp+%s"
     _DUNGEON_STATUS_SQL = f"UPDATE {db_backend.PLAYER_DATA}.player_dungeon_status SET current_layer=%s,dungeon_status=%s"

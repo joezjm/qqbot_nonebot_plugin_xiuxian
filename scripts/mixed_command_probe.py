@@ -97,7 +97,7 @@ def database_path(value):
         from urllib.parse import unquote, urlsplit
         parsed = urlsplit(value)
         if parsed.netloc not in ("", "localhost"):
-            raise ValueError("SQLite URI has a remote authority")
+            raise ValueError("legacy engine URI has a remote authority")
         value = unquote(parsed.path)
     if not value:
         raise ValueError("unnamed temporary database is outside the restore contract")
@@ -271,7 +271,7 @@ class QueryRouter:
     def authorizer(self, action, first, second, database, trigger):
         if action == sqlite3.SQLITE_ATTACH:
             try:
-                # SQLite authorizes a bound ATTACH before resolving its '?'.
+                # legacy engine authorizes a bound ATTACH before resolving its '?'.
                 # Only our exact, prevalidated cursor statement may supply it.
                 if first is None:
                     if CHECKED_ATTACH.get() is None:
@@ -340,7 +340,7 @@ class QueryRouter:
 
     def failure(self, exc, sql):
         row = ACTIVE.get()
-        code = getattr(exc, "sqlite_errorcode", None)
+        code = getattr(exc, "driver_errorcode", None)
         error = {
             "code": code, "name": getattr(exc, "sqlite_errorname", None),
             "sql": matrix._normalized_sql(sql), "error": str(exc),
@@ -463,12 +463,12 @@ class MixedCursor(matrix.TimedCursor):
                     "stone_key": bytes(result[4]).hex() if result[4] is not None else None,
                 })
             elif sql == PROFILE_DISPLAY_SQL:
-                from nonebot_plugin_xiuxian_2.core.numeric import sqlite_int_sort_key
+                from nonebot_plugin_xiuxian_2.core.numeric import exact_int_sort_key
 
                 columns = {column[0]: index for index, column in enumerate(self.description)}
                 raw = {name: result[name] if isinstance(result, Mapping) else result[columns[name]]
                        for name in ("user_id", "exp", "stone")}
-                keys = {name: sqlite_int_sort_key(raw[name]) for name in ("exp", "stone")}
+                keys = {name: exact_int_sort_key(raw[name]) for name in ("exp", "stone")}
                 row["profile_display_observations"].append({
                     "actor": str(raw["user_id"]) if raw["user_id"] is not None else None,
                     **{f"{name}_key": key.hex() if key is not None else None for name, key in keys.items()},
@@ -537,7 +537,7 @@ def install_sql_timing(root):
     def connect(database, *args, **kwargs):
         path = ROUTER.check_path(database, operation="connects")
         if "factory" in kwargs and kwargs["factory"] is not MixedConnection:
-            raise RuntimeError("custom SQLite factory would bypass mixed-probe instrumentation")
+            raise RuntimeError("custom legacy engine factory would bypass mixed-probe instrumentation")
         kwargs["factory"] = MixedConnection
         started = time.perf_counter()
         connection = matrix.ORIGINAL_CONNECT(database, *args, **kwargs)
@@ -1187,7 +1187,7 @@ def interval_overlap(rows, begin, end):
         peak = max(peak, current)
         previous = at
     return {"peak_active_intervals": peak, "time_with_multiple_active_ms": round(overlapping_ms, 3),
-            "interpretation": "wall-interval overlap, not parallel CPU/SQLite execution"}
+            "interpretation": "wall-interval overlap, not parallel CPU/legacy engine execution"}
 
 
 def summarize_selection(rows):

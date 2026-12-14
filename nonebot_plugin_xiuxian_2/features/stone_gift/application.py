@@ -117,7 +117,7 @@ class StoneGiftApplication:
             identity = {key: payload[key] for key in ("sender_id", "recipient_id", "gross_amount")}
             try:
                 # A transfer checks and increments daily limits alongside two
-                # balances; take the SQLite write lock before reading them.
+                # balances; take the legacy engine write lock before reading them.
                 with DatabaseUnitOfWork(self.database, immediate=True) as uow:
                     existing = self.ledger.get(uow, request.operation_id, self.action)
                     legacy = self.repository.operation(uow, request.operation_id)
@@ -125,7 +125,7 @@ class StoneGiftApplication:
                         if existing is not None:
                             # The ledger keeps the exact request identity. Do
                             # not compare a historical REAL projection to a
-                            # Python integer: SQLite may round that projection
+                            # Python integer: legacy engine may round that projection
                             # beyond int64 while the request hash remains exact.
                             valid_hashes = {request_hash(identity), request_hash(payload)}
                             if existing.request_hash not in valid_hashes:

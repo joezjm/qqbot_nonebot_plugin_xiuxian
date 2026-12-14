@@ -45,7 +45,7 @@ def register(case):
         probe.evidence.update(signin=[9, 10, 30], actual_unlock_receipts=True, repeat_zero_writes=True, integrity_check="ok")
 
     @case("achievement-source-read-recovery", "我的成就", "有效签到数据但统计视图读取失败",
-          "合法玩家、真实SQLite错误、不替换资格读取", "读取异常不能当进度0，原错误日志/定位号、双库零写，修复数据源同消息恢复",
+          "合法玩家、真实原文件引擎错误、不替换资格读取", "读取异常不能当进度0，原错误日志/定位号、双库零写，修复数据源同消息恢复",
           group="achievement-parameters")
     async def source_read_recovery(probe):
         from nonebot_plugin_xiuxian_2.features.title.presentation import title_commands as module

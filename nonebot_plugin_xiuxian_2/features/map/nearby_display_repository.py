@@ -37,7 +37,7 @@ class MapNearbyDisplaySqlQueryRepository(MapRandomTargetSqlQueryRepository):
 
         The legacy page/candidate pair remains available for old callers and
         schema fixtures.  The production command opts into this path after the
-        additive nearby indexes are installed; SQLite's read transaction keeps
+        additive nearby indexes are installed; the legacy engine's read transaction keeps
         map/profile rows consistent while the reservoir sampler yields.
         """
         scope, params = self._scope(upper_rowids, position, exclude_user_id)

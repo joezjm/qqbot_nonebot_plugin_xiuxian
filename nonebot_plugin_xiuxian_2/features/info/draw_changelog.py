@@ -7,7 +7,7 @@ from ...paths import get_paths
 from ...infrastructure.http.proxy import http_client
 from datetime import datetime, timedelta
 
-API_URL = "https://api.github.com/repos/liyw0205/nonebot_plugin_xiuxian_2_pmv/commits"
+API_URL = "https://api.github.com/repos/joezjm/qqbot_nonebot_plugin_xiuxian/commits"
 
 # 建议别太多，commit message 一长图片会非常高
 ITEMS_PER_PAGE = 15

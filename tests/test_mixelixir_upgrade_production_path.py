@@ -6,7 +6,7 @@ application and a real operation ledger were combined:
 
 * ``MixelixirFireControlUpgradeSqlRepository`` read and wrote a nonexistent
   ``控火等级`` column, so every ``升级丹药控火`` raised ``OperationalError``.
-  SQLite resolves an unknown identifier in a SELECT list to a string literal,
+  legacy engine resolves an unknown identifier in a SELECT list to a string literal,
   which is why the read looked harmless and the write failed.
 * ``MixelixirApplication.harvest_level_upgrade`` hard-coded
   ``expected_stone=0``, and the repository treats that as a wallet concurrency

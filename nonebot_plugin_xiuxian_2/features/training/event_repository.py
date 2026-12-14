@@ -1,7 +1,7 @@
 from __future__ import annotations
 from ...infrastructure.database import backend as db_backend
 
-from ...core.numeric import as_int_like, require_exact_integer, bind_sqlite_param
+from ...core.numeric import as_int_like, require_exact_integer, bind_int_param
 
 from ...core.errors import DomainError
 from ...core.player_reasons import reason_text
@@ -35,7 +35,7 @@ class TrainingEventSqlRepository:
     @staticmethod
     def _state_value(field: str, value: Any) -> str:
         if field == "points":
-            return bind_sqlite_param(require_exact_integer(value, field="training_points", subject="actor"), exact=True)
+            return bind_int_param(require_exact_integer(value, field="training_points", subject="actor"), exact=True)
         if field == "weekly_purchases":
             raw = value
             if isinstance(raw, str):

@@ -1,4 +1,4 @@
-"""Best-effort coordinator for operations spanning SQLite files."""
+"""Best-effort coordinator for operations spanning legacy engine files."""
 
 from __future__ import annotations
 
@@ -21,7 +21,7 @@ class DatabaseStep:
 class CrossDatabaseCoordinator:
     """Execute subordinate commits with one operation ID and reconciliation.
 
-    SQLite cannot provide a transaction across files.  The coordinator makes
+    legacy engine cannot provide a transaction across files.  The coordinator makes
     that fact explicit: the primary ledger is prepared first, every step gets
     its own UoW, and a failed step leaves a ``needs_reconcile`` record rather
     than claiming success.

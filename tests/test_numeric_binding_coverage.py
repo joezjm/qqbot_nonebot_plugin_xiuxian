@@ -4,9 +4,9 @@
 迁移到 ``transaction_service`` 与各 feature 仓储后，很多路径直接写大计数器并绕过了
 那次归一化，于是线上出现
 
-    OverflowError: Python int too large to convert to SQLite INTEGER
+    OverflowError: Python int too large to convert to legacy engine INTEGER
 
-现在有两个共享边界，且都以 ``core.numeric.bind_sqlite_param`` **唯一实现**：
+现在有两个共享边界，且都以 ``core.numeric.bind_int_param`` **唯一实现**：
 
 * ``xiuxian_utils.db_backend._adapt_param`` —— 旧 ``connect()`` 路径的每条语句；
 * ``infrastructure.database.uow`` / ``readonly`` —— 新 feature 路径的每条语句。
@@ -22,10 +22,10 @@ import unittest
 from pathlib import Path
 
 from nonebot_plugin_xiuxian_2.core.numeric import (
-    SQLITE_MAX_INT,
-    SQLITE_MIN_INT,
-    adapt_sqlite_params,
-    bind_sqlite_param,
+    INT64_MAX,
+    INT64_MIN,
+    adapt_int_params,
+    bind_int_param,
 )
 from nonebot_plugin_xiuxian_2.infrastructure.database import DatabaseUnitOfWork
 from nonebot_plugin_xiuxian_2.infrastructure.database import backend as db_backend
@@ -52,10 +52,10 @@ class LegacyHelperEquivalenceTests(unittest.TestCase):
                 self.assertIsInstance(text, str)
                 # 精确保留，不落到 int64 上限
                 self.assertEqual(value, int(text))
-                self.assertGreater(value, SQLITE_MAX_INT)
+                self.assertGreater(value, INT64_MAX)
 
     def test_int64_range_stays_int(self) -> None:
-        for value in (0, 1, 42, SQLITE_MAX_INT, SQLITE_MIN_INT, -7):
+        for value in (0, 1, 42, INT64_MAX, INT64_MIN, -7):
             with self.subTest(value=value):
                 self.assertEqual(value, number_count(value))
                 self.assertIsInstance(number_count(value), int)
@@ -69,11 +69,11 @@ class LegacyHelperEquivalenceTests(unittest.TestCase):
             sql_num_nonneg(-1)
         self.assertEqual(str(HUGE_STONE), sql_num_nonneg(HUGE_STONE))
 
-    def test_helpers_agree_with_bind_sqlite_param(self) -> None:
-        for value in (0, 7, SQLITE_MAX_INT, SQLITE_MAX_INT + 1, HUGE_EXP, HUGE_POWER, -HUGE_EXP):
+    def test_helpers_agree_with_bind_int_param(self) -> None:
+        for value in (0, 7, INT64_MAX, INT64_MAX + 1, HUGE_EXP, HUGE_POWER, -HUGE_EXP):
             with self.subTest(value=value):
-                self.assertEqual(bind_sqlite_param(value), number_count(value))
-                self.assertEqual(bind_sqlite_param(value), sql_num(value))
+                self.assertEqual(bind_int_param(value), number_count(value))
+                self.assertEqual(bind_int_param(value), sql_num(value))
 
     def test_read_path_parses_the_bound_text_back_exactly(self) -> None:
         self.assertEqual(HUGE_POWER, as_int_like(str(HUGE_POWER)))

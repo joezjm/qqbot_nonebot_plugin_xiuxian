@@ -18,7 +18,7 @@ from ..base.public_display_snapshot import (
     shared_display_snapshot_with_live_value,
 )
 from ..base.ranking_position import PersonalRank
-from ..base.schema_catalog import sqlite_table_columns
+from ..base.schema_catalog import schema_table_columns
 
 
 class TrainingLeaderboardSqlRepository:
@@ -51,7 +51,7 @@ class TrainingLeaderboardSqlRepository:
                     f"SELECT name FROM {db_backend.PLAYER_DATA}.sqlite_master WHERE type='table'"
                 )
             }
-            training_columns = sqlite_table_columns(
+            training_columns = schema_table_columns(
                 uow, self.player_database, "training", schema="player_data"
             )
             if (
@@ -139,7 +139,7 @@ class TrainingLeaderboardSqlRepository:
                     f"SELECT name FROM {db_backend.PLAYER_DATA}.sqlite_master WHERE type='table'"
                 )
             }
-            training_columns = sqlite_table_columns(
+            training_columns = schema_table_columns(
                 uow, self.player_database, "training", schema="player_data"
             )
             if (
@@ -165,7 +165,7 @@ class TrainingLeaderboardSqlRepository:
         try:
             with DatabaseUnitOfWork(self.player_database, read_only=True,
                                     read_owner=PLAYER_PROJECTION_READ_OWNER.when_unscoped()) as uow:
-                training_columns = sqlite_table_columns(
+                training_columns = schema_table_columns(
                     uow, self.player_database, "training"
                 )
                 if not {"user_id", field}.issubset(training_columns):
@@ -183,7 +183,7 @@ class TrainingLeaderboardSqlRepository:
         schema: str = "player_data", database_path: str | Path | None = None,
     ) -> PersonalRank:
         if schema not in {"main", "player_data"}:
-            raise ValueError("unsupported SQLite schema")
+            raise ValueError("unsupported legacy engine schema")
         if database_path is not None:
             spec = TRAINING_RANK_INDEXES[field]
             if rank_index_available(

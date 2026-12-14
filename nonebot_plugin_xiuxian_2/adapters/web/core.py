@@ -642,7 +642,7 @@ ADMIN_COMMANDS = {
 
 # 从配置类获取表结构信息
 def _console_database_label(database_path):
-    """What the console shows for a logical database: the MySQL schema, or the SQLite file."""
+    """What the console shows for a logical database: the MySQL schema, or the legacy engine file."""
     if db_backend.get_active_database_backend() != "mysql":
         return str(database_path)
     from ...infrastructure.database.mysql_settings import schema_for
@@ -657,7 +657,7 @@ def _console_database_label(database_path):
 def _get_config_tables_mysql():
     """List every console group from the tables that really exist in MySQL.
 
-    The preset column lists describe the first SQLite tables only; under MySQL
+    The preset column lists describe the first legacy engine tables only; under MySQL
     the schemas hold hundreds of tables and the legacy activity split files
     were folded into the main schema.
     """

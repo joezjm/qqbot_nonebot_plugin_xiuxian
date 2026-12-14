@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 
 from nonebot_plugin_xiuxian_2.core.errors import DomainError
-from nonebot_plugin_xiuxian_2.core.numeric import as_int_like, bind_sqlite_param
+from nonebot_plugin_xiuxian_2.core.numeric import as_int_like, bind_int_param
 from nonebot_plugin_xiuxian_2.features.admin_asset.level_repository import AdminLevelChangeSqlRepository
 from nonebot_plugin_xiuxian_2.features.admin_asset.migrations import apply_admin_realm_changes
 from nonebot_plugin_xiuxian_2.features.base.economy_repository import PlayerEconomySqlRepository
@@ -49,7 +49,7 @@ class LargeNumericComparisonTests(unittest.TestCase):
     def insert(self, value, user_id='u', *, safe_wallet=False):
         with DatabaseUnitOfWork(self.database) as uow:
             uow.execute('DELETE FROM user_xiuxian WHERE user_id=?', (user_id,))
-            stone = bind_sqlite_param(as_int_like(value), exact=True) if safe_wallet else value
+            stone = bind_int_param(as_int_like(value), exact=True) if safe_wallet else value
             uow.execute('INSERT INTO user_xiuxian VALUES(?,?,?,?,?,?,?,?,?,?)', (user_id, 'old', value, stone, value, value, value, value, 'root', 0))
 
 

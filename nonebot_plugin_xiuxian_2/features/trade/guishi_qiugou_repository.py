@@ -156,7 +156,7 @@ class GuishiQiugouSqlRepository:
                     order_id = candidate
                     break
                 except Exception as exc:
-                    # Keep the repository independent from the SQLite driver;
+                    # Keep the repository independent from the legacy engine driver;
                     # only an order-id uniqueness race is retryable.
                     if "UNIQUE constraint failed: guishi_item.id" not in str(exc):
                         raise

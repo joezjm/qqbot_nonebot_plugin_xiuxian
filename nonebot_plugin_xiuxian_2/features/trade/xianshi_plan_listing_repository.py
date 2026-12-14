@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from ...core.numeric import as_int_like, bind_sqlite_param, require_exact_integer
+from ...core.numeric import as_int_like, bind_int_param, require_exact_integer
 
 import json
 from dataclasses import dataclass
@@ -228,7 +228,7 @@ class XianshiPlanListingSqlRepository:
             stone_update = uow.execute(
                 "UPDATE user_xiuxian SET stone=xiuxian_int_store(xiuxian_int_sub(COALESCE(stone,0),?,'stone','actor')) "
                 "WHERE user_id=? AND xiuxian_int_cmp(COALESCE(stone,0),?,1,'stone','actor')>=0",
-                (bind_sqlite_param(fee, exact=True), seller_id, bind_sqlite_param(fee, exact=True)),
+                (bind_int_param(fee, exact=True), seller_id, bind_int_param(fee, exact=True)),
             )
             saved_stone = uow.query_one(
                 "SELECT stone FROM user_xiuxian WHERE user_id=?", (seller_id,)
@@ -337,7 +337,7 @@ class XianshiPlanListingSqlRepository:
                 "INSERT INTO xianshi_plan_listing_operations "
                 "(operation_id,seller_id,listing_plan,listed_quantity,fee_charged,"
                 "stamina_cost) VALUES(?,?,?,?,xiuxian_int_store(?,'stone','actor'),?)",
-                (operation_id, seller_id, plan_text, listed, bind_sqlite_param(fee, exact=True), stamina_cost),
+                (operation_id, seller_id, plan_text, listed, bind_int_param(fee, exact=True), stamina_cost),
             )
             saved_receipt = uow.query_one(
                 "SELECT operation_id,seller_id,listing_plan,listed_quantity,fee_charged,stamina_cost "

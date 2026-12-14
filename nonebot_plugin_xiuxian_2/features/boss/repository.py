@@ -3,7 +3,7 @@ from ...infrastructure.database import backend as db_backend
 
 from pathlib import Path
 from typing import Any, Protocol
-from ...core.numeric import as_int_like, bind_sqlite_param, require_exact_integer
+from ...core.numeric import as_int_like, bind_int_param, require_exact_integer
 from ...core.errors import DomainError
 
 import json
@@ -12,7 +12,7 @@ from datetime import date, datetime
 from ...infrastructure.database import DatabaseUnitOfWork
 from ...infrastructure.database import backend as db_backend
 from ...infrastructure.clock import SystemClock
-from ..base.schema_catalog import sqlite_table_columns
+from ..base.schema_catalog import schema_table_columns
 from .battle_repository import (
     WorldBossBattleSettlementSqlRepository,
     WorldBossDailyLimitSnapshot,
@@ -110,14 +110,14 @@ class BossPurchaseSqlRepository:
             return None
         today = today or self.clock.now().date()
         with DatabaseUnitOfWork(self.player_database, read_only=True) as uow:
-            boss_columns = sqlite_table_columns(uow, self.player_database, "boss")
+            boss_columns = schema_table_columns(uow, self.player_database, "boss")
             if "weekly_purchases" in boss_columns:
                 row = uow.query_one(
                     "SELECT weekly_purchases AS weekly FROM boss WHERE user_id=?",
                     (user_id,),
                 )
             else:
-                weekly_columns = sqlite_table_columns(uow, self.player_database, "boss_weekly_purchases")
+                weekly_columns = schema_table_columns(uow, self.player_database, "boss_weekly_purchases")
                 if not {"user_id", "weekly_purchases"} <= weekly_columns:
                     return None
                 row = uow.query_one(
@@ -198,7 +198,7 @@ class BossPurchaseSqlRepository:
                 if values["quantity"] != quantity or values["cost"] != quantity * unit_cost:raise corrupt()
                 return {"status":"duplicate","reason":"","subject":user_id,**values}
             if uow.query_one("SELECT 1 AS ok FROM user_xiuxian WHERE user_id=?",(user_id,)) is None:return self._record(uow,operation_id,payload,result("user_missing"))
-            integral=uow.query_one(f"SELECT COALESCE(integral,0) AS integral FROM {db_backend.PLAYER_DATA}.boss_limit WHERE user_id=?",(user_id,));boss_columns=sqlite_table_columns(uow, self.player_database, "boss", schema="player_data")
+            integral=uow.query_one(f"SELECT COALESCE(integral,0) AS integral FROM {db_backend.PLAYER_DATA}.boss_limit WHERE user_id=?",(user_id,));boss_columns=schema_table_columns(uow, self.player_database, "boss", schema="player_data")
             if "weekly_purchases" in boss_columns:
                 weekly_table = "boss"
                 boss = uow.query_one(f"SELECT COALESCE(weekly_purchases,'{{}}') AS weekly FROM {db_backend.PLAYER_DATA}.boss WHERE user_id=?", (user_id,))
@@ -217,7 +217,7 @@ class BossPurchaseSqlRepository:
             item=uow.query_one("SELECT COALESCE(goods_num,0) AS n,bind_num FROM back WHERE user_id=? AND goods_id=?",(user_id,item_id));inventory=int(item["n"]) if item else 0
             if inventory+quantity>max_goods_num:return self._record(uow,operation_id,payload,result("inventory_full",purchased=purchased,inventory=inventory))
             new_integral,new_purchased,new_inventory=expected_integral-cost,purchased+quantity,inventory+quantity;weekly[str(item_id)]=new_purchased
-            changed = uow.execute(f"UPDATE {db_backend.PLAYER_DATA}.boss_limit SET integral=xiuxian_int_store(?,'boss_integral','actor') WHERE user_id=? AND xiuxian_int_cmp(COALESCE(integral,0),?,1,'boss_integral','actor')=0", (bind_sqlite_param(new_integral,exact=True),user_id,bind_sqlite_param(expected_integral,exact=True)))
+            changed = uow.execute(f"UPDATE {db_backend.PLAYER_DATA}.boss_limit SET integral=xiuxian_int_store(?,'boss_integral','actor') WHERE user_id=? AND xiuxian_int_cmp(COALESCE(integral,0),?,1,'boss_integral','actor')=0", (bind_int_param(new_integral,exact=True),user_id,bind_int_param(expected_integral,exact=True)))
             if changed.rowcount != 1:
                 raise DomainError("boss_integral_write_rejected", "boss integral write did not affect one row",
                                   {"reason": "boss_integral_write_rejected", "subject": user_id})
@@ -267,7 +267,7 @@ class BossPurchaseSqlRepository:
             else:
                 payload_value = {"request": payload_value, "_rejection": result}
             payload = json.dumps(payload_value, ensure_ascii=True, separators=(",", ":"))
-        changed = uow.execute("INSERT INTO boss_purchase_operations(operation_id,payload,quantity,cost,integral,purchased,inventory) VALUES(?,?,?,xiuxian_int_store(?,'stone','actor'),xiuxian_int_store(?,'boss_integral','actor'),?,?)", (operation_id, payload, result["quantity"], bind_sqlite_param(result["cost"], exact=True), bind_sqlite_param(result["integral"], exact=True), result["purchased"], result["inventory"]))
+        changed = uow.execute("INSERT INTO boss_purchase_operations(operation_id,payload,quantity,cost,integral,purchased,inventory) VALUES(?,?,?,xiuxian_int_store(?,'stone','actor'),xiuxian_int_store(?,'boss_integral','actor'),?,?)", (operation_id, payload, result["quantity"], bind_int_param(result["cost"], exact=True), bind_int_param(result["integral"], exact=True), result["purchased"], result["inventory"]))
         saved = uow.query_one("SELECT payload,quantity,cost,integral,purchased,inventory FROM boss_purchase_operations WHERE operation_id=?", (operation_id,))
         expected = (payload, int(result["quantity"]), int(result["cost"]), int(result["integral"]), int(result["purchased"]), int(result["inventory"]))
         actual = None if saved is None else (

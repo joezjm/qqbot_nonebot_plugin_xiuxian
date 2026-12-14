@@ -1,4 +1,4 @@
-"""Terminal state lives in a PTY, a child process and the Flask session; no SQLite schema."""
+"""Terminal state lives in a PTY, a child process and the Flask session; no legacy engine schema."""
 
 MIGRATIONS = ()
 

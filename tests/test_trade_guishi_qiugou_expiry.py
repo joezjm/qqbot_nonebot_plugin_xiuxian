@@ -90,7 +90,7 @@ class GuishiLifecycleRuleTests(unittest.TestCase):
         created = datetime(2026, 3, 5, 21, 0)
         self.assertTrue(qiugou_is_expired(created, datetime(2026, 3, 6, 9, 0)))
 
-    def test_parse_created_at_accepts_sqlite_text_and_iso(self) -> None:
+    def test_parse_created_at_accepts_text_and_iso(self) -> None:
         self.assertEqual(
             parse_created_at("2026-03-05 21:30:00"),
             datetime(2026, 3, 5, 21, 30, tzinfo=timezone.utc),

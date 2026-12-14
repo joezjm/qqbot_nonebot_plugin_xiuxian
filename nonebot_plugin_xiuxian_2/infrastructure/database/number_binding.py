@@ -1,24 +1,24 @@
-"""SQLite-safe numeric binding for economy / combat / score fields.
+"""legacy engine-safe numeric binding for economy / combat / score fields.
 
 History: ``number_count`` lived only on ``xiuxian2_handle`` write helpers.
 After atomic ``transaction_service`` paths, many plugins write large counters
 (exp, stone, contribution, scores, combat power, …) directly and skipped that
 normalization, causing:
 
-    OverflowError: Python int too large to convert to SQLite INTEGER
+    OverflowError: Python int too large to convert to legacy engine INTEGER
 
 Rules:
 1. Bind-time safety belongs in ``db_backend._adapt_param`` (all SQL params) —
    every oversized Python int is rewritten, regardless of column name.
 2. ``number_count`` is the original write-path helper, preserved and
-   generalized into the shared ``bind_sqlite_param``; domain code may still
+   generalized into the shared ``bind_int_param``; domain code may still
    call ``number_count`` / ``sql_num`` for clarity and for result payloads that
    re-bind values.  **Current** behavior for values beyond int64 is plain
    decimal digits — no scientific notation, no int64 clamp.  That formatting
    changed long before v1.2.7, in ``636cab6e`` (2026-07-21), which replaced
    ``"{:.2e}".format(...)`` (three significant digits — massive precision
    loss) with ``str(val_int)`` for both ``number_count`` and
-   ``bind_sqlite_param``.
+   ``bind_int_param``.
 3. Read-path ``normalize_user_row`` / ``normalize_numeric_row`` /
    ``as_int_like`` coerce numeric TEXT back to int.  The scientific-notation
    tolerance exists for rows written **before** ``636cab6e`` — it is legacy
@@ -27,11 +27,11 @@ Rules:
    by ``XiuxianDateManage._check_data`` at plugin load — services must not
    recreate core columns; op tables may ``CREATE TABLE IF NOT EXISTS``.
 
-Note: binding plain digits keeps the statement alive, but SQLite's
+Note: binding plain digits keeps the statement alive, but the legacy engine's
 NUMERIC/INTEGER affinity still stores a value beyond int64 as REAL (double,
 ~15–17 significant digits). Crystal balances therefore use the TEXT shadow
 column ``stone_num_exact``; binding alone is not a precision strategy. Other
-money writers use ``xiuxian_int_store`` / ``bind_sqlite_param(exact=True)``:
+money writers use ``xiuxian_int_store`` / ``bind_int_param(exact=True)``:
 int64 stays INTEGER, larger integers are ASCII digit BLOBs that bypass affinity.
 The existing numeric readers decode these values. Ambiguous historical REAL
 money is refused, never recovered by guessing; non-money legacy fields retain
@@ -66,12 +66,12 @@ normalize_numeric_row = _core_numeric.normalize_numeric_row
 normalize_sect_row = _core_numeric.normalize_sect_row
 normalize_user_row = _core_numeric.normalize_user_row
 
-SQLITE_MAX_INT = _core_numeric.SQLITE_MAX_INT  # 9_223_372_036_854_775_807
-SQLITE_MIN_INT = _core_numeric.SQLITE_MIN_INT  # -9_223_372_036_854_775_808
+INT64_MAX = _core_numeric.INT64_MAX  # 9_223_372_036_854_775_807
+INT64_MIN = _core_numeric.INT64_MIN  # -9_223_372_036_854_775_808
 
 # Single implementation lives in ``core.numeric`` (shared with the UoW/readonly
-# SQLite boundary); this module only re-exports it for legacy call sites.
-bind_sqlite_param = _core_numeric.bind_sqlite_param
+# legacy engine boundary); this module only re-exports it for legacy call sites.
+bind_int_param = _core_numeric.bind_int_param
 
 _NUM_LIKE_RE = re.compile(
     r"^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$"
@@ -84,7 +84,7 @@ _COMBAT_NUM_FIELDS = OVERFLOW_NUM_FIELDS
 def number_count(num: Any):
     """
     数据库安全处理：
-    若数值超过 SQLite INTEGER 限制，返回纯数字 TEXT（避免 float/{:.2e} 丢精度）。
+    若数值超过 原文件引擎 INTEGER 限制，返回纯数字 TEXT（避免 float/{:.2e} 丢精度）。
     否则返回 int。
 
     适用于修为 / 灵石 / 贡献 / 积分 / 战力等任意大整数计数器。
@@ -119,7 +119,7 @@ def number_count(num: Any):
     except (TypeError, ValueError, OverflowError, InvalidOperation) as exc:
         raise ValueError("输入必须是数字") from exc
 
-    if val_int > SQLITE_MAX_INT or val_int < SQLITE_MIN_INT:
+    if val_int > INT64_MAX or val_int < INT64_MIN:
         return str(val_int)
     return val_int
 
@@ -316,7 +316,7 @@ def percent_exp_reward(
     anchor: str = "current",
     once_cap: Any = None,
 ) -> int:
-    """百分比修为奖励。返回非负 int（可超 SQLite INTEGER）。
+    """百分比修为奖励。返回非负 int（可超 原文件引擎 INTEGER）。
 
     anchor:
       - ``current``（默认）：current_exp × % × rank_suppress（旧行为）

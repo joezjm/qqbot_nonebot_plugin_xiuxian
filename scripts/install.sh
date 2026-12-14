@@ -11,8 +11,8 @@ WHITE='\033[1;37m'
 NC='\033[0m'
 
 # 全局变量
-REPO_OWNER="liyw0205"
-REPO_NAME="nonebot_plugin_xiuxian_2_pmv"
+REPO_OWNER="joezjm"
+REPO_NAME="qqbot_nonebot_plugin_xiuxian"
 RELEASE_TAG="${XIUXIAN_RELEASE_TAG:-latest}" # latest 或明确的 vMAJOR.MINOR.PATCH
 RELEASE_ASSET="project.tar.gz" # 固定的 GitHub Release 资产名
 ACCELERATED_PROXIES=(
@@ -674,9 +674,6 @@ backup_before_update() {
         "data/xiuxian/boss_img/*"
         "data/xiuxian/font/*"
         "data/xiuxian/卡图/*"
-        "data/xiuxian/message.db*"
-        "data/xiuxian/.message.db.*.migrating"
-        "data/xiuxian/activity/activity.db*"
     )
 
     # 切换到项目根目录执行 zip 命令，确保备份的相对路径正确
@@ -773,6 +770,368 @@ apply_old_config_values() {
     fi
 }
 
+# --- MySQL 实例连接 ---------------------------------------------------------
+# 插件只使用 MySQL 存储。安装器不安装、不启动 MySQL 本体，只连接已有实例；
+# 连不上时打印错误并引导用户配置实例信息（或用 Docker 启动一个实例）。
+
+# 建库 SQL 随插件发布，按此顺序导入到空实例。
+MYSQL_SCHEMA_FILES=(
+    00-create-schemas 10-game_data 20-player_data 30-trade_data 40-impart_data
+    50-message_data 90-indexes 91-core-runtime 95-triggers
+)
+MYSQL_DOCKER_HINT='docker run -d --name xiuxian-mysql -p 3306:3306 -e MYSQL_ROOT_PASSWORD=你的密码 mysql:8.0 --lower-case-table-names=1'
+
+# 把 runtime.env 里的变量载入当前环境（文件由本安装器生成，按 shell 语法写入）。
+load_runtime_env() {
+    [[ -f "$DIR/runtime.env" ]] || return 0
+    set -a
+    # shellcheck disable=SC1090
+    source "$DIR/runtime.env" > /dev/null 2>&1 || true
+    set +a
+}
+
+mysql_is_configured() {
+    [[ -n "${XIUXIAN_MYSQL_USER:-}" ]] || return 1
+    [[ -n "${XIUXIAN_MYSQL_HOST:-}" || -n "${XIUXIAN_MYSQL_SOCKET:-}" || -n "${XIUXIAN_MYSQL_CONFIG:-}" ]]
+}
+
+# 询问实例信息；已有的值作为默认值，密码留空表示保持不变。
+prompt_mysql_settings() {
+    local host="${XIUXIAN_MYSQL_HOST:-127.0.0.1}"
+    local port="${XIUXIAN_MYSQL_PORT:-3306}"
+    local user="${XIUXIAN_MYSQL_USER:-root}"
+    local password="${XIUXIAN_MYSQL_PASSWORD-}"
+    local input
+    ui_print "yellow" "插件只使用 MySQL 存储：请填写已有的 MySQL 实例信息（安装器不会安装或启动 MySQL）。"
+    read_or host "MySQL 地址（host；实例在本机就填 127.0.0.1）" "$host"
+    read_or port "MySQL 端口" "$port"
+    read_or user "MySQL 用户名（需要对业务库建库建表权限的账号）" "$user"
+    if [[ -r /dev/tty ]] && { true < /dev/tty; } 2>/dev/null; then
+        printf "MySQL 密码（不回显；直接回车保持不变）: " > /dev/tty
+        read -r -s input < /dev/tty || input=""
+        printf "\n" > /dev/tty
+    else
+        read -r -s -p "MySQL 密码（不回显；直接回车保持不变）: " input || input=""
+        printf "\n"
+    fi
+    XIUXIAN_MYSQL_HOST="$host"
+    XIUXIAN_MYSQL_PORT="$port"
+    XIUXIAN_MYSQL_USER="$user"
+    [[ -z "$input" ]] || XIUXIAN_MYSQL_PASSWORD="$input"
+    [[ "$port" =~ ^[1-9][0-9]{0,4}$ ]] || ui_print "red" "端口格式不正确：$port"
+    [[ -n "$user" ]] || ui_print "red" "用户名不能为空"
+}
+
+# 把实例信息写进 runtime.env（只替换这几个变量，其余内容原样保留），权限 0600。
+write_mysql_settings() {
+    local key line
+    local kept=()
+    if [[ -f "$DIR/runtime.env" ]]; then
+        while IFS= read -r line || [[ -n "$line" ]]; do
+            for key in XIUXIAN_MYSQL_HOST XIUXIAN_MYSQL_PORT XIUXIAN_MYSQL_USER XIUXIAN_MYSQL_PASSWORD; do
+                [[ "$line" == "$key="* ]] && continue 2
+            done
+            kept+=("$line")
+        done < "$DIR/runtime.env"
+    fi
+    {
+        for line in "${kept[@]}"; do
+            printf '%s\n' "$line"
+        done
+        printf 'XIUXIAN_MYSQL_HOST=%q\nXIUXIAN_MYSQL_PORT=%q\nXIUXIAN_MYSQL_USER=%q\n' \
+            "$XIUXIAN_MYSQL_HOST" "$XIUXIAN_MYSQL_PORT" "$XIUXIAN_MYSQL_USER"
+        printf 'XIUXIAN_MYSQL_PASSWORD=%q\n' "${XIUXIAN_MYSQL_PASSWORD-}"
+    } > "$DIR/runtime.env.new" || { ui_print "red" "无法写入 $DIR/runtime.env.new"; return 1; }
+    mv -f "$DIR/runtime.env.new" "$DIR/runtime.env" || return 1
+    chmod 600 "$DIR/runtime.env"
+}
+
+# 用虚拟环境的 Python 连接实例：mysql_tool check|import SCHEMAS_FILE SCHEMA_DIR
+#   check  查看版本、lower_case_table_names 和五个业务库的状态，退出码 0 正常，
+#          1 连不上，2 实例参数不满足要求，4 缺少驱动；最后一行 SCHEMAS=状态。
+#   import 向没有任何业务库的实例导入建库 SQL。
+# 变量从 XIUXIAN_MYSQL_* 环境变量读取，密码不会被输出。
+mysql_tool() {
+    "$VENV_PATH/bin/python" - "$1" "$2" "$3" <<'PY'
+import json
+import os
+import re
+import sys
+from pathlib import Path
+
+ACTION, SCHEMAS_FILE, SCHEMA_DIR = sys.argv[1], Path(sys.argv[2]), Path(sys.argv[3])
+NAMES = ("game_data", "player_data", "trade_data", "impart_data", "message_data")
+# The test schemas (XIUXIAN_MYSQL_SCHEMA_PREFIX) keep an isolated copy apart.
+PREFIX = os.environ.get("XIUXIAN_MYSQL_SCHEMA_PREFIX", "")
+SCHEMAS = [PREFIX + name for name in NAMES]
+SCHEMA_DIR = SCHEMA_DIR / "schema"
+FILES = (
+    "00-create-schemas", "10-game_data", "20-player_data", "30-trade_data", "40-impart_data",
+    "50-message_data", "90-indexes", "91-core-runtime", "95-triggers",
+)
+
+
+def settings():
+    options = {
+        "user": os.environ.get("XIUXIAN_MYSQL_USER", ""),
+        "host": os.environ.get("XIUXIAN_MYSQL_HOST", "127.0.0.1"),
+        "port": int(os.environ.get("XIUXIAN_MYSQL_PORT", "3306") or 3306),
+        "unix_socket": os.environ.get("XIUXIAN_MYSQL_SOCKET") or None,
+        "option_files": os.environ.get("XIUXIAN_MYSQL_CONFIG") or None,
+        "charset": "utf8mb4",
+        "use_pure": True,
+        "connection_timeout": 10,
+        "time_zone": "+00:00",
+        "autocommit": True,
+    }
+    # An explicit empty password would override the option file.
+    if "XIUXIAN_MYSQL_PASSWORD" in os.environ:
+        options["password"] = os.environ["XIUXIAN_MYSQL_PASSWORD"]
+    return {key: value for key, value in options.items() if value is not None}
+
+
+def endpoint():
+    socket = os.environ.get("XIUXIAN_MYSQL_SOCKET")
+    if socket and not os.environ.get("XIUXIAN_MYSQL_HOST"):
+        return f"socket {socket}"
+    return f"{os.environ.get('XIUXIAN_MYSQL_HOST', '127.0.0.1')}:{os.environ.get('XIUXIAN_MYSQL_PORT', '3306')}"
+
+
+def connect():
+    try:
+        import mysql.connector
+    except ImportError:
+        print("缺少 MySQL 驱动 mysql-connector-python；请在虚拟环境执行 pip install mysql-connector-python")
+        return None, 4
+    try:
+        return mysql.connector.connect(**settings()), 0
+    except Exception as exc:  # noqa: BLE001 - the driver raises its own Error type
+        errno = getattr(exc, "errno", None) or 0
+        hints = {
+            2003: "地址不可达：实例未启动，或 host/端口不对、被防火墙拦截",
+            2005: "主机名无法解析",
+            2013: "连接中断（端口上有服务，但不是 MySQL 或被代理截断）",
+            1045: "账号或密码被拒绝（Access denied）",
+            1049: "账号默认库不存在",
+            1130: "该账号不允许从这台机器登录（需要授权来源主机）",
+            1129: "该主机被实例拒绝连接（host blocked）",
+            2059: "认证插件不被驱动支持（请升级 mysql-connector-python）",
+        }
+        print(f"无法连接 MySQL 实例 {endpoint()}（错误 {errno}：{str(exc.msg if hasattr(exc, 'msg') else exc)[:160]}）")
+        print(f"  {hints.get(errno, '请核对实例地址、端口、账号与密码')}")
+        return None, 1
+
+
+def schema_state(cnx):
+    plain = cnx.cursor()
+    try:
+        marks = ", ".join(["%s"] * len(SCHEMAS))
+        plain.execute(f"SELECT schema_name FROM information_schema.schemata WHERE schema_name IN ({marks})", SCHEMAS)
+        existing = {row[0] for row in plain.fetchall()}
+        counts = {name: 0 for name in SCHEMAS}
+        if existing:
+            plain.execute(
+                "SELECT table_schema, COUNT(*) FROM information_schema.tables "
+                f"WHERE table_schema IN ({marks}) AND table_type = 'BASE TABLE' GROUP BY table_schema",
+                SCHEMAS,
+            )
+            for schema, count in plain.fetchall():
+                counts[schema] = int(count)
+        plain.execute(
+            "SELECT routine_schema, COUNT(*) FROM information_schema.routines "
+            f"WHERE routine_schema IN ({marks}) AND routine_type = 'FUNCTION' GROUP BY routine_schema",
+            SCHEMAS,
+        )
+        functions = {schema: int(count) for schema, count in plain.fetchall()}
+    finally:
+        plain.close()
+    with_tables = [name for name in SCHEMAS if counts[name] > 0]
+    if len(with_tables) == len(SCHEMAS):
+        state = "ready"
+    elif not existing or not any(counts.values()):
+        state = "missing"
+    else:
+        state = "partial"
+    for name in SCHEMAS:
+        label = "未创建" if name not in existing else ("空库" if not counts[name] else "已有数据")
+        print(f"  {name}: {label}，{counts[name]} 张表，{functions.get(name, 0)} 个函数")
+    return state
+
+
+def check():
+    cnx, code = connect()
+    if cnx is None:
+        return code
+    try:
+        plain = cnx.cursor()
+        plain.execute("SELECT @@version, @@lower_case_table_names")
+        version, lower_case = plain.fetchone()
+        plain.close()
+        print(f"已连接 MySQL {version}，lower_case_table_names={lower_case}")
+        if int(lower_case) not in (1, 2):
+            print(
+                "实例需要 lower_case_table_names=1 或 2：业务 SQL 按小写表名访问。"
+                "该参数只能在初始化数据目录之前设置，请换用带该参数初始化的实例"
+            )
+            return 2
+        major = int(str(version).split(".", 1)[0])
+        if major < 8:
+            print("需要 MySQL 8.0 及以上版本")
+            return 2
+        print(f"SCHEMAS={schema_state(cnx)}")
+        return 0
+    finally:
+        try:
+            cnx.close()
+        except Exception:  # noqa: BLE001 - closing a broken connection
+            pass
+
+
+def statements(path):
+    """Statements of a dump file, honouring the DELIMITER directive."""
+    delimiter = ";"
+    buffer = []
+
+    def flush():
+        text = "\n".join(buffer).strip()
+        buffer.clear()
+        body = "\n".join(line for line in text.splitlines() if not line.lstrip().startswith(("--", "#"))).strip()
+        if body:
+            yield text
+
+    for line in path.read_text(encoding="utf-8").splitlines():
+        stripped = line.strip()
+        if stripped.upper().startswith("DELIMITER "):
+            yield from flush()
+            delimiter = stripped.split(None, 1)[1].strip()
+            continue
+        buffer.append(line)
+        if stripped.endswith(delimiter):
+            yield from flush()
+    yield from flush()
+
+
+def qualified(statement):
+    for name in NAMES:
+        target = f"`{PREFIX}{name}`"
+        statement = re.sub(rf"^USE\s+`{name}`\s*;", f"USE {target};", statement, flags=re.MULTILINE)
+        statement = re.sub(rf"^CREATE DATABASE IF NOT EXISTS `{name}` ", f"CREATE DATABASE IF NOT EXISTS {target} ", statement, flags=re.MULTILINE)
+    return statement
+
+
+def import_schema():
+    cnx, code = connect()
+    if cnx is None:
+        return code
+    try:
+        plain = cnx.cursor()
+        for name in FILES:
+            path = SCHEMA_DIR / f"{name}.sql"
+            if not path.is_file():
+                print(f"缺少建库文件：{path}")
+                return 3
+            count = 0
+            for statement in statements(path):
+                # cmd_query consumes the whole reply of a DDL statement; a cursor
+                # leaves it unread and the next parameterised query fails.
+                cnx.cmd_query(qualified(statement))
+                count += 1
+            print(f"  已导入 {name}.sql（{count} 条语句）")
+        cnx.commit()
+        try:
+            cnx.close()
+        except Exception:  # noqa: BLE001 - closing a broken connection
+            pass
+        # A fresh session: the imported files set session state the driver relies on.
+        cnx, code = connect()
+        if cnx is None:
+            return code
+        print(f"SCHEMAS={schema_state(cnx)}")
+        return 0
+    except Exception as exc:  # noqa: BLE001 - report the failing statement
+        print(f"导入建库 SQL 失败（错误 {getattr(exc, 'errno', '?')}：{str(exc)[:200]}）")
+        print("请检查账号是否有建库建表权限；修复后对全新实例重新导入，不要在有数据的库上重复导入")
+        return 3
+    finally:
+        try:
+            cnx.close()
+        except Exception:  # noqa: BLE001 - closing a broken connection
+            pass
+
+
+if not SCHEMAS_FILE.is_file():
+    print(f"找不到 schema 配置文件：{SCHEMAS_FILE}")
+    raise SystemExit(4)
+NAMES = tuple(json.loads(SCHEMAS_FILE.read_text(encoding="utf-8"))["schemas"].values())
+SCHEMAS = [PREFIX + name for name in NAMES]
+raise SystemExit(check() if ACTION == "check" else import_schema())
+PY
+}
+
+# 连不上时打印错误原因和配置指引。
+mysql_failure_guidance() {
+    local code="$1"
+    ui_print "red" "✗ 无法使用 MySQL 实例，安装器不会安装或启动 MySQL，请配置好实例信息后重试。"
+    ui_print "yellow" "实例信息保存在 $DIR/runtime.env（权限 0600），相关变量："
+    ui_print "white" "    XIUXIAN_MYSQL_HOST / XIUXIAN_MYSQL_PORT   实例地址和端口（默认 127.0.0.1:3306）"
+    ui_print "white" "    XIUXIAN_MYSQL_USER / XIUXIAN_MYSQL_PASSWORD   账号和密码（密码不要出现在命令行或聊天记录）"
+    ui_print "white" "    XIUXIAN_MYSQL_SOCKET   本机 Unix socket（设置后不走 TCP；与 XIUXIAN_MYSQL_CONFIG 选项文件二选一）"
+    ui_print "white" "  账号需要对 game_data、player_data、trade_data、impart_data、message_data 的建库建表权限。"
+    if (( code == 2 )); then
+        ui_print "yellow" "实例参数不满足要求，换一个符合条件的实例，或重新初始化数据目录后填写新实例的信息。"
+    fi
+    ui_print "yellow" "还没有可用的 MySQL 实例时，可以用 Docker 启动一个（必须带 --lower-case-table-names=1，且只能在创建容器时指定）："
+    ui_print "white" "    $MYSQL_DOCKER_HINT"
+    ui_print "white" "    该容器的地址是 127.0.0.1:3306，账号 root，密码为上面设置值；启动后重新运行安装器。"
+}
+
+# 询问并写入实例信息，直到实例可用；退出码非 0 表示未完成配置。
+configure_mysql() {
+    local state choice output
+    load_runtime_env
+    if ! mysql_is_configured; then
+        prompt_mysql_settings
+        write_mysql_settings || return 1
+        load_runtime_env
+    fi
+    while :; do
+        output="$(mysql_tool check "$DIR/src/plugins/nonebot_plugin_xiuxian_2/infrastructure/database/schemas.json" \
+            "$DIR/src/plugins/nonebot_plugin_xiuxian_2/infrastructure/database" 2>&1)"
+        code=$?
+        printf '%s\n' "$output" | grep -v '^SCHEMAS='
+        state="$(printf '%s\n' "$output" | sed -n 's/^SCHEMAS=//p' | tail -n 1)"
+        if (( code == 0 )) && [[ "$state" == "ready" ]]; then
+            show_status "连接 MySQL 实例" "success"
+            return 0
+        fi
+        if (( code == 0 )) && [[ "$state" == "missing" ]]; then
+            show_progress "实例上还没有业务库，导入建库 SQL"
+            mysql_tool import "$DIR/src/plugins/nonebot_plugin_xiuxian_2/infrastructure/database/schemas.json" \
+                "$DIR/src/plugins/nonebot_plugin_xiuxian_2/infrastructure/database"
+            if (( $? == 0 )); then
+                show_status "导入建库 SQL" "success"
+                return 0
+            fi
+            show_status "导入建库 SQL" "failure"
+            return 1
+        fi
+        if (( code == 0 )) && [[ "$state" == "partial" ]]; then
+            ui_print "red" "✗ 实例上只有部分业务库。已有数据的安装请从备份恢复完整业务库，或换用全新实例后重新安装。"
+            return 1
+        fi
+        mysql_failure_guidance "$code"
+        [[ -r /dev/tty ]] || return 1
+        read_or choice "请选择：1 重新填写实例信息并重试  2 保留已写入的配置并退出" "1"
+        [[ "$choice" == "2" ]] && {
+            ui_print "yellow" "已保留 $DIR/runtime.env 中的实例信息；实例就绪后重新执行 ${PROJECT_NAME} update 完成检查。"
+            return 1
+        }
+        prompt_mysql_settings
+        write_mysql_settings || return 1
+        load_runtime_env
+    done
+}
+
 # 测试可只加载函数，不执行安装主流程。
 if [[ "${XIUXIAN_INSTALLER_LIBRARY_ONLY:-0}" == "1" ]]; then
     return 0 2>/dev/null || exit 0
@@ -807,6 +1166,12 @@ usage() {
   --venv PATH                   Python 虚拟环境目录（默认 /root/myenv；也可由 XIUXIAN_VENV_PATH 指定）
   --yes                         确认卸载
   --help                        显示帮助
+
+MySQL（插件只使用 MySQL；安装器只连接已有实例，不安装、不启动 MySQL）：
+  XIUXIAN_MYSQL_HOST / XIUXIAN_MYSQL_PORT / XIUXIAN_MYSQL_USER / XIUXIAN_MYSQL_PASSWORD
+                                 预设实例信息（写入 runtime.env，交互确认）
+  连不上时安装器打印错误并引导配置；没有实例时可用 Docker 启动：
+    $MYSQL_DOCKER_HINT
 EOF
 }
 
@@ -1285,6 +1650,9 @@ EOF
     fi
     show_status "生成 NoneBot2 配置文件和插件运行环境文件" "success"
 
+    # 插件只使用 MySQL：询问已有实例的信息并确认可用（不安装、不启动 MySQL）
+    configure_mysql || { ui_print "red" "MySQL 实例未就绪，安装未完成；请按上面的提示处理后重新运行安装器。"; exit 1; }
+
     # 创建管理脚本
     cat <<EOF > "/bin/$PROJECT_NAME"
 #!/bin/bash
@@ -1530,6 +1898,12 @@ EOF
 else # ACTION == "update" 模式下
     upgrade_python_dependencies || { show_status "更新 Python 依赖" "failure"; exit 127; }
 
+    # 从旧版本升级时 runtime.env 还没有实例信息，这里补齐；旧版本的业务数据不会自动搬迁。
+    if ! { load_runtime_env && mysql_is_configured; }; then
+        ui_print "yellow" "本版本只使用 MySQL：需要填写已有的 MySQL 实例信息，旧版本的数据不会自动搬迁到新实例。"
+    fi
+    configure_mysql || { ui_print "red" "MySQL 实例未就绪，更新未完成；请按上面的提示处理后重新执行 ${PROJECT_NAME} update。"; exit 1; }
+
     if [[ ! -f "$DIR/.env.dev" ]]; then
         ui_print "yellow" "未找到 $DIR/.env.dev，将创建默认配置。"
         ensure_default_env_files || { show_status "创建默认配置文件" "failure"; exit 127; }
@@ -1552,7 +1926,7 @@ ui_print "green" "安装目录: $DIR"
 ui_print "green" "日志文件:"
 ui_print "white" "    当前日志: $DIR/${PROJECT_NAME}.log"
 ui_print "white" "    历史日志: $DIR/logs (日志轮转后移入)"
-ui_print "green" "数据库: SQLite（默认本地 data/xiuxian/*.db）"
+ui_print "green" "数据库: MySQL 实例 ${XIUXIAN_MYSQL_HOST:-127.0.0.1}:${XIUXIAN_MYSQL_PORT:-3306}（配置在 $DIR/runtime.env）"
 ui_print "green" "OneBot V11 协议地址（用于连接 go-cqhttp 或其他适配器）："
 ui_print "white" "    ws://${IPV4}:${PORT_SHOW}/onebot/v11/ws"
 ui_print "white" "    ws://127.0.0.1:${PORT_SHOW}/onebot/v11/ws"

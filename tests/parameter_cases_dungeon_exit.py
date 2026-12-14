@@ -1,4 +1,4 @@
-"""Exit real dungeon sessions using the live manager and isolated SQLite."""
+"""Exit real dungeon sessions using the live manager and isolated legacy engine."""
 
 from contextlib import contextmanager
 from unittest.mock import AsyncMock, patch

@@ -10,7 +10,7 @@ from threading import RLock
 from unittest.mock import patch
 
 from nonebot_plugin_xiuxian_2.core.errors import DomainError
-from nonebot_plugin_xiuxian_2.core.numeric import as_int_like, bind_sqlite_param
+from nonebot_plugin_xiuxian_2.core.numeric import as_int_like, bind_int_param
 from nonebot_plugin_xiuxian_2.features.arena.state_repository import ArenaStateRepository
 from nonebot_plugin_xiuxian_2.features.arena.migrations import apply_arena_state
 from nonebot_plugin_xiuxian_2.features.boss.integral_repository import BossIntegralSqlRepository

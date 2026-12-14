@@ -5,7 +5,7 @@ import random
 import tempfile
 import unittest
 
-from nonebot_plugin_xiuxian_2.core.numeric import sqlite_int_sort_key
+from nonebot_plugin_xiuxian_2.core.numeric import exact_int_sort_key
 from nonebot_plugin_xiuxian_2.infrastructure.database import backend as db_backend
 from nonebot_plugin_xiuxian_2.infrastructure.database.game_migrations import run_core_migrations
 from nonebot_plugin_xiuxian_2.infrastructure.cache.shared_read_cache import ProcessReadCache, process_read_cache, shared_snapshot_key

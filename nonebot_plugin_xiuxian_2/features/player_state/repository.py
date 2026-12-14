@@ -10,7 +10,7 @@ from .schemas import PlayerStateResult
 
 
 class PlayerStateRepository:
-    """Persist the legacy empty-HP initialization through one SQLite boundary."""
+    """Persist the legacy empty-HP initialization through one legacy engine boundary."""
 
     REQUIRED_COLUMNS = {"user_id", "hp", "mp", "atk", "exp"}
     VITAL_COLUMNS = {"user_id", "hp", "mp"}

@@ -193,7 +193,7 @@ class PlayerStaminaSqlRepository:
                 'WHERE rowid BETWEEN ? AND ? AND COALESCE(user_stamina,0)<?',
                 (points, max_stamina, int(rows[0]['_rowid']), last_rowid, max_stamina),
             )
-            # Re-read only the bounded target set, below SQLite's legacy bind limit.
+            # Re-read only the bounded target set, below the legacy engine's legacy bind limit.
             ids = list(expected)
             for start in range(0, len(ids), 500):
                 batch = ids[start:start+500]

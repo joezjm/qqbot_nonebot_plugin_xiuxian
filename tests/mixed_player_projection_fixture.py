@@ -4,7 +4,7 @@ from __future__ import annotations
 from bisect import bisect_right
 from collections import Counter
 
-from nonebot_plugin_xiuxian_2.core.numeric import sqlite_int_sort_key
+from nonebot_plugin_xiuxian_2.core.numeric import exact_int_sort_key
 from tests import mixed_multiwriter_fixture as multiwriter
 from tests import mixed_player_projection_seed as player_seed
 
@@ -32,12 +32,12 @@ def _rank_states(histograms, scores, writers, actors, pivots):
     if any(not isinstance(key, bytes) or not isinstance(count, int) or isinstance(count, bool) or count <= 0
            for histogram in counts.values() for key, count in histogram.items()):
         raise ValueError("invalid player-projection histogram")
-    keys = {actor: {column: sqlite_int_sort_key(scores[actor][column]["canonical"])
+    keys = {actor: {column: exact_int_sort_key(scores[actor][column]["canonical"])
                     for column in counts} for actor in set(actors) | set(pivots)}
     if any(key is None or key not in counts[column]
            for values in keys.values() for column, key in values.items()):
         raise ValueError("player-projection target is absent from histogram")
-    changed = {actor: {column: sqlite_int_sort_key(scores[actor][column]["canonical"] + delta)
+    changed = {actor: {column: exact_int_sort_key(scores[actor][column]["canonical"] + delta)
                        for column, delta in (("exp", strata.gameplay.EXP_GAIN),
                                              ("stone", -strata.gameplay.REQUESTED_STONE))}
                for actor in writers}

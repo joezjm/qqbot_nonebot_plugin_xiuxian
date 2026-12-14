@@ -297,7 +297,7 @@ from .features.auction.migrations import (
     apply_auction_settlement_statistics,
     apply_auction_pending_delivery,
 )
-# Operational slices without SQLite schemas still declare their surface here so
+# Operational slices without legacy engine schemas still declare their surface here so
 # the registry stays the complete inventory of feature boundaries.
 from .features.config_backups.manifest import FEATURE as CONFIG_BACKUPS_FEATURE
 from .features.database_backups.manifest import FEATURE as DATABASE_BACKUPS_FEATURE

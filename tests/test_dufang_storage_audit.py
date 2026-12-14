@@ -17,7 +17,7 @@ class DufangStorageAuditTests(unittest.TestCase):
             report = audit_data_dir(missing)
             self.assertFalse(missing.exists())
             self.assertTrue(all(not item["exists"] for item in report["files"]))
-            self.assertEqual(report["backup_capacity"]["minimum_sqlite_backup_estimate_bytes"], 0)
+            self.assertEqual(report["backup_capacity"]["minimum_backup_estimate_bytes"], 0)
             self.assertFalse(report["backup_capacity"]["estimate_complete"])
             self.assertFalse(report["backup_capacity"]["capacity_estimate_sufficient"])
 

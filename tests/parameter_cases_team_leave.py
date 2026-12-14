@@ -1,4 +1,4 @@
-"""Bounded departure commands against real matchers and isolated SQLite."""
+"""Bounded departure commands against real matchers and isolated legacy engine."""
 
 import json
 from unittest.mock import AsyncMock, patch

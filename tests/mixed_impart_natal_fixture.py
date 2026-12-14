@@ -126,7 +126,7 @@ def _training_oracle(manifest, actor):
 
 
 def seed(context, managers, *, participants=PARTICIPANTS):
-    from nonebot_plugin_xiuxian_2.core.numeric import bind_sqlite_param, normalize_user_row
+    from nonebot_plugin_xiuxian_2.core.numeric import bind_int_param, normalize_user_row
     from nonebot_plugin_xiuxian_2.features.impart.repository import ImpartRepository
     from nonebot_plugin_xiuxian_2.features.impart_pk.presentation import impart_pk_commands as world
     from nonebot_plugin_xiuxian_2.features.natal_treasure.natal_data import NatalTreasure
@@ -168,7 +168,7 @@ def seed(context, managers, *, participants=PARTICIPANTS):
                 raise ValueError("V24 preserves legacy duplicates; requires one selected canonical impart row")
             crystals = 10**30 + index
             resets = {**XIUXIAN_IMPART_BUFF._default_fields, "impart_lv": 6, "exp_day": 600 + index,
-                      "stone_num": bind_sqlite_param(crystals, exact=True), "stone_num_exact": str(crystals),
+                      "stone_num": bind_int_param(crystals, exact=True), "stone_num_exact": str(crystals),
                       "stone_num_precision_state": "exact"}
             fields = tuple(resets)
             uow.execute("UPDATE xiuxian_impart SET " + ",".join(f'"{field}"=?' for field in fields)

@@ -42,7 +42,7 @@ def register(case):
         "ranking-five-categories-top50-empty-readonly",
         "排行榜",
         "五类榜单、已注册别名、top 50、空榜、隔离数据与重复读取",
-        "隔离 game SQLite 建立 55 名可排序玩家与 55 个宗门",
+        "隔离 game 原文件引擎 建立 55 名可排序玩家与 55 个宗门",
         "五类均按实际数据显示前 50 名；空榜仅显示标题；查询不改三库",
         group="ranking-parameters",
     )

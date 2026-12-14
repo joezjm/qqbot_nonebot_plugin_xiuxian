@@ -502,7 +502,7 @@ class DatabaseBackupRepository:
                         legacy = sorted(item for item in members if item.endswith(".db"))
                         if legacy:
                             raise InvalidDatabaseBackup(
-                                "该备份是旧 SQLite 文件归档，无法恢复到 MySQL: "
+                                "该备份是旧 原文件引擎 文件归档，无法恢复到 MySQL: "
                                 + ", ".join(legacy)
                             )
                         raise InvalidDatabaseBackup("数据库备份缺少 manifest.json")

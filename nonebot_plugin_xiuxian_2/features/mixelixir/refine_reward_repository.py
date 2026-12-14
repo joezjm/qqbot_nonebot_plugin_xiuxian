@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 
 from ...infrastructure.database import DatabaseUnitOfWork, backend as db_backend
-from ..base.schema_catalog import read_sqlite_table_names
+from ..base.schema_catalog import read_schema_table_names
 
 
 class MixelixirRefineRewardResult:
@@ -81,7 +81,7 @@ class MixelixirRefineRewardSqlRepository:
 
     def latest_ready_task(self, user_id: str, recipe_key: str | None = None) -> str | None:
         with DatabaseUnitOfWork(self.game_database, read_only=True) as uow:
-            tables = read_sqlite_table_names(uow)
+            tables = read_schema_table_names(uow)
             return self.latest_ready_task_in(uow, user_id, recipe_key, tables=tables)
 
     @staticmethod

@@ -95,8 +95,8 @@ class SectShopPurchaseService:
                 if user is None or sect is None or int(user[0] or 0) != sect_id:
                     conn.rollback()
                     return SectShopPurchaseResult("membership_changed")
-                # Historical sect_materials can exceed SQLite INTEGER; clamp for safe compare/write.
-                sqlite_max = 2**63 - 1
+                # Historical sect_materials can exceed legacy engine INTEGER; clamp for safe compare/write.
+                int64_upper = 2**63 - 1
 
                 def _safe_int(value, default=0) -> int:
                     try:
@@ -105,7 +105,7 @@ class SectShopPurchaseService:
                         number = int(default)
                     if number < 0:
                         return 0
-                    return min(number, sqlite_max)
+                    return min(number, int64_upper)
 
                 contribution, materials = _safe_int(user[1]), _safe_int(sect[0])
                 if int(sect[1]):

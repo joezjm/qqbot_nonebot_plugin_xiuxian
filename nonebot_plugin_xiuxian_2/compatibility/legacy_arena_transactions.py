@@ -1,7 +1,7 @@
 from __future__ import annotations
 from ..infrastructure.database import backend as db_backend
 
-from ..core.numeric import as_int_like, sqlite_int_compare
+from ..core.numeric import as_int_like, exact_int_compare
 from ..core.errors import DomainError
 import json
 from contextlib import closing
@@ -154,7 +154,7 @@ class ArenaStateService:
 
     @staticmethod
     def _integer(value, default) -> tuple[int, bool]:
-        if value is None or sqlite_int_compare(value, value) is None:
+        if value is None or exact_int_compare(value, value) is None:
             return int(default), True
         return as_int_like(value), False
 
@@ -666,7 +666,7 @@ class ArenaChallengeSettlementService:
             if field in {"rank", "last_challenge_time"}:
                 values.append(str(value or ""))
             else:
-                values.append(as_int_like(value or 0) if sqlite_int_compare(value or 0, value or 0) == 0 else None)
+                values.append(as_int_like(value or 0) if exact_int_compare(value or 0, value or 0) == 0 else None)
         return tuple(values)
 
     def settle(
@@ -1403,9 +1403,9 @@ class ArenaWeeklyRankReductionService:
                         )
                         continue
                     actual = (as_int_like(current[0]), str(current[1]), as_int_like(current[2]))
-                    if (sqlite_int_compare(current[0], previous[0]) != 0
+                    if (exact_int_compare(current[0], previous[0]) != 0
                             or str(current[1]) != previous[1]
-                            or sqlite_int_compare(current[2], previous[2]) != 0):
+                            or exact_int_compare(current[2], previous[2]) != 0):
                         skipped += 1
                         conflicted += 1
                         conn.execute(

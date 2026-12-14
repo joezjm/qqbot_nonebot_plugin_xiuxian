@@ -31,7 +31,7 @@ from nonebot_plugin_xiuxian_2.plugin import shutdown, startup
 
 @pytest.fixture(autouse=True)
 def isolate_pending_requests():
-    # Legacy callback contracts own no database; recovery is tested with SQLite below.
+    # Legacy callback contracts own no database; recovery is tested with legacy engine below.
     with patch.object(trade.trade_application, "guishi_pending_immediate_matches", return_value=[]):
         yield
 

@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from ...core.numeric import as_int_like, bind_sqlite_param, require_exact_integer
+from ...core.numeric import as_int_like, bind_int_param, require_exact_integer
 from ...core.errors import DomainError
 from dataclasses import dataclass, replace
 from pathlib import Path
@@ -296,7 +296,7 @@ class XianshiPurchaseSqlRepository:
                 changed = uow.execute(
                     "UPDATE user_xiuxian SET stone=xiuxian_int_store(?,'stone','actor') WHERE user_id=? "
                     "AND xiuxian_int_cmp(COALESCE(stone,0),?,1,'stone','actor')=0",
-                    (bind_sqlite_param(after, exact=True), uid, bind_sqlite_param(before, exact=True)),
+                    (bind_int_param(after, exact=True), uid, bind_int_param(before, exact=True)),
                 )
                 saved = uow.query_one("SELECT stone FROM user_xiuxian WHERE user_id=?", (uid,))
                 if changed.rowcount != 1 or saved is None or require_exact_integer(saved["stone"], field="stone", subject=subject) != after:
@@ -371,7 +371,7 @@ class XianshiPurchaseSqlRepository:
                 "VALUES(?,?,?,?,?,?,?,?,xiuxian_int_store(?,'stone','actor'),?,?,?)",
                 (
                     operation_id, listing_id, buyer_id, seller_id, goods_id, name,
-                    goods_type, quantity, bind_sqlite_param(total_cost, exact=True), stamina_operation_id,
+                    goods_type, quantity, bind_int_param(total_cost, exact=True), stamina_operation_id,
                     stamina_cost, result.stamina_charged,
                 ),
             )

@@ -6,7 +6,7 @@ from pathlib import Path
 from ...core.numeric import require_exact_integer
 from ...core.errors import DomainError
 from ...infrastructure.database import DatabaseUnitOfWork, backend as db_backend
-from ..base.schema_catalog import read_sqlite_table_names
+from ..base.schema_catalog import read_schema_table_names
 
 
 class BankCommandReceiptRepository:
@@ -115,7 +115,7 @@ class BankCommandReceiptRepository:
             return {"action": action, "status": "schema_missing"}
         try:
             with DatabaseUnitOfWork(self.database, read_only=True) as uow:
-                tables = read_sqlite_table_names(uow)
+                tables = read_schema_table_names(uow)
                 row = self._row(uow, tables, "bank_account_operations", operation_id, {
                     "user_id", "deposited", "interest", "wallet_after", "saved_after", "created_at",
                 })

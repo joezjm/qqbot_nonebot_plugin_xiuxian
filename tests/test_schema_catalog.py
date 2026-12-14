@@ -5,8 +5,8 @@ import unittest
 from pathlib import Path
 
 from nonebot_plugin_xiuxian_2.features.base.schema_catalog import (
-    sqlite_table_columns,
-    sqlite_table_names,
+    schema_table_columns,
+    schema_table_names,
 )
 from nonebot_plugin_xiuxian_2.infrastructure.database import DatabaseUnitOfWork
 from nonebot_plugin_xiuxian_2.infrastructure.cache.shared_read_cache import (

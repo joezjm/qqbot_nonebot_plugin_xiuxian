@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from ...core.numeric import bind_sqlite_param, exact_crystal_integer, require_exact_integer
+from ...core.numeric import bind_int_param, exact_crystal_integer, require_exact_integer
 from ...core.errors import DomainError
 
 import json
@@ -18,7 +18,7 @@ def _training_power(exp: int, multiplier: float) -> int:
     if exp <= 2 ** 53:
         product = exp * rate
         if math.isfinite(product) and product <= 2 ** 53:
-            # Preserve SQLite ROUND(x,0), including the original binary product.
+            # Preserve legacy engine ROUND(x,0), including the original binary product.
             return int(product if product > 2 ** 52 else product + .5)
     numerator, denominator = rate.as_integer_ratio()
     return (2 * exp * numerator + denominator) // (2 * denominator)
@@ -71,9 +71,9 @@ class StoneTrainingSqlRepository:
             changed = uow.execute(
                 "UPDATE user_xiuxian SET exp=?,stone=?,power=? WHERE user_id=? "
                 "AND xiuxian_int_cmp(exp,?)=0 AND xiuxian_int_cmp(stone,?,1,'stone','actor')=0",
-                (bind_sqlite_param(new_exp, exact=True), bind_sqlite_param(new_stone, exact=True),
-                 bind_sqlite_param(power, exact=True), user_id,
-                 bind_sqlite_param(current_exp, exact=True), bind_sqlite_param(current_stone, exact=True)),
+                (bind_int_param(new_exp, exact=True), bind_int_param(new_stone, exact=True),
+                 bind_int_param(power, exact=True), user_id,
+                 bind_int_param(current_exp, exact=True), bind_int_param(current_stone, exact=True)),
             )
             if changed.rowcount != 1:
                 raise _write_rejected("player_write_rejected")

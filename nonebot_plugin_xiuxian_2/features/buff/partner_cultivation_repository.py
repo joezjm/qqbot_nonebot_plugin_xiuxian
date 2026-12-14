@@ -9,8 +9,8 @@ from ...core.numeric import as_int_like
 
 from ...infrastructure.database.attached_uow import AttachedDatabaseUnitOfWork
 
-_SQLITE_MAX_INT = 2**63 - 1
-_SQLITE_MIN_INT = -(2**63)
+_INT64_MAX = 2**63 - 1
+_INT64_MIN = -(2**63)
 _PROTECTION_STATES = {"on", "off", "refusal"}
 
 
@@ -30,7 +30,7 @@ def _sql_nonnegative(value):
     integer = _integer_like(value)
     if integer < 0:
         raise ValueError("numeric field must be non-negative")
-    if integer > _SQLITE_MAX_INT or integer < _SQLITE_MIN_INT:
+    if integer > _INT64_MAX or integer < _INT64_MIN:
         return str(integer)
     return integer
 

@@ -2414,7 +2414,7 @@ async def super_help_(bot: Bot, event: GroupMessageEvent | PrivateMessageEvent, 
 
 ---
 > [] 表示必填参数，() 表示可选参数。
-> GitHub 项目：liyw0205/nonebot_plugin_xiuxian_2_pmv
+> GitHub 项目：joezjm/qqbot_nonebot_plugin_xiuxian
     """.strip()
 
     page = parse_page_arg(args.extract_plain_text())
@@ -2641,7 +2641,7 @@ async def update_id_cmd_(bot: Bot, event: GroupMessageEvent | PrivateMessageEven
 
     old_id, new_id = arg_list[0], arg_list[1]
 
-    await handle_send(bot, event, f"开始执行手动ID更新：{old_id} -> {new_id}\n正在校验并更新 SQLite，请稍候...")
+    await handle_send(bot, event, f"开始执行手动ID更新：{old_id} -> {new_id}\n正在校验并更新数据，请稍候...")
 
     outcome = await asyncio.to_thread(
         admin_application.update_user_id,
@@ -2667,7 +2667,7 @@ async def swap_id_cmd_(bot: Bot, event: GroupMessageEvent | PrivateMessageEvent,
         return
 
     id1, id2 = arg_list[0], arg_list[1]
-    await handle_send(bot, event, f"开始执行ID交换：{id1} - {id2}\n正在校验并更新 SQLite，请稍候...")
+    await handle_send(bot, event, f"开始执行ID交换：{id1} - {id2}\n正在校验并更新数据，请稍候...")
 
     outcome = await asyncio.to_thread(
         admin_application.swap_user_ids,

@@ -1,7 +1,7 @@
 from __future__ import annotations
 from ...infrastructure.database import backend as db_backend
 
-from ...core.numeric import as_int_like, sqlite_int_compare, bind_sqlite_param, require_exact_integer
+from ...core.numeric import as_int_like, exact_int_compare, bind_int_param, require_exact_integer
 from ...core.errors import DomainError
 from pathlib import Path
 from datetime import date
@@ -70,7 +70,7 @@ class _SettlementProjections:
             if key not in row:
                 return False
             if isinstance(value, int):
-                if sqlite_int_compare(row[key], value, strict=True) != 0:
+                if exact_int_compare(row[key], value, strict=True) != 0:
                     return False
             elif str(row[key]) != str(value):
                 return False
@@ -273,7 +273,7 @@ class ArenaChallengePurchaseSqlRepository(LegacyArenaRepository):
             return "user_missing"
         for key, value in expected.items():
             current = actual.get(key) or 0
-            matches = str(actual.get(key) or "") == value if key in {"rank", "last_challenge_time"} else sqlite_int_compare(current, value) == 0
+            matches = str(actual.get(key) or "") == value if key in {"rank", "last_challenge_time"} else exact_int_compare(current, value) == 0
             if not matches:
                 if key == "score": return "score_changed"
                 if key == "rank": return "rank_changed"
@@ -346,16 +346,16 @@ class ArenaChallengePurchaseSqlRepository(LegacyArenaRepository):
                 "SELECT COALESCE(goods_num,0) AS goods_num,COALESCE(bind_num,0) AS bind_num "
                 "FROM back WHERE user_id=? AND goods_id=?", (user_id, item_id)
             )
-            if arena is None or sqlite_int_compare(arena["used"], expected_challenges_used) != 0 or sqlite_int_compare(arena["extra"], expected_extra_challenges) != 0:
+            if arena is None or exact_int_compare(arena["used"], expected_challenges_used) != 0 or exact_int_compare(arena["extra"], expected_extra_challenges) != 0:
                 return self._record_ticket(uow, operation_id, payload, self._ticket_result(
                     "state_changed", expected_item_count, expected_challenges_used, challenge_cap,
                     reason="user_missing" if arena is None else "challenge_count_changed",
                 ))
-            if item is None or sqlite_int_compare(item["goods_num"], 0) <= 0:
+            if item is None or exact_int_compare(item["goods_num"], 0) <= 0:
                 return self._record_ticket(uow, operation_id, payload, self._ticket_result(
                     "item_missing", expected_item_count, expected_challenges_used, challenge_cap,
                 ))
-            if sqlite_int_compare(item["goods_num"], expected_item_count) != 0:
+            if exact_int_compare(item["goods_num"], expected_item_count) != 0:
                 return self._record_ticket(uow, operation_id, payload, self._ticket_result(
                     "state_changed", expected_item_count, expected_challenges_used, challenge_cap, reason="item_changed",
                 ))
@@ -410,7 +410,7 @@ class ArenaChallengePurchaseSqlRepository(LegacyArenaRepository):
     def _ticket_values_match(row, expected):
         if row is None:
             return False
-        return all(key in row and sqlite_int_compare(row[key], value) == 0 for key, value in expected.items())
+        return all(key in row and exact_int_compare(row[key], value) == 0 for key, value in expected.items())
 
     @staticmethod
     def _ticket_result(status, item_remaining, challenges_used, challenge_cap, used_tickets=0, *, reason="", subject=""):
@@ -433,7 +433,7 @@ class ArenaChallengePurchaseSqlRepository(LegacyArenaRepository):
             "FROM arena_challenge_ticket_operations WHERE operation_id=?", (operation_id,)
         )
         matches = saved is not None and str(saved["payload"]) == payload and all(
-            sqlite_int_compare(saved[key], result[key]) == 0
+            exact_int_compare(saved[key], result[key]) == 0
             for key in ("used_tickets", "item_remaining", "challenges_used", "challenges_remaining", "challenge_cap")
         )
         if inserted.rowcount != 1 or not matches:
@@ -572,7 +572,7 @@ class ArenaChallengePurchaseSqlRepository(LegacyArenaRepository):
             with uow.savepoint("arena_purchase"):
                 updated = uow.execute(
                     f"UPDATE {db_backend.PLAYER_DATA}.arena SET honor_points=xiuxian_int_store(?,'arena_honor','actor'),weekly_purchases=? WHERE user_id=? AND xiuxian_int_cmp(COALESCE(honor_points,0),?,1,'arena_honor','actor')=0",
-                    (bind_sqlite_param(honor, exact=True), weekly_payload, user_id, bind_sqlite_param(expected_honor, exact=True)),
+                    (bind_int_param(honor, exact=True), weekly_payload, user_id, bind_int_param(expected_honor, exact=True)),
                 )
                 saved = uow.query_one(f"SELECT honor_points,weekly_purchases FROM {db_backend.PLAYER_DATA}.arena WHERE user_id=?", (user_id,))
                 if updated.rowcount != 1 or not self._purchase_values_match(saved, {"honor_points": honor}):
@@ -607,7 +607,7 @@ class ArenaChallengePurchaseSqlRepository(LegacyArenaRepository):
         encoded = json.dumps(result, ensure_ascii=True, sort_keys=True)
         inserted = uow.execute(
             "INSERT INTO arena_purchase_operations(operation_id,payload,quantity,cost,honor_points,purchased,inventory,status,result_json) VALUES(?,?,?,xiuxian_int_store(?,'stone','actor'),xiuxian_int_store(?,'arena_honor','actor'),?,?,?,?)",
-            (operation_id, payload, result["quantity"], bind_sqlite_param(result["cost"], exact=True), bind_sqlite_param(result["honor_points"], exact=True), result["purchased"], result["inventory"], result["status"], encoded),
+            (operation_id, payload, result["quantity"], bind_int_param(result["cost"], exact=True), bind_int_param(result["honor_points"], exact=True), result["purchased"], result["inventory"], result["status"], encoded),
         )
         saved = uow.query_one("SELECT payload,quantity,cost,honor_points,purchased,inventory,status,result_json FROM arena_purchase_operations WHERE operation_id=?", (operation_id,))
         expected = {"payload": payload, "quantity": result["quantity"], "cost": result["cost"], "honor_points": result["honor_points"], "purchased": result["purchased"], "inventory": result["inventory"], "status": result["status"], "result_json": encoded}
@@ -653,7 +653,7 @@ class ArenaChallengePurchaseSqlRepository(LegacyArenaRepository):
             if current_date != today_str:
                 bought, extra = 0, 0
                 expected_bought, expected_extra, expected_last_buy_date = 0, 0, today_str
-            if (current_date == today_str and (sqlite_int_compare(arena["bought"], expected_bought) != 0 or sqlite_int_compare(arena["extra"], expected_extra) != 0)) or (as_int_like(user["stone"]), bought, extra, current_date if current_date == today_str else today_str) != (expected_stone, expected_bought, expected_extra, str(expected_last_buy_date)):
+            if (current_date == today_str and (exact_int_compare(arena["bought"], expected_bought) != 0 or exact_int_compare(arena["extra"], expected_extra) != 0)) or (as_int_like(user["stone"]), bought, extra, current_date if current_date == today_str else today_str) != (expected_stone, expected_bought, expected_extra, str(expected_last_buy_date)):
                 return self._record_challenge_purchase(uow, operation_id, payload, self._result("state_changed", 0, 0, expected_stone, expected_bought, expected_extra, reason="stone_changed" if as_int_like(user["stone"]) != expected_stone else "buy_count_changed"))
             real_amount = min(amount, max(0, daily_limit - expected_bought)); cost = real_amount * unit_cost
             if real_amount == 0:
@@ -703,7 +703,7 @@ class ArenaChallengePurchaseSqlRepository(LegacyArenaRepository):
 
     @staticmethod
     def _challenge_purchase_arena_matches(row, bought, extra, today):
-        return row is not None and sqlite_int_compare(row["daily_challenge_buys"], bought) == 0 and sqlite_int_compare(row["daily_extra_challenges"], extra) == 0 and str(row["last_buy_date"] or "") == str(today)
+        return row is not None and exact_int_compare(row["daily_challenge_buys"], bought) == 0 and exact_int_compare(row["daily_extra_challenges"], extra) == 0 and str(row["last_buy_date"] or "") == str(today)
 
     @staticmethod
     def _result(status, amount, cost, stone, bought, extra, *, reason="", subject=""):
@@ -721,7 +721,7 @@ class ArenaChallengePurchaseSqlRepository(LegacyArenaRepository):
             "SELECT payload,amount,cost,stone,bought,extra FROM arena_challenge_purchase_operations WHERE operation_id=?",
             (operation_id,),
         )
-        matches = saved is not None and str(saved["payload"]) == payload and sqlite_int_compare(saved["amount"], result["amount"]) == 0 and sqlite_int_compare(saved["cost"], result["cost"]) == 0 and as_int_like(saved["stone"]) == result["stone"] and sqlite_int_compare(saved["bought"], result["bought"]) == 0 and sqlite_int_compare(saved["extra"], result["extra"]) == 0
+        matches = saved is not None and str(saved["payload"]) == payload and exact_int_compare(saved["amount"], result["amount"]) == 0 and exact_int_compare(saved["cost"], result["cost"]) == 0 and as_int_like(saved["stone"]) == result["stone"] and exact_int_compare(saved["bought"], result["bought"]) == 0 and exact_int_compare(saved["extra"], result["extra"]) == 0
         if inserted.rowcount != 1 or not matches:
             raise _ArenaChallengePurchaseWriteRejected(self._result(
                 "state_changed", 0, 0, result["stone"], result["bought"], result["extra"],

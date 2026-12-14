@@ -67,7 +67,7 @@ def register(case):
         "training-shop-cold-read-only",
         "历练商店",
         "冷态注册玩家只读查询",
-        "隔离 player SQLite 中没有 training 状态行",
+        "隔离 player 原文件引擎 中没有 training 状态行",
         "显示零积分与商品，不创建状态或初始化回执",
         group="training-shop-parameters",
     )

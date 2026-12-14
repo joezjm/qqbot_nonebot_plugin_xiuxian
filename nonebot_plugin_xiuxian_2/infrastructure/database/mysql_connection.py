@@ -2,7 +2,7 @@
 
 Old game/Web adapters use ``backend.connect()`` with sqlite3-like cursors. This
 adapter keeps that boundary on the selected MySQL schema; it never opens a
-SQLite file. Schema changes remain restricted to the pre-installed DDL, as in
+legacy engine file. Schema changes remain restricted to the pre-installed DDL, as in
 ``MySQLUnitOfWork``. A failed statement cannot be followed by a partial commit.
 """
 
@@ -71,7 +71,7 @@ class MySQLCursor:
 class MySQLConnection:
     def __init__(self, database: str | Path, *args, read_only: bool = False, **kwargs) -> None:
         if args:
-            raise TypeError("positional SQLite connection options are not supported on MySQL")
+            raise TypeError("positional legacy engine connection options are not supported on MySQL")
         timeout = float(kwargs.pop("timeout", 30))
         for key in ("check_same_thread", "detect_types", "uri", "cached_statements"):
             kwargs.pop(key, None)

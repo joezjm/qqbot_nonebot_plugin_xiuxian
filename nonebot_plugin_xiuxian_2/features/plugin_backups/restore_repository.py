@@ -238,7 +238,7 @@ class PluginBackupRestoreRepository:
             parts = PurePosixPath(name).parts
             if parts[0] == "data":
                 relative_parts = parts[1:]
-                if not relative_parts or self._is_sqlite_sidecar(relative_parts[-1], database_names):
+                if not relative_parts or self._is_legacy_sidecar_file(relative_parts[-1], database_names):
                     continue
                 target_path = self._data_root.joinpath(*relative_parts)
                 if relative_parts[-1] in database_names:
@@ -361,7 +361,7 @@ class PluginBackupRestoreRepository:
             if not source_path.is_file():
                 raise InvalidPluginBackupArchive("备份包含不支持的文件类型")
             name = source_path.name
-            if self._is_sqlite_sidecar(name, database_names):
+            if self._is_legacy_sidecar_file(name, database_names):
                 continue
 
             target_path = target_root.joinpath(*relative.parts)
@@ -369,7 +369,7 @@ class PluginBackupRestoreRepository:
             self._validate_target_file(target_path)
             if name in database_names:
                 if restore_database is None:
-                    raise RuntimeError("SQLite 恢复运行时未配置")
+                    raise RuntimeError("原文件引擎 恢复运行时未配置")
                 restore_database(source_path, target_path, name)
                 restored_databases.append(name)
             else:
@@ -377,7 +377,7 @@ class PluginBackupRestoreRepository:
         return restored_databases
 
     @staticmethod
-    def _is_sqlite_sidecar(filename: str, database_names: set[str]) -> bool:
+    def _is_legacy_sidecar_file(filename: str, database_names: set[str]) -> bool:
         return any(
             filename in {f"{database_name}-wal", f"{database_name}-shm"}
             for database_name in database_names

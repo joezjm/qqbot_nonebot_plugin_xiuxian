@@ -27,7 +27,7 @@ STATE_RELATIVE_PATH = "maintenance/receipt_compaction.json"
 class TaskSpec:
     """One receipt table to compact.
 
-    ``database`` selects the owning SQLite file (``game`` or ``player``);
+    ``database`` selects the owning legacy engine file (``game`` or ``player``);
     ``column`` is the single snapshot column that may be rewritten.
     """
 

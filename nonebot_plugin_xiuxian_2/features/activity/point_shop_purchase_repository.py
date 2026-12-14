@@ -6,7 +6,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from ...core.numeric import as_int_like, bind_sqlite_param, require_exact_integer, exact_crystal_integer
+from ...core.numeric import as_int_like, bind_int_param, require_exact_integer, exact_crystal_integer
 from ...infrastructure.database import DatabaseUnitOfWork, backend as db_backend
 from ._operation_payload import operation_payload_matches
 from .redemption import ActivityRedemptionRejected, require_redemption_write
@@ -258,7 +258,7 @@ class ActivityPointShopPurchaseSqlRepository:
             changed = uow.execute(
                 "UPDATE activity_point_balance SET points=? "
                 "WHERE activity_key=? AND user_id=? AND xiuxian_int_cmp(points,?,1)=0",
-                (bind_sqlite_param(points, exact=True), activity_key, user_id, bind_sqlite_param(current_points, exact=True)),
+                (bind_int_param(points, exact=True), activity_key, user_id, bind_int_param(current_points, exact=True)),
             )
             require_redemption_write(changed, "activity_points_write_rejected")
             saved = uow.query_one("SELECT points FROM activity_point_balance WHERE activity_key=? AND user_id=?", (activity_key, user_id))
@@ -275,7 +275,7 @@ class ActivityPointShopPurchaseSqlRepository:
                 changed = uow.execute(
                     "UPDATE user_xiuxian SET stone=xiuxian_int_store(?,'stone','actor') "
                     "WHERE user_id=? AND xiuxian_int_cmp(COALESCE(stone,0),?,1,'stone','actor')=0",
-                    (bind_sqlite_param(current_stone + stone, exact=True), user_id, bind_sqlite_param(current_stone, exact=True)),
+                    (bind_int_param(current_stone + stone, exact=True), user_id, bind_int_param(current_stone, exact=True)),
                 )
                 require_redemption_write(changed, "activity_reward_stone_write_rejected", expected=player_rows)
                 saved = uow.query_one("SELECT stone FROM user_xiuxian WHERE user_id=?", (user_id,))
@@ -299,8 +299,8 @@ class ActivityPointShopPurchaseSqlRepository:
                     operation_id,
                     payload,
                     quantity,
-                    bind_sqlite_param(cost, exact=True),
-                    bind_sqlite_param(points, exact=True),
+                    bind_int_param(cost, exact=True),
+                    bind_int_param(points, exact=True),
                     personal_count,
                     total_count,
                 ),

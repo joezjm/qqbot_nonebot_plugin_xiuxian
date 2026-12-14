@@ -5,7 +5,7 @@ from pathlib import Path
 from loguru import logger
 from ...paths import get_paths
 from ...infrastructure.database import DatabaseUnitOfWork
-from ..base.schema_catalog import sqlite_table_names
+from ..base.schema_catalog import schema_table_names
 
 from ...infrastructure.database import backend as db_backend
 from ...infrastructure.database.game_storage import XiuxianDateManage
@@ -85,9 +85,9 @@ def init_db(conn=None):
     }
     if conn is None:
         with DatabaseUnitOfWork(DB_PATH, read_only=True) as uow:
-            existing = sqlite_table_names(uow, DB_PATH)
+            existing = schema_table_names(uow, DB_PATH)
     else:
-        existing = sqlite_table_names(conn, DB_PATH)
+        existing = schema_table_names(conn, DB_PATH)
     missing = sorted(required - existing)
     if missing:
         raise RuntimeError(f"activity_state.001 schema_missing: {', '.join(missing)}")

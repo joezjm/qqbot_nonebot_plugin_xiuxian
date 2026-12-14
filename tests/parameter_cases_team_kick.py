@@ -1,4 +1,4 @@
-"""Bounded member removal through real matchers and isolated SQLite."""
+"""Bounded member removal through real matchers and isolated legacy engine."""
 
 import json
 from unittest.mock import AsyncMock, patch

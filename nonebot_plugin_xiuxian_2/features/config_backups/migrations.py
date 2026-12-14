@@ -1,4 +1,4 @@
-"""Configuration backups are filesystem artifacts and own no SQLite schema."""
+"""Configuration backups are filesystem artifacts and own no legacy engine schema."""
 
 MIGRATIONS = ()
 

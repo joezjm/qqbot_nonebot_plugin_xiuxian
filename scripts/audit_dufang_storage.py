@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Read-only storage and recovery inventory for SQLite data directories."""
+"""Read-only storage and recovery inventory for legacy engine data directories."""
 
 from __future__ import annotations
 
@@ -194,7 +194,7 @@ def audit_data_dir(
     backup_dir: str | Path | None = None,
     reserve_bytes: int = 0,
 ) -> dict[str, Any]:
-    """Inventory persistent SQLite state without creating or changing files."""
+    """Inventory persistent legacy engine state without creating or changing files."""
     if reserve_bytes < 0:
         raise ValueError("reserve_bytes must not be negative")
     root = Path(data_dir).expanduser().resolve(strict=False)
@@ -273,7 +273,7 @@ def audit_data_dir(
     required_bytes = backup_payload_estimate_bytes + effective_reserve_bytes
     return {
         "schema": 1,
-        "scope": "dufang_receipts_and_sqlite_backup_capacity",
+        "scope": "dufang_receipts_and_backup_capacity",
         "read_only": True,
         "data_dir": str(root),
         "files": files,
@@ -282,7 +282,7 @@ def audit_data_dir(
             "target": str(target.resolve(strict=False)),
             "capacity_checked_at": str(capacity_path),
             "available_bytes": free_bytes,
-            "minimum_sqlite_backup_estimate_bytes": backup_estimate_bytes,
+            "minimum_backup_estimate_bytes": backup_estimate_bytes,
             "extra_file_estimate_bytes": extra_file_estimate_bytes,
             "minimum_backup_payload_estimate_bytes": backup_payload_estimate_bytes,
             "reserve_bytes": effective_reserve_bytes,

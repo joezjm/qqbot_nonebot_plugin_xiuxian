@@ -9,7 +9,7 @@ def effective_state_row(uow, user_id, *, schema="main"):
     """Return the legacy-compatible current row without merging duplicate history.
 
     Older schemas have no unique constraint on ``user_id``.  The original
-    ``SELECT ... WHERE user_id=?`` therefore resolved to the earliest SQLite
+    ``SELECT ... WHERE user_id=?`` therefore resolved to the earliest legacy engine
     row, which is the row that contains the player's established progression;
     later default rows are historical initialization duplicates.  Make that
     compatibility rule explicit and expose its row id to every writer.

@@ -1,4 +1,4 @@
-"""Plugin backups are zip artifacts and own no SQLite schema."""
+"""Plugin backups are zip artifacts and own no legacy engine schema."""
 
 MIGRATIONS = ()
 

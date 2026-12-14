@@ -1,4 +1,4 @@
-"""Real SQLite rejection, recovery and historical replay contracts for stored items."""
+"""Real legacy engine rejection, recovery and historical replay contracts for stored items."""
 import unittest
 from datetime import datetime, timezone
 from unittest.mock import patch

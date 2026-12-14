@@ -6,7 +6,7 @@ from collections import Counter
 import random
 import re
 
-from nonebot_plugin_xiuxian_2.core.numeric import sqlite_int_sort_key
+from nonebot_plugin_xiuxian_2.core.numeric import exact_int_sort_key
 from tests import mixed_relation_fixture as relation
 
 
@@ -32,7 +32,7 @@ def _rank_states(histograms, scores, writer, actors, *, max_writes=MAX_WRITES):
     if any(not isinstance(key, bytes) or count <= 0
            for histogram in counts.values() for key, count in histogram.items()):
         raise ValueError("invalid dynamic rank histogram")
-    keys = {actor: {column: sqlite_int_sort_key(scores[actor][column]["canonical"])
+    keys = {actor: {column: exact_int_sort_key(scores[actor][column]["canonical"])
                     for column in counts} for actor in actors}
     if any(key is None or key not in counts[column]
            for values in keys.values() for column, key in values.items()):
@@ -54,7 +54,7 @@ def _rank_states(histograms, scores, writer, actors, *, max_writes=MAX_WRITES):
             counts[column][previous] -= 1
             if not counts[column][previous]:
                 del counts[column][previous]
-            updated = sqlite_int_sort_key(scores[writer][column]["canonical"] + delta * (number + 1))
+            updated = exact_int_sort_key(scores[writer][column]["canonical"] + delta * (number + 1))
             counts[column][updated] += 1
             keys[writer][column] = updated
     return states

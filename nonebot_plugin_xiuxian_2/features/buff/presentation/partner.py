@@ -338,7 +338,7 @@ def _relation_operation_id(event, action, *user_ids):
 def _relation_power(user_info, new_exp, *, root_rate=None):
     if root_rate is None:
         root_rate = _sql_message().get_root_rate(user_info["root_type"], user_info["user_id"])
-    # new_exp / rates may exceed SQLite INTEGER; service binds via number_count
+    # new_exp / rates may exceed legacy engine INTEGER; service binds via number_count
     return round(safe_int(new_exp) * root_rate * jsondata.level_data()[user_info["level"]]["spend"], 0)
 
 

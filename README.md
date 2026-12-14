@@ -2,7 +2,7 @@
 
 适用于 QQ 群的修仙文字游戏插件，兼容 OneBot V11 与 QQ 官方适配器，并包含 Web 管理、娱乐、媒体解析、定时任务等扩展功能。
 
-正式发行版默认使用本地 SQLite；开发分支的 MySQL 仅用于空数据隔离试运行（见下文），不得直接切换已有业务库。
+数据存储只使用 MySQL（8.0+，且 `lower_case_table_names=1` 或 `2`）。安装器不安装、不启动 MySQL，只连接已有实例。
 
 ## 能力概览
 
@@ -11,7 +11,7 @@
 - 双适配器：OneBot V11 / QQ 官方机器人
 - Web 管理：配置、数据库、消息、定时任务、备份、日志和更新
 - 娱乐功能：链接解析、点歌、番剧、WebDAV、NewAPI、小游戏等
-- 多平台部署：Linux、Docker、Windows、Termux
+- 多平台部署：Linux、Docker、macOS
 
 ## 快速安装
 
@@ -21,11 +21,20 @@
 curl -fsSL https://raw.githubusercontent.com/joezjm/qqbot_nonebot_plugin_xiuxian/main/scripts/install.sh | bash
 ```
 
+安装器会询问已有的 MySQL 实例信息（地址、端口、用户、密码），写入安装目录的 `runtime.env`（权限 0600）并连接检查；实例上没有业务库时导入随插件发布的建库 SQL。连不上时打印错误原因和配置指引，可选重新填写或保留配置退出。安装器不安装 MySQL 本体；没有实例时可用 Docker 启动一个（必须带 `--lower-case-table-names=1`，且只能在创建容器时指定）：
+
+```bash
+docker run -d --name xiuxian-mysql -p 3306:3306 -e MYSQL_ROOT_PASSWORD=你的密码 \
+  mysql:8.0 --lower-case-table-names=1
+```
+
 ### Docker
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/joezjm/qqbot_nonebot_plugin_xiuxian/main/scripts/install_docker.sh | bash
 ```
+
+Docker 同样只连接已有 MySQL 实例：首次 `install` / `start` 询问实例信息并写入 `config/runtime.env`；容器内的 `127.0.0.1` 是容器自己，宿主机实例填 `host.docker.internal`。详见 [Docker 说明](docker/README.md)。
 
 Docker 更新支持自动判断、仅更新插件或完整更新：
 
@@ -40,23 +49,22 @@ curl -fsSL https://raw.githubusercontent.com/joezjm/qqbot_nonebot_plugin_xiuxian
   | bash -s -- update --full
 ```
 
-### Termux
-
-```bash
-curl -fsSL https://raw.githubusercontent.com/joezjm/qqbot_nonebot_plugin_xiuxian/main/scripts/install_termux.sh | bash
-```
-
-Windows 可下载并运行：
-
-```text
-https://raw.githubusercontent.com/joezjm/qqbot_nonebot_plugin_xiuxian/main/scripts/install.bat
-```
-
 完整安装、更新和 NapCat 连接说明见 [安装文档](docs/installation.md)。
+
+### Linux 部署与升级
+
+| 场景 | 入口 | 步骤 |
+|:-----|:-----|:-----|
+| 全新部署 | 一键安装器 | 准备可用的 MySQL 实例（8.0+，`lower_case_table_names=1` 或 `2`）→ 运行上面的安装命令 → 按提示填写实例信息 → `xiu2 start` |
+| 升级一键部署 | `xiu2 update` | `xiu2 stop` → `xiu2 update` → `xiu2 start`；`runtime.env` 的实例信息沿用，更新时会重新做连接检查 |
+| 启停与日志 | `xiu2` | `start` / `stop` / `restart` / `status` / `logs` / `login` |
+| 从源码部署或升级 | [install_linux.sh](docs/linux_mysql_deploy.md) | 面向仓库 checkout：`bash scripts/install_linux.sh` 安装，`bash scripts/install_linux.sh update` 升级；升级前可选用 `mysqldump` 备份五个业务库，也可 `--import-dump` 导入已有数据 |
+
+安装器不安装、不启动 MySQL，只连接已有实例；连不上时会打印错误原因并引导重新配置。
 
 ### macOS 本地 MySQL 隔离试运行（开发分支）
 
-以下是**从本地源码部署一个全新、空数据的试运行实例**的流程，不是正式版安装器的升级步骤。正式版仍使用 SQLite；不要将已有 `data/xiuxian/`、正在运行的 Bot 或历史 SQLite 数据库直接切换到 MySQL。历史数据的正式导入、逐行对账和真实 QQ 收发尚未完成验收。安装目录统一为仓库根目录的 `bin/`，该目录不纳入 Git；原有 `doc/local-deploy` 不会自动搬迁到 `bin/`，尤其不能移动运行中的 MySQL 数据目录。修改已有部署前须先停机、冷备并核验配置和数据。
+以下是**从本地源码部署一个全新、空数据的试运行实例**的流程，不是正式版安装器的升级步骤。不要将已有 `data/xiuxian/`、正在运行的 Bot 或其他实例的业务库直接切换到新的 MySQL 实例。历史数据的逐行对账和真实 QQ 收发尚未完成验收。安装目录统一为仓库根目录的 `bin/`，该目录不纳入 Git；原有 `doc/local-deploy` 不会自动搬迁到 `bin/`，尤其不能移动运行中的 MySQL 数据目录。修改已有部署前须先停机、冷备并核验配置和数据。
 
 **推荐使用安装脚本**：在仓库根目录执行，无需填写 MySQL 参数。脚本从 `mysql_config --socket` 获取本机默认 socket，以 `root` 账号连接，并从服务器读取实际数据目录；MySQL 必须已在本机运行，且允许该账号通过 Unix socket 登录。自动检测不等于自动启动或安装 MySQL。
 
@@ -90,7 +98,7 @@ bash bin/start.sh
 
 如需手动安装，可按以下步骤操作：
 
-1. 准备 Python 3.11、`uv` 和 MySQL 8.0.36+；本地实例的五个目标库必须不存在或均不含表，其他已有库不得修改。优先使用数据目录独立、私有 socket 且禁用 TCP 的实例；默认本地实例还开放 TCP 时，请先确认访问权限。**不得把已运行的旧实例或含业务数据的五库直接切换**，也不要使用会删除这五个库的 `scripts/sqlite_to_mysql/import_verify.py`。
+1. 准备 Python 3.11、`uv` 和 MySQL 8.0.36+；本地实例的五个目标库必须不存在或均不含表，其他已有库不得修改。优先使用数据目录独立、私有 socket 且禁用 TCP 的实例；默认本地实例还开放 TCP 时，请先确认访问权限。**不得把已运行的旧实例或含业务数据的五库直接切换**。
 2. 在仓库根目录创建全新 `bin/` 安装目录（若已有安装则跳过，不覆盖已有目录）。`bin/` 被 Git 忽略，新 clone 不包含这里的安装产物：
 
    ```bash
@@ -112,13 +120,13 @@ bash bin/start.sh
    mysql --no-defaults --protocol=socket --socket="$MYSQL_SOCKET" -u "$MYSQL_USER" \
      -N -e "SELECT @@version, @@datadir, @@skip_networking, @@lower_case_table_names; SELECT table_schema, COUNT(*) FROM information_schema.tables WHERE table_schema IN ('game_data','player_data','trade_data','impart_data','message_data') GROUP BY table_schema"
    # 人工确认数据目录确为目标实例、lower_case_table_names=1或2，且第二个查询没有返回任何表后，才导入：
-   for name in 00-create-schemas 10-game_data 20-player_data 30-trade_data 40-impart_data 50-message_data 90-indexes 95-triggers; do
+   for name in 00-create-schemas 10-game_data 20-player_data 30-trade_data 40-impart_data 50-message_data 90-indexes 91-core-runtime 95-triggers; do
      mysql --no-defaults --protocol=socket --socket="$MYSQL_SOCKET" -u "$MYSQL_USER" \
-       < "docs-bk/database-info/mysql-db/$name.sql" || break
+       < "nonebot_plugin_xiuxian_2/infrastructure/database/schema/$name.sql" || break
    done
    ```
 
-   任一步失败就停止并排查，不要盲目重跑索引脚本；不能把建表成功当成历史数据迁移成功。首次导入期望共 601 张表。
+   任一步失败就停止并排查，不要盲目重跑索引脚本；不能把建表成功当成数据完好。首次导入共 602 张表。
 4. 在 `$LOCAL/.env.dev` 配置 NoneBot，绑定本机并避开已有实例的 `8080/5888` 端口，例如：
 
    ```dotenv
@@ -180,10 +188,6 @@ bash bin/start.sh
 `XIUXIAN_RELEASE_TAG=vX.Y.Z`。下载时会尝试测速通过的加速源（`gh-proxy.com`、
 `ghfast.top`、`ghproxy.vip`、`gh-proxy.org`），校验归档后再安装；加速源不可用时回退
 GitHub 直连。两种方式都失败时安装会停止，不会修改运行数据。最新正式版为 [`v1.3.28`](docs/releases/v1.3.28.md)。
-
-旧版若因 `no such collation sequence: xiuxian_integer` 导致更新备份失败，请优先使用 Linux
-安装器或 `xiu2 update`，操作前停机并冷备数据和配置。旧游戏内更新在下载前即失败，无法自行下载修复；
-详见[升级说明](docs/installation.md#数据库备份失败时升级)。
 
 ## 最小配置
 
@@ -253,9 +257,10 @@ http://服务器地址:5888/
 
 | 文档 | 说明 |
 |:-----|:-----|
-| [安装、更新与 QQ 连接](docs/installation.md) | Linux / Docker / Windows / Termux / NapCat |
+| [安装、更新与 QQ 连接](docs/installation.md) | Linux / Docker / macOS / NapCat |
 | [配置与环境变量](docs/configuration.md) | NoneBot、插件配置、环境变量与优先级 |
 | [Docker](docker/README.md) | base + plugin 发布结构、安装和更新 |
+| [Linux 部署与升级（MySQL）](docs/linux_mysql_deploy.md) | 源码部署、导入数据、升级备份与恢复、systemd |
 | [Web 管理面板](docs/web_panel.md) | 页面、权限、安全和定时任务 |
 | [链接解析](docs/media_parser.md) | 支持平台、发送策略、代理与排错 |
 
@@ -287,7 +292,7 @@ http://服务器地址:5888/
 data/xiuxian/
 ```
 
-包括 SQLite 数据库、消息记录、缓存、备份和运行期 JSON。数据库、缓存、日志、备份、Bot token、secret、用户 ID 和群 ID 均不得提交到 Git。
+包括 MySQL 实例连接信息（`runtime.env`）、消息记录、缓存、备份和运行期 JSON。数据库、缓存、日志、备份、Bot token、secret、用户 ID 和群 ID 均不得提交到 Git。
 
 ## 依赖与更新
 

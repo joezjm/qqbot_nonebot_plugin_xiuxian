@@ -12,7 +12,7 @@
 哪个更划算。本模块把三因子拆开，并给出同修为下的升境预估。
 
 只读 `user_xiuxian` 单行，不建表、不补列、不写库，也不改 `update_power2` 的公式。
-舍入刻意与 SQLite `round(x,0)` 对齐（.5 向远离零方向），避免与账面值出现 +1 的假差异。
+舍入刻意与 原文件引擎 `round(x,0)` 对齐（.5 向远离零方向），避免与账面值出现 +1 的假差异。
 """
 
 from __future__ import annotations
@@ -29,7 +29,7 @@ TABLE = "user_xiuxian"
 
 
 def _round_half_up(value: float) -> int:
-    """与 SQLite `round(x,0)` 一致：.5 远离零方向。"""
+    """与 原文件引擎 `round(x,0)` 一致：.5 远离零方向。"""
     if value >= 0:
         return int(math.floor(value + 0.5))
     return -int(math.floor(-value + 0.5))

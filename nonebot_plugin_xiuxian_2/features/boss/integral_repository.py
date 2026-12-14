@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from pathlib import Path
-from ...core.numeric import as_int_like, bind_sqlite_param, require_exact_integer
+from ...core.numeric import as_int_like, bind_int_param, require_exact_integer
 from ...core.errors import DomainError
 
 from ...infrastructure.database import DatabaseUnitOfWork, backend as db_backend
@@ -17,7 +17,7 @@ from ..base.public_display_snapshot import (
     shared_display_snapshot,
     shared_display_snapshot_with_live_value,
 )
-from ..base.schema_catalog import sqlite_table_columns
+from ..base.schema_catalog import schema_table_columns
 
 
 @dataclass(frozen=True)
@@ -54,7 +54,7 @@ class BossIntegralSqlRepository:
 
     @staticmethod
     def _ready(uow: DatabaseUnitOfWork) -> bool:
-        columns = sqlite_table_columns(uow, uow.database, "boss_limit")
+        columns = schema_table_columns(uow, uow.database, "boss_limit")
         return {"user_id", "integral"}.issubset(columns)
 
     def top_integrals(self, limit: int = MAX_RANKED_USERS) -> list[tuple[str, int]]:
@@ -231,7 +231,7 @@ class BossIntegralSqlRepository:
             changed = uow.execute(
                 "UPDATE boss_limit SET integral=xiuxian_int_store(?,'boss_integral','actor') WHERE rowid=? AND user_id=? "
                 "AND xiuxian_int_cmp(COALESCE(integral,0),?,1,'boss_integral','actor')=0",
-                (bind_sqlite_param(target, exact=True), row["_rowid"], user_id, bind_sqlite_param(current, exact=True)),
+                (bind_int_param(target, exact=True), row["_rowid"], user_id, bind_int_param(current, exact=True)),
             )
             if changed.rowcount != 1:
                 return self._result("state_changed", user_id, amount, 0, current)

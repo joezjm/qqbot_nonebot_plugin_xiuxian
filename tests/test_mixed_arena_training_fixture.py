@@ -8,7 +8,7 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-from nonebot_plugin_xiuxian_2.core.numeric import bind_sqlite_param
+from nonebot_plugin_xiuxian_2.core.numeric import bind_int_param
 from nonebot_plugin_xiuxian_2.features.arena.migrations import apply_arena_state
 from nonebot_plugin_xiuxian_2.features.arena.state_application import ArenaStateApplication
 from nonebot_plugin_xiuxian_2.features.training.migrations import apply_training_state
@@ -137,7 +137,7 @@ class ArenaTrainingPopulationTests(unittest.TestCase):
                             "VALUES(?,?,'青铜',50,70,2,2,7)",
                             ((str(index), 5000 - index // 2) for index in range(1, 1005)))
             uow.executemany("INSERT INTO training(user_id,completed,points) VALUES(?,?,?)",
-                            ((str(index), 1004 - index, bind_sqlite_param(10**40 + index, exact=True))
+                            ((str(index), 1004 - index, bind_int_param(10**40 + index, exact=True))
                              for index in range(1, 1005)))
 
 

@@ -8,8 +8,8 @@ from pathlib import Path
 
 from nonebot_plugin_xiuxian_2.core.errors import DomainError
 from nonebot_plugin_xiuxian_2.core.numeric import (
-    bind_sqlite_param, exact_crystal_integer, normalize_user_row,
-    register_numeric_functions, require_exact_integer, sqlite_int_compare,
+    bind_int_param, exact_crystal_integer, normalize_user_row,
+    register_numeric_functions, require_exact_integer, exact_int_compare,
 )
 
 
@@ -18,16 +18,16 @@ class ExactCurrencyNumericTests(unittest.TestCase):
     def test_safe_equivalent_forms_and_real_changes(self):
         for value in ("100", "1e2", "100.000", 100, 100.0, b"1E2"):
             self.assertEqual(100, require_exact_integer(value, field="stone", subject="sender"))
-            self.assertEqual(0, sqlite_int_compare(value, "100", True))
-            self.assertEqual(-1, sqlite_int_compare(value, 101, True))
+            self.assertEqual(0, exact_int_compare(value, "100", True))
+            self.assertEqual(-1, exact_int_compare(value, 101, True))
         value = 10**45 + 123
-        self.assertEqual(-1, sqlite_int_compare(str(value), str(value + 1), True))
-        self.assertEqual(1, sqlite_int_compare(str(value + 1).encode("ascii"), str(value), True))
+        self.assertEqual(-1, exact_int_compare(str(value), str(value + 1), True))
+        self.assertEqual(1, exact_int_compare(str(value + 1).encode("ascii"), str(value), True))
 
     def test_unrecoverable_and_invalid_values_are_specific(self):
         for value, reason in ((float(2**53), "stone_precision_lost_real"), (float(2**63), "stone_precision_lost_real"), (1.5, "stone_invalid_numeric_value"), ("1e-2", "stone_invalid_numeric_value"), ("not-an-integer", "stone_invalid_numeric_value"), (float("nan"), "stone_invalid_numeric_value")):
             with self.subTest(value=value):
-                self.assertIsNone(sqlite_int_compare(value, 1, True))
+                self.assertIsNone(exact_int_compare(value, 1, True))
                 with self.assertRaises(DomainError) as caught:
                     require_exact_integer(value, field="stone", subject="sender")
                 self.assertEqual((reason, "sender"), (caught.exception.details["reason"], caught.exception.details["subject"]))

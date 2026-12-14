@@ -3,7 +3,7 @@
 Production traceback (xiu2.log 11:00 / 12:00 ``materialsupdate_``):
 
     UPDATE sects SET sect_materials=...,combat_power=? WHERE sect_id=?
-    OverflowError: Python int too large to convert to SQLite INTEGER
+    OverflowError: Python int too large to convert to legacy engine INTEGER
 
 High-realm sects sum member ``power`` values that already exceed int64, so the
 statement aborted and the whole scheduled grant (materials included) was lost.
@@ -23,7 +23,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from nonebot_plugin_xiuxian_2.core.numeric import adapt_sqlite_params
+from nonebot_plugin_xiuxian_2.core.numeric import adapt_int_params
 from nonebot_plugin_xiuxian_2.features.sect.application import SectApplication
 
 HUGE_POWER = 10**25 + 6
@@ -52,7 +52,7 @@ class ScheduledMaterialBigPowerTests(unittest.TestCase):
             connection.executemany(
                 "INSERT INTO user_xiuxian VALUES(?,?,?)",
                 (
-                    ("owner", 1, adapt_sqlite_params(10**25)[0]),
+                    ("owner", 1, adapt_int_params(10**25)[0]),
                     ("member", 1, 6),
                 ),
             )

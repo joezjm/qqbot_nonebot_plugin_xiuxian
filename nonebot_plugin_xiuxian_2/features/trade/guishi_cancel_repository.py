@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Any
 
 from ...core.errors import DomainError
-from ...core.numeric import bind_sqlite_param, exact_crystal_integer, require_exact_integer
+from ...core.numeric import bind_int_param, exact_crystal_integer, require_exact_integer
 from ...infrastructure.clock import SystemClock
 from ...infrastructure.database import DatabaseUnitOfWork
 from .guishi_operation_replay import order_receipts
@@ -124,7 +124,7 @@ class GuishiOrderCancelSqlRepository:
                 result.item_name,
                 result.goods_type,
                 result.refunded_quantity,
-                bind_sqlite_param(result.refunded_stone, exact=True),
+                bind_int_param(result.refunded_stone, exact=True),
             ),
         )
         saved = uow.query_one(
@@ -198,7 +198,7 @@ class GuishiOrderCancelSqlRepository:
                         refunded = uow.execute(
                             "INSERT INTO guishi_info(user_id,stored_stone,items) VALUES(?,xiuxian_int_store(?,'stored_stone','actor'),?) "
                             "ON CONFLICT(user_id) DO UPDATE SET stored_stone=excluded.stored_stone",
-                            (owner, bind_sqlite_param(balance + refunded_stone, exact=True), expected_account["items"]),
+                            (owner, bind_int_param(balance + refunded_stone, exact=True), expected_account["items"]),
                         )
                         if refunded.rowcount != 1:
                             raise DomainError("guishi_refund_balance_write_rejected", "Refund balance write rejected")
@@ -313,8 +313,8 @@ class GuishiOrderCancelSqlRepository:
                             "VALUES(?,?,?,?,xiuxian_int_store(?,'goods_num','actor'),?,?,?) ON CONFLICT(user_id,goods_id) DO UPDATE SET "
                             "goods_name=excluded.goods_name,goods_type=excluded.goods_type,"
                             "goods_num=excluded.goods_num,update_time=excluded.update_time",
-                            (owner, goods_id, item_name, goods_type, bind_sqlite_param(current_quantity + refunded_quantity, exact=True),
-                             now, now, bind_sqlite_param(current_bound, exact=True)),
+                            (owner, goods_id, item_name, goods_type, bind_int_param(current_quantity + refunded_quantity, exact=True),
+                             now, now, bind_int_param(current_bound, exact=True)),
                         )
                         if refunded.rowcount != 1:
                             raise DomainError("guishi_refund_inventory_write_rejected", "Inventory refund write rejected")

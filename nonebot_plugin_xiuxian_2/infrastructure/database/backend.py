@@ -2,7 +2,7 @@
 
 MySQL is the only engine.  The names ``connect``/``transaction``/``query_*`` keep
 the shape the legacy adapters call; a logical database name (historically a
-SQLite file name such as ``xiuxian.db``) selects the MySQL schema through
+legacy engine file name such as ``xiuxian.db``) selects the MySQL schema through
 ``mysql_settings.schema_for``.  Nothing here opens or reads a file.
 """
 

@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from ...core.numeric import as_int_like, bind_sqlite_param, require_exact_integer
+from ...core.numeric import as_int_like, bind_int_param, require_exact_integer
 import json
 from pathlib import Path
 
@@ -110,7 +110,7 @@ class AdminStoneSqlRepository:
             applied_delta = final - current
             changed = uow.execute(
                 "UPDATE user_xiuxian SET stone=xiuxian_int_store(?,'stone','actor') WHERE user_id=? AND xiuxian_int_cmp(COALESCE(stone,0),?,1,'stone','actor')=0",
-                (bind_sqlite_param(final, exact=True), user_id, bind_sqlite_param(current, exact=True)),
+                (bind_int_param(final, exact=True), user_id, bind_int_param(current, exact=True)),
             )
             if changed.rowcount != 1:
                 raise DomainError("stone_write_rejected", "admin stone adjustment was not saved")
@@ -135,7 +135,7 @@ class AdminStoneSqlRepository:
                 (
                     user_id,
                     "admin_stone_add" if applied_delta > 0 else "admin_stone_cost",
-                    bind_sqlite_param(applied_delta, exact=True),
+                    bind_int_param(applied_delta, exact=True),
                     detail,
                     operation_id,
                 ),
@@ -143,7 +143,7 @@ class AdminStoneSqlRepository:
             uow.execute(
                 "INSERT INTO admin_stone_adjustment_operations("
                 "operation_id,payload,previous_stone,final_stone,applied_delta) VALUES(?,?,xiuxian_int_store(?,'stone','actor'),xiuxian_int_store(?,'stone','actor'),xiuxian_int_store(?,'stone','actor'))",
-                (operation_id, payload, bind_sqlite_param(current, exact=True), bind_sqlite_param(final, exact=True), bind_sqlite_param(applied_delta, exact=True)),
+                (operation_id, payload, bind_int_param(current, exact=True), bind_int_param(final, exact=True), bind_int_param(applied_delta, exact=True)),
             )
             return AdminStoneResult("adjusted", user_id, current, final, applied_delta)
 

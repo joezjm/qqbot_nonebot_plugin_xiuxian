@@ -209,7 +209,7 @@ async def handle_status(bot: Bot, event: GroupMessageEvent | PrivateMessageEvent
 > 测试网络延迟
 
 GitHub
-> liyw0205/nonebot_plugin_xiuxian_2_pmv
+> joezjm/qqbot_nonebot_plugin_xiuxian
 """.strip()
     await send_help_message(
         bot,

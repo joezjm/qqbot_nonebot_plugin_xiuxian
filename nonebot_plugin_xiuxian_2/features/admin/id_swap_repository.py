@@ -37,7 +37,7 @@ def _path_entry_exists(path: Path) -> bool:
 
 
 class AdminIdSwapSqlRepository:
-    """Recoverable ID swaps across the legacy SQLite files and player folders."""
+    """Recoverable ID swaps across the legacy legacy engine files and player folders."""
 
     def __init__(
         self,

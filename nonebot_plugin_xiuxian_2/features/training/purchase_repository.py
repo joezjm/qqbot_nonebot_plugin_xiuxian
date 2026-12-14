@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from datetime import date, datetime
 from pathlib import Path
 from typing import Any, Mapping
-from ...core.numeric import as_int_like, bind_sqlite_param, require_exact_integer
+from ...core.numeric import as_int_like, bind_int_param, require_exact_integer
 from ...core.errors import DomainError
 
 from ...infrastructure.database.attached_uow import AttachedDatabaseUnitOfWork
@@ -320,7 +320,7 @@ class TrainingPurchaseSqlRepository:
             changed = uow.execute(
                 f"UPDATE {db_backend.PLAYER_DATA}.training SET points=?,weekly_purchases=? "
                 "WHERE user_id=? AND xiuxian_int_cmp(COALESCE(points,0),?,1)=0",
-                (bind_sqlite_param(points, exact=True), weekly_json, user_id, bind_sqlite_param(expected_points, exact=True)),
+                (bind_int_param(points, exact=True), weekly_json, user_id, bind_int_param(expected_points, exact=True)),
             )
             if changed.rowcount != 1:
                 raise DomainError(
@@ -417,7 +417,7 @@ class TrainingPurchaseSqlRepository:
             receipt = uow.execute(
                 "INSERT INTO training_purchase_operations"
                 "(operation_id,payload,quantity,cost,points,purchased,inventory) VALUES(?,?,?,xiuxian_int_store(?,'stone','actor'),xiuxian_int_store(?,'training_points','actor'),?,?)",
-                (operation_id, payload, quantity, bind_sqlite_param(cost, exact=True), bind_sqlite_param(points, exact=True), purchased, inventory),
+                (operation_id, payload, quantity, bind_int_param(cost, exact=True), bind_int_param(points, exact=True), purchased, inventory),
             )
             if receipt.rowcount != 1:
                 raise DomainError(

@@ -25,7 +25,7 @@ class MapRandomTargetSqlQueryRepository:
 
     @staticmethod
     def _profile_rowid() -> str:
-        # SQLite supports legacy user_xiuxian tables without an id column;
+        # legacy engine supports legacy user_xiuxian tables without an id column;
         # in the generated MySQL schema the INTEGER PRIMARY KEY alias is id.
         return "id" if db_backend.get_active_database_backend() == "mysql" else "rowid"
 

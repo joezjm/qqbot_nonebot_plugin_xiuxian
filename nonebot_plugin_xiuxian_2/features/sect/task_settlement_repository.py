@@ -8,7 +8,7 @@ from zoneinfo import ZoneInfo
 from ...infrastructure.clock import SystemClock
 from ...infrastructure.database import DatabaseUnitOfWork
 from ...core.errors import DomainError
-from ...core.numeric import as_int_like, bind_sqlite_param, require_exact_integer
+from ...core.numeric import as_int_like, bind_int_param, require_exact_integer
 from .task_state_repository import _task_object, _verified_task_result
 
 
@@ -187,13 +187,13 @@ class SectTaskSettlementSqlRepository:
             user_update = uow.execute(
                 f"UPDATE user_xiuxian SET {column}=?,exp=?,sect_task=?,sect_contribution=? "
                 f"WHERE user_id=? AND sect_id=? AND xiuxian_int_cmp({column},?)>=0",
-                (*[bind_sqlite_param(v, exact=True) for v in user_expected.values()], user_id, sect_id, cost),
+                (*[bind_int_param(v, exact=True) for v in user_expected.values()], user_id, sect_id, cost),
             )
             if user_update.rowcount != 1:
                 self._reject('user', user_id)
             sect_update = uow.execute(
                 "UPDATE sects SET sect_used_stone=?,sect_scale=?,sect_materials=? WHERE sect_id=?",
-                (*[bind_sqlite_param(v, exact=True) for v in sect_expected.values()], sect_id),
+                (*[bind_int_param(v, exact=True) for v in sect_expected.values()], sect_id),
             )
             if sect_update.rowcount != 1:
                 self._reject('sect', sect_id)

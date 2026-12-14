@@ -99,7 +99,7 @@ def register(case):
     @case(
         "dongfu-geomancy-read-denied-recovery",
         "洞府地脉",
-        "真实SELECT通过SQLite authorizer拒绝并解除后重放相同消息",
+        "真实SELECT通过原文件引擎 authorizer拒绝并解除后重放相同消息",
         "有效洞府状态读取node_type时返回SQLITE_DENY",
         "失败有定位回复且不伪装未建设；解除故障后同消息恢复有效地脉",
         group="dongfu-geomancy",

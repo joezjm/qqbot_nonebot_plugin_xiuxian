@@ -1,5 +1,5 @@
 from __future__ import annotations
-from ...core.numeric import as_int_like, sqlite_int_compare
+from ...core.numeric import as_int_like, exact_int_compare
 
 from dataclasses import dataclass
 from datetime import date, datetime
@@ -275,9 +275,9 @@ class ArenaWeeklyRankRepository:
                         str(current["rank"]),
                         as_int_like(current["win_streak"]),
                     )
-                    if (sqlite_int_compare(current["score"], previous[0]) != 0
+                    if (exact_int_compare(current["score"], previous[0]) != 0
                             or str(current["rank"]) != previous[1]
-                            or sqlite_int_compare(current["win_streak"], previous[2]) != 0):
+                            or exact_int_compare(current["win_streak"], previous[2]) != 0):
                         skipped += 1
                         conflicted += 1
                         status_update = uow.execute(

@@ -10,8 +10,8 @@ from typing import Any, Mapping, Protocol
 from ...infrastructure.database import DatabaseUnitOfWork
 from .domain import DemonAttackSettlementResult
 
-_SQLITE_INT_MIN = -(2**63)
-_SQLITE_INT_MAX = 2**63 - 1
+_INT64_MIN = -(2**63)
+_INT64_MAX = 2**63 - 1
 
 
 class DemonAttackSettlementRepository(Protocol):
@@ -64,16 +64,16 @@ class DemonAttackSettlementSqlRepository:
         )
 
     @staticmethod
-    def _sqlite_integer(value: int) -> int | str:
+    def _int64_value(value: int) -> int | str:
         value = int(value)
-        return value if _SQLITE_INT_MIN <= value <= _SQLITE_INT_MAX else str(value)
+        return value if _INT64_MIN <= value <= _INT64_MAX else str(value)
 
     @classmethod
     def _increment_stat(
         cls, uow: DatabaseUnitOfWork, user_id: str, key: str, amount: int
     ) -> None:
         column = '"' + key.replace('"', '""') + '"'
-        amount_param = cls._sqlite_integer(amount)
+        amount_param = cls._int64_value(amount)
         changed = uow.execute(
             f"UPDATE statistics SET {column}=COALESCE({column},0)+? WHERE user_id=?",
             (amount_param, user_id),

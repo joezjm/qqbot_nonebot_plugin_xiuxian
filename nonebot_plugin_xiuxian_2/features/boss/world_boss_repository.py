@@ -714,7 +714,7 @@ class WorldBossDailyLimitResetSqlRepository:
             )
             if progressed.rowcount != 1:
                 raise WorldBossDailyResetError('world_boss_reset_progress_write_rejected', business_date)
-            # Validate after the last write, including effects from SQLite triggers.
+            # Validate after the last write, including effects from legacy engine triggers.
             for user_id in reset_users:
                 current = uow.query_one('SELECT boss_integral,boss_stone,boss_battle_count FROM boss WHERE user_id=?', (user_id,))
                 if current != dict.fromkeys(self.FIELDS, 0):

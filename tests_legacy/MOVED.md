@@ -842,3 +842,5 @@
 - `tests/test_xianshi_removal_feature.py::test_name_removal_uses_lowest_price_and_refunds_once`
 - `tests/test_xianshi_removal_feature.py::test_single_removal_keeps_listing_when_inventory_is_full`
 - `tests/test_xianshi_removal_feature.py::test_single_removal_refunds_user_and_replays_without_double_refund`
+
+- MySQL 只保留现有引擎：`tests/test_mysql_preflight.py` 整文件依赖已删除的旧文件导入预检工具（`scripts/sqlite_to_mysql/`）。

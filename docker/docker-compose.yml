@@ -10,5 +10,11 @@ services:
       - ./logs:/app/logs
       - ./config/.env:/app/.env:ro
       - ./config/.env.dev:/app/.env.dev:ro
+    # 容器只连接已有的 MySQL 实例（不安装、不启动 MySQL）；实例信息写在
+    # config/runtime.env，宿主机实例的地址填 host.docker.internal。
+    env_file:
+      - ./config/runtime.env
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     environment:
       - TZ=Asia/Shanghai

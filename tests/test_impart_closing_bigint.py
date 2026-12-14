@@ -1,9 +1,9 @@
-"""High-realm 虚神界出关 settlement must finish (SQLite int64 boundary).
+"""High-realm 虚神界出关 settlement must finish (原文件引擎 int64 boundary).
 
 Production traceback (xiu2.log 12:12-17:43):
 
     UPDATE user_xiuxian SET exp=COALESCE(exp,0)+?,hp=?,mp=?,atk=?,power=?
-    OverflowError: Python int too large to convert to SQLite INTEGER
+    OverflowError: Python int too large to convert to legacy engine INTEGER
 
 Trigger: a player whose 修为/战力 already exceeds int64 (stored REAL) produces a
 derived ``power`` int outside int64.  The whole transaction aborted, so the
@@ -14,7 +14,7 @@ affinities (``user_xiuxian`` NUMERIC) and pin:
 
 * normal and high-realm settlement both finish as ``applied``;
 * the receipt returns the exact Python int reward (nothing is clamped);
-* storage beyond int64 is SQLite REAL (double) — the disclosed historic
+* storage beyond int64 is legacy engine REAL (double) — the disclosed historic
   precision limit, not a silent clamp to int64;
 * duplicate/retried requests replay the stored reward without granting again or
   consuming 祝福 twice;
@@ -30,7 +30,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from nonebot_plugin_xiuxian_2.core.numeric import adapt_sqlite_params
+from nonebot_plugin_xiuxian_2.core.numeric import adapt_int_params
 from nonebot_plugin_xiuxian_2.features.impart_pk.closing_settlement_repository import (
     ImpartClosingSettlementSqlRepository,
 )
@@ -91,7 +91,7 @@ class ClosingSettlementBigIntegerTests(unittest.TestCase):
             connection.execute(
                 "INSERT INTO user_xiuxian(user_id,exp,hp,mp,atk,power)"
                 " VALUES(?,?,?,?,?,?)",
-                adapt_sqlite_params(("u", exp, 1, 2, 3, power)),
+                adapt_int_params(("u", exp, 1, 2, 3, power)),
             )
             connection.execute("INSERT INTO user_cd VALUES('u',4,'start',NULL)")
         with mysql_client.connect(self.impart) as connection:

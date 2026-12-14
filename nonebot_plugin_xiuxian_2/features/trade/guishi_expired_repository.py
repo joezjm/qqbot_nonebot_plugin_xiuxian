@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Any
 
 from ...core.errors import DomainError
-from ...core.numeric import bind_sqlite_param, exact_crystal_integer
+from ...core.numeric import bind_int_param, exact_crystal_integer
 from ...infrastructure.clock import SystemClock
 from ...infrastructure.database import DatabaseUnitOfWork
 
@@ -174,8 +174,8 @@ class GuishiExpiredOrderSqlRepository:
                             "goods_name=excluded.goods_name,goods_type=excluded.goods_type,"
                             "goods_num=excluded.goods_num,update_time=excluded.update_time",
                             (user_id, goods_id, item_name, goods_type,
-                             bind_sqlite_param(current_quantity + refunded_quantity, exact=True), now, now,
-                             bind_sqlite_param(current_bound, exact=True)),
+                             bind_int_param(current_quantity + refunded_quantity, exact=True), now, now,
+                             bind_int_param(current_bound, exact=True)),
                         )
                         if refunded.rowcount != 1:
                             raise DomainError("guishi_refund_inventory_write_rejected", "Inventory refund write rejected")

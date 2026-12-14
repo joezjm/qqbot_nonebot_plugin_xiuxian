@@ -1,4 +1,4 @@
-"""Call-site rewriting for SQLite-only functions and insert forms.
+"""Call-site rewriting for legacy engine-only functions and insert forms.
 
 Everything here is pure text work over the *code* parts of a statement
 (string literals and comments are never touched). It runs inside
@@ -15,7 +15,7 @@ from .dialect import sql_segments
 from .mysql_functions import ARGUMENTS, RENAMED
 
 # Application SQL uses ``||`` for string concatenation and double quotes for
-# identifiers, as SQLite does; MySQL needs both session modes for that.
+# identifiers, as legacy engine does; MySQL needs both session modes for that.
 SESSION_SQL_MODE = (
     "STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,"
     "NO_ENGINE_SUBSTITUTION,PIPES_AS_CONCAT,ANSI_QUOTES"
@@ -51,10 +51,10 @@ _EXCLUDED_RE = re.compile(
 _SUM = "xiuxian_int_sum"
 _SORT_KEYS = {"xiuxian_int_sort_key", "xiuxian_int_sort_key_compact"}
 _RANK_DECIMAL = "DECIMAL(65,0)"
-_SQLITE_ONLY = {"unixepoch", "json_tree"}
+_DIALECT_ONLY = {"unixepoch", "json_tree"}
 _JSON_CALLS = {"json_extract", "json_type"}
 # Every function rewrite_functions() has to look at.
-_KNOWN_CALLS = set(ARGUMENTS) | set(RENAMED) | _SORT_KEYS | {_SUM, "julianday", "datetime", "group_concat", "max", "min", "changes", "last_insert_rowid"} | _SQLITE_ONLY | _JSON_CALLS
+_KNOWN_CALLS = set(ARGUMENTS) | set(RENAMED) | _SORT_KEYS | {_SUM, "julianday", "datetime", "group_concat", "max", "min", "changes", "last_insert_rowid"} | _DIALECT_ONLY | _JSON_CALLS
 _JSON_EACH_RE = re.compile(r"(?<![\w$.])json_each\s*\(", re.IGNORECASE)
 _JSON_ALIAS_RE = re.compile(r"\s+(?:AS\s+)?(?P<alias>[A-Za-z_]\w*)\b", re.IGNORECASE)
 _ROWID_ALIASES = {"xiuxian_impart": "id", "user_xiuxian": "id", "sects": "sect_id", "buffinfo": "id"}
@@ -101,8 +101,8 @@ def _top_level_commas(inner: str) -> list[int]:
     return positions
 
 
-def _sqlite_json_type(expression: str) -> str:
-    """SQLite's type words for a MySQL JSON value, including booleans."""
+def _document_json_type(expression: str) -> str:
+    """the legacy engine's type words for a MySQL JSON value, including booleans."""
     kind = f"JSON_TYPE({expression})"
     return (
         f"(CASE {kind} WHEN 'STRING' THEN 'text' WHEN 'BOOLEAN' THEN "
@@ -128,8 +128,8 @@ def _rewrite_call(name: str, arity: int, inner: str) -> str:
         arguments = [inner[begin:end].strip() for begin, end in parts]
         extracted = f"JSON_EXTRACT({arguments[0]}, {arguments[1]})" if len(arguments) == 2 else arguments[0]
         if lowered == "json_type":
-            return _sqlite_json_type(extracted)
-        # SQLite json_extract unwraps strings and yields SQL NULL for JSON null.
+            return _document_json_type(extracted)
+        # legacy engine json_extract unwraps strings and yields SQL NULL for JSON null.
         return f"(CASE WHEN JSON_TYPE({extracted}) = 'NULL' THEN NULL ELSE JSON_UNQUOTE({extracted}) END)"
     if lowered in {"max", "min"}:
         if arity > 1:
@@ -152,7 +152,7 @@ def _rewrite_call(name: str, arity: int, inner: str) -> str:
             raise UnsupportedSql(f"{name} with {arity} arguments has no MySQL counterpart")
         return f"xiuxian_{lowered}_{arity}({inner})" if lowered == "typeof" else f"strftime_{arity}({inner})"
     if lowered == _SUM:
-        # An exact sum. SQLite's aggregate yields NULL for no rows and counts
+        # An exact sum. the legacy engine's aggregate yields NULL for no rows and counts
         # a NULL value as zero when rows exist; DECIMAL sums are exact.
         commas = _top_level_commas(inner)
         first = (inner[: commas[0]] if commas else inner).strip() or "0"
@@ -169,7 +169,7 @@ def _rewrite_call(name: str, arity: int, inner: str) -> str:
         else:
             moment = f"CAST({inner.strip()} AS DATETIME(6))"
         # TIMESTAMPDIFF does not depend on the session time zone (UNIX_TIMESTAMP does).
-        # A DOUBLE, as SQLite's julianday() is a float: DECIMAL would reach Python
+        # A DOUBLE, as the legacy engine's julianday() is a float: DECIMAL would reach Python
         # as ``Decimal`` and refuse to multiply with a float.
         return f"CAST(TIMESTAMPDIFF(SECOND, '1970-01-01 00:00:00', {moment}) / 86400 + 2440587.5 AS DOUBLE)"
     if lowered == "datetime":
@@ -179,8 +179,8 @@ def _rewrite_call(name: str, arity: int, inner: str) -> str:
                 return "CAST(UTC_TIMESTAMP() AS CHAR CHARACTER SET ascii)"
             return f"CAST({args[0]} AS DATETIME(6))"
         raise UnsupportedSql(f"datetime() with {len(args)} arguments (time modifiers) is not supported")
-    if lowered in _SQLITE_ONLY:
-        raise UnsupportedSql(f"{name}() is SQLite-only; rewrite the statement for MySQL")
+    if lowered in _DIALECT_ONLY:
+        raise UnsupportedSql(f"{name}() is legacy engine-only; rewrite the statement for MySQL")
     return name + "(" + inner
 
 
@@ -237,11 +237,11 @@ def _split_top_level(inner: str, mask: str) -> list[tuple[int, int]]:
 
 
 def rewrite_json_each(sql: str) -> str:
-    """Expand SQLite's array-valued json_each() to MySQL JSON_TABLE().
+    """Expand the legacy engine's array-valued json_each() to MySQL JSON_TABLE().
 
     Only the array form used by the application's migrations and repositories is
     supported. A path argument selects an array under a document; callers that
-    inspect the key, value or type use SQLite's zero-based key and unquoted
+    inspect the key, value or type use the legacy engine's zero-based key and unquoted
     scalar values, not JSON_TABLE's one-based ordinality and JSON-encoded value.
     """
     text = str(sql)
@@ -276,7 +276,7 @@ def rewrite_json_each(sql: str) -> str:
         changes = {
             "key": f"({alias}.xiuxian_ordinal - 1)",
             "value": f"JSON_UNQUOTE({alias}.xiuxian_value)",
-            "type": _sqlite_json_type(f"{alias}.xiuxian_value"),
+            "type": _document_json_type(f"{alias}.xiuxian_value"),
         }
         text = "".join(
             attr.sub(lambda m: changes[m.group("name").lower()], part) if code else part
@@ -286,7 +286,7 @@ def rewrite_json_each(sql: str) -> str:
 
 
 def rewrite_rowid(sql: str) -> str:
-    """SQLite INTEGER PRIMARY KEY aliases rowid; MySQL keeps the actual key.
+    """legacy engine INTEGER PRIMARY KEY aliases rowid; MySQL keeps the actual key.
 
     Tables without such an alias have an invisible physical rowid in the MySQL
     DDL. Only rewrite a statement that addresses a single known alias table;
@@ -321,7 +321,7 @@ def rewrite_rowid(sql: str) -> str:
 
 
 def rewrite_functions(sql: str) -> str:
-    """Rename SQLite function calls to their MySQL counterparts."""
+    """Rename legacy engine function calls to their MySQL counterparts."""
     text = str(sql)
     while True:
         mask = masked(text)
@@ -350,8 +350,8 @@ def rewrite_functions(sql: str) -> str:
     return _COLLATE_RE.sub(lambda m: f"CAST({m.group('expr')} AS {_RANK_DECIMAL})", text)
 
 
-# SQLite names the target of CAST by affinity; MySQL has its own vocabulary.
-# INTEGER truncates a fraction in SQLite and rounds in MySQL, which is moot for
+# legacy engine names the target of CAST by affinity; MySQL has its own vocabulary.
+# INTEGER truncates a fraction in legacy engine and rounds in MySQL, which is moot for
 # the flag and counter columns the application casts.
 _CAST_TARGETS = {
     "integer": "SIGNED",
@@ -420,9 +420,9 @@ class _ShiftedMatch:
 
 
 def rewrite_insert(sql: str) -> tuple[str, bool]:
-    """Turn SQLite insert forms into MySQL ones; report a row-count difference.
+    """Turn legacy engine insert forms into MySQL ones; report a row-count difference.
 
-    Returns ``(sql, normalize_count)``. SQLite counts one affected row for an
+    Returns ``(sql, normalize_count)``. legacy engine counts one affected row for an
     upsert whether it inserted or updated (MySQL: 2 on update, 0 when nothing
     changed) and one for ``INSERT OR REPLACE`` (MySQL: 2 when a row was
     replaced). When the flag is set the unit of work reports one row whenever
@@ -437,7 +437,7 @@ def rewrite_insert(sql: str) -> tuple[str, bool]:
         normalize = action == "REPLACE"
         text = verb + text[match.end():]
     if _code_only(text, _RETURNING_RE) is not None:
-        raise UnsupportedSql("INSERT ... RETURNING is SQLite-only; use LAST_INSERT_ID()")
+        raise UnsupportedSql("INSERT ... RETURNING is legacy engine-only; use LAST_INSERT_ID()")
     # The target may be quoted: ``ON CONFLICT("user_id")`` spans several SQL
     # segments, so scanning one code segment at a time misses the entire clause.
     conflict = _ON_CONFLICT_RE.search(masked(text))
@@ -508,7 +508,7 @@ _DERIVED_FOLLOW = {"WHERE", "GROUP", "ORDER", "HAVING", "LIMIT", "JOIN", "LEFT",
 
 
 def rewrite_derived_tables(sql: str) -> str:
-    """MySQL requires a name after every FROM (SELECT ...); SQLite does not."""
+    """MySQL requires a name after every FROM (SELECT ...); legacy engine does not."""
     text = sql
     number = 0
     while True:
@@ -529,7 +529,7 @@ def rewrite_derived_tables(sql: str) -> str:
 
 
 def rewrite_is_parameter(sql: str) -> str:
-    """SQLite's ``column IS ?`` is a NULL-safe equality comparison."""
+    """the legacy engine's ``column IS ?`` is a NULL-safe equality comparison."""
     result = []
     for code, segment in sql_segments(sql):
         if code:
@@ -545,7 +545,7 @@ def rewrite_is_parameter(sql: str) -> str:
 
 
 def rewrite(sql: str) -> tuple[str, bool]:
-    # SQLite's arena column ``rank`` is a reserved window-function keyword in
+    # the legacy engine's arena column ``rank`` is a reserved window-function keyword in
     # MySQL 8. Quote only bare identifiers, not strings, quoted names or RANK().
     sql = "".join(
         re.sub(r"\brank\b(?!\s*\()", "`rank`", segment, flags=re.IGNORECASE)

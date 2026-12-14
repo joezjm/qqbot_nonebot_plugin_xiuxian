@@ -4893,7 +4893,7 @@ def _slice_status() -> dict[str, dict[str, object]]:
                 and "PRAGMA query_only=ON" in dufang_storage_audit
                 and "PRAGMA page_count" in dufang_storage_audit
                 and "PRAGMA freelist_count" in dufang_storage_audit
-                and "minimum_sqlite_backup_estimate_bytes" in dufang_storage_audit
+                and "minimum_backup_estimate_bytes" in dufang_storage_audit
                 and "MAX_BACKUP_SCAN_ENTRIES" in dufang_storage_audit
                 and "existing_backup_inventory" in dufang_storage_audit
                 and "dufang_player_operation_receipts" in dufang_storage_audit

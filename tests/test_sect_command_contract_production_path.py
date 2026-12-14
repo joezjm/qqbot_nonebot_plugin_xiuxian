@@ -7,7 +7,7 @@ REAL ``SectApplication`` and the real feature repositories:
 * ``xiuxian_sect`` called ``SectApplication.apply_buff_search(..., owner_position=...)``
   while the method accepted no such keyword -> ``TypeError`` on every 搜寻.
 * ``SectBuffSearchSqlRepository`` wrote a nonexistent ``sect_mainbuff``/
-  ``sect_secbuff`` column.  SQLite resolves an unknown identifier in a SELECT
+  ``sect_secbuff`` column.  legacy engine resolves an unknown identifier in a SELECT
   list to a string literal (silent wrong read) but raises ``OperationalError``
   on UPDATE, so the whole command died.
 * ``SectBuffSearchSqlRepository`` compared the actor's ``sect_position`` against

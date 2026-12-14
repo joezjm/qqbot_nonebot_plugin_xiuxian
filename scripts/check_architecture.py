@@ -144,11 +144,9 @@ def check_no_lifecycle_hooks_outside_bootstrap() -> list[str]:
     return errors
 
 
-def check_no_sqlite_import() -> list[str]:
+def check_no_legacy_engine_import() -> list[str]:
     """Reject ``sqlite3`` in the package and the tests: MySQL is the only engine.
 
-    The one-time import tool under ``scripts/sqlite_to_mysql`` is outside these
-    trees on purpose; it is removed once the old files are imported.
     """
     errors: list[str] = []
     for root in (PACKAGE, ROOT / "tests"):
@@ -913,7 +911,7 @@ def main() -> int:
             "feature_connections": check_feature_connections(),
             "feature_lifecycle_hooks": check_feature_lifecycle_hooks(),
             "lifecycle_hooks": check_no_lifecycle_hooks_outside_bootstrap(),
-            "sqlite_import": check_no_sqlite_import(),
+            "sqlite_import": check_no_legacy_engine_import(),
             "manifest_routes": check_manifest(),
             "runtime_files": check_runtime_files(),
             "refactored_web_templates": check_refactored_web_templates_modular(),

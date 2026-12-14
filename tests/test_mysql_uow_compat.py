@@ -1,4 +1,4 @@
-"""SQLite-statement compatibility of MySQLUnitOfWork (step 2).
+"""legacy engine-statement compatibility of MySQLUnitOfWork (step 2).
 
 Run together with tests/test_mysql_uow.py; same opt-in through
 ``XIUXIAN_TEST_MYSQL_SOCKET`` / ``XIUXIAN_TEST_MYSQL_HOST``.
@@ -6,7 +6,7 @@ Run together with tests/test_mysql_uow.py; same opt-in through
 The rule these tests protect: a statement MySQL would treat as DDL is never
 executed while the transaction already did work (MySQL commits implicitly on
 DDL), so the existing "ensure table / ensure column" code on request paths
-keeps its SQLite behaviour on MySQL.
+keeps its legacy engine behaviour on MySQL.
 """
 
 from __future__ import annotations

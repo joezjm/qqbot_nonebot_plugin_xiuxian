@@ -256,7 +256,7 @@ class StoneTrainingResult:
         return self.status in {"trained", "duplicate"}
 
 class StoneTrainingService:
-    """Exchange stones for tianti HP across attached SQLite databases."""
+    """Exchange stones for tianti HP across attached legacy engine databases."""
 
     def __init__(self, game_database: str | Path, player_database: str | Path,
                  lock: RLock | None = None) -> None:
@@ -944,7 +944,7 @@ class TiantiItemRewardResult:
         return self.status in {"applied", "duplicate"}
 
 class TiantiItemRewardService:
-    """Consume an item and update tianti state across attached SQLite databases."""
+    """Consume an item and update tianti state across attached legacy engine databases."""
 
     def __init__(self, game_database: str | Path, player_database: str | Path,
                  lock: RLock | None = None) -> None:

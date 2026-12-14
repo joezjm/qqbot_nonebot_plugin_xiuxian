@@ -19,7 +19,7 @@ class DatabaseConsoleRepository:
     """SQL adapter used by the database-console application.
 
     The web module supplies the existing database providers, keeping this
-    feature independent from Flask while preserving the console's SQLite
+    feature independent from Flask while preserving the console's legacy engine
     compatibility helpers and response shapes.
     """
 

@@ -82,12 +82,12 @@ def as_int_like(value: Any, default: int = 0) -> int:
         return default
 
 
-def sqlite_int_compare(left: Any, right: Any, strict: bool = False, field: str = "", subject: str = "actor") -> int | None:
-    """Compare canonical integers without SQLite affinity or REAL rounding.
+def exact_int_compare(left: Any, right: Any, strict: bool = False, field: str = "", subject: str = "actor") -> int | None:
+    """Compare canonical integers without legacy engine affinity or REAL rounding.
 
     Bare NULL remains distinct for nullable snapshots; callers use COALESCE
     when the business field defaults to zero. Only the small comparison result
-    crosses SQLite's int64 return boundary. Invalid/non-finite operands return
+    crosses the legacy engine's int64 return boundary. Invalid/non-finite operands return
     SQL NULL so they cannot satisfy a numeric snapshot or balance guard.
     """
     if field:
@@ -115,7 +115,7 @@ def sqlite_int_compare(left: Any, right: Any, strict: bool = False, field: str =
 
 
 class NumericFunctionState:
-    """Preserve a known rejection across SQLite's generic callback error."""
+    """Preserve a known rejection across the legacy engine's generic callback error."""
 
     def __init__(self):
         self.error = None
@@ -143,22 +143,22 @@ class NumericFunctionState:
 
 def register_numeric_functions(connection: Any) -> NumericFunctionState:
     state = NumericFunctionState()
-    connection.create_function("xiuxian_int_cmp", 2, sqlite_int_compare, deterministic=True)
-    connection.create_function("xiuxian_int_cmp", 3, sqlite_int_compare, deterministic=True)
-    connection.create_function("xiuxian_int_cmp", 5, state.track(sqlite_int_compare), deterministic=True)
-    connection.create_function("xiuxian_int_text", 1, sqlite_int_text, deterministic=True)
-    connection.create_function("xiuxian_int_text", 3, state.track(sqlite_int_text), deterministic=True)
-    connection.create_function("xiuxian_int_sort_key", 1, sqlite_int_sort_key, deterministic=True)
+    connection.create_function("xiuxian_int_cmp", 2, exact_int_compare, deterministic=True)
+    connection.create_function("xiuxian_int_cmp", 3, exact_int_compare, deterministic=True)
+    connection.create_function("xiuxian_int_cmp", 5, state.track(exact_int_compare), deterministic=True)
+    connection.create_function("xiuxian_int_text", 1, exact_int_text, deterministic=True)
+    connection.create_function("xiuxian_int_text", 3, state.track(exact_int_text), deterministic=True)
+    connection.create_function("xiuxian_int_sort_key", 1, exact_int_sort_key, deterministic=True)
     connection.create_function(
-        "xiuxian_int_sort_key_compact", 1, sqlite_int_sort_key, deterministic=True
+        "xiuxian_int_sort_key_compact", 1, exact_int_sort_key, deterministic=True
     )
-    connection.create_function("xiuxian_int_add", 2, _sqlite_int_add, deterministic=True)
-    connection.create_function("xiuxian_int_sub", 2, _sqlite_int_sub, deterministic=True)
-    connection.create_function("xiuxian_int_store", 1, _sqlite_int_store, deterministic=True)
-    connection.create_function("xiuxian_int_add", 4, state.track(_sqlite_int_add), deterministic=True)
-    connection.create_function("xiuxian_int_sub", 4, state.track(_sqlite_int_sub), deterministic=True)
-    connection.create_function("xiuxian_int_store", 3, state.track(_sqlite_int_store), deterministic=True)
-    connection.create_function("xiuxian_int_nonneg", 1, lambda value: bind_sqlite_param(max(_strict_sql_integer(value), 0), exact=True), deterministic=True)
+    connection.create_function("xiuxian_int_add", 2, _int64_add, deterministic=True)
+    connection.create_function("xiuxian_int_sub", 2, _int64_sub, deterministic=True)
+    connection.create_function("xiuxian_int_store", 1, _int64_store, deterministic=True)
+    connection.create_function("xiuxian_int_add", 4, state.track(_int64_add), deterministic=True)
+    connection.create_function("xiuxian_int_sub", 4, state.track(_int64_sub), deterministic=True)
+    connection.create_function("xiuxian_int_store", 3, state.track(_int64_store), deterministic=True)
+    connection.create_function("xiuxian_int_nonneg", 1, lambda value: bind_int_param(max(_strict_sql_integer(value), 0), exact=True), deterministic=True)
     connection.create_function("xiuxian_crystal_exact_text", 2, _crystal_exact_text, deterministic=True)
     connection.create_function("xiuxian_crystal_precision_state", 2, _crystal_precision_state, deterministic=True)
     connection.create_collation("xiuxian_integer", lambda left, right: (int(left) > int(right)) - (int(left) < int(right)))
@@ -173,7 +173,7 @@ def register_numeric_functions(connection: Any) -> NumericFunctionState:
 
 
 class _IntegerSum:
-    """Accumulate integer business values without SQLite overflow or REAL rounding."""
+    """Accumulate integer business values without legacy engine overflow or REAL rounding."""
 
     def __init__(self):
         self.total = 0
@@ -185,17 +185,17 @@ class _IntegerSum:
         return str(self.total)
 
 
-def sqlite_int_text(value: Any, field: str = "", subject: str = "actor") -> str | None:
-    """Return a canonical sort value without crossing SQLite's int64 boundary.
+def exact_int_text(value: Any, field: str = "", subject: str = "actor") -> str | None:
+    """Return a canonical sort value without crossing the legacy engine's int64 boundary.
 
     Sort using COLLATE xiuxian_integer; CAST(value AS TEXT) first would lose
-    the existing int(REAL) semantics. NULL retains SQLite's usual sort order.
+    the existing int(REAL) semantics. NULL retains the legacy engine's usual sort order.
     """
     return None if value is None else str(require_exact_integer(value, field=field, subject=subject) if field else as_int_like(value))
 
 
-def sqlite_int_sort_key(value: Any) -> bytes | None:
-    """Encode an arbitrary integer so SQLite's byte ordering matches integer ordering."""
+def exact_int_sort_key(value: Any) -> bytes | None:
+    """Encode an arbitrary integer so the legacy engine's byte ordering matches integer ordering."""
     if value is None:
         return None
     number = as_int_like(value)
@@ -237,7 +237,7 @@ def _legacy_crystal_value(value: Any, storage_type: Any) -> int | None:
 
 
 def exact_crystal_integer(value: Any, storage_type: Any = None) -> int | None:
-    """Parse an exact legacy crystal value, rejecting ambiguous SQLite REALs."""
+    """Parse an exact legacy crystal value, rejecting ambiguous legacy engine REALs."""
     if storage_type is None:
         storage_type = (
             "null" if value is None else "integer" if isinstance(value, int)
@@ -249,7 +249,7 @@ def exact_crystal_integer(value: Any, storage_type: Any = None) -> int | None:
 def _strict_sql_integer(value: Any) -> int:
     number = exact_crystal_integer(value)
     if number is None:
-        raise ValueError("SQLite integer arithmetic requires an exact integer operand")
+        raise ValueError("legacy engine integer arithmetic requires an exact integer operand")
     return number
 
 
@@ -290,18 +290,18 @@ def require_exact_integer(value: Any, *, field: str, subject: str) -> int:
     })
 
 
-def _sqlite_int_store(value: Any, field: str = "", subject: str = "actor") -> Any:
+def _int64_store(value: Any, field: str = "", subject: str = "actor") -> Any:
     number = require_exact_integer(value, field=field, subject=subject) if field else _strict_sql_integer(value)
-    return bind_sqlite_param(number, exact=True)
+    return bind_int_param(number, exact=True)
 
 
-def _sqlite_int_add(left: Any, right: Any, field: str = "", subject: str = "actor") -> str:
+def _int64_add(left: Any, right: Any, field: str = "", subject: str = "actor") -> str:
     if field:
         return str(require_exact_integer(left, field=field, subject=subject) + require_exact_integer(right, field=field, subject=subject))
     return str(_strict_sql_integer(left) + _strict_sql_integer(right))
 
 
-def _sqlite_int_sub(left: Any, right: Any, field: str = "", subject: str = "actor") -> str:
+def _int64_sub(left: Any, right: Any, field: str = "", subject: str = "actor") -> str:
     if field:
         return str(require_exact_integer(left, field=field, subject=subject) - require_exact_integer(right, field=field, subject=subject))
     return str(_strict_sql_integer(left) - _strict_sql_integer(right))
@@ -358,22 +358,22 @@ def _coerce_field(value: Any) -> Any:
         return as_int_like(text)
 
 
-SQLITE_MAX_INT = 2**63 - 1  # 9_223_372_036_854_775_807
-SQLITE_MIN_INT = -(2**63)  # -9_223_372_036_854_775_808
+INT64_MAX = 2**63 - 1  # 9_223_372_036_854_775_807
+INT64_MIN = -(2**63)  # -9_223_372_036_854_775_808
 
 
-def bind_sqlite_param(value: Any, *, exact: bool = False) -> Any:
-    """SQLite param guard for oversized integers (int64 limit).
+def bind_int_param(value: Any, *, exact: bool = False) -> Any:
+    """legacy engine param guard for oversized integers (int64 limit).
 
     Python's ``sqlite3`` raises ``OverflowError: Python int too large to convert
-    to SQLite INTEGER`` for any int outside int64, which aborts the enclosing
+    to legacy engine INTEGER`` for any int outside int64, which aborts the enclosing
     transaction.  The economy is allowed to produce such values: ``境界.json``
     tops out at ``至高.power = 10**29`` and 修为 caps are ``power ×
     closing_exp_upper_limit``, so 虚神界出关 and the hourly sect grant used to
     fail outright for high realms.
 
     By default this adapter binds such values as plain decimal digits, which
-    keeps the statement alive. SQLite's NUMERIC/INTEGER
+    keeps the statement alive. the legacy engine's NUMERIC/INTEGER
     affinity columns still store them as REAL (double, ~15-17 significant
     digits) — a historical storage limit, documented in
     ``docs/features/base.md`` ("高境界整数存储边界") — while receipts and
@@ -383,13 +383,13 @@ def bind_sqlite_param(value: Any, *, exact: bool = False) -> Any:
     Money callers pass ``exact=True`` or use ``xiuxian_int_store``: oversized
     integers then bind as ASCII BLOBs without affinity conversion. Crystal
     authority uses its existing TEXT shadow column instead.
-    Values inside int64 stay ``int`` and round-trip as exact SQLite INTEGER.
+    Values inside int64 stay ``int`` and round-trip as exact legacy engine INTEGER.
     Floats, strings and ``None`` are untouched — rates and ratios must not be
     forced through ``int``.  Booleans normalize to 0/1.
     """
     if isinstance(value, bool):
         return int(value)
-    if isinstance(value, int) and (value > SQLITE_MAX_INT or value < SQLITE_MIN_INT):
+    if isinstance(value, int) and (value > INT64_MAX or value < INT64_MIN):
         if exact:
             # BLOB has no numeric affinity conversion. ASCII integer bytes
             # round-trip through int()/the shared parser and existing INTEGER
@@ -399,15 +399,15 @@ def bind_sqlite_param(value: Any, *, exact: bool = False) -> Any:
     return value
 
 
-def adapt_sqlite_params(params: Any) -> Any:
-    """Apply :func:`bind_sqlite_param` to a params mapping/sequence/scalar."""
+def adapt_int_params(params: Any) -> Any:
+    """Apply :func:`bind_int_param` to a params mapping/sequence/scalar."""
     if params is None:
         return ()
     if isinstance(params, Mapping):
-        return {key: bind_sqlite_param(value) for key, value in params.items()}
+        return {key: bind_int_param(value) for key, value in params.items()}
     if isinstance(params, (list, tuple)):
-        return tuple(bind_sqlite_param(value) for value in params)
-    return (bind_sqlite_param(params),)
+        return tuple(bind_int_param(value) for value in params)
+    return (bind_int_param(params),)
 
 
 def normalize_numeric_row(row: Any, fields: Iterable[str] | None = None) -> Any:
@@ -447,17 +447,17 @@ def normalize_sect_row(row: Any) -> Any:
 
 __all__ = [
     "OVERFLOW_NUM_FIELDS",
-    "SQLITE_MAX_INT",
-    "SQLITE_MIN_INT",
-    "adapt_sqlite_params",
+    "INT64_MAX",
+    "INT64_MIN",
+    "adapt_int_params",
     "as_int_like",
-    "bind_sqlite_param",
+    "bind_int_param",
     "normalize_numeric_row",
     "normalize_sect_row",
     "normalize_user_row",
     "register_numeric_functions",
-    "sqlite_int_compare",
-    "sqlite_int_text",
+    "exact_int_compare",
+    "exact_int_text",
     "_crystal_exact_text",
     "_crystal_precision_state",
     "exact_crystal_integer",

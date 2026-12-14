@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from ...core.numeric import as_int_like, bind_sqlite_param, require_exact_integer
+from ...core.numeric import as_int_like, bind_int_param, require_exact_integer
 from ...core.errors import DomainError
 import json
 from dataclasses import dataclass
@@ -149,7 +149,7 @@ class GuishiDepositSqlRepository:
                         "UPDATE user_xiuxian "
                         "SET stone=xiuxian_int_store(?,'stone','actor') "
                         "WHERE user_id=? AND xiuxian_int_cmp(COALESCE(stone,0),?,1,'stone','actor')=0",
-                        (bind_sqlite_param(wallet - amount, exact=True), user_id, bind_sqlite_param(wallet, exact=True)),
+                        (bind_int_param(wallet - amount, exact=True), user_id, bind_int_param(wallet, exact=True)),
                     )
                     if charged.rowcount != 1:
                         raise DomainError("stone_write_rejected", "Guishi deposit wallet write rejected")

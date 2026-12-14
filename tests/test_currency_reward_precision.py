@@ -4,7 +4,7 @@ from tests import mysql_client
 import unittest
 
 from nonebot_plugin_xiuxian_2.core.errors import DomainError
-from nonebot_plugin_xiuxian_2.core.numeric import as_int_like, bind_sqlite_param
+from nonebot_plugin_xiuxian_2.core.numeric import as_int_like, bind_int_param
 from nonebot_plugin_xiuxian_2.infrastructure.database import DatabaseUnitOfWork
 from tests import test_sign_in_service as sign_fixture
 from tests import test_xianshi_plan_listing_feature as plan_fixture

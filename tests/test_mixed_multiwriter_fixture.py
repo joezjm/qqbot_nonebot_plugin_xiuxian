@@ -6,14 +6,14 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock, patch
 
-from nonebot_plugin_xiuxian_2.core.numeric import sqlite_int_sort_key
+from nonebot_plugin_xiuxian_2.core.numeric import exact_int_sort_key
 from tests import mixed_multiwriter_fixture as fixture
 from tests.test_mixed_relation_fixture import manifest as relation_manifest, reply_for
 
 
 def score(exp, stone, *, storage="integer"):
     return {"power": int(exp * 1.5 + .5), **{
-        column: {"canonical": value, "storage": storage, "key_hex": sqlite_int_sort_key(value).hex()}
+        column: {"canonical": value, "storage": storage, "key_hex": exact_int_sort_key(value).hex()}
         for column, value in (("exp", exp), ("stone", stone))}}
 
 
@@ -31,7 +31,7 @@ def manifest():
         scores[actor] = score(10**20 + index * 65_536, 10**21 + index * 65_536, storage="real")
     for index, actor in enumerate(high):
         scores[actor] = score(10**30 + index, 10**31 + index, storage="blob")
-    histograms = {column: Counter(sqlite_int_sort_key(values[column]["canonical"])
+    histograms = {column: Counter(exact_int_sort_key(values[column]["canonical"])
                                   for values in scores.values()) for column in ("exp", "stone")}
     actors = low[:48] + high[:8]
     saved.update(score_evidence=scores, rank_stability={
@@ -157,7 +157,7 @@ class MultiwriterOracleTests(unittest.TestCase):
                    "low": (-huge, -huge), "high": (huge, huge)}
         writers = ["w0", "w1", "w2"]
         scores = {actor: score(*values) for actor, values in numbers.items()}
-        histograms = {column: Counter(sqlite_int_sort_key(values[index]) for values in numbers.values())
+        histograms = {column: Counter(exact_int_sort_key(values[index]) for values in numbers.values())
                       for index, column in enumerate(("exp", "stone"))}
         original = deepcopy(histograms)
         states = fixture._rank_states(histograms, scores, writers, list(numbers))
@@ -174,7 +174,7 @@ class MultiwriterOracleTests(unittest.TestCase):
                         expected = 1 + sum(value > values[index] for value in {row[index] for row in current.values()})
                         with self.subTest(number=number, changed=changed, actor=actor, column=column):
                             self.assertEqual(expected, selected[column])
-                            self.assertEqual(sqlite_int_sort_key(values[index]).hex(), selected[column + "_key"])
+                            self.assertEqual(exact_int_sort_key(values[index]).hex(), selected[column + "_key"])
         with self.assertRaisesRegex(ValueError, "bounded"):
             fixture._rank_states(histograms, scores, writers + ["w0"], list(numbers))
         bad = deepcopy(scores)
@@ -182,7 +182,7 @@ class MultiwriterOracleTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "identical"):
             fixture._rank_states(histograms, bad, writers, list(numbers))
         bad_histogram = deepcopy(histograms)
-        bad_histogram["exp"][sqlite_int_sort_key(0)] = 2
+        bad_histogram["exp"][exact_int_sort_key(0)] = 2
         with self.assertRaisesRegex(ValueError, "multiplicity"):
             fixture._rank_states(bad_histogram, scores, writers, list(numbers))
 
@@ -210,13 +210,13 @@ class MultiwriterOracleTests(unittest.TestCase):
             yield SimpleNamespace(execute=execute)
 
         def oracle(database, scores, writers, actors):
-            histograms = {column: Counter(sqlite_int_sort_key(values[column]["canonical"])
+            histograms = {column: Counter(exact_int_sort_key(values[column]["canonical"])
                                           for values in scores.values()) for column in ("exp", "stone")}
             base = {"generation": 100, "exp_generation": 80, "stone_generation": 90}
             return {"base_generation": base, "writers": writers, "max_writes": 32,
                     "actors": fixture._rank_states(histograms, scores, writers, actors)}, {
-                        "columns": {column: {"old_key_count": histograms[column][sqlite_int_sort_key(value)],
-                                              "new_key_count": histograms[column][sqlite_int_sort_key(value + delta)]}
+                        "columns": {column: {"old_key_count": histograms[column][exact_int_sort_key(value)],
+                                              "new_key_count": histograms[column][exact_int_sort_key(value + delta)]}
                                     for column, value, delta in (("exp", 1000, 100), ("stone", 1_000_000, -1000))}}
 
         manager = SimpleNamespace(_clear_read_cache=Mock(), _clear_field_list_cache=Mock())

@@ -17,7 +17,7 @@ def register(case):
         "tianti-bath-history-data",
         "我的药浴记录",
         "本人记录/别名/冷态/隔离",
-        "隔离 game SQLite 中写入真实结构的药浴回执",
+        "隔离 game 原文件引擎 中写入真实结构的药浴回执",
         "汇总本人近七天数据并保持只读，冷态与未注册各自正确",
         group="tianti-bath-history",
     )
@@ -162,8 +162,8 @@ def register(case):
     @case(
         "tianti-bath-history-read-failure",
         "我的药浴记录",
-        "有效回执存在时拒绝 SQLite 读取",
-        "隔离 game SQLite 中已有有效药浴回执",
+        "有效回执存在时拒绝 原文件引擎 读取",
+        "隔离 game 原文件引擎 中已有有效药浴回执",
         "拒绝读取不得伪装为空历史，回复定位号且日志保留原始数据库错误",
         group="tianti-bath-history",
         outcome="rejection",

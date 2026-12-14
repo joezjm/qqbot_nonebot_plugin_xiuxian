@@ -43,7 +43,7 @@ def migrate_legacy_message_db(
     legacy_path: str | Path | None = None,
     target_path: str | Path | None = None,
 ) -> Path | None:
-    """Refuse a leftover SQLite ``message.db``; never copy it anywhere.
+    """Refuse a leftover legacy engine ``message.db``; never copy it anywhere.
 
     Messages live in the ``message_data`` schema of MySQL.  A legacy file in
     the working directory means its messages were never imported, so the
@@ -309,7 +309,7 @@ def _get_message_cleanup_config() -> tuple[int, int, int]:
 def _message_db_size_mb(conn=None) -> float:
     if db_backend.get_active_database_backend() == "mysql":
         # InnoDB DATA_LENGTH is allocated pages, not live message bytes: it
-        # does not shrink after DELETE. Using it for the SQLite file-size loop
+        # does not shrink after DELETE. Using it for the legacy engine file-size loop
         # would repeatedly delete *all* archived messages. Measure the live
         # payload instead, with a small per-row overhead for metadata/indexes.
         fields = (
@@ -336,7 +336,7 @@ def _message_db_size_mb(conn=None) -> float:
 
 def _vacuum_message_db(conn):
     if db_backend.get_active_database_backend() == "mysql":
-        return  # InnoDB is not a SQLite file; OPTIMIZE TABLE would commit implicitly.
+        return  # InnoDB is not a legacy engine file; OPTIMIZE TABLE would commit implicitly.
     try:
         conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
         conn.execute("VACUUM")

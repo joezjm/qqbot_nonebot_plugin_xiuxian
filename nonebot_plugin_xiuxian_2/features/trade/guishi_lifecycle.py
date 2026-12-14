@@ -19,8 +19,8 @@ from zoneinfo import ZoneInfo
 DEFAULT_GUISHI_END_HOUR = 8
 DEFAULT_GUISHI_TIMEZONE = ZoneInfo("Asia/Shanghai")
 
-# SQLite ``CURRENT_TIMESTAMP`` writes UTC without an offset.
-_SQLITE_TIMESTAMP_FORMATS = (
+# legacy engine ``CURRENT_TIMESTAMP`` writes UTC without an offset.
+_LEGACY_TIMESTAMP_FORMATS = (
     "%Y-%m-%d %H:%M:%S.%f",
     "%Y-%m-%d %H:%M:%S",
     "%Y-%m-%dT%H:%M:%S.%f",
@@ -50,7 +50,7 @@ def parse_created_at(value: object) -> datetime | None:
     except ValueError:
         parsed = None
     if parsed is None:
-        for fmt in _SQLITE_TIMESTAMP_FORMATS:
+        for fmt in _LEGACY_TIMESTAMP_FORMATS:
             try:
                 parsed = datetime.strptime(text, fmt)
             except ValueError:

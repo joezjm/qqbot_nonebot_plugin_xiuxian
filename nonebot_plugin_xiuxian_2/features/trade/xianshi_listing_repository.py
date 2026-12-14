@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from ...core.numeric import bind_sqlite_param, require_exact_integer
+from ...core.numeric import bind_int_param, require_exact_integer
 
 from dataclasses import dataclass
 from pathlib import Path
@@ -205,7 +205,7 @@ class XianshiListingSqlRepository:
             changed_stone = uow.execute(
                 "UPDATE user_xiuxian SET stone=xiuxian_int_store(?,'stone','actor') "
                 "WHERE user_id=? AND xiuxian_int_cmp(COALESCE(stone,0),?,1,'stone','actor')=0",
-                (bind_sqlite_param(wallet - fee, exact=True), seller_id, bind_sqlite_param(wallet, exact=True)),
+                (bind_int_param(wallet - fee, exact=True), seller_id, bind_int_param(wallet, exact=True)),
             )
             if changed_stone.rowcount != 1:
                 return self._reject_write(
@@ -261,7 +261,7 @@ class XianshiListingSqlRepository:
                     listing_write = uow.execute(
                         "INSERT INTO xianshi_item(id,user_id,goods_id,name,type,price,quantity) "
                         "VALUES(?,?,?,?,?,xiuxian_int_store(?,'stone','actor'),1)",
-                        (listing_id, seller_id, goods_id, name, goods_type, bind_sqlite_param(price, exact=True)),
+                        (listing_id, seller_id, goods_id, name, goods_type, bind_int_param(price, exact=True)),
                     )
                     saved_listing = uow.query_one(
                         "SELECT id,user_id,goods_id,name,type,price,quantity FROM xianshi_item WHERE id=?",
@@ -291,8 +291,8 @@ class XianshiListingSqlRepository:
                 "(operation_id,seller_id,goods_id,name,goods_type,price,requested_quantity,"
                 "listed_quantity,fee_charged,stamina_cost) VALUES(?,?,?,?,?,xiuxian_int_store(?,'stone','actor'),?,?,xiuxian_int_store(?,'stone','actor'),?)",
                 (
-                    operation_id, seller_id, goods_id, name, goods_type, bind_sqlite_param(price, exact=True),
-                    quantity, quantity, bind_sqlite_param(fee, exact=True), stamina_cost,
+                    operation_id, seller_id, goods_id, name, goods_type, bind_int_param(price, exact=True),
+                    quantity, quantity, bind_int_param(fee, exact=True), stamina_cost,
                 ),
             )
             saved_receipt = uow.query_one(
@@ -430,7 +430,7 @@ class XianshiListingSqlRepository:
                 listing_write = uow.execute(
                     "INSERT INTO xianshi_item(id,user_id,goods_id,name,type,price,quantity) "
                     "VALUES(?,?,?,?,?,xiuxian_int_store(?,'stone','actor'),?)",
-                    (listing_id, "0", goods_id, name, goods_type, bind_sqlite_param(price, exact=True), quantity),
+                    (listing_id, "0", goods_id, name, goods_type, bind_int_param(price, exact=True), quantity),
                 )
                 saved_listing = uow.query_one(
                     "SELECT id,user_id,goods_id,name,type,price,quantity FROM xianshi_item WHERE id=?",

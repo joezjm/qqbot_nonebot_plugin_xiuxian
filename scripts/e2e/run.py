@@ -74,7 +74,7 @@ def category_of(error_text: str) -> tuple[str, str]:
     rules = [
         (r"1265 \(01000\): Data truncated for column '([^']+)'", "列类型不匹配"),
         (r"1406 \(22001\): Data too long for column '([^']+)'", "列宽不足"),
-        (r"1049 \(42000\): Unknown database '([^']+)'", "引用了不存在的库（SQLite 别名未翻译）"),
+        (r"1049 \(42000\): Unknown database '([^']+)'", "引用了不存在的库（原文件引擎 别名未翻译）"),
         (r"2006 \(HY000\): MySQL server has gone away", "语句未送达（驱动包装为 2006）"),
         (r"1146 \(42S02\): Table '([^']+)' doesn't exist", "表缺失"),
         (r"1054 \(42S22\): Unknown column '([^']+)'", "列缺失"),

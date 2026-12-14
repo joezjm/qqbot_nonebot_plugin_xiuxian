@@ -7,7 +7,7 @@ import unittest
 
 from nonebot_plugin_xiuxian_2.core.numeric import (
     register_numeric_functions,
-    sqlite_int_sort_key,
+    exact_int_sort_key,
 )
 from nonebot_plugin_xiuxian_2.infrastructure.database import backend as db_backend
 from nonebot_plugin_xiuxian_2.infrastructure.database.game_migrations import (
@@ -85,7 +85,7 @@ class ExactRankSeekTests(unittest.TestCase):
 
     def _rank(self, connection, value, *, column="exp", ceiling=None, plan_context=None):
         return XiuxianDateManage._read_numeric_rank_for_value(
-            SimpleNamespace(), column, sqlite_int_sort_key(value),
+            SimpleNamespace(), column, exact_int_sort_key(value),
             connection=connection, ceiling=ceiling, plan_context=plan_context,
         )
 

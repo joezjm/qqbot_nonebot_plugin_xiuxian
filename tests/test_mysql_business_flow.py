@@ -7,8 +7,8 @@ in the real ``game_data`` schema, not test-local copies, so a column type or a
 default in the generated DDL that the code cannot live with shows up here.
 
 Opt-in, because it writes into ``game_data``.  Point it only at a throwaway
-instance whose schemas were created from the generated SQL
-(``scripts/sqlite_to_mysql/import_verify.py`` does that):
+instance whose schemas were created from the published SQL (the
+installer's ``mysql_tool import`` does that):
 
     XIUXIAN_TEST_MYSQL_SOCKET=/tmp/xiuxian-mysql80/mysql.sock \
     XIUXIAN_TEST_MYSQL_GAME_DATA=1 python -m pytest tests/test_mysql_business_flow.py
@@ -237,14 +237,14 @@ class SignInOnMySQLTests(unittest.TestCase):
         reader = ReadOnlyQuery(self.database)
         self.assertEqual(as_int_like(reader.one("SELECT stone FROM user_xiuxian WHERE user_id=?",
                                                   (f"{PREFIX}u1",))["stone"]), 1_000_000)
-        self.assertFalse(self.database.exists(), "MySQL connection must not open a SQLite game database")
+        self.assertFalse(self.database.exists(), "MySQL connection must not open a legacy engine game database")
         with self.assertRaises(RuntimeError):
             with db_backend.connect_readonly(self.database) as connection:
                 with self.assertRaises(Exception):
                     connection.execute("UPDATE user_xiuxian SET stone=0 WHERE user_id=?", (f"{PREFIX}u1",))
         self.assertEqual(self._user(f"{PREFIX}u1")["stone"], 1_000_000)
 
-    def test_historical_message_file_is_not_silently_migrated_into_sqlite(self) -> None:
+    def test_historical_message_file_is_not_silently_imported(self) -> None:
         from nonebot_plugin_xiuxian_2.infrastructure.database.message_archive import (
             MessageDatabaseMigrationConflict, migrate_legacy_message_db,
         )
@@ -342,7 +342,7 @@ class SignInOnMySQLTests(unittest.TestCase):
         self.assertFalse(self.database.exists())
         self.assertFalse(player_db.exists())
 
-    def test_closing_enter_and_settle_commit_once_without_sqlite_files(self) -> None:
+    def test_closing_enter_and_settle_commit_once_without_db_files(self) -> None:
         from nonebot_plugin_xiuxian_2.features.buff.application import BuffApplication
         from nonebot_plugin_xiuxian_2.features.buff.closing_enter_repository import ClosingEnterSqlRepository
 
@@ -378,7 +378,7 @@ class SignInOnMySQLTests(unittest.TestCase):
         self.assertFalse(self.database.exists())
         self.assertFalse(player_db.exists())
 
-    def test_mining_start_and_complete_once_without_sqlite_files(self) -> None:
+    def test_mining_start_and_complete_once_without_db_files(self) -> None:
         from nonebot_plugin_xiuxian_2.features.buff.application import BuffApplication
         from nonebot_plugin_xiuxian_2.features.buff.training_start_repository import NormalTrainingStartSqlRepository
         from nonebot_plugin_xiuxian_2.features.buff.training_complete_repository import NormalTrainingCompleteSqlRepository
@@ -569,7 +569,7 @@ class SignInOnMySQLTests(unittest.TestCase):
         self.assertFalse(player_db.exists())
         self.assertFalse(impart_db.exists())
 
-    def test_reincarnation_memory_read_without_sqlite_file(self) -> None:
+    def test_reincarnation_memory_read_without_db_file(self) -> None:
         from nonebot_plugin_xiuxian_2.features.lunhui.repository import LunhuiRepository
 
         player_db = Path(self.directory.name) / "player.db"

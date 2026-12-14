@@ -15,7 +15,7 @@ def create_blueprint(*, context=None, permission=None) -> Blueprint:
         if catalog is None:
             return None, api_error("unavailable", "数据库目录不可用", status=503)
         database = catalog.path("game_db")
-        # The backend decides what "exists" means: a schema on MySQL, a file on SQLite.
+        # The backend decides what "exists" means: a schema on MySQL, a file on legacy engine.
         if not db_backend.database_exists(database):
             return None, api_error("migrations_required", "数据库尚未初始化", status=503)
         with DatabaseUnitOfWork(database) as uow:

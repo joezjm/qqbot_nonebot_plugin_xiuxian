@@ -5,7 +5,7 @@ from bisect import bisect_right
 from collections import Counter
 import random
 
-from nonebot_plugin_xiuxian_2.core.numeric import sqlite_int_sort_key
+from nonebot_plugin_xiuxian_2.core.numeric import exact_int_sort_key
 from tests import mixed_relation_fixture as relation
 
 
@@ -30,7 +30,7 @@ def _rank_states(histograms, scores, writers, actors):
     if any(not isinstance(key, bytes) or not isinstance(count, int) or isinstance(count, bool) or count <= 0
            for histogram in counts.values() for key, count in histogram.items()):
         raise ValueError("invalid multiwriter histogram")
-    keys = {actor: {column: sqlite_int_sort_key(scores[actor][column]["canonical"])
+    keys = {actor: {column: exact_int_sort_key(scores[actor][column]["canonical"])
                     for column in counts} for actor in actors}
     if any(key is None or key not in counts[column]
            for values in keys.values() for column, key in values.items()):
@@ -40,7 +40,7 @@ def _rank_states(histograms, scores, writers, actors):
         raise ValueError("multiwriter initial scores are not identical")
     if any(counts[column][key] < len(writers) for column, key in old.items()):
         raise ValueError("multiwriter histogram lacks writer multiplicity")
-    new = {column: sqlite_int_sort_key(scores[writers[0]][column]["canonical"] + delta)
+    new = {column: exact_int_sort_key(scores[writers[0]][column]["canonical"] + delta)
            for column, delta in (("exp", strata.gameplay.EXP_GAIN),
                                  ("stone", -strata.gameplay.REQUESTED_STONE))}
     states = {actor: [] for actor in actors}
@@ -85,9 +85,9 @@ def _dynamic_rank_oracle(database, scores, writers, actors, *, max_groups=ORACLE
                         raise ValueError("multiwriter oracle exceeds its distinct-group bound")
                     histogram[bytes(key)] = int(count)
             histograms[column] = histogram
-            old = sqlite_int_sort_key(scores[writers[0]][column]["canonical"])
+            old = exact_int_sort_key(scores[writers[0]][column]["canonical"])
             delta = strata.gameplay.EXP_GAIN if column == "exp" else -strata.gameplay.REQUESTED_STONE
-            new = sqlite_int_sort_key(scores[writers[0]][column]["canonical"] + delta)
+            new = exact_int_sort_key(scores[writers[0]][column]["canonical"] + delta)
             evidence[column] = {"distinct_groups": len(histogram), "rows": sum(histogram.values()),
                                 "old_key_count": histogram.get(old, 0), "new_key_count": histogram.get(new, 0)}
     states = _rank_states(histograms, scores, writers, actors)
@@ -150,7 +150,7 @@ def seed(context, managers, *, participants=PARTICIPANTS):
         or "readonly rank expectations exclude mutable low ranks" in line
     )] + [
         "384 requests; 56 profile actors per phase: 32 symmetric writers, 16 low readers, 8 exact high readers; not all 128 seeded participants dispatch",
-        "mixed/contention each attempt one real write per writer; shared SQLite/generation and same-user read/write overlap, not repeated same-user write contention",
+        "mixed/contention each attempt one real write per writer; shared legacy engine/generation and same-user read/write overlap, not repeated same-user write contention",
         "only three distinct histogram shapes (n=0,1..31,32); symmetric keys favor rank-cache reuse; not arbitrary multiwriter dynamic ranks",
         "bounded setup histogram <=16384 groups/column; three compact candidate states per profile actor; no request-time oracle SQL",
         "96 nonwriter participants retain raw scores/storage/keys/power; REAL/BLOB strata unchanged; profile display may predate rank snapshot",

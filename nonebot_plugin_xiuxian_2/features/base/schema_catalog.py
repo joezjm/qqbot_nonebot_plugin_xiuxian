@@ -9,7 +9,7 @@ from ...infrastructure.cache.shared_read_cache import (
 )
 
 
-def read_sqlite_table_names(connection: Any) -> frozenset[str]:
+def read_schema_table_names(connection: Any) -> frozenset[str]:
     """Read table names live within the caller's current transaction."""
     return frozenset(
         str(row[0])
@@ -19,8 +19,8 @@ def read_sqlite_table_names(connection: Any) -> frozenset[str]:
     )
 
 
-def sqlite_table_names(connection: Any, database_path: str | Path) -> frozenset[str]:
-    """Read a bounded table-name snapshot keyed by the live SQLite schema version."""
+def schema_table_names(connection: Any, database_path: str | Path) -> frozenset[str]:
+    """Read a bounded table-name snapshot keyed by the live legacy engine schema version."""
     version_row = connection.execute("PRAGMA schema_version").fetchone()
     schema_version = int(version_row[0]) if version_row is not None else -1
     key = shared_snapshot_key(
@@ -31,20 +31,20 @@ def sqlite_table_names(connection: Any, database_path: str | Path) -> frozenset[
         database_path=database_path,
         ttl=60 * 60,
         snapshot=True,
-        loader=lambda: read_sqlite_table_names(connection),
+        loader=lambda: read_schema_table_names(connection),
     )
 
 
-def sqlite_table_columns(
+def schema_table_columns(
     connection: Any,
     database_path: str | Path,
     table: str,
     *,
     schema: str = "main",
 ) -> frozenset[str]:
-    """Read bounded column metadata keyed by the live SQLite schema version."""
+    """Read bounded column metadata keyed by the live legacy engine schema version."""
     if schema not in {"main", "player_data"}:
-        raise ValueError("unsupported SQLite schema")
+        raise ValueError("unsupported legacy engine schema")
     table_name = str(table).strip()
     if not table_name:
         return frozenset()
@@ -76,4 +76,4 @@ def sqlite_table_columns(
     )
 
 
-__all__ = ["read_sqlite_table_names", "sqlite_table_columns", "sqlite_table_names"]
+__all__ = ["read_schema_table_names", "schema_table_columns", "schema_table_names"]

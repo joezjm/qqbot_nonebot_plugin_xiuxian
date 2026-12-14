@@ -1,4 +1,4 @@
-"""Atomic owner-scoped save, unlock and receipt, using the existing SQLite UOW."""
+"""Atomic owner-scoped save, unlock and receipt, using the existing legacy engine UOW."""
 
 import json
 from hashlib import sha256

@@ -9,7 +9,7 @@ from nonebot_plugin_xiuxian_2.core.numeric import (
     normalize_sect_row,
     normalize_user_row,
     register_numeric_functions,
-    sqlite_int_sort_key,
+    exact_int_sort_key,
 )
 
 

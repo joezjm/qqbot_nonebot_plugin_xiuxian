@@ -17,7 +17,7 @@ def register(case):
         "tianti-profile-read",
         "我的炼体",
         "本人/别名/冷态/读取失败",
-        "隔离 player SQLite 中写入有效、过期及缺失档案",
+        "隔离 player 原文件引擎 中写入有效、过期及缺失档案",
         "真实只读状态映射；拒绝档案读取时给出失败回复并保留错误日志",
         group="tianti-profile-parameters",
         outcome="rejection",

@@ -1,4 +1,4 @@
-"""Request-local reuse retains independent SQLite transaction boundaries."""
+"""Request-local reuse retains independent legacy engine transaction boundaries."""
 from __future__ import annotations
 
 from contextvars import copy_context
@@ -10,7 +10,7 @@ import unittest
 from unittest.mock import patch
 
 from nonebot_plugin_xiuxian_2.core.errors import DomainError
-from nonebot_plugin_xiuxian_2.core.numeric import bind_sqlite_param, exact_crystal_integer
+from nonebot_plugin_xiuxian_2.core.numeric import bind_int_param, exact_crystal_integer
 from nonebot_plugin_xiuxian_2.infrastructure.database import uow as uow_module
 
 

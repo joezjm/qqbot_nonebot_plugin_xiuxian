@@ -60,7 +60,7 @@ def register(case):
         "tower-shop-cold-read-only",
         "通天塔商店",
         "冷态玩家只读查询",
-        "隔离 player SQLite 中不存在该玩家的 tower 行",
+        "隔离 player 原文件引擎 中不存在该玩家的 tower 行",
         "返回默认积分和限购视图，三库全表投影不变",
         group="tower-shop-parameters",
     )

@@ -18,7 +18,7 @@ SCRIPTS = ROOT / "scripts"
 
 class InstallerScriptTests(unittest.TestCase):
     def test_shell_scripts_are_valid_bash(self) -> None:
-        for name in ("install.sh", "install_termux.sh", "install_macos.sh"):
+        for name in ("install.sh", "install_macos.sh"):
             subprocess.run(
                 ["bash", "-n", str(SCRIPTS / name)],
                 check=True,
@@ -282,9 +282,8 @@ class InstallerScriptTests(unittest.TestCase):
 
     def test_release_contract_and_proxy_fallback_are_explicit(self) -> None:
         install = (SCRIPTS / "install.sh").read_text(encoding="utf-8")
-        termux = (SCRIPTS / "install_termux.sh").read_text(encoding="utf-8")
         workflow = (ROOT / ".github" / "workflows" / "main.yml").read_text(encoding="utf-8")
-        for source in (install, termux):
+        for source in (install,):
             self.assertIn('RELEASE_TAG="${XIUXIAN_RELEASE_TAG:-latest}"', source)
             self.assertIn('RELEASE_ASSET="project.tar.gz"', source)
             self.assertIn(r"^v[0-9]+\.[0-9]+\.[0-9]+$", source)
@@ -296,11 +295,6 @@ class InstallerScriptTests(unittest.TestCase):
             self.assertNotIn("gh.jasonzeng.dev", source)
             self.assertNotIn("ghproxy.imciel.com", source)
             self.assertIn("tar -tzf", source)
-        bat = (SCRIPTS / "install.bat").read_text(encoding="utf-8")
-        self.assertIn("https://ghfast.top/", bat)
-        self.assertIn("https://ghproxy.vip/", bat)
-        self.assertIn("https://gh-proxy.org/", bat)
-        self.assertNotIn("ghproxy.imciel.com", bat)
         docker = (SCRIPTS / "install_docker.sh").read_text(encoding="utf-8")
         self.assertIn("https://gh-proxy.com/", docker)
         self.assertNotIn("https://ghproxy.net/", docker)
@@ -313,14 +307,11 @@ class InstallerScriptTests(unittest.TestCase):
 
     def test_installers_are_maintained_in_this_repository(self) -> None:
         readme = (ROOT / "README.md").read_text(encoding="utf-8")
-        termux = (SCRIPTS / "install_termux.sh").read_text(encoding="utf-8")
         self.assertNotIn("nonebot_plugin_xiuxian_2_pmv_file", readme)
-        self.assertNotIn("nonebot_plugin_xiuxian_2_pmv_file", termux)
         self.assertIn("DEFAULT_PROJECT_NAME=\"xiu2\"", (SCRIPTS / "install.sh").read_text(encoding="utf-8"))
 
     def test_managed_update_entrypoints_fetch_current_installers(self) -> None:
         linux = (SCRIPTS / "install.sh").read_text(encoding="utf-8")
-        termux = (SCRIPTS / "install_termux.sh").read_text(encoding="utf-8")
         readme = (ROOT / "README.md").read_text(encoding="utf-8")
         docs = (ROOT / "docs" / "installation.md").read_text(encoding="utf-8")
 
@@ -328,18 +319,13 @@ class InstallerScriptTests(unittest.TestCase):
             'curl -fsSL "https://raw.githubusercontent.com/$REPO_OWNER/$REPO_NAME/main/scripts/install.sh"',
             linux,
         )
-        self.assertIn(
-            'curl -fsSL "https://raw.githubusercontent.com/$REPO_OWNER/$REPO_NAME/main/scripts/install_termux.sh"',
-            termux,
-        )
-        self.assertIn("main/scripts/install.bat", readme)
+        self.assertIn("main/scripts/install.sh", readme)
         self.assertIn("bash /root/install.sh update", docs)
-        self.assertIn("已保存的批处理文件不会由 `project.tar.gz` 自动更新", docs)
 
-    def test_linux_and_termux_installers_share_lifecycle_and_option_contract(self) -> None:
+    def test_linux_installer_lifecycle_and_option_contract(self) -> None:
         actions = ("install", "update", "uninstall", "start", "stop", "restart", "status", "logs", "login")
         options = ("--source-mode", "--source", "--mirror", "--target", "--venv")
-        for name in ("install.sh", "install_termux.sh"):
+        for name in ("install.sh",):
             source = (SCRIPTS / name).read_text(encoding="utf-8")
             with self.subTest(installer=name):
                 for token in (*actions, *options):
@@ -347,7 +333,6 @@ class InstallerScriptTests(unittest.TestCase):
 
     def test_linux_venv_defaults_and_generated_runtime_overrides(self) -> None:
         linux = (SCRIPTS / "install.sh").read_text(encoding="utf-8")
-        termux = (SCRIPTS / "install_termux.sh").read_text(encoding="utf-8")
 
         self.assertIn('DEFAULT_VENV_PATH="/root/myenv"', linux)
         self.assertIn('VENV_PATH="${XIUXIAN_VENV_PATH:-${VENV_PATH:-$DEFAULT_VENV_PATH}}"', linux)
@@ -356,14 +341,9 @@ class InstallerScriptTests(unittest.TestCase):
         self.assertIn('XIUXIAN_VENV_PATH="\\$VENV_DIR" screen', linux)
         self.assertNotIn('.venv/bin', linux)
 
-        self.assertIn('VENV_PATH="${XIUXIAN_VENV_PATH:-${VENV_PATH:-$TERMUX_HOME/myenv}}"', termux)
-        self.assertIn('VENV_RUNTIME_PATH="\\${XIUXIAN_VENV_PATH:-$VENV_PATH}"', termux)
-        self.assertIn('VENV_PATH="\\${XIUXIAN_VENV_PATH:-$VENV_PATH}"', termux)
-        self.assertIn('XIUXIAN_VENV_PATH="\\$VENV_DIR" screen', termux)
-        self.assertNotIn('.venv/bin', termux)
 
     def test_login_routes_to_qq_bind_panel_and_onebot_auth_is_optional(self) -> None:
-        for name in ("install.sh", "install_termux.sh"):
+        for name in ("install.sh",):
             source = (SCRIPTS / name).read_text(encoding="utf-8")
             with self.subTest(installer=name):
                 self.assertIn('"QQ 官方机器人配置入口: http://127.0.0.1:5888/config"', source)
@@ -399,20 +379,34 @@ class InstallerScriptTests(unittest.TestCase):
         self.assertIn("必须同时指定 --source PATH", invalid.stdout + invalid.stderr)
 
 
-    def test_transient_databases_are_excluded_from_script_backups(self) -> None:
-        for name in ("install.sh", "install_termux.sh"):
-            source = (SCRIPTS / name).read_text(encoding="utf-8")
-            self.assertIn("data/xiuxian/message.db*", source)
-            self.assertIn("data/xiuxian/.message.db.*.migrating", source)
-            self.assertIn("data/xiuxian/activity/activity.db*", source)
+    def test_installers_connect_to_an_existing_mysql_instance_only(self) -> None:
+        """插件只使用 MySQL：安装器连接已有实例，连不上时引导配置，不安装 MySQL 本体。"""
+        linux = (SCRIPTS / "install.sh").read_text(encoding="utf-8")
+        self.assertIn("configure_mysql ||", linux)
+        self.assertIn("mysql_tool check", linux)
+        self.assertIn("mysql_tool import", linux)
+        self.assertIn("@@lower_case_table_names", linux)
+        self.assertIn("mysql_failure_guidance", linux)
+        for token in ("XIUXIAN_MYSQL_HOST", "XIUXIAN_MYSQL_PORT", "XIUXIAN_MYSQL_USER", "XIUXIAN_MYSQL_PASSWORD"):
+            self.assertIn(token, linux)
+        self.assertIn("mysql:8.0 --lower-case-table-names=1", linux)
+        # 业务数据只在 MySQL：安装器不再备份或搬迁本地库文件。
+        self.assertNotIn(".db*", linux)
+        self.assertNotIn("apt", linux.split("CORE_PIP_PACKAGES=(")[0])
+
+        docker = (SCRIPTS / "install_docker.sh").read_text(encoding="utf-8")
+        self.assertIn("ensure_mysql", docker)
+        self.assertIn("host.docker.internal:host-gateway", docker)
+        self.assertIn("mysql:8.0 --lower-case-table-names=1", docker)
+        self.assertIn("chmod 600", docker)
 
     def test_managed_start_commands_disable_development_reloader(self) -> None:
-        for name in ("install.sh", "install_termux.sh", "install.bat"):
+        for name in ("install.sh",):
             source = (SCRIPTS / name).read_text(encoding="utf-8")
             self.assertNotIn("nb run --reload", source)
 
     def test_managed_start_commands_load_plugin_runtime_env(self) -> None:
-        for name in ("install.sh", "install_termux.sh"):
+        for name in ("install.sh",):
             source = (SCRIPTS / name).read_text(encoding="utf-8")
             self.assertIn('runtime.env', source)
             self.assertIn('XIUXIAN_WEB_STATUS=true', source)
@@ -420,7 +414,7 @@ class InstallerScriptTests(unittest.TestCase):
             self.assertIn('set -a', source)
 
     def test_git_archive_layout_is_extracted_without_losing_top_directory(self) -> None:
-        for name in ("install.sh", "install_termux.sh"):
+        for name in ("install.sh",):
             with self.subTest(installer=name), tempfile.TemporaryDirectory() as temp:
                 temp_path = Path(temp)
                 archive = temp_path / "project.tar.gz"
@@ -459,7 +453,7 @@ class InstallerScriptTests(unittest.TestCase):
             release_source.mkdir()
             subprocess.run(["tar", "-xzf", str(archive), "-C", str(release_source)], check=True)
 
-            for installer in ("install.sh", "install_termux.sh"):
+            for installer in ("install.sh",):
                 with self.subTest(installer=installer):
                     deployment = temp_path / installer / "deployment"
                     extracted = temp_path / installer / "extracted"
@@ -484,7 +478,7 @@ class InstallerScriptTests(unittest.TestCase):
                     self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
     def test_invalid_archive_fails_before_deployment(self) -> None:
-        for name in ("install.sh", "install_termux.sh"):
+        for name in ("install.sh",):
             with self.subTest(installer=name), tempfile.TemporaryDirectory() as temp:
                 temp_path = Path(temp)
                 payload = temp_path / "payload"
@@ -526,7 +520,7 @@ class InstallerScriptTests(unittest.TestCase):
             encoding="utf-8"
         )
         runtime_module = "from nonebot_plugin_xiuxian_2.plugin import x\n"
-        for installer in ("install.sh", "install_termux.sh"):
+        for installer in ("install.sh",):
             with self.subTest(installer=installer):
                 self.assertEqual(
                     0,
@@ -544,47 +538,6 @@ class InstallerScriptTests(unittest.TestCase):
                     ),
                     "runtime absolute imports must still fail validate_deployment",
                 )
-
-    def test_windows_validate_deployment_excludes_nested_tests_only(self) -> None:
-        source = (SCRIPTS / "install.bat").read_text(encoding="utf-8")
-        scanner_line = next(
-            line.strip()
-            for line in source.splitlines()
-            if line.strip().startswith('python -c "') and "XIUXIAN_PLUGIN_DIR" in line
-        )
-        self.assertTrue(scanner_line.endswith('"'))
-        validator = scanner_line[len('python -c "') : -1]
-        self.assertIn("if errorlevel 1 (", source[source.index(scanner_line) :])
-        self.assertNotIn("if not errorlevel 1 (", source[source.index(scanner_line) :])
-        self.assertIn("部署代码仍包含不兼容 src.plugins 命名空间的绝对导入", source)
-
-        with tempfile.TemporaryDirectory() as temp:
-            plugin_dir = Path(temp) / "src/plugins/nonebot_plugin_xiuxian_2"
-            fixture = plugin_dir / "features/buff/tests/test_closing_repository.py"
-            fixture.parent.mkdir(parents=True)
-            fixture.write_text("from nonebot_plugin_xiuxian_2.plugin import x\n", encoding="utf-8")
-            env = os.environ | {"XIUXIAN_PLUGIN_DIR": str(plugin_dir)}
-            accepted = subprocess.run(
-                [sys.executable, "-c", validator],
-                cwd=ROOT,
-                env=env,
-                capture_output=True,
-                text=True,
-            )
-            self.assertEqual(0, accepted.returncode, accepted.stdout + accepted.stderr)
-
-            runtime_module = plugin_dir / "features/buff/repository.py"
-            runtime_module.parent.mkdir(parents=True, exist_ok=True)
-            runtime_module.write_text("from nonebot_plugin_xiuxian_2.plugin import x\n", encoding="utf-8")
-            rejected = subprocess.run(
-                [sys.executable, "-c", validator],
-                cwd=ROOT,
-                env=env,
-                capture_output=True,
-                text=True,
-            )
-            self.assertEqual(1, rejected.returncode)
-            self.assertIn("repository.py", rejected.stdout)
 
     @staticmethod
     def _quote(path: Path) -> str:

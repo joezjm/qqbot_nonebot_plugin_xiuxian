@@ -1,4 +1,4 @@
-"""Real join commands, finite SQLite failure injection, and boundary evidence."""
+"""Real join commands, finite legacy engine failure injection, and boundary evidence."""
 
 import json
 from unittest.mock import AsyncMock, patch

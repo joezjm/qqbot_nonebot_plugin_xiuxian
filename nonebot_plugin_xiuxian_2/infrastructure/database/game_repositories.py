@@ -241,8 +241,8 @@ class EconomyRepository:
         numeric = _numeric_bind()._core_numeric
         cur.execute("UPDATE user_xiuxian SET stone=xiuxian_int_store(%s,'stone','actor') WHERE rowid=%s AND user_id=%s "
                     "AND xiuxian_int_cmp(COALESCE(stone,0),%s,1,'stone','actor')=0",
-                    (numeric.bind_sqlite_param(after, exact=True), rowid, user_id,
-                     numeric.bind_sqlite_param(before, exact=True)))
+                    (numeric.bind_int_param(after, exact=True), rowid, user_id,
+                     numeric.bind_int_param(before, exact=True)))
         if cur.rowcount != 1:
             raise numeric._domain_error_type()("stone_write_rejected", "stone snapshot write rejected",
                               {"reason": "stone_write_rejected", "subject": str(user_id)})

@@ -26,7 +26,7 @@ class FakeRestoreRuntime:
         self.reloaded: list[list[str]] = []
         self.fail_database_restore = False
 
-    def plugin_backup_sqlite_database_names(self) -> list[str]:
+    def plugin_backup_storage_file_names(self) -> list[str]:
         return ["xiuxian.db", "player.db"]
 
     def restore_plugin_backup_database(

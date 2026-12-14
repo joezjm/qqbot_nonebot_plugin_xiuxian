@@ -52,7 +52,7 @@ def _non_empty_data_dir(value: str) -> str:
 
 
 def _apply_catalog_migrations(context) -> tuple[dict[str, list[str]], dict[str, list[str]], list[str]]:
-    """Mirror startup migration routing for every catalogued SQLite database."""
+    """Mirror startup migration routing for every catalogued legacy engine database."""
     catalog = build_migrations()
     applied_by_database: dict[str, list[str]] = {}
     migrations_by_database: dict[str, list[str]] = {}
