@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import unittest
+from unittest.mock import Mock
 
 from nonebot_plugin_xiuxian_2.features.database_console import (
     application,
@@ -97,6 +98,35 @@ class DatabaseConsoleSliceContractTests(unittest.TestCase):
     def test_page_size_is_clamped_before_any_query(self) -> None:
         result = self.make_repository().table_data("db", "game", per_page=9999)
         self.assertEqual(result["per_page"], schemas.MAX_TABLE_PAGE_SIZE)
+
+    def test_table_data_displays_utf8_and_numeric_bytes(self) -> None:
+        connection = Mock()
+        connection.cursor.return_value.fetchall.return_value = [
+            {
+                "total_count": 1,
+                "id": b"1",
+                "name": "修仙".encode("utf-8"),
+                "stone": bytearray(b"1.2e+20"),
+                "blob": memoryview(b"\xff"),
+            }
+        ]
+        data = repository.DatabaseConsoleRepository(
+            tables_provider=lambda: {},
+            dynamic_table_providers=(),
+            database_tables_provider=lambda _db: {
+                "game": {"fields": ["id", "name", "stone", "blob"], "primary_key": "id"}
+            },
+            connection_factory=lambda _db: connection,
+            execute_sql=lambda *_args: None,
+            sql_ident=lambda field: f'"{field}"',
+            sql_like_text=lambda field: f'"{field}" LIKE %s',
+        ).table_data("db", "game")
+        self.assertEqual(data["total"], 1)
+        self.assertEqual(
+            data["data"],
+            [{"id": "1", "name": "修仙", "stone": "120000000000000000000", "blob": "b'\\xff'"}],
+        )
+        connection.close.assert_called_once()
 
     def test_unusable_page_falls_back_to_the_declared_minimum(self) -> None:
         result = self.make_repository().table_data("db", "game", page="abc")

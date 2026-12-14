@@ -375,7 +375,13 @@ def format_plain_number(value: Any) -> str:
     if value is None:
         return ""
     if isinstance(value, (bytes, bytearray, memoryview)):
-        value = bytes(value).decode("ascii")
+        raw = bytes(value)
+        try:
+            value = raw.decode("utf-8")
+        except UnicodeDecodeError:
+            # Some database fields contain binary rather than text; show an
+            # unambiguous escaped representation instead of breaking the page.
+            return repr(raw)
     if isinstance(value, bool):
         return str(int(value))
     if isinstance(value, int):
