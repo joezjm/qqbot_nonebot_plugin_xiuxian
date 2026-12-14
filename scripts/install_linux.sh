@@ -20,7 +20,10 @@ usage() {
 不启动 Bot；已删除的源码文件被移入备份而非删除。MySQL 备份失败时中止，此时尚未改动任何文件。
 
 安装选项:
-  --mysql-socket PATH       本机 MySQL Unix socket（默认依次探测 mysql_config、
+  --interactive            首次安装交互输入 MySQL 信息（无连接参数且有终端时默认启用）
+  --non-interactive        不交互，使用参数/密码环境变量；未指定地址时探测本地 socket
+  --mysql-config-file PATH 生成的 MySQL 配置保存位置，默认 bin/mysql-client.cnf；不覆盖已有文件
+  --mysql-socket PATH       本机 MySQL Unix socket（非交互时默认依次探测 mysql_config、
                             /var/run/mysqld/mysqld.sock、/run/mysqld/mysqld.sock、/tmp/mysql.sock）
   --mysql-host HOST         改用 TCP 连接（远程或容器中的 MySQL）；与 --mysql-socket 互斥
   --mysql-port PORT         TCP 端口，默认 3306
@@ -34,12 +37,18 @@ usage() {
   --web-port PORT           Web 管理端本机端口，默认 15888
   --superuser ID            可选，QQ 管理员数字 ID；不提供则不启用管理端登录
   --systemd                 生成 bin/xiuxian.service 单元文件（不安装、不启用）
+  --no-install-deps         缺少 python3/git/mysql 客户端/uv 时只报错，不自动安装
+  --allow-older-mysql       允许低于 8.0.36 的 MySQL 8.0.16+ 实例（未在该版本验证，风险自担）
   -h, --help                显示帮助
 
 连接方式为 Unix socket 或 TCP；密码只经权限 0600 的选项文件传递。不会自动启动 MySQL。
 目标五库不存在时创建；若已存在空库则复用库名并建表；存在表/历史数据时不修改并停止。
-前提: Linux、Python 3.11 (uv 可安装)、uv、mysql 客户端，以及 lower_case_table_names=1 或 2 的
-MySQL 8.0.36+ 实例。Linux 上该参数默认为 0，必须在初始化数据目录之前设为 1。
+前提: Linux，以及 lower_case_table_names=1 或 2 的 MySQL 8.0.36+ 实例。
+Linux 上该参数默认为 0，必须在初始化数据目录之前设为 1。
+依赖 python3、git、mysql 客户端和 uv 在询问任何信息之前检查，缺少时自动安装：
+mysql 客户端经系统包管理器安装（需要 root 或 sudo），只装客户端，不装 MySQL 服务端；
+uv 装到当前用户目录，不需要 root：先运行官方安装脚本（限时 90 秒），未完成时改用 pip
+从镜像安装，镜像可用环境变量 XIUXIAN_UV_PIP_INDEX 覆盖（默认清华 PyPI 镜像）。
 
 全新安装的顺序: 建环境与复制源码 -> 导入 DDL（核对 602 张表）-> 导入 --import-dump 指定的数据
 -> 运行迁移和健康检查。备份文件须由 mysqldump 对五个业务库逐库导出（不带 --databases）；
@@ -51,6 +60,234 @@ EOF
 }
 
 fail() { printf '安装中止: %s\n' "$*" >&2; exit 1; }
+
+read_install_value() {
+  local name=$1 label=$2 default=${3:-} value
+  IFS= read -r -p "$label${default:+ [$default]}: " value || fail '输入已取消'
+  printf -v "$name" '%s' "${value:-$default}"
+}
+
+prompt_mysql_install() {
+  local password confirmation
+  printf '首次安装：请输入 MySQL 连接信息（不会安装本地 MySQL 服务端）。\n'
+  if [[ -z $socket ]]; then
+    read_install_value mysql_host '云 MySQL 地址（仅域名或 IP）' "$mysql_host"
+    [[ -n $mysql_host ]] || fail 'MySQL 地址不能为空'
+    read_install_value mysql_port 'MySQL 端口' "$mysql_port"
+  fi
+  read_install_value user 'MySQL 用户名' "$user"
+  if [[ -z $option_file && ! -v $password_env ]]; then
+    IFS= read -r -s -p 'MySQL 密码（不回显，空密码直接回车）: ' password || fail '输入已取消'
+    printf '\n'
+    IFS= read -r -s -p '再次输入 MySQL 密码: ' confirmation || fail '输入已取消'
+    printf '\n'
+    [[ $password == "$confirmation" ]] || fail '两次输入的 MySQL 密码不一致'
+    printf -v "$password_env" '%s' "$password"
+    export "$password_env"
+  fi
+  if [[ -z $option_file ]]; then
+    read_install_value config_file 'MySQL 配置保存文件' "${config_file:-$local_dir/mysql-client.cnf}"
+  fi
+}
+
+write_mysql_client_config() {
+  XIUXIAN_INSTALL_CNF_USER="$user" XIUXIAN_INSTALL_CNF_SOCKET="$socket" \
+  XIUXIAN_INSTALL_CNF_HOST="$mysql_host" XIUXIAN_INSTALL_CNF_PORT="$mysql_port" \
+  python3 - "$1" <<'PY'
+import os
+import re
+import sys
+
+
+def quote(value):
+    if "\n" in value or "\r" in value:
+        raise SystemExit("MySQL 配置值不能包含换行符")
+    return '"' + value.replace("\\", "\\\\").replace('"', '\\"') + '"'
+
+
+def password_value(value):
+    # mysql-connector keeps the password exactly as written: quotes are never
+    # stripped, unlike for the other options. So the password stays unquoted,
+    # which rules out the characters an option file cannot hold that way.
+    if value != value.strip() or (value[:1] and value[:1] in "#;") \
+            or any(char in value for char in "\"'\\") \
+            or re.search(r"\s[#;]", value) or any(ord(char) < 32 for char in value):
+        raise SystemExit(
+            "MySQL 密码不能以空白开头或结尾，也不能包含引号、反斜杠、# 或 ;，"
+            "无法保存到配置文件，请修改数据库密码后重试"
+        )
+    return "password=" + value
+
+
+lines = ["[client]", "user=" + quote(os.environ["XIUXIAN_INSTALL_CNF_USER"]),
+         password_value(os.environ.get("XIUXIAN_INSTALL_PASSWORD", ""))]
+socket = os.environ["XIUXIAN_INSTALL_CNF_SOCKET"]
+if socket:
+    lines.append("socket=" + quote(socket))
+else:
+    lines += ["host=" + quote(os.environ["XIUXIAN_INSTALL_CNF_HOST"]),
+              "port=" + quote(os.environ["XIUXIAN_INSTALL_CNF_PORT"])]
+fd = os.open(sys.argv[1], os.O_WRONLY | os.O_TRUNC | os.O_NOFOLLOW)
+with os.fdopen(fd, "w", encoding="utf-8") as stream:
+    os.fchmod(stream.fileno(), 0o600)
+    stream.write("\n".join(lines) + "\n")
+PY
+}
+
+save_mysql_client_config() {
+  python3 - "$1" "$2" <<'PY'
+import os
+import shutil
+import sys
+from pathlib import Path
+
+source, target = map(Path, sys.argv[1:3])
+target.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+try:
+    fd = os.open(target, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+except FileExistsError:
+    raise SystemExit("MySQL 配置文件已存在，不会覆盖：" + str(target))
+with os.fdopen(fd, "wb") as output, source.open("rb") as input_file:
+    shutil.copyfileobj(input_file, output)
+PY
+}
+
+# ---- MySQL 版本：8.0.36 是建表脚本完整验证过的最低版本 ----
+allow_older_mysql=0
+
+# Compares the version captured by the last =~ match with major.minor.patch.
+mysql_version_at_least() {
+  local -a have=("${BASH_REMATCH[1]}" "${BASH_REMATCH[2]}" "${BASH_REMATCH[3]}") want=("$1" "$2" "$3")
+  local index
+  for index in 0 1 2; do
+    if (( have[index] != want[index] )); then
+      (( have[index] > want[index] )) && return 0
+      return 1
+    fi
+  done
+  return 0
+}
+
+require_mysql_version() {
+  local version=$1
+  [[ $version =~ ^([0-9]+)\.([0-9]+)\.([0-9]+) ]] || fail '无法解析 MySQL 版本'
+  if mysql_version_at_least 8 0 36; then return 0; fi
+  (( allow_older_mysql == 1 )) \
+    || fail "要求 MySQL 8.0.36+（当前实例版本: $version）；确认要在更低版本上使用可加 --allow-older-mysql"
+  # CHECK constraints are only enforced from 8.0.16: older engines silently ignore them.
+  mysql_version_at_least 8 0 16 || fail "当前实例版本 $version 过低，无法强制安装（至少 MySQL 8.0.16）"
+  printf '警告: MySQL %s 低于已验证的版本 8.0.36，建表脚本没有在这个版本上验证过，继续安装...\n' "$version" >&2
+}
+
+# ---- 安装依赖：缺失时自动安装，--no-install-deps 可关闭 ----
+install_deps=1
+uv_installer_url=${XIUXIAN_UV_INSTALLER_URL:-https://astral.sh/uv/install.sh}
+# Seconds the official installer may take; it downloads its binary from GitHub releases.
+uv_installer_timeout=90
+uv_pip_index=${XIUXIAN_UV_PIP_INDEX:-https://pypi.tuna.tsinghua.edu.cn/simple}
+
+# uv installs into the user's own bin directory; a fresh shell may not have it yet.
+add_user_bin_to_path() {
+  local directory
+  for directory in "$HOME/.local/bin" "$HOME/.cargo/bin"; do
+    [[ -d $directory && :$PATH: != *":$directory:"* ]] || continue
+    PATH="$directory:$PATH"
+  done
+  export PATH
+}
+
+detect_package_manager() {
+  local manager
+  for manager in dnf yum apt-get zypper pacman; do
+    if command -v "$manager" >/dev/null; then printf '%s\n' "$manager"; return 0; fi
+  done
+  return 1
+}
+
+# System packages need root; sudo is used only when the account is not root.
+install_system_packages() {
+  local manager
+  local -a command_line=()
+  manager=$(detect_package_manager) || fail "未找到包管理器，请手动安装: $*"
+  printf '安装系统依赖: %s\n' "$*"
+  case $manager in
+    apt-get) command_line=(env DEBIAN_FRONTEND=noninteractive apt-get install -y "$@") ;;
+    zypper) command_line=(zypper --non-interactive install "$@") ;;
+    pacman) command_line=(pacman -S --noconfirm "$@") ;;
+    *) command_line=("$manager" install -y "$@") ;;
+  esac
+  if (( EUID != 0 )); then
+    command -v sudo >/dev/null || fail "安装 $* 需要 root 权限，请用 root 运行或手动安装"
+    command_line=(sudo "${command_line[@]}")
+  fi
+  "${command_line[@]}" || fail "系统依赖安装失败: $*（请检查网络、软件源或 sudo 权限）"
+}
+
+install_uv_with_pip() {
+  local -a command_line=(python3 -m pip install --user --disable-pip-version-check --no-input -q)
+  python3 -m pip --version >/dev/null 2>&1 || install_system_packages python3-pip
+  "${command_line[@]}" --index-url "$uv_pip_index" uv >/dev/null 2>&1 \
+    || "${command_line[@]}" --break-system-packages --index-url "$uv_pip_index" uv >/dev/null 2>&1 \
+    || "${command_line[@]}" --break-system-packages --index-url https://pypi.org/simple uv >/dev/null 2>&1 \
+    || return 1
+  add_user_bin_to_path
+}
+
+# The official installer fetches its binary from GitHub releases, which can be very
+# slow or unreachable on some networks. It gets a time limit; pip is the fallback.
+install_uv() {
+  local installer status=1
+  command -v curl >/dev/null || install_system_packages curl
+  printf '安装 uv（官方安装脚本，限时 %s 秒）: %s\n' "$uv_installer_timeout" "$uv_installer_url"
+  installer=$(mktemp) || fail '无法创建临时文件'
+  if curl -fsSL --retry 3 --retry-delay 2 --connect-timeout 20 --max-time 60 -o "$installer" "$uv_installer_url" \
+      && timeout "$uv_installer_timeout" sh "$installer"; then
+    status=0
+  fi
+  rm -f -- "$installer"
+  add_user_bin_to_path
+  if (( status == 0 )) && command -v uv >/dev/null; then return 0; fi
+  printf '官方安装脚本未能完成，改用 pip 安装 uv: %s\n' "$uv_pip_index"
+  install_uv_with_pip || fail 'uv 安装失败，请手动安装后重试: https://docs.astral.sh/uv/getting-started/installation/'
+  add_user_bin_to_path
+}
+
+# Runs before any question, so a missing tool is never found after the user typed input.
+ensure_install_dependencies() {
+  add_user_bin_to_path
+  local program manager
+  local -a missing=() packages=()
+  for program in python3 git mysql uv; do
+    command -v "$program" >/dev/null || missing+=("$program")
+  done
+  ((${#missing[@]} == 0)) && return 0
+  (( install_deps == 1 )) || fail "缺少依赖: ${missing[*]}（已用 --no-install-deps 关闭自动安装）"
+  printf '缺少依赖: %s，开始自动安装...\n' "${missing[*]}"
+  for program in python3 git mysql; do
+    [[ " ${missing[*]} " == *" $program "* ]] || continue
+    if [[ $program == mysql ]] && [[ $(detect_package_manager) == apt-get ]]; then
+      packages+=(default-mysql-client)
+    else
+      packages+=("$program")
+    fi
+  done
+  ((${#packages[@]} == 0)) || install_system_packages "${packages[@]}"
+  [[ " ${missing[*]} " == *" uv "* ]] && install_uv
+  add_user_bin_to_path
+  missing=()
+  for program in python3 git mysql uv; do
+    command -v "$program" >/dev/null || missing+=("$program")
+  done
+  ((${#missing[@]} == 0)) || fail "自动安装后仍缺少: ${missing[*]}，请手动安装后重试"
+}
+
+# The tools were installed before taking the lock; here a missing one is only reported.
+require_install_dependencies() {
+  local program
+  for program in "$@"; do
+    command -v "$program" >/dev/null || fail "缺少 $program；请先安装，或去掉 --no-install-deps 让脚本自动安装"
+  done
+}
 
 # The launcher is regenerated on install and on every update, so a deployment picks up
 # launcher fixes (stop/restart/status) together with the plugin code.
@@ -434,7 +671,7 @@ run_update() {
   stamp=$(date +%Y%m%d-%H%M%S)
   dest="$local_dir/backup-update-$stamp"
   mkdir -p "$dest/config" "$dest/data" "$dest/stale"
-  local -a config_files=(.env .env.dev runtime.env)
+  local -a config_files=(.env .env.dev runtime.env mysql-client.cnf)
   for name in "${config_files[@]}"; do
     if [[ -f $local_dir/$name ]]; then cp -p "$local_dir/$name" "$dest/config/$name"; fi
   done
@@ -452,6 +689,16 @@ run_update() {
       cmp -s "$local_dir/$name" "$dest/config/$name" || fail "配置冷备校验失败: $name"
     fi
   done
+
+  (
+    unset XIUXIAN_MYSQL_CONFIG
+    source "$local_dir/runtime.env"
+    if [[ -n ${XIUXIAN_MYSQL_CONFIG:-} ]]; then
+      [[ -f $XIUXIAN_MYSQL_CONFIG ]] || fail 'runtime.env 指定的 MySQL 配置文件不存在'
+      cp -p -- "$XIUXIAN_MYSQL_CONFIG" "$dest/config/mysql-client.cnf"
+      cmp -s -- "$XIUXIAN_MYSQL_CONFIG" "$dest/config/mysql-client.cnf" || fail 'MySQL 配置冷备校验失败'
+    fi
+  ) || fail 'MySQL 配置冷备失败，尚未同步代码'
 
   # 1b. Optional MySQL backup. It runs before anything is changed; a failed or
   #     incomplete dump stops the update here, with nothing modified yet.
@@ -588,15 +835,21 @@ PY
   printf '启动: bash %s/start.sh\n' "$local_dir"
 }
 
+if [[ ${XIUXIAN_LINUX_INSTALLER_LIBRARY_ONLY:-} == 1 ]]; then
+  return 0 2>/dev/null || exit 0
+fi
+
 if [[ ${1:-} == --help || ${1:-} == -h ]]; then
   usage
   exit 0
 fi
 
 export PATH="/usr/local/mysql/bin:/usr/local/bin:/usr/bin:$PATH"
+add_user_bin_to_path
 if [[ ${1:-} == update ]]; then
   shift
   if [[ ${XIUXIAN_LINUX_INSTALL_LOCKED:-} != 1 ]]; then
+    ensure_install_dependencies
     with_validation_lock update --locked "$@"
     exit $?
   fi
@@ -607,11 +860,16 @@ fi
 
 socket='' user=root expected_datadir='' option_file='' port=18080 web_port=15888 superuser=''
 mysql_host='' mysql_port=3306 password_env=XIUXIAN_MYSQL_INSTALL_PASSWORD import_dump='' systemd=0
+input_mode=auto config_file=''
 while (($#)); do
   case "$1" in
+    --interactive) input_mode=interactive; shift ;;
+    --non-interactive) input_mode=non-interactive; shift ;;
+    --no-install-deps) install_deps=0; shift ;;
+    --allow-older-mysql) allow_older_mysql=1; shift ;;
     --systemd) systemd=1; shift ;;
     --mysql-socket|--mysql-user|--mysql-datadir|--mysql-option-file|--port|--web-port|--superuser|\
-    --mysql-host|--mysql-port|--mysql-password-env|--import-dump)
+    --mysql-host|--mysql-port|--mysql-password-env|--import-dump|--mysql-config-file)
       (($# >= 2)) || fail "$1 缺少参数"
       case "$1" in
         --mysql-socket) socket=$2 ;;
@@ -624,6 +882,7 @@ while (($#)); do
         --mysql-host) mysql_host=$2 ;;
         --mysql-port) mysql_port=$2 ;;
         --mysql-password-env) password_env=$2 ;;
+        --mysql-config-file) config_file=$2 ;;
         --import-dump) import_dump=$2 ;;
       esac
       shift 2 ;;
@@ -632,8 +891,21 @@ while (($#)); do
 done
 
 [[ $(uname -s) == Linux ]] || fail '仅支持 Linux'
-[[ $user =~ ^[a-zA-Z0-9_]+$ ]] || fail 'MySQL 用户名仅支持字母、数字与下划线'
 [[ $password_env =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]] || fail '--mysql-password-env 必须是合法的环境变量名'
+repo=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)
+local_dir="$repo/bin"
+[[ ! -e $local_dir && ! -L $local_dir ]] || fail "安装目录已存在，不会覆盖: $local_dir"
+# Before any question: a missing tool is installed here, never reported after the user typed input.
+ensure_install_dependencies
+if [[ $input_mode == auto && -t 0 && -z $mysql_host && -z $socket && -z $option_file ]]; then
+  input_mode=interactive
+fi
+if [[ $input_mode == interactive ]]; then
+  [[ -t 0 ]] || fail '交互安装需要终端；请直接运行脚本，或使用 --non-interactive 和连接参数'
+  prompt_mysql_install
+fi
+[[ $user =~ ^[a-zA-Z0-9_]+$ ]] || fail 'MySQL 用户名仅支持字母、数字与下划线'
+[[ -z $mysql_host || ( $mysql_host != *[[:space:]]* && $mysql_host != */* ) ]] || fail 'MySQL 地址只能填写域名或 IP，不能带 URL 或空白'
 [[ -z $superuser || $superuser =~ ^[0-9]+$ ]] || fail '管理员 ID 必须为数字'
 for value in "$port" "$web_port" "$mysql_port"; do
   [[ $value =~ ^[0-9]+$ ]] || fail '端口必须是数字'
@@ -642,12 +914,7 @@ done
 (( 10#$port != 10#$web_port )) || fail 'Bot 与 Web 端口不得相同'
 [[ -z $socket || -z $mysql_host ]] || fail '--mysql-socket 与 --mysql-host 只能指定一个'
 
-for program in python3 uv mysql git; do
-  command -v "$program" >/dev/null || fail "缺少 $program"
-done
-repo=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)
-local_dir="$repo/bin"
-[[ ! -e $local_dir && ! -L $local_dir ]] || fail "安装目录已存在，不会覆盖: $local_dir"
+require_install_dependencies python3 uv mysql git
 if [[ -z $mysql_host && -z $socket ]]; then
   # No socket given: the server's own default, then the usual Linux locations.
   if command -v mysql_config >/dev/null; then
@@ -669,20 +936,40 @@ if [[ -n $expected_datadir ]]; then
   expected_datadir=$(cd "$expected_datadir" 2>/dev/null && pwd -P || printf '%s' "${expected_datadir%/}")
 fi
 # The password: an existing option file, or one built here from the named variable.
-generated_cnf=''
 if [[ -n $option_file ]]; then
+  [[ -z $config_file ]] || fail '--mysql-option-file 与 --mysql-config-file 不能同时指定'
   [[ -f $option_file && ! -L $option_file ]] || fail '选项文件不存在或是符号链接'
   option_file=$(cd "$(dirname "$option_file")" && pwd -P)/$(basename "$option_file")
   option_mode=$(stat -c %a "$option_file")
   (( (8#$option_mode & 077) == 0 )) || fail '选项文件不得允许同组或其他用户读取'
-elif [[ -n ${!password_env:-} ]]; then
-  generated_cnf=$password_env
+else
+  config_file=$(python3 - "${config_file:-$local_dir/mysql-client.cnf}" <<'PY'
+import os
+import sys
+path = sys.argv[1]
+if "\n" in path or "\r" in path:
+    raise SystemExit("MySQL 配置路径不能包含换行符")
+print(os.path.abspath(os.path.expanduser(path)))
+PY
+  )
+  [[ ! -e $config_file && ! -L $config_file ]] || fail "MySQL 配置文件已存在，不会覆盖: $config_file"
+  case "$config_file" in
+    "$local_dir"|"$local_dir/.env"|"$local_dir/.env.dev"|"$local_dir/runtime.env"|\
+    "$local_dir/start.sh"|"$local_dir/bot.py"|"$local_dir/pyproject.toml"|"$local_dir/xiuxian.service"|\
+    "$local_dir/venv"|"$local_dir/venv/"*|"$local_dir/src"|"$local_dir/src/"*|\
+    "$local_dir/data"|"$local_dir/data/"*|"$local_dir/log"|"$local_dir/log/"*)
+      fail 'MySQL 配置文件不能使用程序入口、运行配置或数据目录的路径' ;;
+  esac
+  if [[ -v $password_env ]]; then export "$password_env"; fi
 fi
 
 # Linux has no macOS ownership rules: the server runs under its own service account.
 # The installing account only needs to reach the socket and to be a MySQL account.
 if [[ ${XIUXIAN_LINUX_INSTALL_LOCKED:-} != 1 ]]; then
-  args=(--mysql-user "$user" --port "$port" --web-port "$web_port" --mysql-password-env "$password_env")
+  args=(--non-interactive --mysql-user "$user" --port "$port" --web-port "$web_port" --mysql-password-env "$password_env")
+  # Every option that matters after the lock must be forwarded: the re-entry is a new run.
+  (( allow_older_mysql == 0 )) || args+=(--allow-older-mysql)
+  if [[ -n $config_file ]]; then args+=(--mysql-config-file "$config_file"); fi
   if [[ -n $mysql_host ]]; then args+=(--mysql-host "$mysql_host" --mysql-port "$mysql_port")
   else args+=(--mysql-socket "$socket"); fi
   if [[ -n $expected_datadir ]]; then args+=(--mysql-datadir "$expected_datadir"); fi
@@ -694,6 +981,7 @@ if [[ ${XIUXIAN_LINUX_INSTALL_LOCKED:-} != 1 ]]; then
   exit $?
 fi
 [[ ! -e $local_dir && ! -L $local_dir ]] || fail '等待锁期间安装目录已被使用'
+export XIUXIAN_INSTALL_PASSWORD="${!password_env:-}"
 unset XIUXIAN_MYSQL_HOST XIUXIAN_MYSQL_PORT XIUXIAN_MYSQL_PASSWORD XIUXIAN_MYSQL_CONFIG MYSQL_PWD
 
 # CLIENT_ARGS: the mysql client arguments for this run; the password stays in an option file.
@@ -701,17 +989,10 @@ tmp_cnf=''
 client_args() {
   if [[ -n $option_file ]]; then
     CLIENT_ARGS=("--defaults-extra-file=$option_file")
-  elif [[ -n $generated_cnf ]]; then
-    tmp_cnf=$(mktemp)
-    chmod 600 "$tmp_cnf"
-    python3 - "$tmp_cnf" "${!generated_cnf}" <<'PY'
-import sys
-with open(sys.argv[1], "w", encoding="utf-8") as stream:
-    stream.write("[client]\npassword=\"" + sys.argv[2].replace("\\", "\\\\").replace('"', '\\"') + "\"\n")
-PY
-    CLIENT_ARGS=("--defaults-extra-file=$tmp_cnf")
   else
-    CLIENT_ARGS=(--no-defaults)
+    tmp_cnf=$(mktemp)
+    write_mysql_client_config "$tmp_cnf"
+    CLIENT_ARGS=("--defaults-extra-file=$tmp_cnf")
   fi
   if [[ -n $mysql_host ]]; then
     CLIENT_ARGS+=(--protocol=tcp "--host=$mysql_host" "--port=$mysql_port")
@@ -723,22 +1004,23 @@ PY
 trap '[[ -z $tmp_cnf ]] || rm -f -- "$tmp_cnf"' EXIT
 client_args
 
-meta=$("${CLIENT_ARGS[@]}" -e 'SELECT @@version, @@datadir, @@lower_case_table_names') || fail '无法连接 MySQL 实例或查询版本'
+meta=$(mysql "${CLIENT_ARGS[@]}" -e 'SELECT @@version, @@datadir, @@lower_case_table_names') || fail '无法连接 MySQL 实例或查询版本'
 IFS=$'\t' read -r version actual_datadir lower_case_tables <<< "$meta"
 [[ $version =~ ^([0-9]+)\.([0-9]+)\.([0-9]+) ]] || fail '无法解析 MySQL 版本'
-(( BASH_REMATCH[1] > 8 || (BASH_REMATCH[1] == 8 && (BASH_REMATCH[2] > 0 || (BASH_REMATCH[2] == 0 && BASH_REMATCH[3] >= 36))) )) || fail '要求 MySQL 8.0.36+'
+require_mysql_version "$version"
+
 if [[ -n $expected_datadir && ${actual_datadir%/} != "${expected_datadir%/}" ]]; then
   fail "服务器数据目录 ($actual_datadir) 与 --mysql-datadir 不一致"
 fi
 [[ $lower_case_tables == 1 || $lower_case_tables == 2 ]] || fail '实例需要 lower_case_table_names=1 或 2；该参数只能在初始化数据目录之前设置，请对全新实例设置后重试'
-existing=$("${CLIENT_ARGS[@]}" -e "SELECT schema_name FROM information_schema.schemata WHERE schema_name IN ('game_data','player_data','trade_data','impart_data','message_data') ORDER BY schema_name") || fail '无法列出目标数据库'
+existing=$(mysql "${CLIENT_ARGS[@]}" -e "SELECT schema_name FROM information_schema.schemata WHERE schema_name IN ('game_data','player_data','trade_data','impart_data','message_data') ORDER BY schema_name") || fail '无法列出目标数据库'
 if [[ -n $existing ]]; then
-  existing_tables=$("${CLIENT_ARGS[@]}" -e "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema IN ('game_data','player_data','trade_data','impart_data','message_data')") || fail '无法检查目标库中的表'
+  existing_tables=$(mysql "${CLIENT_ARGS[@]}" -e "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema IN ('game_data','player_data','trade_data','impart_data','message_data')") || fail '无法检查目标库中的表'
   [[ $existing_tables =~ ^[0-9]+$ ]] || fail '目标库表数检查结果无效'
   [[ $existing_tables == 0 ]] || fail '目标库已有表：为避免修改已有业务数据，不会建表或运行迁移；请改用全新实例'
-  incompatible=$("${CLIENT_ARGS[@]}" -e "SELECT schema_name FROM information_schema.schemata WHERE schema_name IN ('game_data','player_data','trade_data','impart_data','message_data') AND default_collation_name <> 'utf8mb4_bin'") || fail '无法核对已有目标库的排序规则'
+  incompatible=$(mysql "${CLIENT_ARGS[@]}" -e "SELECT schema_name FROM information_schema.schemata WHERE schema_name IN ('game_data','player_data','trade_data','impart_data','message_data') AND default_collation_name <> 'utf8mb4_bin'") || fail '无法核对已有目标库的排序规则'
   [[ -z $incompatible ]] || fail '已有目标库的排序规则不是 utf8mb4_bin，请使用全新实例'
-  routines=$("${CLIENT_ARGS[@]}" -e "SELECT COUNT(*) FROM information_schema.routines WHERE routine_schema IN ('game_data','player_data','trade_data','impart_data','message_data')") || fail '无法核对已有目标库中的函数'
+  routines=$(mysql "${CLIENT_ARGS[@]}" -e "SELECT COUNT(*) FROM information_schema.routines WHERE routine_schema IN ('game_data','player_data','trade_data','impart_data','message_data')") || fail '无法核对已有目标库中的函数'
   [[ $routines == 0 ]] || fail '已有目标库包含函数或过程，不会覆盖；请使用全新实例'
   printf '检测到已有空业务库；保留这些库，仅创建缺失库及空表。\n'
 fi
@@ -798,25 +1080,12 @@ fi
 config_line=''
 if [[ -n $option_file ]]; then
   config_line="XIUXIAN_MYSQL_CONFIG=$(printf '%q' "$option_file")"
-elif [[ -n $generated_cnf ]]; then
-  client_cnf="$local_dir/mysql-client.cnf"
-  python3 - "$client_cnf" "$user" "${!generated_cnf}" "$socket" "$mysql_host" "$mysql_port" <<'PY'
-import sys
-
-path, user, password, socket, host, port = sys.argv[1:7]
-def quote(value):
-    return '"' + str(value).replace("\\", "\\\\").replace('"', '\\"') + '"'
-lines = ["[client]", "user=" + quote(user), "password=" + quote(password)]
-if socket:
-    lines.append("socket=" + quote(socket))
-else:
-    lines += ["host=" + quote(host), "port=" + quote(port)]
-with open(path, "w", encoding="utf-8") as stream:
-    stream.write("\n".join(lines) + "\n")
-PY
-  chmod 600 "$client_cnf"
-  config_line="XIUXIAN_MYSQL_CONFIG=$(printf '%q' "$client_cnf")"
+else
+  save_mysql_client_config "$tmp_cnf" "$config_file"
+  config_line="XIUXIAN_MYSQL_CONFIG=$(printf '%q' "$config_file")"
+  printf 'MySQL 连接信息已保存: %s（权限 0600）\n' "$config_file"
 fi
+unset XIUXIAN_INSTALL_PASSWORD
 {
   printf 'XIUXIAN_DB_BACKEND=mysql\nXIUXIAN_MYSQL_USER=%q\nXIUXIAN_DATA_DIR=%q\n' "$user" "$local_dir/data/xiuxian"
   if [[ -n $mysql_host ]]; then
@@ -832,15 +1101,15 @@ chmod 600 "$local_dir/.env" "$local_dir/.env.dev" "$local_dir/runtime.env"
 chmod 700 "$local_dir/start.sh"
 
 # Dependencies may take time to install; refuse if another process populated the target schemas meanwhile.
-latest=$("${CLIENT_ARGS[@]}" -e "SELECT schema_name FROM information_schema.schemata WHERE schema_name IN ('game_data','player_data','trade_data','impart_data','message_data') ORDER BY schema_name") || fail '无法重新核对目标数据库'
+latest=$(mysql "${CLIENT_ARGS[@]}" -e "SELECT schema_name FROM information_schema.schemata WHERE schema_name IN ('game_data','player_data','trade_data','impart_data','message_data') ORDER BY schema_name") || fail '无法重新核对目标数据库'
 [[ $latest == "$existing" ]] || fail '依赖安装期间目标库状态发生变化，不执行 DDL'
-latest_tables=$("${CLIENT_ARGS[@]}" -e "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema IN ('game_data','player_data','trade_data','impart_data','message_data')") || fail '无法重新核对目标表'
+latest_tables=$(mysql "${CLIENT_ARGS[@]}" -e "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema IN ('game_data','player_data','trade_data','impart_data','message_data')") || fail '无法重新核对目标表'
 [[ $latest_tables == 0 ]] || fail '依赖安装期间目标库出现表，不执行 DDL'
 for name in 00-create-schemas 10-game_data 20-player_data 30-trade_data 40-impart_data 50-message_data 90-indexes 91-core-runtime 95-triggers; do
   printf '导入 DDL: %s\n' "$name"
-  "${CLIENT_ARGS[@]}" < "$repo/docs-bk/database-info/mysql-db/$name.sql"
+  mysql "${CLIENT_ARGS[@]}" < "$repo/docs-bk/database-info/mysql-db/$name.sql"
 done
-table_count=$("${CLIENT_ARGS[@]}" -e "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema IN ('game_data','player_data','trade_data','impart_data','message_data') AND table_type = 'BASE TABLE'") || fail '无法核对新建表数'
+table_count=$(mysql "${CLIENT_ARGS[@]}" -e "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema IN ('game_data','player_data','trade_data','impart_data','message_data') AND table_type = 'BASE TABLE'") || fail '无法核对新建表数'
 [[ $table_count == 602 ]] || fail "DDL 表数不符(期望 602, 实际 ${table_count})，停止迁移"
 
 # Existing data: one mysqldump file per business schema, plain or gzipped. The
@@ -862,8 +1131,8 @@ if [[ -n $import_dump ]]; then
     [[ -f $file && ! -L $file ]] || fail "备份文件无效: $file"
     printf '导入数据: %s\n' "$schema"
     case $file in
-      *.gz) gunzip -c "$file" | "${CLIENT_ARGS[@]}" "$schema" ;;
-      *) "${CLIENT_ARGS[@]}" "$schema" < "$file" ;;
+      *.gz) gunzip -c "$file" | mysql "${CLIENT_ARGS[@]}" "$schema" ;;
+      *) mysql "${CLIENT_ARGS[@]}" "$schema" < "$file" ;;
     esac
     imported=$((imported + 1))
   done

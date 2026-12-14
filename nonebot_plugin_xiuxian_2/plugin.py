@@ -1744,6 +1744,29 @@ def install_driver_hooks(driver: Any) -> tuple[Any, Any]:
             register_bank_first_use_extended_matchers(driver, holder)
         from .adapters.nonebot.matchers import rebuild_on_compat_index
         rebuild_on_compat_index()
+        # Import and initialise the legacy store off the event loop. Wait for the
+        # warm-up before accepting commands, so the first user never pays for it.
+        if os.environ.get("XIUXIAN_STARTUP_DB_WARMUP", "1").strip().lower() not in {"0", "false", "no", "off"}:
+            import asyncio
+            import time
+            from nonebot.log import logger
+
+            def warm_store() -> None:
+                started = time.perf_counter()
+                try:
+                    from .infrastructure.database.game_storage import warm_database
+                    imported = time.perf_counter()
+                    success = warm_database()
+                except Exception as error:
+                    logger.warning(f"数据库预热失败，将在首次使用时重试：{error}")
+                else:
+                    if success:
+                        logger.info(
+                            f"数据库预热完成，总耗时 {time.perf_counter() - started:.2f} 秒，"
+                            f"模块导入 {imported - started:.2f} 秒，初始化 {time.perf_counter() - imported:.2f} 秒"
+                        )
+
+            await asyncio.to_thread(warm_store)
 
     async def on_shutdown() -> None:
         lifecycle = holder.get("lifecycle")

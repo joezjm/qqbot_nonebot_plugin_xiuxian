@@ -92,24 +92,66 @@ def _quote_ident(name: str) -> str:
     return db_backend.quote_ident(str(name))
 
 
+def warm_database() -> bool:
+    """Do the store's one-time connect, schema check and migration check ahead of time.
+
+    The first use of the store costs seconds: it connects, imports the storage
+    modules lazily and checks the schema, over the network when the database is
+    remote. Running this in a worker thread during startup moves that cost away
+    from the first user. Safe to call more than once. A failure is logged, and the
+    next use of the store retries.
+    """
+    try:
+        XiuxianDateManage()
+    except Exception as error:
+        logger.warning(f"数据库预热失败，将在首次使用时重试：{error}")
+        return False
+    return True
+
+
 class XiuxianDateManage:
     global xiuxian_num
     _instance = {}
     _has_init = {}
+    _init_lock = threading.RLock()
 
     def __new__(cls):
-        if cls._instance.get(xiuxian_num) is None:
-            cls._instance[xiuxian_num] = super(XiuxianDateManage, cls).__new__(cls)
-        return cls._instance[xiuxian_num]
+        with cls._init_lock:
+            if cls._instance.get(xiuxian_num) is None:
+                cls._instance[xiuxian_num] = super(XiuxianDateManage, cls).__new__(cls)
+            return cls._instance[xiuxian_num]
 
     def __init__(self):
-        if not self._has_init.get(xiuxian_num):
+        # Commands and startup warm-up can race; don't expose a half-built store.
+        if self._has_init.get(xiuxian_num):
+            return
+        with self._init_lock:
+            if self._has_init.get(xiuxian_num):
+                return
+            try:
+                self._initialize()
+            except BaseException:
+                # A connection may already exist when a later schema check fails.
+                conn = getattr(self, "conn", None)
+                if conn is not None:
+                    self.conn = None
+                    try:
+                        conn.close()
+                    except Exception:
+                        pass
+                self._has_init.pop(xiuxian_num, None)
+                raise
             self._has_init[xiuxian_num] = True
+
+    def _initialize(self):
+        if not self._has_init.get(xiuxian_num):
             self.database_path = DATABASE
             if not self.database_path.exists():
                 self.database_path.mkdir(parents=True)
             self.database_path /= "xiuxian.db"
+            started = time.perf_counter()
             self.conn = db_backend.connect(self.database_path, check_same_thread=False)
+            connected = time.perf_counter()
             self._conn_lock = threading.RLock()
             self.lock = self._conn_lock
             self._business_lock = threading.RLock()
@@ -132,7 +174,14 @@ class XiuxianDateManage:
             )
             logger.opt(colors=True).info(f"<green>修仙数据库已连接！</green>")
             self._check_data()
+            checked = time.perf_counter()
             self._run_core_migrations()
+            migrated = time.perf_counter()
+            logger.info(
+                f"数据库预热分段：适配器 {connected - started:.2f} 秒，"
+                f"结构检查 {checked - connected:.2f} 秒，"
+                f"迁移检查 {migrated - checked:.2f} 秒"
+            )
 
     def close(self):
         from .exact_rank_reader import wait_for_exact_rank_reads

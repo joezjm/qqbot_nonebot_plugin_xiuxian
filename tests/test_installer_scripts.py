@@ -3,6 +3,7 @@ from __future__ import annotations
 import os
 import re
 import shlex
+import shutil
 import socket
 import subprocess
 import sys
@@ -16,9 +17,496 @@ ROOT = Path(__file__).resolve().parents[1]
 SCRIPTS = ROOT / "scripts"
 
 
+class LinuxMySQLInstallTests(unittest.TestCase):
+    def _env(self, **values: str) -> dict[str, str]:
+        env = {key: value for key, value in os.environ.items()
+               if not key.startswith("XIUXIAN_") and key not in {"BASH_ENV", "MYSQL_PWD"}}
+        env.update(values)
+        return env
+
+    def _shell(self, command: str, **values: str) -> subprocess.CompletedProcess[str]:
+        script = shlex.quote(str(SCRIPTS / "install_linux.sh"))
+        # An absolute path: some cases restrict PATH to hide installed tools.
+        return subprocess.run(
+            [shutil.which("bash") or "bash", "-c", f"source {script}; {command}"], cwd=ROOT,
+            env=self._env(XIUXIAN_LINUX_INSTALLER_LIBRARY_ONLY="1", **values),
+            capture_output=True, text=True, timeout=10,
+        )
+
+    def _mock_client(self, directory: Path) -> dict[str, str]:
+        shell_env = directory / "bash_env"
+        shell_env.write_text(
+            'uv() { :; }\n'
+            'flock() { shift 3; "$@"; }\n'
+            'mysql() { cp -- "${1#--defaults-extra-file=}" "$CAPTURE_CNF"; '
+            'printf "模拟连接中止\\n" >&2; return 1; }\n', encoding="utf-8",
+        )
+        return self._env(BASH_ENV=str(shell_env), TMPDIR=str(directory),
+                         CAPTURE_CNF=str(directory / "captured.cnf"))
+
+    def test_complete_config_preserves_password_and_permissions(self) -> None:
+        with tempfile.TemporaryDirectory(dir=ROOT) as directory:
+            private = Path(directory)
+            temporary = private / "temporary.cnf"
+            temporary.touch()
+            target = private / "config dir" / "mysql.cnf"
+            # Characters that need no quoting: the stored password must come out
+            # byte for byte, because mysql-connector keeps it exactly as written.
+            password = "Passw0rd!中文%&*+=:?<>~,./|()[]{}^_@"
+            result = self._shell(
+                'user=cloud_user; socket=""; mysql_host=db.example.test; mysql_port=3307; '
+                'write_mysql_client_config "$TEMP_CNF"; '
+                'save_mysql_client_config "$TEMP_CNF" "$TARGET_CNF"',
+                TEMP_CNF=str(temporary), TARGET_CNF=str(target),
+                XIUXIAN_INSTALL_PASSWORD=password,
+            )
+            self.assertEqual(0, result.returncode, result.stderr)
+            self.assertEqual(
+                '[client]\nuser="cloud_user"\npassword=' + password +
+                '\nhost="db.example.test"\nport="3307"\n', target.read_text(),
+            )
+            self.assertEqual(0o600, target.stat().st_mode & 0o777)
+            self.assertEqual(0o700, target.parent.stat().st_mode & 0o777)
+            self.assertNotIn(password, result.stdout + result.stderr)
+
+    def test_empty_password_and_socket_config(self) -> None:
+        with tempfile.TemporaryDirectory(dir=ROOT) as directory:
+            config = Path(directory) / "temporary.cnf"
+            config.touch()
+            result = self._shell(
+                'user=root; socket=/tmp/example.sock; mysql_host=""; mysql_port=3306; '
+                'write_mysql_client_config "$TEMP_CNF"', TEMP_CNF=str(config),
+            )
+            self.assertEqual(0, result.returncode, result.stderr)
+            self.assertEqual('[client]\nuser="root"\npassword=\nsocket="/tmp/example.sock"\n',
+                             config.read_text())
+
+    def test_existing_file_and_symlink_are_not_overwritten(self) -> None:
+        with tempfile.TemporaryDirectory(dir=ROOT) as directory:
+            private = Path(directory)
+            source, existing, link = (private / name for name in ("source", "existing", "link"))
+            source.write_text("new")
+            existing.write_text("keep")
+            link.symlink_to(existing)
+            for target in (existing, link):
+                result = self._shell('save_mysql_client_config "$SOURCE" "$TARGET"',
+                                     SOURCE=str(source), TARGET=str(target))
+                self.assertNotEqual(0, result.returncode)
+                self.assertIn("不会覆盖", result.stderr)
+                self.assertEqual("keep", existing.read_text())
+
+    def test_password_newlines_are_rejected_before_write(self) -> None:
+        with tempfile.TemporaryDirectory(dir=ROOT) as directory:
+            config = Path(directory) / "temporary.cnf"
+            config.write_text("keep")
+            result = self._shell(
+                'user=root; socket=""; mysql_host=db.example.test; mysql_port=3306; '
+                'write_mysql_client_config "$TEMP_CNF"', TEMP_CNF=str(config),
+                XIUXIAN_INSTALL_PASSWORD="invalid\npassword",
+            )
+            self.assertNotEqual(0, result.returncode)
+            self.assertIn("无法保存到配置文件", result.stderr)
+            self.assertNotIn("invalid", result.stderr)
+            self.assertEqual("keep", config.read_text())
+
+    def test_passwords_an_option_file_cannot_hold_are_rejected(self) -> None:
+        # mysql-connector never strips quotes from the password, and an option file
+        # treats #, ; and surrounding whitespace as comments or padding. The mysql
+        # CLI accepted all of these quoted; the plugin then failed to log in.
+        unsafe = (
+            " leading-space", "trailing-space ", "#starts-with-hash", ";starts-with-semicolon",
+            "has # inside", "has ; inside", "quote\"inside", "back\\slash", "line\nbreak",
+        )
+        for password in unsafe:
+            with self.subTest(password=password), tempfile.TemporaryDirectory(dir=ROOT) as directory:
+                config = Path(directory) / "temporary.cnf"
+                config.write_text("keep")
+                result = self._shell(
+                    'user=root; socket=""; mysql_host=db.example.test; mysql_port=3306; '
+                    'write_mysql_client_config "$TEMP_CNF"', TEMP_CNF=str(config),
+                    XIUXIAN_INSTALL_PASSWORD=password,
+                )
+                self.assertNotEqual(0, result.returncode)
+                self.assertIn("无法保存到配置文件", result.stderr)
+                self.assertIn("请修改数据库密码", result.stderr)
+                self.assertNotIn(password.strip(), result.stderr)
+                self.assertEqual("keep", config.read_text())
+
+    def test_noninteractive_parameters_use_mock_client_and_clean_temporary_file(self) -> None:
+        target = ROOT / "bin"
+        if target.exists() or target.is_symlink():
+            self.skipTest("installer target already exists")
+        with tempfile.TemporaryDirectory(dir=ROOT) as directory:
+            private = Path(directory)
+            env = self._mock_client(private)
+            env["XIUXIAN_MYSQL_INSTALL_PASSWORD"] = "not-a-real-password"
+            result = subprocess.run(
+                ["bash", str(SCRIPTS / "install_linux.sh"), "--non-interactive",
+                 "--mysql-host", "db.example.test", "--mysql-port", "3307",
+                 "--mysql-user", "cloud_user", "--mysql-config-file", str(private / "saved.cnf")],
+                cwd=ROOT, env=env, capture_output=True, text=True, timeout=10,
+            )
+            self.assertNotEqual(0, result.returncode)
+            self.assertIn("模拟连接中止", result.stderr)
+            self.assertNotIn("首次安装：", result.stdout)
+            self.assertNotIn("not-a-real-password", result.stdout + result.stderr)
+            captured = (private / "captured.cnf").read_text()
+            self.assertIn('host="db.example.test"', captured)
+            self.assertIn('port="3307"', captured)
+            self.assertIn("password=not-a-real-password", captured)
+            self.assertEqual([], list(private.glob("tmp.*")))
+            self.assertFalse((private / "saved.cnf").exists())
+        self.assertFalse(target.exists())
+
+    @unittest.skipUnless(sys.platform.startswith("linux"), "requires Linux pseudo-terminal")
+    def test_default_terminal_install_prompts_once_and_hides_password(self) -> None:
+        import pty
+        import select
+
+        target = ROOT / "bin"
+        if target.exists() or target.is_symlink():
+            self.skipTest("installer target already exists")
+        with tempfile.TemporaryDirectory(dir=ROOT) as directory:
+            private = Path(directory)
+            master, slave = pty.openpty()
+            process = subprocess.Popen(
+                ["bash", str(SCRIPTS / "install_linux.sh")], cwd=ROOT,
+                env=self._mock_client(private), stdin=slave, stdout=slave, stderr=slave,
+            )
+            os.close(slave)
+            output = b""
+            try:
+                prompts = [
+                    ("云 MySQL 地址", "db.example.test"),
+                    ("MySQL 端口", ""), ("MySQL 用户名", "cloud_user"),
+                    ("MySQL 密码（", "hidden-test-password"),
+                    ("再次输入 MySQL 密码", "hidden-test-password"),
+                    ("MySQL 配置保存文件", str(private / "saved.cnf")),
+                ]
+                offset = 0
+                for prompt, answer in prompts:
+                    deadline = time.monotonic() + 10
+                    marker = prompt.encode()
+                    while marker not in output[offset:]:
+                        self.assertLess(time.monotonic(), deadline, output.decode(errors="replace"))
+                        readable, _, _ = select.select([master], [], [], 0.1)
+                        if readable:
+                            output += os.read(master, 4096)
+                    offset = len(output)
+                    os.write(master, (answer + "\n").encode())
+                while process.poll() is None:
+                    readable, _, _ = select.select([master], [], [], 0.1)
+                    if readable:
+                        try:
+                            output += os.read(master, 4096)
+                        except OSError:
+                            break
+                    self.assertLess(time.monotonic(), deadline + 10)
+                process.wait(timeout=5)
+                self.assertNotEqual(0, process.returncode)
+                text = output.decode(errors="replace")
+                self.assertEqual(1, text.count("首次安装："))
+                self.assertNotIn("hidden-test-password", text)
+                self.assertIn("password=hidden-test-password", (private / "captured.cnf").read_text())
+                self.assertEqual([], list(private.glob("tmp.*")))
+            finally:
+                if process.poll() is None:
+                    process.kill()
+                process.wait(timeout=5)
+                os.close(master)
+        self.assertFalse(target.exists())
+
+    def _isolated_env(self, private: Path, extra_tools: tuple[str, ...] = ()) -> dict[str, str]:
+        # Only whitelisted tools are reachable, so a tool installed on this machine
+        # can never satisfy the check and nothing real gets installed.
+        tools = private / "tools"
+        tools.mkdir()
+        for name in ("python3", "git", "curl", "sh", "mktemp", "rm", "mkdir", "chmod", "uname",
+                     "dirname", "basename", "timeout"):
+            os.symlink(shutil.which(name), tools / name)
+        # Optional stand-ins for tools this machine may not have.
+        for name in extra_tools:
+            os.symlink(shutil.which("sh"), tools / name)
+        home = private / "home"
+        home.mkdir()
+        return self._env(PATH=str(tools), HOME=str(home), TMPDIR=str(private),
+                         PM_LOG=str(private / "packages.log"), TMP_LOG=str(private / "tmp.log"))
+
+    def test_dependencies_present_installs_nothing(self) -> None:
+        with tempfile.TemporaryDirectory(dir=ROOT) as directory:
+            private = Path(directory)
+            env = self._isolated_env(private, ("mysql", "uv"))
+            env["PM_LOG"] = str(private / "packages.log")
+            env["DONE"] = str(private / "finished")
+            result = self._shell('dnf() { : > "$PM_LOG"; }; ensure_install_dependencies && : > "$DONE"', **env)
+            self.assertEqual(0, result.returncode, result.stderr)
+            # It ran to the end without ever calling the package manager.
+            self.assertTrue((private / "finished").exists())
+            self.assertFalse((private / "packages.log").exists())
+
+    def test_missing_tools_are_installed_automatically(self) -> None:
+        with tempfile.TemporaryDirectory(dir=ROOT) as directory:
+            private = Path(directory)
+            installer = private / "uv-installer.sh"
+            installer.write_text(
+                '#!/bin/sh\nmkdir -p "$HOME/.local/bin"\n'
+                'printf "#!/bin/sh\\n" > "$HOME/.local/bin/uv"\nchmod 700 "$HOME/.local/bin/uv"\n',
+                encoding="utf-8",
+            )
+            env = self._isolated_env(private)
+            env["XIUXIAN_UV_INSTALLER_URL"] = installer.as_uri()
+            result = self._shell(
+                'sudo() { "$@"; }\n'
+                'dnf() { printf "%s\\n" "$@" >> "$PM_LOG"; eval "${!#}() { :; }"; }\n'
+                'ensure_install_dependencies',
+                **env,
+            )
+            self.assertEqual(0, result.returncode, result.stderr)
+            self.assertIn("mysql", result.stdout + result.stderr)
+            self.assertIn("uv", result.stdout + result.stderr)
+            self.assertEqual(["install", "-y", "mysql"],
+                             (private / "packages.log").read_text().splitlines())
+            self.assertTrue((private / "home/.local/bin/uv").exists())
+            self.assertEqual([], [name for name in os.listdir(private) if name.startswith("tmp.")])
+
+    def test_failed_or_disabled_auto_install_stops_before_any_download_of_the_bot(self) -> None:
+        with tempfile.TemporaryDirectory(dir=ROOT) as directory:
+            private = Path(directory)
+            env = self._isolated_env(private)
+            # uv itself installs fine here, so each failure below is caused by the
+            # package manager step, which is the step under test.
+            (private / "uv-installer.sh").write_text(
+                '#!/bin/sh\nmkdir -p "$HOME/.local/bin"\nprintf "#!/bin/sh\\n" > "$HOME/.local/bin/uv"\n',
+                encoding="utf-8",
+            )
+            env["XIUXIAN_UV_INSTALLER_URL"] = (private / "uv-installer.sh").as_uri()
+            disabled = self._shell(
+                'dnf() { printf "%s\\n" "$@" >> "$PM_LOG"; }; install_deps=0; ensure_install_dependencies',
+                **env,
+            )
+            self.assertNotEqual(0, disabled.returncode)
+            self.assertIn("--no-install-deps", disabled.stderr)
+            self.assertFalse((private / "packages.log").exists())
+
+            broken = self._shell(
+                'sudo() { "$@"; }; dnf() { return 7; }; ensure_install_dependencies', **env,
+            )
+            self.assertNotEqual(0, broken.returncode)
+            self.assertIn("系统依赖安装失败", broken.stderr)
+
+            still_missing = self._shell(
+                'sudo() { "$@"; }; dnf() { :; }; ensure_install_dependencies', **env,
+            )
+            self.assertNotEqual(0, still_missing.returncode)
+            self.assertIn("自动安装后仍缺少", still_missing.stderr)
+
+    def test_uv_falls_back_to_pip_when_official_installer_does_not_deliver(self) -> None:
+        # Seen on a real server: the official script itself downloads fine, but the
+        # binary it fetches from GitHub trickles, so the first attempt must give up.
+        with tempfile.TemporaryDirectory(dir=ROOT) as directory:
+            private = Path(directory)
+            pip_log = private / "pip.log"
+            env = self._isolated_env(private)
+            env["PIP_LOG"] = str(pip_log)
+            # python3 is a stand-in that records pip calls and "installs" uv.
+            (private / "tools/python3").unlink()
+            (private / "tools/python3").write_text(
+                '#!/bin/sh\nprintf "%s\\n" "$@" >> "$PIP_LOG"\n'
+                'case " $* " in *" pip install "*) mkdir -p "$HOME/.local/bin"\n'
+                'printf "#!/bin/sh\\n" > "$HOME/.local/bin/uv"\nchmod 700 "$HOME/.local/bin/uv"\n'
+                'esac\n', encoding="utf-8",
+            )
+            os.chmod(private / "tools/python3", 0o700)
+            for outcome, script in (("fails", "exit 1\n"), ("succeeds without a binary", "exit 0\n")):
+                with self.subTest(outcome):
+                    for path in (private / "home/.local/bin").glob("*"):
+                        path.unlink()
+                    pip_log.write_text("")
+                    installer = private / "uv-installer.sh"
+                    installer.write_text("#!/bin/sh\n" + script, encoding="utf-8")
+                    env["XIUXIAN_UV_INSTALLER_URL"] = installer.as_uri()
+                    result = self._shell(
+                        'sudo() { "$@"; }\n'
+                        'dnf() { eval "${!#}() { :; }"; }\n'
+                        'install_deps=1; ensure_install_dependencies', **env)
+                    self.assertEqual(0, result.returncode, result.stderr)
+                    self.assertIn("改用 pip 安装 uv", result.stdout + result.stderr)
+                    self.assertTrue((private / "home/.local/bin/uv").exists())
+                    arguments = pip_log.read_text().splitlines()
+                    self.assertIn("--user", arguments)
+                    self.assertEqual(["--index-url", "https://pypi.tuna.tsinghua.edu.cn/simple", "uv"],
+                                     arguments[-3:])
+                    self.assertEqual([], [name for name in os.listdir(private) if name.startswith("tmp.")])
+
+    @unittest.skipUnless(sys.platform.startswith("linux"), "requires Linux pseudo-terminal")
+    def test_interactive_install_installs_missing_tools_before_asking(self) -> None:
+        # The reported failure: a terminal install with no uv stopped right after the
+        # questions, instead of installing it first.
+        import pty
+        import select
+
+        target = ROOT / "bin"
+        if target.exists() or target.is_symlink():
+            self.skipTest("installer target already exists")
+        with tempfile.TemporaryDirectory(dir=ROOT) as directory:
+            private = Path(directory)
+            env = self._isolated_env(private)
+            (private / "uv-installer.sh").write_text(
+                '#!/bin/sh\nmkdir -p "$HOME/.local/bin"\n'
+                'printf "#!/bin/sh\\necho fake-uv >&2\\nexit 1\\n" > "$HOME/.local/bin/uv"\n'
+                'chmod 700 "$HOME/.local/bin/uv"\n',
+                encoding="utf-8",
+            )
+            env["XIUXIAN_UV_INSTALLER_URL"] = (private / "uv-installer.sh").as_uri()
+            # Every package "installed" is a stand-in; the client one always fails the connection check.
+            env["BASH_ENV"] = str(private / "bash_env")
+            (private / "bash_env").write_text(
+                'sudo() { "$@"; }\n'
+                'flock() { shift 3; "$@"; }\n'
+                'dnf() { printf "%s\\n" "$@" >> "$REPO_PACKAGES_LOG"; '
+                'eval "${!#}() { echo simulated-client >&2; return 1; }"; }\n',
+                encoding="utf-8",
+            )
+            env["REPO_PACKAGES_LOG"] = str(private / "packages.log")
+            master, slave = pty.openpty()
+            # The lock re-entry runs a fresh bash; BASH_ENV gives it the same stand-ins.
+            process = subprocess.Popen(
+                [shutil.which("bash"), str(SCRIPTS / "install_linux.sh")],
+                cwd=ROOT, env=env, stdin=slave, stdout=slave, stderr=slave,
+            )
+            os.close(slave)
+            output = b""
+            try:
+                deadline = time.monotonic() + 15
+                while process.poll() is None and "首次安装：".encode() not in output:
+                    self.assertLess(time.monotonic(), deadline, output.decode(errors="replace"))
+                    readable, _, _ = select.select([master], [], [], 0.1)
+                    if readable:
+                        try:
+                            output += os.read(master, 4096)
+                        except OSError:
+                            break
+            finally:
+                if process.poll() is None:
+                    process.kill()
+                process.wait(timeout=5)
+                os.close(master)
+            text = output.decode(errors="replace")
+            self.assertIn("首次安装：", text)  # it got as far as the questions
+            self.assertLess(text.index("开始自动安装"), text.index("首次安装："))
+            self.assertLess(text.index("安装 uv"), text.index("首次安装："))
+            self.assertNotIn("缺少 uv", text)
+            self.assertTrue((private / "home/.local/bin/uv").exists())
+            self.assertFalse(target.exists())
+
+    def test_mysql_version_gate_opens_only_explicitly(self) -> None:
+        # (version, --allow-older-mysql) -> expected exit status
+        cases = {
+            ("8.0.36", "0"): 0, ("8.0.46", "0"): 0, ("9.1.0", "0"): 0,
+            # The real cloud engine that was reported as too old.
+            ("8.0.30-cynos-3.1.19.002", "0"): 1, ("5.7.44", "0"): 1,
+            ("8.0.30-cynos-3.1.19.002", "1"): 0, ("8.0.16", "1"): 0,
+            # CHECK constraints are not enforced below 8.0.16: never allowed.
+            ("8.0.15", "1"): 1, ("8.0.9", "1"): 1, ("5.7.44", "1"): 1,
+        }
+        for (version, allow), status in cases.items():
+            with self.subTest(version=version, allow=allow):
+                result = self._shell(f'allow_older_mysql={allow}; require_mysql_version "{version}"')
+                self.assertEqual(status, result.returncode, result.stderr)
+        refused = self._shell('allow_older_mysql=0; require_mysql_version "8.0.30-cynos-3.1.19.002"')
+        self.assertIn("--allow-older-mysql", refused.stderr)
+        self.assertIn("8.0.30-cynos-3.1.19.002", refused.stderr)
+        too_old = self._shell('allow_older_mysql=1; require_mysql_version "8.0.9"')
+        self.assertIn("至少 MySQL 8.0.16", too_old.stderr)
+        accepted = self._shell('allow_older_mysql=1; require_mysql_version "8.0.30-cynos-3.1.19.002"')
+        self.assertEqual(0, accepted.returncode, accepted.stderr)
+        self.assertIn("没有在这个版本上验证过", accepted.stderr)
+
+    def test_allow_older_mysql_flag_is_accepted_on_a_real_invocation(self) -> None:
+        target = ROOT / "bin"
+        if target.exists() or target.is_symlink():
+            self.skipTest("installer target already exists")
+        with tempfile.TemporaryDirectory(dir=ROOT) as directory:
+            private = Path(directory)
+            env = self._mock_client(private)
+            env["XIUXIAN_MYSQL_INSTALL_PASSWORD"] = "not-a-real-password"
+            result = subprocess.run(
+                [shutil.which("bash"), str(SCRIPTS / "install_linux.sh"), "--non-interactive",
+                 "--allow-older-mysql", "--mysql-host", "db.example.test", "--mysql-port", "3307",
+                 "--mysql-user", "cloud_user", "--mysql-config-file", str(private / "saved.cnf")],
+                cwd=ROOT, env=env, capture_output=True, text=True, timeout=10,
+            )
+            # The option is parsed; the mocked client stops it at the connection check.
+            self.assertNotEqual(0, result.returncode)
+            self.assertIn("模拟连接中止", result.stderr)
+            self.assertNotIn("未知选项", result.stderr + result.stdout)
+            self.assertFalse((private / "saved.cnf").exists())
+        self.assertFalse(target.exists())
+
+    def test_allow_older_mysql_survives_the_lock_re_entry(self) -> None:
+        # The reported failure: the option was accepted, then dropped when the script
+        # re-ran itself under the install lock, so the version gate refused again.
+        target = ROOT / "bin"
+        if target.exists() or target.is_symlink():
+            self.skipTest("installer target already exists")
+        with tempfile.TemporaryDirectory(dir=ROOT) as directory:
+            private = Path(directory)
+            shell_env = private / "version_env"
+            # A client for an 8.0.30 engine that answers the version query only.
+            shell_env.write_text(
+                'uv() { :; }\n'
+                'flock() { shift 3; "$@"; }\n'
+                'mysql() { case "$*" in\n'
+                '  *"SELECT @@version"*) cp -- "${1#--defaults-extra-file=}" "$CAPTURE_CNF"; '
+                'printf "8.0.30-cynos-3.1.19.002\\t/data\\t1\\n" ;;\n'
+                '  *) echo simulated-stop >&2; return 1 ;;\n'
+                'esac; }\n',
+                encoding="utf-8",
+            )
+            common = [shutil.which("bash"), str(SCRIPTS / "install_linux.sh"), "--non-interactive",
+                      "--mysql-host", "db.example.test", "--mysql-port", "3307",
+                      "--mysql-user", "cloud_user", "--mysql-config-file", str(private / "saved.cnf")]
+            env = dict(self._mock_client(private), BASH_ENV=str(shell_env))
+            without = subprocess.run(common, cwd=ROOT, env=env, capture_output=True,
+                                     text=True, timeout=10)
+            self.assertNotEqual(0, without.returncode)
+            self.assertIn("要求 MySQL 8.0.36+", without.stderr)
+            self.assertIn("8.0.30-cynos", without.stderr)
+
+            with_flag = subprocess.run(common + ["--allow-older-mysql"], cwd=ROOT, env=env,
+                                       capture_output=True, text=True, timeout=10)
+            self.assertNotEqual(0, with_flag.returncode)
+            self.assertNotIn("要求 MySQL 8.0.36+", with_flag.stderr + with_flag.stdout)
+            self.assertIn("低于已验证的版本", with_flag.stderr + with_flag.stdout)
+            self.assertIn("simulated-stop", with_flag.stderr)
+            self.assertEqual([], list(private.glob("tmp.*")))
+            self.assertFalse((private / "saved.cnf").exists())
+        self.assertFalse(target.exists())
+
+    def test_help_and_no_terminal_do_not_install(self) -> None:
+        result = subprocess.run(["bash", str(SCRIPTS / "install_linux.sh"), "--help"],
+                                cwd=ROOT, capture_output=True, text=True, timeout=10)
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertIn("--mysql-config-file PATH", result.stdout)
+        # Isolated tools: this machine may lack the real ones, and the test must
+        # never trigger a real download. An existing deployment stops the script first.
+        target = ROOT / "bin"
+        if target.exists() or target.is_symlink():
+            self.skipTest("installer target already exists")
+        with tempfile.TemporaryDirectory(dir=ROOT) as directory:
+            private = Path(directory)
+            result = subprocess.run(
+                [shutil.which("bash"), str(SCRIPTS / "install_linux.sh"), "--interactive"],
+                cwd=ROOT, env=self._isolated_env(private, ("mysql", "uv")), input="",
+                capture_output=True, text=True, timeout=10,
+            )
+        self.assertNotEqual(0, result.returncode)
+        self.assertIn("交互安装需要终端", result.stderr)
+
+
 class InstallerScriptTests(unittest.TestCase):
     def test_shell_scripts_are_valid_bash(self) -> None:
-        for name in ("install.sh", "install_macos.sh"):
+        for name in ("install.sh", "install_macos.sh", "install_linux.sh"):
             subprocess.run(
                 ["bash", "-n", str(SCRIPTS / name)],
                 check=True,

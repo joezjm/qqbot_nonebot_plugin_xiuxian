@@ -16,6 +16,8 @@ from __future__ import annotations
 import os
 
 os.environ.setdefault("XIUXIAN_MYSQL_SCHEMA_PREFIX", "test_")
+# Tests that run the startup hook must not start a thread touching the real store.
+os.environ.setdefault("XIUXIAN_STARTUP_DB_WARMUP", "false")
 
 import ast
 import pathlib
