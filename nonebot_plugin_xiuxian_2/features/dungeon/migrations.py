@@ -161,7 +161,7 @@ def apply_dungeon_team_members_index(uow: DatabaseUnitOfWork) -> None:
     # The projection is derived state. Rebuilding it makes a retried migration
     # repair rows left behind by a previous partial backfill.
     uow.execute("DELETE FROM dungeon_team_members")
-    # legacy engine expands each legacy JSON member directly into the projection; no
+    # SQLite expands each legacy JSON member directly into the projection; no
     # Python-side team roster is materialized during startup migration.
     uow.execute(
         "INSERT OR IGNORE INTO dungeon_team_members(team_id,member_id,version) "
