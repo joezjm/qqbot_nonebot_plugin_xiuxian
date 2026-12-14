@@ -266,6 +266,27 @@ def table_info(database: str | Path, table_name: str) -> list[tuple[Any, ...]]:
     ]
 
 
+def table_infos(database: str | Path) -> dict[str, list[tuple[Any, ...]]]:
+    """``table_info`` rows for every table of a schema, from a single query.
+
+    Reading each table separately costs a round trip and a system-table lookup per
+    table; with hundreds of tables that took most of a minute for one page.
+    """
+    schema = schema_for(database)[0]
+    rows = _information_schema_rows(
+        "SELECT TABLE_NAME, COLUMN_NAME, COLUMN_TYPE, IS_NULLABLE, COLUMN_DEFAULT, COLUMN_KEY, ORDINAL_POSITION "
+        "FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = %s "
+        "ORDER BY TABLE_NAME, ORDINAL_POSITION",
+        (schema,),
+    )
+    tables: dict[str, list[tuple[Any, ...]]] = {}
+    for table, name, column_type, nullable, default, key, position in rows:
+        tables.setdefault(str(table), []).append(
+            (position - 1, name, column_type, 0 if nullable == "YES" else 1, default, int(key == "PRI"))
+        )
+    return tables
+
+
 def column_names(database: str | Path, table_name: str) -> list[str]:
     return [str(row[1]) for row in table_info(database, table_name)]
 

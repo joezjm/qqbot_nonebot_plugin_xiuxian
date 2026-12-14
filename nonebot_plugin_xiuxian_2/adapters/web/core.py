@@ -740,6 +740,23 @@ def get_config_tables():
     }
     return tables
 
+def _pk_columns_of(fields_info) -> list[str]:
+    """Primary key columns in key order, as ``get_primary_key_columns`` returns them."""
+    return [name for _, name in sorted((int(row[5]), str(row[1])) for row in fields_info if row[5])]
+
+
+def _table_infos(conn, database_path):
+    """Column rows of every table of a database, keyed by table name.
+
+    MySQL: one query for the whole schema. Reading each table separately costs a
+    round trip and a system-table lookup per table, which made every page of the
+    console take about 50 seconds with 602 tables. Other engines keep per-table reads.
+    """
+    if db_backend.get_active_database_backend() == "mysql":
+        return db_backend.table_infos(database_path)
+    return {name: conn.table_info(name) for name in conn.list_tables()}
+
+
 def get_dynamic_player_tables():
     """动态获取 player.db 中所有存在的表及其字段信息"""
     # 路径使用常量
@@ -750,14 +767,15 @@ def get_dynamic_player_tables():
     try:
         with db_backend.connection(player_db_path) as conn:
             table_names = conn.list_tables()
+            infos = _table_infos(conn, player_db_path)
 
             result = {}
             for table_name in table_names:
                 # 获取字段列表
-                fields_info = conn.table_info(table_name)
+                fields_info = infos.get(table_name, [])
                 fields = [row[1] for row in fields_info]
 
-                pk_columns = conn.get_primary_key_columns(table_name)
+                pk_columns = _pk_columns_of(fields_info)
                 if len(pk_columns) == 1:
                     primary_key = pk_columns[0]
                 elif pk_columns:
@@ -788,14 +806,15 @@ def get_dynamic_trade_tables():
     try:
         with db_backend.connection(trade_db_path) as conn:
             table_names = conn.list_tables()
+            infos = _table_infos(conn, trade_db_path)
 
             result = {}
             for table_name in table_names:
                 # 获取字段列表
-                fields_info = conn.table_info(table_name)
+                fields_info = infos.get(table_name, [])
                 fields = [row[1] for row in fields_info]
 
-                pk_columns = conn.get_primary_key_columns(table_name)
+                pk_columns = _pk_columns_of(fields_info)
                 primary_key = pk_columns[0] if len(pk_columns) == 1 else pk_columns or None
                 # 特殊处理，如果表有id字段且没有其他明确的主键，且id是Text类型，作为主键
                 if not primary_key and 'id' in fields:
@@ -827,12 +846,13 @@ def _get_dynamic_tables(database_path, table_prefix, database_label):
             table_names = [
                 name for name in conn.list_tables() if name.startswith(table_prefix)
             ]
+            infos = _table_infos(conn, database_path)
 
             result = {}
             for table_name in table_names:
-                fields_info = conn.table_info(table_name)
+                fields_info = infos.get(table_name, [])
                 fields = [row[1] for row in fields_info]
-                pk_columns = conn.get_primary_key_columns(table_name)
+                pk_columns = _pk_columns_of(fields_info)
                 primary_key = pk_columns[0] if len(pk_columns) == 1 else pk_columns or None
                 if not primary_key and "id" in fields:
                     primary_key = "id"
@@ -934,19 +954,14 @@ def get_database_tables(db_path):
         return {}
     with db_backend.connection(db_path) as conn:
         table_names = conn.list_tables()
+        infos = _table_infos(conn, db_path)
 
         for table_name in table_names:
-            fields_info = conn.table_info(table_name)
+            fields_info = infos.get(table_name, [])
             fields = [row[1] for row in fields_info]
 
-            pk_columns = [
-                (int(row[5]), row[1])
-                for row in fields_info
-                if row[5]
-            ]
-            pk_columns.sort(key=lambda item: item[0])
-            primary_key_values = [name for _, name in pk_columns]
-            primary_key = primary_key_values[0] if len(primary_key_values) == 1 else primary_key_values or None
+            pk_columns = _pk_columns_of(fields_info)
+            primary_key = pk_columns[0] if len(pk_columns) == 1 else pk_columns or None
 
             tables[table_name] = {
                 "name": table_name,
