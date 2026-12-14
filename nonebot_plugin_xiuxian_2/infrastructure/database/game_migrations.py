@@ -79,13 +79,22 @@ def _ensure_migration_table(conn):
         ) from exc
 
 
-def _migration_applied(conn, version: str) -> bool:
+def _migration_applied(conn, version: str, applied: set[str] | None = None) -> bool:
+    """Whether ``version`` is recorded; ``applied`` is every recorded version, read once."""
+    if applied is not None:
+        return version in applied
     cur = conn.cursor()
     cur.execute(
         f"SELECT 1 FROM {db_backend.quote_ident(MIGRATION_TABLE)} WHERE version = %s LIMIT 1",
         (version,),
     )
     return cur.fetchone() is not None
+
+
+def _applied_migrations(conn) -> set[str]:
+    cur = conn.cursor()
+    cur.execute(f"SELECT version FROM {db_backend.quote_ident(MIGRATION_TABLE)}")
+    return {str(row[0]) for row in (cur.fetchall() or [])}
 
 
 def _mark_migration_applied(conn, version: str):
@@ -508,12 +517,16 @@ def run_core_migrations(database: str | Path = CORE_DB) -> list[str]:
 
     with db_backend.transaction(database) as conn:
         _ensure_migration_table(conn)
+        # One query for every recorded version: one per version was a round
+        # trip to the system tables each, on every start.
+        recorded = _applied_migrations(conn)
 
         for version, migration in CORE_MIGRATIONS:
-            if _migration_applied(conn, version):
+            if _migration_applied(conn, version, recorded):
                 continue
             migration(conn)
             _mark_migration_applied(conn, version)
+            recorded.add(version)
             applied.append(version)
 
         _ensure_core_indexes(conn)

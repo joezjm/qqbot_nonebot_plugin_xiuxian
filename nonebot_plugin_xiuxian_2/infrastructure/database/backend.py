@@ -287,6 +287,24 @@ def table_infos(database: str | Path) -> dict[str, list[tuple[Any, ...]]]:
     return tables
 
 
+def index_names(database: str | Path) -> dict[str, set[str]]:
+    """Index names of every table of a schema, from a single query.
+
+    Keys and names are lower-cased: callers compare them the way
+    ``MySQLConnection.index_exists`` does.
+    """
+    schema = schema_for(database)[0]
+    rows = _information_schema_rows(
+        "SELECT TABLE_NAME, INDEX_NAME FROM information_schema.STATISTICS "
+        "WHERE TABLE_SCHEMA = %s",
+        (schema,),
+    )
+    indexes: dict[str, set[str]] = {}
+    for table, name in rows:
+        indexes.setdefault(str(table).lower(), set()).add(str(name).lower())
+    return indexes
+
+
 def column_names(database: str | Path, table_name: str) -> list[str]:
     return [str(row[1]) for row in table_info(database, table_name)]
 

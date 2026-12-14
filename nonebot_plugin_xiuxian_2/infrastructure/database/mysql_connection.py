@@ -87,6 +87,36 @@ class MySQLConnection:
         self._failure: BaseException | None = None
         self._dirty = False
         self._closed = False
+        # Lower-cased names of the tables' columns and indexes, read from
+        # information_schema in one query each the first time a schema check
+        # asks. Migration checks ask for dozens of names; one at a time each
+        # cost a round trip and a system-table lookup over the network.
+        self._schema_columns: dict[str, set[str]] | None = None
+        self._schema_indexes: dict[str, set[str]] | None = None
+
+    def _forget_schema(self) -> None:
+        # A write, a failed statement or the end of a transaction may have
+        # changed the schema.
+        self._schema_columns = None
+        self._schema_indexes = None
+
+    def _schema_names(self, kind: str) -> dict[str, set[str]]:
+        is_column = kind == "column_name"
+        cache = self._schema_columns if is_column else self._schema_indexes
+        if cache is not None:
+            return cache
+        names: dict[str, set[str]] = {}
+        source = "columns" if is_column else "statistics"
+        for table, name in self.execute(
+            f"SELECT table_name, {kind} FROM information_schema.{source} WHERE table_schema = ?",
+            (self._active().schema,),
+        ).fetchall():
+            names.setdefault(str(table).lower(), set()).add(str(name).lower())
+        if is_column:
+            self._schema_columns = names
+        else:
+            self._schema_indexes = names
+        return names
 
     def _open(self) -> None:
         unit = MySQLUnitOfWork(self.db_path, read_only=self._read_only, timeout=self._timeout)
@@ -146,9 +176,13 @@ class MySQLConnection:
                 self._unit = None
             elif not _READ_SQL.match(sql) and not _SCHEMA_SQL.match(sql):
                 self._dirty = True
+                self._forget_schema()
+            elif result.rowcount:
+                self._forget_schema()
             return result
         except BaseException as exc:
             self._record_failure(exc)
+            self._forget_schema()
             raise
 
     def _executemany(self, sql: str, params: Iterable[Any]):
@@ -158,9 +192,11 @@ class MySQLConnection:
             result = self._active().executemany(sql, params)
             if not _READ_SQL.match(sql) and not _SCHEMA_SQL.match(sql):
                 self._dirty = True
+                self._forget_schema()
             return result
         except BaseException as exc:
             self._record_failure(exc)
+            self._forget_schema()
             raise
 
     def execute(self, sql: str, params: Any = None) -> MySQLCursor:
@@ -183,9 +219,11 @@ class MySQLConnection:
             unit.__exit__(None, None, None)
         finally:
             self._unit = None
+            self._forget_schema()
 
     def rollback(self) -> None:
         unit = self._unit
+        self._forget_schema()
         if unit is None:
             self._failed = False
             return
@@ -199,6 +237,7 @@ class MySQLConnection:
         unit = self._unit
         self._unit = None
         self._closed = True
+        self._forget_schema()
         if unit is not None:
             unit.__exit__(RuntimeError, RuntimeError("connection closed"), None)
 
@@ -213,19 +252,11 @@ class MySQLConnection:
             pass
 
     def table_exists(self, table_name: str) -> bool:
-        return bool(self.execute(
-            "SELECT 1 FROM information_schema.tables WHERE table_schema = ? "
-            "AND LOWER(table_name) = LOWER(?) LIMIT 1",
-            (self._active().schema, table_name),
-        ).fetchone())
+        return bool(self._schema_names("column_name").get(table_name.lower()))
 
     def index_exists(self, table_name: str, index_name: str) -> bool:
         """Whether the migration step created this index (units of work never do)."""
-        return bool(self.execute(
-            "SELECT 1 FROM information_schema.statistics WHERE table_schema = ? "
-            "AND LOWER(table_name) = LOWER(?) AND LOWER(index_name) = LOWER(?) LIMIT 1",
-            (self._active().schema, table_name, index_name),
-        ).fetchone())
+        return index_name.lower() in self._schema_names("index_name").get(table_name.lower(), set())
 
     def list_tables(self) -> list[str]:
         return [str(row[0]) for row in self.execute(

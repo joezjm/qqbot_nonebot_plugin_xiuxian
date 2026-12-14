@@ -249,15 +249,34 @@ class XiuxianDateManage:
             raise
 
     def _check_data(self):
-        """检查数据完整性"""
+        """检查数据完整性：整库读一次系统表，只补建缺的表/字段/索引。
+
+        旧写法逐个字段 ``select 列 from 表``，没有 LIMIT，每张表都被整表取回；
+        远程库上一次启动要十几秒。表、字段、索引是否存在以系统表为准，结果相同。
+        """
+        infos = {name.lower(): rows for name, rows in db_backend.table_infos(self.database_path).items()}
+        indexes = db_backend.index_names(self.database_path)
         with self._conn_lock:
             c = self.conn.cursor()
-            self._normalize_legacy_buffinfo_table(c)
+            self._normalize_legacy_buffinfo_table(c, infos)
+
+    def _require_table(self, infos, table_name: str) -> None:
+        """表存在则无事可做；不存在时抛出旧 ``select count(1)`` 会抛的错，由调用处建表。"""
+        if table_name.lower() not in infos:
+            raise db_backend.OperationalError(1146, f"table {table_name} does not exist")
+
+    def _require_column(self, infos, table_name: str, column_name: str) -> None:
+        """字段存在则无事可做；不存在时抛出旧 ``select 列 from 表`` 会抛的错，由调用处补字段。"""
+        columns = infos.get(table_name.lower())
+        if columns is None:
+            raise db_backend.OperationalError(1146, f"table {table_name} does not exist")
+        if column_name.lower() not in {str(row[1]).lower() for row in columns}:
+            raise db_backend.OperationalError(1054, f"column {table_name}.{column_name} does not exist")
 
             for i in XiuConfig().sql_table:
                 if i == "user_xiuxian":
                     try:
-                        c.execute(f"select count(1) from {i}")
+                        self._require_table(infos, i)
                     except db_backend.OperationalError:
                         c.execute("""CREATE TABLE "user_xiuxian" (
       "id" INTEGER PRIMARY KEY,
@@ -285,7 +304,7 @@ class XiuxianDateManage:
     );""")
                 elif i == "user_cd":
                     try:
-                        c.execute(f"select count(1) from {i}")
+                        self._require_table(infos, i)
                     except db_backend.OperationalError:
                         c.execute("""CREATE TABLE "user_cd" (
       "user_id" TEXT NOT NULL PRIMARY KEY,
@@ -296,7 +315,7 @@ class XiuxianDateManage:
     );""")
                 elif i == "sects":
                     try:
-                        c.execute(f"select count(1) from {i}")
+                        self._require_table(infos, i)
                     except db_backend.OperationalError:
                         c.execute("""CREATE TABLE "sects" (
       "sect_id" INTEGER PRIMARY KEY,
@@ -311,7 +330,7 @@ class XiuxianDateManage:
     );""")
                 elif i == "back":
                     try:
-                        c.execute(f"select count(1) from {i}")
+                        self._require_table(infos, i)
                     except db_backend.OperationalError:
                         c.execute("""CREATE TABLE "back" (
       "user_id" TEXT NOT NULL,
@@ -329,7 +348,7 @@ class XiuxianDateManage:
     );""")
                 elif i == "BuffInfo":
                     try:
-                        c.execute(f"select count(1) from {i}")
+                        self._require_table(infos, i)
                     except db_backend.OperationalError:
                         c.execute("""CREATE TABLE buffinfo (
       "id" INTEGER PRIMARY KEY,
@@ -345,7 +364,7 @@ class XiuxianDateManage:
 
             for i in XiuConfig().sql_user_xiuxian:
                 try:
-                    c.execute(f"select {i} from user_xiuxian")
+                    self._require_column(infos, "user_xiuxian", i)
                 except db_backend.OperationalError:
                     column_def = _compat_column_definition("user_xiuxian", i)
                     sql = f"ALTER TABLE user_xiuxian ADD COLUMN {i} {column_def};"
@@ -353,7 +372,7 @@ class XiuxianDateManage:
 
             for d in XiuConfig().sql_user_cd:
                 try:
-                    c.execute(f"select {d} from user_cd")
+                    self._require_column(infos, "user_cd", d)
                 except db_backend.OperationalError:
                     column_def = _compat_column_definition("user_cd", d)
                     sql = f"ALTER TABLE user_cd ADD COLUMN {d} {column_def};"
@@ -361,60 +380,50 @@ class XiuxianDateManage:
 
             for s in XiuConfig().sql_sects:
                 try:
-                    c.execute(f"select {s} from sects")
+                    self._require_column(infos, "sects", s)
                 except db_backend.OperationalError:
                     sql = f"ALTER TABLE sects ADD COLUMN {s} INTEGER DEFAULT 0;"
                     c.execute(sql)
 
             for m in XiuConfig().sql_buff:
                 try:
-                    c.execute(f"select {m} from BuffInfo")
+                    self._require_column(infos, "BuffInfo", m)
                 except db_backend.OperationalError:
                     sql = f"ALTER TABLE BuffInfo ADD COLUMN {m} INTEGER DEFAULT 0;"
                     c.execute(sql)
 
             for b in XiuConfig().sql_back:
                 try:
-                    c.execute(f"select {b} from back")
+                    self._require_column(infos, "back", b)
                 except db_backend.OperationalError:
                     column_def = _compat_column_definition("back", b)
                     sql = f"ALTER TABLE back ADD COLUMN {b} {column_def};"
                     c.execute(sql)
 
             for column in ("create_time", "scheduled_time", "last_check_info_time"):
-                self._ensure_text_column(c, "user_cd", column)
+                self._ensure_text_column(c, "user_cd", column, infos)
 
-            now_time = datetime.now().strftime('%Y-%m-%d %H:%M:%S.%f')
-            c.execute(
-                """UPDATE user_cd
-                   SET create_time = NULL
-                   WHERE trim(COALESCE(create_time, '')) IN ('', '0')
-                """
-            )
-            c.execute(
-                """UPDATE user_cd
-                   SET scheduled_time = NULL
-                   WHERE trim(COALESCE(scheduled_time, '')) IN ('', '0')
-                """
-            )
-            c.execute(
-                """UPDATE user_cd
-                   SET last_check_info_time = %s
-                   WHERE trim(COALESCE(last_check_info_time, '')) IN ('', '0')
-                """,
-                (now_time,)
-            )
-            c.execute("CREATE INDEX IF NOT EXISTS idx_user_xiuxian_user_id ON user_xiuxian(user_id)")
-            c.execute("CREATE INDEX IF NOT EXISTS idx_user_xiuxian_user_name ON user_xiuxian(user_name)")
-            c.execute("CREATE INDEX IF NOT EXISTS idx_user_xiuxian_user_stamina ON user_xiuxian(user_stamina)")
-            self._ensure_back_unique_index(c)
-            self._ensure_tribulation_table(c)
+            # 启动不再清洗 user_cd 的时间字段：三条 UPDATE 都是整表扫描。
+            # 历史遗留的 ''/'0' 值需要时用 scripts 之外的一次性 SQL 处理。
+            existing_user_indexes = indexes.get("user_xiuxian", set())
+            for index_name, column in (
+                ("idx_user_xiuxian_user_id", "user_id"),
+                ("idx_user_xiuxian_user_name", "user_name"),
+                ("idx_user_xiuxian_user_stamina", "user_stamina"),
+            ):
+                if index_name not in existing_user_indexes:
+                    c.execute(f"CREATE INDEX IF NOT EXISTS {index_name} ON user_xiuxian({column})")
+            self._ensure_back_unique_index(c, indexes)
+            self._ensure_tribulation_table(c, infos)
 
             self._commit_write()
 
-    def _ensure_text_column(self, cur, table_name: str, column_name: str):
+    def _ensure_text_column(self, cur, table_name: str, column_name: str, infos=None):
         try:
-            columns = {row[1] for row in self.conn.table_info(table_name)}
+            if infos is None:
+                columns = {row[1] for row in self.conn.table_info(table_name)}
+            else:
+                columns = {str(row[1]) for row in infos.get(table_name.lower(), ())}
             if column_name not in columns:
                 cur.execute(
                     f"ALTER TABLE {_quote_ident(table_name)} "
@@ -423,9 +432,9 @@ class XiuxianDateManage:
         except Exception as e:
             logger.warning(f"兼容 {table_name}.{column_name} 文本字段失败：{e}")
 
-    def _normalize_legacy_buffinfo_table(self, cur):
+    def _normalize_legacy_buffinfo_table(self, cur, infos=None):
         """兼容历史大小写不一致的 BuffInfo 表名。"""
-        table_names = self.conn.list_tables()
+        table_names = list(infos) if infos is not None else self.conn.list_tables()
         if "buffinfo" in table_names or "BuffInfo" not in table_names:
             return
 
@@ -446,10 +455,9 @@ class XiuxianDateManage:
     def close_dbs(cls):
         XiuxianDateManage().close()
 
-    def _ensure_back_unique_index(self, cur):
+    def _ensure_back_unique_index(self, cur, indexes):
         """合并历史重复背包行，并确保背包按用户+物品唯一。"""
-        cur.execute("PRAGMA index_list(back)")
-        if any(row[1] == "idx_back_user_goods_unique" for row in cur.fetchall()):
+        if "idx_back_user_goods_unique" in indexes.get("back", set()):
             return
 
         max_goods_num = int(XiuConfig().max_goods_num)
@@ -533,7 +541,7 @@ class XiuxianDateManage:
         )
         cur.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_back_user_goods_unique ON back(user_id, goods_id)")
 
-    def _ensure_tribulation_table(self, cur):
+    def _ensure_tribulation_table(self, cur, infos=None):
         cur.execute(
             """
             CREATE TABLE IF NOT EXISTS user_tribulation (
@@ -551,7 +559,12 @@ class XiuxianDateManage:
             "last_time": "TEXT DEFAULT NULL",
             "next_level": "TEXT DEFAULT NULL",
         }
-        existing_columns = {row[1] for row in self.conn.table_info("user_tribulation")}
+        if infos is None or "user_tribulation" not in infos:
+            # 表刚由上面的 IF NOT EXISTS 建出时，整库快照里还没有它。
+            tribulation_rows = self.conn.table_info("user_tribulation")
+        else:
+            tribulation_rows = infos["user_tribulation"]
+        existing_columns = {str(row[1]) for row in tribulation_rows}
         for column, column_def in required_columns.items():
             if column not in existing_columns:
                 cur.execute(
