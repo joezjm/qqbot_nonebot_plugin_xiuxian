@@ -221,8 +221,13 @@ class LinuxMySQLInstallTests(unittest.TestCase):
         # can never satisfy the check and nothing real gets installed.
         tools = private / "tools"
         tools.mkdir()
-        for name in ("python3", "git", "curl", "sh", "mktemp", "rm", "mkdir", "chmod", "uname",
-                     "dirname", "basename", "timeout"):
+        required = ("python3", "git", "curl", "sh", "mktemp", "rm", "mkdir", "chmod", "uname",
+                    "dirname", "basename", "timeout", *extra_tools)
+        missing = sorted(name for name in required if shutil.which(name) is None)
+        if missing:
+            # e.g. macOS has no `timeout`; the installer targets Linux hosts.
+            self.skipTest(f"tools missing on this machine: {', '.join(missing)}")
+        for name in required:
             os.symlink(shutil.which(name), tools / name)
         # Optional stand-ins for tools this machine may not have.
         for name in extra_tools:

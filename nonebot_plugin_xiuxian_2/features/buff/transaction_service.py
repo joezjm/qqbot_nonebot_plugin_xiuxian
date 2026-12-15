@@ -300,7 +300,7 @@ class PartnerInviteService:
         if not stale:
             return
         changed = conn.execute(
-            "UPDATE partner_cultivation_invites SET status='expired',resolved_at=%s "
+            "UPDATE partner_cultivation_invites SET status='expired',pending_flag=NULL,resolved_at=%s "
             "WHERE status='pending' AND expires_at<=%s", (now, now),
         )
         if changed.rowcount != len(stale):
@@ -365,7 +365,7 @@ class PartnerInviteService:
                     conn.rollback()
                     return PartnerInviteResult("busy", self.from_row(busy))
                 changed = conn.execute(
-                    "INSERT INTO partner_cultivation_invites VALUES(%s,%s,%s,%s,'pending',%s,%s,NULL)",
+                    "INSERT INTO partner_cultivation_invites VALUES(%s,%s,%s,%s,'pending',%s,%s,NULL,1)",
                     (invite_id, inviter_id, target_id, count, created_at, expires_at),
                 )
                 stored = conn.execute(
@@ -423,7 +423,7 @@ class PartnerInviteService:
         with self._lock, db_backend.transaction(self._player_database) as conn:
             self.ensure_schema(conn)
             changed = conn.execute(
-                "UPDATE partner_cultivation_invites SET status=%s,resolved_at=%s "
+                "UPDATE partner_cultivation_invites SET status=%s,pending_flag=NULL,resolved_at=%s "
                 "WHERE invite_id=%s AND target_id=%s AND status='pending'",
                 (status, resolved_at, str(invite_id), str(target_id)),
             )
@@ -1555,7 +1555,7 @@ class MentorApplicationService:
     @staticmethod
     def _expire_stale(conn, now: float) -> None:
         conn.execute(
-            "UPDATE mentor_applications SET status='expired',resolved_at=%s "
+            "UPDATE mentor_applications SET status='expired',pending_flag=NULL,resolved_at=%s "
             "WHERE status='pending' AND expires_at<=%s",
             (now, now),
         )
@@ -1656,7 +1656,7 @@ class MentorApplicationService:
                     conn.commit()
                     return MentorApplicationResult("already_pending", application)
                 conn.execute(
-                    "INSERT INTO mentor_applications VALUES(%s,%s,%s,'pending',%s,%s,NULL)",
+                    "INSERT INTO mentor_applications VALUES(%s,%s,%s,'pending',%s,%s,NULL,1)",
                     (invite_id, mentor_id, apprentice_id, created_at, expires_at),
                 )
                 apply_time = time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(created_at))
@@ -1887,7 +1887,7 @@ class MentorApplicationService:
                         return MentorApplicationResult("operation_conflict")
                     return self._stored_result(conn, previous)
             changed = conn.execute(
-                "UPDATE mentor_applications SET status=%s,resolved_at=%s "
+                "UPDATE mentor_applications SET status=%s,pending_flag=NULL,resolved_at=%s "
                 "WHERE invite_id=%s AND mentor_id=%s AND apprentice_id=%s AND status='pending'",
                 (status, resolved_at, str(invite_id), str(mentor_id), str(apprentice_id)),
             )

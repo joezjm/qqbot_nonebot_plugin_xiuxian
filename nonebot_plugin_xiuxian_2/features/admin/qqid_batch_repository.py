@@ -153,7 +153,7 @@ class AdminQqidBatchRepository:
                 return active
             frozen = tuple(sorted({str(value).strip() for value in candidates if str(value).strip()}))
             connection.execute(
-                "INSERT INTO admin_qqid_batches(batch_id,operator_id,status,total) VALUES (?,?,'active',?)",
+                "INSERT INTO admin_qqid_batches(batch_id,operator_id,status,total,active_flag) VALUES (?,?,'active',?,1)",
                 (batch_id, operator_id, len(frozen)),
             )
             connection.executemany(
@@ -273,7 +273,7 @@ class AdminQqidBatchRepository:
             if count["total"] != row["total"] or count["pending"]:
                 raise ValueError("QQID batch has unfinished entries")
             connection.execute(
-                "UPDATE admin_qqid_batches SET status='completed',updated_at=CURRENT_TIMESTAMP WHERE batch_id=?", (batch_id,),
+                "UPDATE admin_qqid_batches SET status='completed',active_flag=NULL,updated_at=CURRENT_TIMESTAMP WHERE batch_id=?", (batch_id,),
             )
             return dict(connection.execute("SELECT * FROM admin_qqid_batches WHERE batch_id=?", (batch_id,)).fetchone())
 

@@ -95,7 +95,23 @@ class PublishedMigrationChecksumContractTests(unittest.TestCase):
             if expected[version] != actual[version]
         }
         removed = sorted(expected.keys() - actual.keys())
-        self.assertEqual((removed, changed), ([], {}))
+        # What a migrated database compares at startup: the recorded checksum and the
+        # source of the helper that computes it. These must stay byte-identical to v1.3.5.
+        runtime_changed = {
+            version: {"expected": expected[version], "actual": actual[version]}
+            for version in sorted(expected.keys() & actual.keys())
+            if any(expected[version][key] != actual[version][key] for key in ("checksum", "checksum_helper_sha256"))
+        }
+        self.assertEqual(
+            (removed, runtime_changed),
+            ([], {}),
+            "attached migration checksum changed; databases migrated by v1.3.5 would refuse to start",
+        )
+        self.assertEqual(
+            changed,
+            {},
+            "attached migration implementation changed; update the snapshot only with a startup-compat review",
+        )
 
 
 if __name__ == "__main__":

@@ -126,12 +126,14 @@ class VoidRealmRepository:
     def _save(self, uow, run, old_version, now):
         payload = encode(run.to_dict())
         version = old_version + 1
+        # active_flag is maintained here for the unique index (owner, active_flag).
+        active_flag = None if run.phase == "terminal" else 1
         if old_version:
-            cursor = uow.execute("UPDATE void_realm_runs SET version=?,state_json=?,updated_at=? WHERE run_id=? AND owner=? AND version=?",
-                                 (version, payload, now, run.id, run.owner, old_version))
+            cursor = uow.execute("UPDATE void_realm_runs SET version=?,state_json=?,active_flag=?,updated_at=? WHERE run_id=? AND owner=? AND version=?",
+                                 (version, payload, active_flag, now, run.id, run.owner, old_version))
         else:
-            cursor = uow.execute("INSERT INTO void_realm_runs(run_id,owner,version,state_json,created_at,updated_at) VALUES (?,?,?,?,?,?)",
-                                 (run.id, run.owner, version, payload, now, now))
+            cursor = uow.execute("INSERT INTO void_realm_runs(run_id,owner,version,state_json,active_flag,created_at,updated_at) VALUES (?,?,?,?,?,?,?)",
+                                 (run.id, run.owner, version, payload, active_flag, now, now))
         if cursor.rowcount != 1:
             raise Rejection("run_save_rejected", run.id)
         actual = uow.query_one("SELECT * FROM void_realm_runs WHERE run_id=?", (run.id,))

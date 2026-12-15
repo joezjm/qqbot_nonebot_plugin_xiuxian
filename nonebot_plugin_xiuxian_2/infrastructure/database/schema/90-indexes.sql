@@ -30,11 +30,8 @@ CREATE INDEX `admin_item_batch_targets_pending_idx` ON `admin_item_batch_targets
 CREATE INDEX `admin_player_status_batch_reset_running_idx` ON `admin_player_status_batch_reset_operations` (`status`, `operator_id`, `max_stamina`, `created_at`);
 CREATE INDEX `admin_player_status_batch_reset_pending_idx` ON `admin_player_status_batch_reset_targets` (`operation_id`, `ordinal`, `user_id`);
 CREATE INDEX `admin_qqid_batch_target` ON `admin_qqid_batch_entries` (`batch_id`, `target_id`);
-CREATE UNIQUE INDEX `admin_qqid_single_active` ON `admin_qqid_batches` (`status`);
 CREATE INDEX `admin_stone_batch_running_idx` ON `admin_stone_batch_operations` (`operator_id`, `requested_delta`, `status`, `created_at`);
-CREATE UNIQUE INDEX `admin_stone_batch_single_running_idx` ON `admin_stone_batch_operations` (`operator_id`, `requested_delta`);
 CREATE INDEX `admin_stone_batch_progress_pending_idx` ON `admin_stone_batch_progress` (`operation_id`, `status`, `user_id`);
-CREATE UNIQUE INDEX `auction_one_active_session` ON `auction_sessions` (`status`);
 CREATE UNIQUE INDEX `idx_back_user_goods_unique` ON `back` (`user_id`, `goods_id`);
 CREATE INDEX `direct_breakthrough_pending_outbox` ON `domain_outbox` (`attempts`, `created_at`, `event_id`);
 CREATE INDEX `dufang_bets_user_idx` ON `dufang_bets` (`user_id`, `placed_at`, `bet_id`);
@@ -83,7 +80,6 @@ CREATE INDEX `idx_user_xiuxian_user_name` ON `user_xiuxian` (`user_name`);
 CREATE INDEX `idx_user_xiuxian_user_stamina` ON `user_xiuxian` (`user_stamina`);
 CREATE INDEX `void_realm_incoming_invites` ON `void_realm_invites` (`target`, `expires_at`);
 CREATE INDEX `void_realm_preview_expiry` ON `void_realm_previews` (`expires_at`);
-CREATE UNIQUE INDEX `void_realm_one_active_run` ON `void_realm_runs` (`owner`);
 CREATE INDEX `void_realm_owner_records` ON `void_realm_runs` (`owner`, `updated_at`);
 CREATE UNIQUE INDEX `xiuxian_impart_user_id_unique` ON `xiuxian_impart` (`user_id`);
 
@@ -102,8 +98,6 @@ CREATE INDEX `map_nearby_position_text_uid` ON `map_status` (`realm`, `heaven`, 
 CREATE UNIQUE INDEX `mentor_application_pending_apprentice` ON `mentor_applications` (`apprentice_id`);
 CREATE INDEX `mentor_application_pending_expiry` ON `mentor_applications` (`expires_at`);
 CREATE INDEX `mentor_application_pending_mentor` ON `mentor_applications` (`mentor_id`, `created_at`);
-CREATE UNIQUE INDEX `partner_invite_pending_inviter` ON `partner_cultivation_invites` (`inviter_id`);
-CREATE UNIQUE INDEX `partner_invite_pending_target` ON `partner_cultivation_invites` (`target_id`);
 CREATE INDEX `idx_player_pet_item_user_active` ON `player_pet_item` (`user_id`, `is_active`);
 CREATE UNIQUE INDEX `idx_player_pet_item_user_uid` ON `player_pet_item` (`user_id`, `uid`);
 CREATE INDEX `idx_task_reward_claim_reservations_operation` ON `task_reward_claim_reservations` (`operation_id`);

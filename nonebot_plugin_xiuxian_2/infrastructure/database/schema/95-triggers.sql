@@ -10,14 +10,14 @@ SET NAMES utf8mb4;
 
 
 USE `impart_data`;
+-- CREATE TRIGGER 不能放进预处理语句：先按名字删再建，可重复导入。
+DROP TRIGGER IF EXISTS `impart_crystal_exact_write_guard`;
 DELIMITER $$
-CREATE TRIGGER IF NOT EXISTS `impart_crystal_exact_write_guard`
-BEFORE UPDATE ON `xiuxian_impart` FOR EACH ROW
+CREATE TRIGGER `impart_crystal_exact_write_guard` BEFORE UPDATE ON `xiuxian_impart` FOR EACH ROW
 BEGIN
-  IF NOT (NEW.`stone_num` <=> OLD.`stone_num`)
-     AND (NEW.`stone_num_exact` <=> OLD.`stone_num_exact`) THEN
-    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'crystal balance write requires exact shadow';
-  END IF;
+    IF NOT (NEW.`stone_num` <=> OLD.`stone_num`) AND (NEW.`stone_num_exact` <=> OLD.`stone_num_exact`) THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'crystal balance write requires exact shadow';
+    END IF;
 END$$
 DELIMITER ;
 

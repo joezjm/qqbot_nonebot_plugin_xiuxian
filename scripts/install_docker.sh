@@ -519,29 +519,63 @@ def check():
 
 
 def statements(path):
-    """Statements of a dump file, honouring the DELIMITER directive."""
+    """Statements of a dump file: quote-aware, honouring -- comments and DELIMITER.
+
+    ``PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;`` is three
+    statements on one line; the driver only runs the first of a multi-statement
+    text, so splitting on line ends silently skips the rest.
+    """
+    text = path.read_text(encoding="utf-8")
     delimiter = ";"
-    buffer = []
+    buffer: list[str] = []
+    index, size = 0, len(text)
 
-    def flush():
-        text = "\n".join(buffer).strip()
+    def flush() -> str | None:
+        statement = "".join(buffer).strip()
         buffer.clear()
-        body = "\n".join(line for line in text.splitlines() if not line.lstrip().startswith(("--", "#"))).strip()
-        return text if body else None
+        return statement or None
 
-    for line in path.read_text(encoding="utf-8").splitlines():
-        stripped = line.strip()
-        if stripped.upper().startswith("DELIMITER "):
-            statement = flush()
-            if statement:
-                yield statement
-            delimiter = stripped.split(None, 1)[1].strip()
+    while index < size:
+        if text.startswith("--", index) and (index == 0 or text[index - 1] == "\n"):
+            end = text.find("\n", index)
+            index = size if end < 0 else end
             continue
-        buffer.append(line)
-        if stripped.endswith(delimiter):
+        if text[index] == "#" and (index == 0 or text[index - 1] == "\n"):
+            end = text.find("\n", index)
+            index = size if end < 0 else end
+            continue
+        directive = re.match(r"DELIMITER +(\S+)", text[index:], flags=re.IGNORECASE) if not "".join(buffer).strip() else None
+        if directive is not None:
             statement = flush()
             if statement:
                 yield statement
+            delimiter = directive.group(1)
+            end = text.find("\n", index)
+            index = size if end < 0 else end
+            continue
+        if text.startswith(delimiter, index):
+            statement = flush()
+            if statement:
+                yield statement
+            index += len(delimiter)
+            continue
+        char = text[index]
+        buffer.append(char)
+        if char in "'\"`":
+            quote = char
+            index += 1
+            while index < size:
+                char = text[index]
+                buffer.append(char)
+                index += 1
+                if char == quote:
+                    if text.startswith(quote, index) and quote != "`":
+                        buffer.append(quote)
+                        index += 1
+                        continue
+                    break
+            continue
+        index += 1
     statement = flush()
     if statement:
         yield statement
@@ -560,12 +594,25 @@ def import_schema():
                 return 3
             count = 0
             for statement in statements(path):
+                if not statement:
+                    continue
                 for schema in names:
                     target = f"`{PREFIX}{schema}`"
-                    statement = re.sub(rf"^USE\s+`{schema}`\s*;", f"USE {target};", statement, flags=re.MULTILINE)
-                    statement = re.sub(rf"^CREATE DATABASE IF NOT EXISTS `{schema}` ", f"CREATE DATABASE IF NOT EXISTS {target} ", statement, flags=re.MULTILINE)
+                    statement = re.sub(rf"^USE\s+`{schema}`\s*;?", f"USE {target};", statement, flags=re.MULTILINE)
+                    statement = re.sub(rf"^CREATE DATABASE IF NOT EXISTS `{schema}`\s*;? ", f"CREATE DATABASE IF NOT EXISTS {target} ", statement, flags=re.MULTILINE)
                 # cmd_query consumes the whole reply of a DDL statement.
                 cnx.cmd_query(statement)
+                if cnx.unread_result:
+                    cnx.consume_results()
+                use = re.match(r"^USE `([^`]+)`", statement)
+                if use:
+                    # A failed USE must never leave the next statement in another database.
+                    cnx.cmd_query("SELECT DATABASE()")
+                    rows, _ = cnx.get_rows()
+                    if not rows or rows[0][0] != use.group(1):
+                        raise RuntimeError(f"USE {use.group(1)} did not take effect")
+                if cnx.unread_result:
+                    cnx.consume_results()
                 count += 1
             print(f"  已导入 {name}.sql（{count} 条语句）")
         cnx.commit()
@@ -723,7 +770,7 @@ start_container() {
   local dir="$1"
   write_default_config "$dir"
   local plugin_path="$dir/$PLUGIN_MOUNT_REL"
-  [[ -d "$plugin_path" ]] || fail "插件目录不存在: $plugin_path（请先 install/update）"
+  [[ -d "$plugin_path" ]] || fail "插件目录不存在: ${plugin_path}（请先 install/update）"
 
   # 插件只使用 MySQL：连接已有实例并确认可用（不安装、不启动 MySQL）
   ensure_mysql "$dir" || fail "MySQL 实例未就绪，未启动容器；请按上面的提示处理后重新执行 start"
@@ -878,7 +925,7 @@ apply_from_manifest() {
 
   # 实例信息或插件变了都重建容器，让配置生效
   recreate_container "$dir"
-  ok "完成（mode=$mode need_base=$need_base need_plugin=$need_plugin）"
+  ok "完成（mode=$mode need_base=$need_base need_plugin=${need_plugin}）"
 }
 
 cmd_install() {

@@ -172,7 +172,7 @@ upgrade_python_dependencies() {
         if [[ -e "$VENV_PATH" ]]; then
             ui_print "yellow" "路径存在但不是可用虚拟环境；请修复它，或使用 XIUXIAN_VENV_PATH=PATH / --venv PATH 指定其它环境。不会删除现有环境。"
         else
-            ui_print "yellow" "路径不存在；请先执行 python3 -m venv $VENV_PATH，或使用 XIUXIAN_VENV_PATH=PATH / --venv PATH 指定已有环境。不会删除旧环境。"
+            ui_print "yellow" "路径不存在；请先执行 python3 -m venv ${VENV_PATH}，或使用 XIUXIAN_VENV_PATH=PATH / --venv PATH 指定已有环境。不会删除旧环境。"
         fi
         return 1
     fi
@@ -223,7 +223,7 @@ ensure_install_venv() {
     fi
     if [[ -e "$VENV_PATH" ]]; then
         ui_print "red" "虚拟环境路径存在但不可用：$VENV_PATH"
-        ui_print "yellow" "请修复 $python_cmd，或使用 XIUXIAN_VENV_PATH=PATH / --venv PATH；不会删除现有环境。"
+        ui_print "yellow" "请修复 ${python_cmd}，或使用 XIUXIAN_VENV_PATH=PATH / --venv PATH；不会删除现有环境。"
         return 1
     fi
     show_progress "创建 Python 虚拟环境 $VENV_PATH"
@@ -988,34 +988,68 @@ def check():
 
 
 def statements(path):
-    """Statements of a dump file, honouring the DELIMITER directive."""
+    """Statements of a dump file: quote-aware, honouring -- comments and DELIMITER.
+
+    ``PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;`` is three
+    statements on one line; the driver only runs the first of a multi-statement
+    text, so splitting on line ends silently skips the rest.
+    """
+    text = path.read_text(encoding="utf-8")
     delimiter = ";"
-    buffer = []
+    buffer: list[str] = []
+    index, size = 0, len(text)
 
-    def flush():
-        text = "\n".join(buffer).strip()
+    def flush() -> str | None:
+        statement = "".join(buffer).strip()
         buffer.clear()
-        body = "\n".join(line for line in text.splitlines() if not line.lstrip().startswith(("--", "#"))).strip()
-        if body:
-            yield text
+        return statement or None
 
-    for line in path.read_text(encoding="utf-8").splitlines():
-        stripped = line.strip()
-        if stripped.upper().startswith("DELIMITER "):
-            yield from flush()
-            delimiter = stripped.split(None, 1)[1].strip()
+    while index < size:
+        if text.startswith("--", index) and (index == 0 or text[index - 1] == "\n"):
+            end = text.find("\n", index)
+            index = size if end < 0 else end
             continue
-        buffer.append(line)
-        if stripped.endswith(delimiter):
-            yield from flush()
-    yield from flush()
+        if text[index] == "#" and (index == 0 or text[index - 1] == "\n"):
+            end = text.find("\n", index)
+            index = size if end < 0 else end
+            continue
+        rest = text[index:]
+        directive = re.match(r"DELIMITER +(\S+)", rest, flags=re.IGNORECASE) if not "".join(buffer).strip() else None
+        if directive is not None:
+            yield flush()
+            delimiter = directive.group(1)
+            end = text.find("\n", index)
+            index = size if end < 0 else end
+            continue
+        if text.startswith(delimiter, index):
+            yield flush()
+            index += len(delimiter)
+            continue
+        char = text[index]
+        buffer.append(char)
+        if char in "'\"`":
+            quote = char
+            index += 1
+            while index < size:
+                char = text[index]
+                buffer.append(char)
+                index += 1
+                if char == quote:
+                    if text.startswith(quote, index) and quote != "`":
+                        buffer.append(quote)
+                        index += 1
+                        continue
+                    break
+            continue
+        index += 1
+    yield flush()
 
 
 def qualified(statement):
     for name in NAMES:
         target = f"`{PREFIX}{name}`"
-        statement = re.sub(rf"^USE\s+`{name}`\s*;", f"USE {target};", statement, flags=re.MULTILINE)
-        statement = re.sub(rf"^CREATE DATABASE IF NOT EXISTS `{name}` ", f"CREATE DATABASE IF NOT EXISTS {target} ", statement, flags=re.MULTILINE)
+        statement = re.sub(rf"^USE\s+`{name}`\s*;?", f"USE {target};", statement, flags=re.MULTILINE)
+        statement = re.sub(rf"^CREATE DATABASE IF NOT EXISTS `{name}`\s*;? ", f"CREATE DATABASE IF NOT EXISTS {target} ", statement, flags=re.MULTILINE)
     return statement
 
 
@@ -1032,9 +1066,23 @@ def import_schema():
                 return 3
             count = 0
             for statement in statements(path):
+                if not statement:
+                    continue
                 # cmd_query consumes the whole reply of a DDL statement; a cursor
                 # leaves it unread and the next parameterised query fails.
-                cnx.cmd_query(qualified(statement))
+                statement = qualified(statement)
+                cnx.cmd_query(statement)
+                if cnx.unread_result:
+                    cnx.consume_results()
+                use = re.match(r"^USE `([^`]+)`", statement)
+                if use:
+                    # A failed USE is silent; never run the next statement in another database.
+                    cnx.cmd_query("SELECT DATABASE()")
+                    rows, _ = cnx.get_rows()
+                    if not rows or rows[0][0] != use.group(1):
+                        raise RuntimeError(f"USE {use.group(1)} did not take effect")
+                if cnx.unread_result:
+                    cnx.consume_results()
                 count += 1
             print(f"  已导入 {name}.sql（{count} 条语句）")
         cnx.commit()

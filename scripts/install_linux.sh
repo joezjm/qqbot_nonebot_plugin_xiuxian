@@ -76,7 +76,7 @@ prompt_mysql_install() {
     read_install_value mysql_port 'MySQL 端口' "$mysql_port"
   fi
   read_install_value user 'MySQL 用户名' "$user"
-  if [[ -z $option_file && ! -v $password_env ]]; then
+  if [[ -z $option_file && -z "${!password_env:-}" ]]; then
     IFS= read -r -s -p 'MySQL 密码（不回显，空密码直接回车）: ' password || fail '输入已取消'
     printf '\n'
     IFS= read -r -s -p '再次输入 MySQL 密码: ' confirmation || fail '输入已取消'
@@ -173,7 +173,7 @@ require_mysql_version() {
   [[ $version =~ ^([0-9]+)\.([0-9]+)\.([0-9]+) ]] || fail '无法解析 MySQL 版本'
   if mysql_version_at_least 8 0 36; then return 0; fi
   (( allow_older_mysql == 1 )) \
-    || fail "要求 MySQL 8.0.36+（当前实例版本: $version）；确认要在更低版本上使用可加 --allow-older-mysql"
+    || fail "要求 MySQL 8.0.36+（当前实例版本: ${version}）；确认要在更低版本上使用可加 --allow-older-mysql"
   # CHECK constraints are only enforced from 8.0.16: older engines silently ignore them.
   mysql_version_at_least 8 0 16 || fail "当前实例版本 $version 过低，无法强制安装（至少 MySQL 8.0.16）"
   printf '警告: MySQL %s 低于已验证的版本 8.0.36，建表脚本没有在这个版本上验证过，继续安装...\n' "$version" >&2
@@ -285,7 +285,7 @@ ensure_install_dependencies() {
 require_install_dependencies() {
   local program
   for program in "$@"; do
-    command -v "$program" >/dev/null || fail "缺少 $program；请先安装，或去掉 --no-install-deps 让脚本自动安装"
+    command -v "$program" >/dev/null || fail "缺少 ${program}；请先安装，或去掉 --no-install-deps 让脚本自动安装"
   done
 }
 
@@ -960,7 +960,7 @@ PY
     "$local_dir/data"|"$local_dir/data/"*|"$local_dir/log"|"$local_dir/log/"*)
       fail 'MySQL 配置文件不能使用程序入口、运行配置或数据目录的路径' ;;
   esac
-  if [[ -v $password_env ]]; then export "$password_env"; fi
+  if [[ -n "${!password_env:-}" ]]; then export "$password_env"; fi
 fi
 
 # Linux has no macOS ownership rules: the server runs under its own service account.

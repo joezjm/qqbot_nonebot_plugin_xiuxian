@@ -173,8 +173,8 @@ class AdminStoneBatchSqlRepository:
                 status = "completed" if total == 0 else "running"
                 uow.execute(
                     "INSERT INTO admin_stone_batch_operations("
-                    "operation_id,operator_id,requested_delta,payload,total,status) "
-                    "VALUES(?,?,xiuxian_int_store(?,'stone','actor'),?,?,?)",
+                    "operation_id,operator_id,requested_delta,payload,total,status,active_flag) "
+                    "VALUES(?,?,xiuxian_int_store(?,'stone','actor'),?,?,?,IF(?='running',1,NULL))",
                     (
                         operation_id,
                         request["operator_id"],
@@ -259,13 +259,14 @@ class AdminStoneBatchSqlRepository:
             uow.execute(
                 "UPDATE admin_stone_batch_operations SET completed=?,"
                 "applied_delta=xiuxian_int_store(xiuxian_int_add(applied_delta,?,'stone_delta','actor')),affected_users=affected_users+?,"
-                "skipped_users=skipped_users+?,status=?,updated_at=CURRENT_TIMESTAMP "
+                "skipped_users=skipped_users+?,status=?,active_flag=IF(?='running',1,NULL),updated_at=CURRENT_TIMESTAMP "
                 "WHERE operation_id=?",
                 (
                     completed,
                     applied_delta,
                     applied_users,
                     skipped_users,
+                    status,
                     status,
                     operation_id,
                 ),

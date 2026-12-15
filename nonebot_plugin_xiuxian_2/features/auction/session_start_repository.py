@@ -228,7 +228,7 @@ class AuctionSessionStartSqlRepository:
             }
             session_written = uow.execute(
                 "INSERT INTO auction_sessions(session_id,status,start_time,end_time,items_count,"
-                "start_operation_id,created_at) VALUES(?,'active',?,?,?,?,CURRENT_TIMESTAMP)",
+                "start_operation_id,active_flag,created_at) VALUES(?,'active',?,?,?,?,1,CURRENT_TIMESTAMP)",
                 (session_id, start_time, end_time, len(all_items), operation_id),
             )
             if session_written.rowcount != 1:

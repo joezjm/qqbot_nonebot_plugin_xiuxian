@@ -323,7 +323,7 @@ class AuctionSettlementSqlRepository:
             writes.affected(uow.execute("DELETE FROM auction_current"), len(rows),
                             "auction_settlement_item_delete_rejected", session_id)
             cursor = uow.execute(
-                "UPDATE auction_sessions SET status='settled',finish_operation_id=?,settled_at=? "
+                "UPDATE auction_sessions SET active_flag=NULL,status='settled',finish_operation_id=?,settled_at=? "
                 "WHERE session_id=? AND status='active'",
                 (operation_id, float(end_time), session_id),
             )
