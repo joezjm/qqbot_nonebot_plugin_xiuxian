@@ -4,9 +4,23 @@ import hashlib
 from dataclasses import dataclass
 from typing import Any, Callable
 
+from nonebot.log import logger
+
 from ..clock import SystemClock
 from .uow import DatabaseUnitOfWork
 
+# Checksums that other released versions recorded for the same migration. The
+# checksum covers the source text of ``apply`` comments included, so a release
+# that changed a comment, even when a later release restored it, leaves databases
+# created while that release was live with a value the restored text cannot
+# match. Each entry is an exact value of a published release and is documented
+# here with the commits that produced it; it is never a pattern or a way to
+# accept unknown drift.
+LEGACY_CHECKSUMS: dict[str, tuple[str, ...]] = {
+    # a61f339c reworded a comment inside the function; f9f4337b restored the
+    # original text. Databases first migrated between the two recorded this.
+    "dungeon.009": ("74db4e97178fb0636c3ee0c7cb65b67672695d0075c61da3a9f055caa42efd69",),
+}
 
 @dataclass(frozen=True)
 class Migration:
@@ -24,6 +38,17 @@ class Migration:
             code = getattr(self.apply, "__code__", None)
             implementation = repr((getattr(code, "co_code", b""), getattr(code, "co_consts", ())))
         return hashlib.sha256(f"{self.version}:{self.name}:{implementation}".encode()).hexdigest()
+
+    def matches_checksum(self, recorded: Any) -> bool:
+        """Whether ``recorded`` is this migration's checksum, or a published one.
+
+        The published ones are listed in ``LEGACY_CHECKSUMS`` and are accepted
+        silently here; the caller reports them. Anything else is drift.
+        """
+        recorded = str(recorded)
+        if recorded == self.checksum:
+            return True
+        return recorded in LEGACY_CHECKSUMS.get(self.version, ())
 
 
 class MigrationRunner:
@@ -72,8 +97,17 @@ class MigrationRunner:
                 # owned by a compatibility package; unknown history is kept
                 # but never silently rewritten.
                 continue
-            if row["checksum"] != migration.checksum:
+            recorded = str(row["checksum"])
+            if not migration.matches_checksum(recorded):
                 raise ValueError(f"migration checksum changed: {row['version']}")
+            if recorded != migration.checksum:
+                self._report_legacy(migration, recorded)
+
+    def _report_legacy(self, migration: Migration, recorded: str) -> None:
+        logger.info(
+            f"迁移 {migration.version} 记录的是另一已发布版本的校验和 {recorded[:12]}，"
+            "两个版本的执行逻辑相同，按已执行处理；库里的值不改写"
+        )
 
     def apply(self, uow: DatabaseUnitOfWork) -> list[str]:
         import time
@@ -85,8 +119,10 @@ class MigrationRunner:
         for migration in self.migrations:
             current = applied.get(migration.version)
             if current:
-                if current["checksum"] != migration.checksum:
+                recorded = str(current["checksum"])
+                if not migration.matches_checksum(recorded):
                     raise ValueError(f"migration checksum changed: {migration.version}")
+                # ``validate_applied`` above already reported a legacy value.
                 continue
             started = time.monotonic()
             migration.apply(uow)
