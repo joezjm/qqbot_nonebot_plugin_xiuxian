@@ -54,8 +54,11 @@ def _skip_index_ddl(conn, table_name: str, index_name: str, *, repairable: bool)
                 "MySQL 结构由迁移步骤创建，请执行 bash scripts/install_macos.sh update 补全"
             )
         else:
-            logger.info(
-                f"[xiuxian-db] MySQL 不提供表达式索引 {index_name}（table={table_name}），排行改为实时计算"
+            # Known and unchangeable on MySQL: these legacy engine expression
+            # indexes never exist there, so this is not news on every start.
+            # Kept at DEBUG for an operator who wants to see what was skipped.
+            logger.debug(
+                f"[xiuxian-db] MySQL 不提供表达式索引 {index_name}（table={table_name}），已跳过"
             )
     return True
 
