@@ -4669,7 +4669,7 @@ CREATE TABLE IF NOT EXISTS `sect_weekly_reward_operations` (
 CREATE TABLE IF NOT EXISTS `sects` (
   `sect_id` BIGINT NOT NULL AUTO_INCREMENT COMMENT '[auto] sect 标识',
   `sect_name` TEXT NOT NULL COMMENT '[auto] sect_name（NOT NULL）',
-  `sect_owner` BIGINT NULL COMMENT '宗主',
+  `sect_owner` VARCHAR(153) NULL COMMENT '宗主的玩家 ID，与 user_xiuxian.user_id 同类型；`idx_sects_owner` 普通索引',
   `sect_scale` DECIMAL(65,0) NOT NULL COMMENT '规模',
   `sect_used_stone` DECIMAL(65,0) NULL COMMENT '已用灵石，推断',
   `join_open` BIGINT NULL DEFAULT 1 COMMENT '是否开放加入',

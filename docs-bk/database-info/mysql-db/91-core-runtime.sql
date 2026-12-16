@@ -27,6 +27,16 @@ SET @ddl = IF(
   'SELECT 1');
 PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
 
+-- 类型修正：sects.sect_owner 存的是宗主的玩家 ID，id_migration.py 把它和 user_xiuxian.user_id
+-- 一样列为 ID 列，但建表文件曾生成为 BIGINT。玩家 ID 为 32 位字符后，严格模式下创建宗门报
+-- 1265 Data truncated。仅在该列仍是整数类型时执行一次；长度与 user_xiuxian.user_id 保持一致。
+SET @ddl = IF(
+  COALESCE((SELECT DATA_TYPE FROM information_schema.columns
+    WHERE table_schema = DATABASE() AND table_name = 'sects' AND column_name = 'sect_owner'), '') IN ('bigint', 'int'),
+  'ALTER TABLE `sects` MODIFY COLUMN `sect_owner` VARCHAR(153) NULL COMMENT ''宗主的玩家 ID''',
+  'SELECT 1');
+PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
 -- 类型修正：消息 ID 列曾生成为 VARCHAR(76)，QQ 官方消息 ID 更长，严格模式下报 1406
 -- Data too long。VARCHAR(191) 是 utf8mb4 下可安全建索引的宽度。game_data 与 message_data
 -- 各有一张 messages（跨库同名），两份都处理；仅在表存在且列更窄时执行一次。
