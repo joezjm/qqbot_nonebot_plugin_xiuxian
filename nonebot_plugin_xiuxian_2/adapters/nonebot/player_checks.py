@@ -41,6 +41,29 @@ def get_active_user_id(user_id: int | str) -> str:
     """Keep the historical utility import as a thin avatar read adapter."""
     return _player_avatar().get_active_user_id(str(user_id))
 
+
+def effective_user_id(
+    original_user_id: int | str,
+    *,
+    actor: str = "用户",
+    impersonated_label: str = "",
+    tail: str = "",
+) -> str:
+    """The player a command acts for: the avatar's active ID, or the admin's impersonation target.
+
+    Every entry point (status, profile, stamina) resolves identity through this one
+    function, so they can never disagree about whose data is read or written.
+    ``actor`` / ``impersonated_label`` only shape the warning text of the two
+    historical call sites.
+    """
+    original_user_id = str(original_user_id)
+    user_id_to_check = _player_avatar().get_active_user_id(original_user_id)
+    impersonated_id = get_impersonating_target(original_user_id)
+    if impersonated_id is not None:
+        user_id_to_check = impersonated_id
+        logger.warning(f"{actor} {original_user_id} 正在伪装{impersonated_label} {user_id_to_check}{tail}")
+    return user_id_to_check
+
 def _player_profile():
     global _player_profile_application
     if _player_profile_application is None:
@@ -173,13 +196,8 @@ def check_user_type(user_id, need_type):
     # 先转字符串，避免int/str混用
     actual_user_id = str(user_id)
 
-    # 先读取身外化身当前激活ID（如果没配置则返回本号）
-    user_id_to_check = _player_avatar().get_active_user_id(actual_user_id)
-
-    # 兼容管理员伪装逻辑（优先级高于化身）
-    if (impersonated_id := get_impersonating_target(actual_user_id)) is not None:
-        user_id_to_check = impersonated_id
-        logger.warning(f"用户 {actual_user_id} 正在伪装 {user_id_to_check}")
+    # 身外化身的激活 ID，管理员伪装优先
+    user_id_to_check = effective_user_id(actual_user_id)
 
     user_cd_message = _sql_message().get_user_cd(user_id_to_check)
     if user_cd_message is None:
@@ -266,24 +284,11 @@ def check_user(
 
     if isinstance(event_or_user_id, (GroupMessageEvent, PrivateMessageEvent)):
         original_user_id = str(event_or_user_id.get_user_id())
-
-        # 先走身外化身 active_id（没有则本号）
-        user_id_to_check = _player_avatar().get_active_user_id(original_user_id)
-
-        # 兼容管理员伪装（优先级高于化身）
-        if (impersonated_id := get_impersonating_target(original_user_id)) is not None:
-            user_id_to_check = impersonated_id
-            logger.warning(f"管理员 {original_user_id} 正在伪装用户 {user_id_to_check} 执行命令")
-
+        user_id_to_check = effective_user_id(original_user_id, actor="管理员", tail=" 执行命令")
     elif isinstance(event_or_user_id, str):
-        # 传入字符串时，也支持化身映射
+        # 传入字符串时，也支持化身映射和管理员伪装
         original_user_id = str(event_or_user_id)
-        user_id_to_check = _player_avatar().get_active_user_id(original_user_id)
-
-        # 字符串场景也兼容伪装
-        if (impersonated_id := get_impersonating_target(original_user_id)) is not None:
-            user_id_to_check = impersonated_id
-            logger.warning(f"用户 {original_user_id} 正在伪装用户 {user_id_to_check} 执行命令")
+        user_id_to_check = effective_user_id(original_user_id, impersonated_label="用户", tail=" 执行命令")
     else:
         return False, None, "传入参数类型错误！请提供event对象或用户QQ号字符串。"
 

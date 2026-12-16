@@ -330,14 +330,13 @@ def Cooldown(
         stamina_cost: int = 0,
         stamina_operation_prefix: str | None = None,
 ) -> None:
-    """依赖注入形式的命令冷却
+    """
+    依赖注入形式的命令冷却
 
     用法:
-        ```python
-        @matcher.handle(parameterless=[Cooldown(cooldown=11.4514, ...)])
-        async def handle_command(matcher: Matcher, message: Message):
+        @matcher.handle(parameterless=[Cooldown(cd_time=5)])
+        async def handle_command(bot: Bot, event: GroupMessageEvent | PrivateMessageEvent):
             ...
-        ```
 
     参数:
         cd_time: 命令冷却间隔
@@ -346,6 +345,7 @@ def Cooldown(
         stamina_cost: 每次执行命令消耗的体力值
         stamina_operation_prefix: 可选的稳定事件前缀，用于重放时避免重复扣体力
     """
+    
     if not isinstance(isolate_level, CooldownIsolateLevel):
         raise ValueError(
             f"invalid isolate level: {isolate_level!r}, "
