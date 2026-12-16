@@ -65,7 +65,8 @@ from ..sect_member_utils import (
     set_sect_list,
 )
 from ....adapters.nonebot.player_checks import check_user
-from ....core.number_format import number_to
+from ....core.number_format import ALL as AMOUNT_ALL, number_to, parse_amount
+from ....adapters.nonebot.markdown import build_md_command_link
 from ....adapters.nonebot.player_checks import consume_player_stamina
 from ....adapters.nonebot.message_helpers import send_msg_handler
 from ....adapters.nonebot.message_helpers import handle_send
@@ -2942,6 +2943,11 @@ async def sect_contribution_flow_(bot: Bot, event: GroupMessageEvent | PrivateMe
     await sect_contribution_flow.finish()
 
 
+async def _send_donate_usage(bot: Bot, event: GroupMessageEvent | PrivateMessageEvent) -> None:
+    msg = f"点下面的指令，会直接填入输入框：{build_md_command_link('宗门捐献 10000')}、{build_md_command_link('宗门捐献 1万')}、{build_md_command_link('宗门捐献 2.5亿')}、{build_md_command_link('宗门捐献 全部')}"
+    await send_help_message(bot, event, msg, k1="捐献", v1="宗门捐献", k2="宗门", v2="我的宗门", k3="帮助", v3="宗门帮助")
+
+
 @sect_donate.handle(parameterless=[Cooldown(cd_time=0)])
 async def sect_donate_(bot: Bot, event: GroupMessageEvent | PrivateMessageEvent, args: Message = CommandArg()):
     """宗门捐献"""
@@ -2958,10 +2964,22 @@ async def sect_donate_(bot: Bot, event: GroupMessageEvent | PrivateMessageEvent,
         await sect_donate.finish()
 
     msg = args.extract_plain_text().strip()
-    donate_num = re.fullmatch(r"[0-9]+", msg)
+    donate = parse_amount(msg)
 
-    if donate_num and int(msg) > 0:
-        donate_stone = int(msg)
+    if donate == AMOUNT_ALL:
+        donate_stone = int(user_info["stone"])
+        if donate_stone <= 0:
+            msg = "道友身上没有灵石，无法捐献。"
+            await handle_send(bot, event, msg, md_type="宗门", k1="捐献", v1="宗门捐献", k2="宗门", v2="我的宗门", k3="帮助", v3="宗门帮助")
+            await sect_donate.finish()
+    elif donate is not None:
+        donate_stone = donate
+    else:
+        logger.info(f"宗门捐献数量无法识别 raw={msg!r}")
+        await _send_donate_usage(bot, event)
+        await sect_donate.finish()
+
+    if donate_stone > 0:
 
         if donate_stone > user_info['stone']:
             msg = f"道友的灵石数量小于欲捐献数量{donate_stone}，请检查"
@@ -3038,8 +3056,7 @@ async def sect_donate_(bot: Bot, event: GroupMessageEvent | PrivateMessageEvent,
         await handle_send(bot, event, msg, md_type="宗门", k1="捐献", v1="宗门捐献", k2="宗门", v2="我的宗门", k3="帮助", v3="宗门帮助")
         await sect_donate.finish()
     else:
-        msg = f"捐献的灵石数量解析异常"
-        await handle_send(bot, event, msg, md_type="宗门", k1="捐献", v1="宗门捐献", k2="宗门", v2="我的宗门", k3="帮助", v3="宗门帮助")
+        await _send_donate_usage(bot, event)
         await sect_donate.finish()
 
 @sect_position_update.handle(parameterless=[Cooldown(cd_time=0)])

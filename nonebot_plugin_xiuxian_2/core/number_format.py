@@ -1,4 +1,39 @@
 from decimal import Decimal, InvalidOperation, localcontext
+import re
+import unicodedata
+
+
+ALL = "all"
+
+_ALL_WORDS = {"全部", "所有", "all", "max"}
+_UNIT_MULTIPLIERS = {"": 1, "万": 10 ** 4, "亿": 10 ** 8, "万亿": 10 ** 12}
+_AMOUNT_PATTERN = re.compile(
+    r"^(?P<number>\d+(?:\.\d+)?)\s*(?P<unit>万亿|亿|万)?\s*(?P<suffix>灵石|枚|个|块)?$"
+)
+
+
+def parse_amount(text) -> int | str | None:
+    """把玩家输入的数量解析成整数。
+
+    接受 10000、1万、2.5亿、1.5万亿、1000灵石、带千位逗号和全角数字；
+    「全部」「所有」「all」「max」返回 ALL。无法识别或不足 1 时返回 None。
+    """
+    if text is None:
+        return None
+    raw = str(text).strip()
+    if raw.lower() in _ALL_WORDS:
+        return ALL
+    compact = raw.replace(",", "").replace("，", "")
+    match = _AMOUNT_PATTERN.fullmatch(unicodedata.normalize("NFKC", compact))
+    if not match:
+        return None
+    try:
+        value = Decimal(match["number"]) * _UNIT_MULTIPLIERS[match["unit"] or ""]
+    except InvalidOperation:
+        return None
+    if value < 1 or value != value.to_integral_value():
+        return None
+    return int(value)
 
 
 def format_number(num):
