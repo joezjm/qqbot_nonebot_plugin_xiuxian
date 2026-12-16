@@ -50,9 +50,29 @@ class ParameterNumberDisplayTests(unittest.TestCase):
             with self.subTest(value=value):
                 self.assertEqual(number_to(value), expected)
         positive = number_to(10 ** 350 + 123)
-        self.assertTrue(positive.endswith("极无量大"))
+        # 超出最高一级（10 的 120 次方 = 亿的 15 次方）时不再进位。
+        self.assertTrue(positive.endswith("亿" * 15))
         self.assertEqual(number_to(-(10 ** 350 + 123)), "-" + positive)
         self.assertEqual(number_to("inf"), "0")
+
+    def test_units_above_yi_are_written_with_wan_and_yi(self):
+        from nonebot_plugin_xiuxian_2.core.number_format import number_to
+        cases = (
+            (10 ** 12, "1万亿"),
+            (10 ** 12 + 2345 * 10 ** 8, "1.23万亿"),
+            (9999 * 10 ** 12, "9999万亿"),
+            (10 ** 16, "1亿亿"),
+            (10 ** 20, "1万亿亿"),
+            (10 ** 24, "1亿亿亿"),
+            (-(10 ** 16 + 5 * 10 ** 15)), "-1.5亿亿"),
+        )
+        for value, expected in cases:
+            with self.subTest(value=value):
+                self.assertEqual(number_to(value), expected)
+        for value in (10 ** 12, 10 ** 16, 10 ** 24):
+            with self.subTest(value=value):
+                self.assertNotIn("兆", number_to(value))
+                self.assertNotIn("京", number_to(value))
 
 
 class ParameterProbeEntrypointTests(unittest.TestCase):

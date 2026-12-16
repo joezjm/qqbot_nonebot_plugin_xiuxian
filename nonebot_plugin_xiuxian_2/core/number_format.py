@@ -13,41 +13,22 @@ def format_number(num):
             formatted = formatted[:-2]
         return formatted
 
+# 每级是前一级的 1 万倍。不用「兆、京、垓」这类生僻单位：「兆」在中文里既可以是
+# 100 万也可以是 1 万亿，玩家经常看不懂；「京」以上认识的人更少。
+_MAX_LEVEL = 30  # 10 的 120 次方，超过后不再进位
+
+
+def _unit_name(level: int) -> str:
+    """万、亿之后用组合写法：万亿、亿亿、万亿亿……"""
+    if level <= 0:
+        return ""
+    if level == 1:
+        return "万"
+    return ("万" if level % 2 else "") + "亿" * (level // 2)
+
+
 def number_to(num):
     """带中文单位的格式化（精确到小数点后2位）"""
-    units = [
-        "",
-        "万",
-        "亿",
-        "兆",
-        "京",
-        "垓",
-        "秭",
-        "穰",
-        "沟",
-        "涧",
-        "正",
-        "载",
-        "极",
-        "恒河沙",
-        "阿僧祗",
-        "那由他",
-        "不思议",
-        "无量大",
-        "万无量大",
-        "亿无量大",
-        "兆无量大",
-        "京无量大",
-        "垓无量大",
-        "秭无量大",
-        "穰无量大",
-        "沟无量大",
-        "涧无量大",
-        "正无量大",
-        "载无量大",
-        "极无量大",
-    ]
-
     try:
         num = Decimal(str(num))
         if not num.is_finite():
@@ -62,7 +43,7 @@ def number_to(num):
         num = num.copy_abs()
 
     def convert(n, level):
-        if level >= len(units) - 1 or n < 10000:
+        if level >= _MAX_LEVEL or n < 10000:
             return n, level
         return convert(n / 10000, level + 1)
 
@@ -80,7 +61,7 @@ def number_to(num):
             else:
                 formatted_num = "{0:.2f}".format(num).rstrip('0').rstrip('.')
 
-    result = f"{formatted_num}{units[level]}"
+    result = f"{formatted_num}{_unit_name(level)}"
 
     # 如果是负数，添加负号
     if is_negative:
