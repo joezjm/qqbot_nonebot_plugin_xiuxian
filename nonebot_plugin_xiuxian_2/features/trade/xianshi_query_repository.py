@@ -120,22 +120,23 @@ class XianshiQuerySqlRepository:
             if not self._has_table(uow, "xianshi_operations"):
                 return []
             if self._has_table(uow, "user_xiuxian"):
-                buyer_name = (
-                    "(SELECT user_name FROM user_xiuxian AS b "
-                    "WHERE b.user_id=o.buyer_id ORDER BY b.rowid LIMIT 1)"
+                # Names come from joined columns: with the pure-Python connector a text
+                # value returned by a scalar subquery arrives as bytes.
+                name_joins = (
+                    "LEFT JOIN user_xiuxian AS b "
+                    "ON b.id=(SELECT MIN(id) FROM user_xiuxian WHERE user_id=o.buyer_id) "
+                    "LEFT JOIN user_xiuxian AS s "
+                    "ON s.id=(SELECT MIN(id) FROM user_xiuxian WHERE user_id=o.seller_id) "
                 )
-                seller_name = (
-                    "(SELECT user_name FROM user_xiuxian AS s "
-                    "WHERE s.user_id=o.seller_id ORDER BY s.rowid LIMIT 1)"
-                )
+                buyer_name, seller_name = "b.user_name", "s.user_name"
             else:
-                buyer_name = "''"
-                seller_name = "''"
+                name_joins = ""
+                buyer_name, seller_name = "''", "''"
             rows = uow.query_all(
                 "SELECT o.operation_id,o.listing_id,o.name,o.goods_type,o.quantity,o.total_cost,"
                 "o.buyer_id,o.seller_id,o.created_at,"
                 f"{buyer_name} AS buyer_name,{seller_name} AS seller_name "
-                "FROM xianshi_operations AS o "
+                f"FROM xianshi_operations AS o {name_joins}"
                 "WHERE o.buyer_id=? OR o.seller_id=? "
                 "ORDER BY o.rowid DESC LIMIT ?",
                 (user_id, user_id, limit),

@@ -16,9 +16,13 @@ class SectDirectorySqlRepository:
         with DatabaseUnitOfWork(self.database, read_only=True) as uow:
             rows = uow.query_all(
                 "SELECT s.sect_id,s.sect_name,s.sect_scale,"
-                "(SELECT user_name FROM user_xiuxian WHERE user_id=s.sect_owner) AS user_name,"
+                # The owner name is a joined column: a text value returned by a scalar
+                # subquery arrives as bytes with the pure-Python MySQL connector.
+                "MAX(u.user_name) AS user_name,"
                 "COUNT(ux.user_id) AS member_count "
                 "FROM sects s LEFT JOIN user_xiuxian ux ON s.sect_id=ux.sect_id "
+                "LEFT JOIN user_xiuxian u ON u.id=("
+                "SELECT MIN(id) FROM user_xiuxian WHERE user_id=s.sect_owner) "
                 "GROUP BY s.sect_id"
             )
             return [
@@ -53,16 +57,22 @@ class SectDirectorySqlRepository:
         with DatabaseUnitOfWork(self.database, read_only=True) as uow:
             # Legacy schemas may lack the sect primary key; choose one stable row per ID.
             # The original equality rejects collisions in the indexed NUMERIC seek.
+            # rowid is spelled out: this statement reads sects and user_xiuxian, so
+            # mysql_rewrite.rewrite_rowid leaves it untouched and MySQL rejects it (1054).
+            # The owner name is a joined column, not a scalar subquery: with the pure-Python
+            # connector (settings use_pure) a text value returned by a subquery arrives as
+            # bytes and the list shows b'...'.
             rows = uow.query_all(
                 "WITH first_sects AS ("
-                "SELECT MIN(rowid) AS first_rowid FROM sects GROUP BY sect_id) "
+                "SELECT MIN(sect_id) AS first_rowid FROM sects GROUP BY sect_id) "
                 "SELECT s.sect_id,s.sect_name,s.sect_scale,s.closed,s.join_open,"
-                "(SELECT user_name FROM user_xiuxian "
-                "WHERE CAST(user_id AS NUMERIC)=CAST(s.sect_owner AS NUMERIC) "
-                "AND user_id=s.sect_owner "
-                "ORDER BY rowid ASC LIMIT 1) AS owner_name,"
+                "u.user_name AS owner_name,"
                 "(SELECT COUNT(*) FROM user_xiuxian WHERE sect_id=s.sect_id) AS member_count "
-                "FROM first_sects f JOIN sects s ON s.rowid=f.first_rowid ORDER BY s.sect_id"
+                "FROM first_sects f JOIN sects s ON s.sect_id=f.first_rowid "
+                "LEFT JOIN user_xiuxian u ON u.id=("
+                "SELECT MIN(id) FROM user_xiuxian "
+                "WHERE CAST(user_id AS NUMERIC)=CAST(s.sect_owner AS NUMERIC) "
+                "AND user_id=s.sect_owner) ORDER BY s.sect_id"
             )
             return [normalize_sect_row(row) for row in rows]
 
