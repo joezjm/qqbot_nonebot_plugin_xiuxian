@@ -164,6 +164,18 @@ class SendOnClickTests(unittest.TestCase):
         self.assertEqual(text, self.send_on_click(text, ("修为",)))
 
 
+class ResultDataTests(unittest.TestCase):
+    def test_the_settlement_data_carries_the_fee(self) -> None:
+        # Handlers read result.data; a fee left out of it shows as 0 and the
+        # wake-up of the original flow then reports a normal settlement again.
+        from nonebot_plugin_xiuxian_2.features.buff.application import BuffApplication
+
+        data = BuffApplication._training_result_data(
+            module.NormalTrainingCompleteResult("duplicate", "cultivation", "t", exp_gain=50, stone_cost=500)
+        )
+        self.assertEqual(500, data["stone_cost"])
+
+
 class RegistrationTests(unittest.TestCase):
     def test_the_commands_are_registered(self) -> None:
         from nonebot_plugin_xiuxian_2.features.base.manifest import FEATURE

@@ -335,7 +335,7 @@ class BuffApplication(LegacyApplication):
             for name in (
                 "status", "kind", "create_time", "scheduled_time",
                 "exp_gain", "stone_gain", "hp_gain", "mp_gain",
-                "reason", "subject",
+                "reason", "subject", "stone_cost",
             )
             if hasattr(result, name)
         }

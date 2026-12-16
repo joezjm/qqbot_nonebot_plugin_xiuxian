@@ -722,6 +722,7 @@ async def up_exp_(bot: Bot, event: GroupMessageEvent | PrivateMessageEvent):
             log_message(user_id, f"[修炼] 已由灵石加速结算，获得修为{number_to(exp_gain)}，消耗灵石{number_to(paid)}")
             await handle_send(bot, event, msg, button_id=XiuConfig().button_id, md_type="buff", k1="修炼", v1="修炼", k2="存档", v2="我的修仙信息", k3="修为", v3="我的修为")
             await up_exp.finish()
+            return
         capped = exp_gain >= user_get_exp_max
         prefix = "修炼结束，本次修炼到达上限，共增加修为：" if capped else "修炼结束，增加修为："
         msg = f"{prefix}{number_to(exp_gain)}{recovery_msg}{spirit_vein_msg}"
