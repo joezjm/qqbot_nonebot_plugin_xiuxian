@@ -361,6 +361,13 @@ class BuffApplication(LegacyApplication):
         try:
             with DatabaseUnitOfWork(self.game_database, immediate=True) as uow:
                 existing = self.ledger.begin(uow, operation_id, action, payload)
+                if existing is not None and existing.status == "rejected":
+                    # A recorded refusal is a verdict on state that may have changed since
+                    # (stones spent while training). The training receipt is the business
+                    # receipt and decides again, idempotently; replaying the refusal would
+                    # leave the player stuck in "training" for good.
+                    self.ledger.reopen_rejected(uow, operation_id, action)
+                    existing = None
                 if existing is not None:
                     previous = existing.outcome()
                     if previous is not None:

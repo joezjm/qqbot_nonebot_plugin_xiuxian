@@ -1,4 +1,6 @@
 from __future__ import annotations
+
+from datetime import datetime
 from ...infrastructure.database import backend as db_backend
 
 from ...core.numeric import as_int_like
@@ -7,6 +9,47 @@ from pathlib import Path
 
 from ...infrastructure.database import DatabaseUnitOfWork
 from ...infrastructure.database import backend as db_backend
+
+
+def remaining_seconds(pending: dict, now: datetime) -> int:
+    """Seconds until the pending cultivation is due; never negative.
+
+    ``scheduled_time`` was written by ``NormalTrainingStartSqlRepository.start_in_uow``
+    as a local, timezone-naive ``%Y-%m-%d %H:%M:%S.%f`` string, so ``now`` is
+    normalised the same way (an aware clock such as ``SystemClock`` is accepted).
+    """
+    if now.tzinfo is not None:
+        now = now.astimezone().replace(tzinfo=None)
+    scheduled = datetime.strptime(str(pending["scheduled_time"]), "%Y-%m-%d %H:%M:%S.%f")
+    return max(0, int((scheduled - now).total_seconds()))
+
+
+def overdue_seconds(pending: dict, now: datetime) -> int:
+    """How long ago the pending cultivation fell due; negative while it is still running.
+
+    Same clock handling as ``remaining_seconds``.
+    """
+    if now.tzinfo is not None:
+        now = now.astimezone().replace(tzinfo=None)
+    scheduled = datetime.strptime(str(pending["scheduled_time"]), "%Y-%m-%d %H:%M:%S.%f")
+    return int((now - scheduled).total_seconds())
+
+
+# The command's 60-second flow settles itself just after ``scheduled_time`` (its start
+# message is sent before it sleeps). A refresh waits this long before settling instead,
+# so the normal flow is left to finish; past it the flow is gone (e.g. a restart).
+SETTLEMENT_GRACE_SECONDS = 3
+
+
+def settlement_is_overdue(pending: dict, now: datetime, grace: int = SETTLEMENT_GRACE_SECONDS) -> bool:
+    """Whether a due cultivation may be settled by a refresh; never while it is running.
+
+    A pending row without a usable due time is not settled here.
+    """
+    try:
+        return overdue_seconds(pending, now) >= int(grace)
+    except (KeyError, ValueError):
+        return False
 
 
 class NormalTrainingCompleteResult:
@@ -56,7 +99,7 @@ class NormalTrainingCompleteSqlRepository:
     def _pending_cultivation(self, uow: DatabaseUnitOfWork, user_id: str) -> dict | None:
         """The cultivation ``user_id`` has started and not settled, and what it still yields."""
         row = uow.query_one(
-            "SELECT operation_id,payload,create_time FROM normal_training_operations "
+            "SELECT operation_id,payload,create_time,scheduled_time FROM normal_training_operations "
             "WHERE user_id=? AND kind='cultivation' AND status='pending' LIMIT 1",
             (str(user_id),),
         )
@@ -69,6 +112,8 @@ class NormalTrainingCompleteSqlRepository:
         return {
             "operation_id": str(row["operation_id"]),
             "create_time": str(row["create_time"]),
+            # The due time stored when the cultivation started (local, naive), same clock as start.
+            "scheduled_time": str(row["scheduled_time"]),
             "reward": reward,
             "exp_gain": gain,
             "stone_cost": gain * self.STONES_PER_EXP,
@@ -141,6 +186,10 @@ class NormalTrainingCompleteSqlRepository:
         values = json.loads(str(row["payload"]))
         expected_exp, expected_stone, reward, exp_cap = map(int, values[2:6])
         multiplier = float(values[6])
+        # A plain cultivation leaves the stones untouched, so a stone change while it ran
+        # (a purchase, a settlement) does not reject it. Stones are compared only where
+        # they are written or charged: a speed-up and mining.
+        stones_locked = bool(stone_cost) or kind != "cultivation"
         user = uow.query_one(
             "SELECT COALESCE(exp,0) AS exp,COALESCE(stone,0) AS stone,"
             "COALESCE(hp,0) AS hp,COALESCE(mp,0) AS mp "
@@ -153,11 +202,12 @@ class NormalTrainingCompleteSqlRepository:
         if user is None or cd is None:
             return NormalTrainingCompleteResult("user_missing", kind, create_time)
         if (
-            (as_int_like(user["exp"]), as_int_like(user["stone"])) != (expected_exp, expected_stone)
+            as_int_like(user["exp"]) != expected_exp
+            or (stones_locked and as_int_like(user["stone"]) != expected_stone)
             or int(cd["type"] or 0) != 5
             or str(cd["create_time"]) != create_time
         ):
-            return NormalTrainingCompleteResult("state_changed", kind, create_time, reason="exp_changed" if as_int_like(user["exp"]) != expected_exp else "stone_changed" if as_int_like(user["stone"]) != expected_stone else "activity_type_changed" if int(cd["type"] or 0) != 5 else "training_start_changed")
+            return NormalTrainingCompleteResult("state_changed", kind, create_time, reason="exp_changed" if as_int_like(user["exp"]) != expected_exp else "stone_changed" if stones_locked and as_int_like(user["stone"]) != expected_stone else "activity_type_changed" if int(cd["type"] or 0) != 5 else "training_start_changed")
         if not db_backend.database_exists(self.player_database):
             return NormalTrainingCompleteResult("schema_missing", kind, create_time)
         uow.attach_database(self.player_database, "player_data")
@@ -187,10 +237,11 @@ class NormalTrainingCompleteSqlRepository:
             changed = uow.execute(
                 "UPDATE user_xiuxian SET exp=?,hp=?,mp=?,atk=?,power=ROUND(?*?,0)"
                 + (",stone=xiuxian_int_store(xiuxian_int_sub(COALESCE(stone,0),?,'stone','actor')) " if stone_cost else " ")
-                + "WHERE user_id=? AND xiuxian_int_cmp(COALESCE(exp,0),?)=0 AND xiuxian_int_cmp(COALESCE(stone,0),?,1,'stone','actor')=0",
+                + "WHERE user_id=? AND xiuxian_int_cmp(COALESCE(exp,0),?)=0"
+                + (" AND xiuxian_int_cmp(COALESCE(stone,0),?,1,'stone','actor')=0" if stones_locked else ""),
                 (new_exp, new_hp, new_mp, expected_exp // 10, new_exp, multiplier,
                  *((stone_cost,) if stone_cost else ()),
-                 saved_user_id, expected_exp, expected_stone),
+                 saved_user_id, expected_exp, *((expected_stone,) if stones_locked else ())),
             )
         else:
             changed = uow.execute(

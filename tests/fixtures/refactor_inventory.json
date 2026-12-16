@@ -2011,6 +2011,12 @@
     },
     {
       "aliases": [],
+      "feature": "base",
+      "name": "灵石加速",
+      "permission": "user"
+    },
+    {
+      "aliases": [],
       "feature": "tianti_training",
       "name": "灵石炼体",
       "permission": "user"

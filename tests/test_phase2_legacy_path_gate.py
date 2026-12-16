@@ -878,8 +878,10 @@ class Phase2LegacyPathGateTests(unittest.TestCase):
         # the derived counts 661->662 and 347->348 without changing membership.
         # Six completed one-time migration commands were explicitly retired;
         # one stays in the frozen membership as a checked exclusion.
-        self.assertEqual(report["default_legacy_command_count"], 656)
-        self.assertEqual(report["default_legacy_command_backlog_count"], 343)
+        self.assertEqual(report["default_legacy_command_count"], 657)  # +灵石加速；“刷新状态”不是独立指令
+        # “刷新状态”只是修炼中回复里的按钮文字（点了发送“修炼”），没有匹配器；
+        # 文档登记了它，清单把它算作一条漂移条目（backlog 343->344）。
+        self.assertEqual(report["default_legacy_command_backlog_count"], 344)
         scope_path = Path(__file__).resolve().parents[1] / "tests/fixtures/refactor_phase2_legacy_paths.json"
         scope = json.loads(scope_path.read_text(encoding="utf-8"))
         inventory_drift_count = sum(len(entries) for entries in report["source_inventory_added"].values())

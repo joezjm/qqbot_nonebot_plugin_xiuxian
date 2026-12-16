@@ -139,6 +139,21 @@ class OperationLedger:
         )
         return OperationRecord(**row) if row else None
 
+    def reopen_rejected(self, uow: DatabaseUnitOfWork, operation_id: str, action: str) -> None:
+        """Let a recorded refusal be decided again on the current state.
+
+        Only for callers whose business receipt decides the outcome itself and is
+        idempotent; a replayed refusal would otherwise lock the operation forever.
+        The refusal stays in the audit history.
+        """
+        changed = uow.execute(
+            "UPDATE operation_ledger SET status = 'started', result_json = NULL, updated_at = ? "
+            "WHERE operation_id = ? AND action = ? AND status = 'rejected'",
+            (self._now(), operation_id, action),
+        )
+        if changed.rowcount not in (1, 0):
+            raise OperationConflictError(operation_id, action)
+
     def begin(self, uow: DatabaseUnitOfWork, operation_id: str, action: str, payload: Any) -> OperationRecord | None:
         """Insert a started row; return an existing record for safe replay."""
         if not str(operation_id).strip() or not str(action).strip():
