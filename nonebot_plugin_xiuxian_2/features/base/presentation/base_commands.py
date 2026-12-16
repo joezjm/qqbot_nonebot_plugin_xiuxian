@@ -15,7 +15,7 @@ from ....infrastructure.clock import SystemClock
 from ....infrastructure.random_source import SystemRandom
 from ....infrastructure.ids import UUIDGenerator
 from ....infrastructure.database import DatabaseUnitOfWork
-from ....adapters.nonebot.cooldown import assign_bot, Cooldown
+from ....adapters.nonebot.cooldown import XIUXIAN_HELP_COMMANDS, assign_bot, Cooldown
 from nonebot import get_bot
 from ....adapters.nonebot.matchers import on_command
 from ....adapters.nonebot.event_bridge import (
@@ -226,7 +226,10 @@ sign_in = on_command(
 )
 hongyun = on_command("鸿运", aliases={"查看中奖", "奖池查询"}, priority=5, block=True)
 sign_in_statistics = on_command("我的签到统计", aliases={"签到统计", "签到记录"}, priority=7, block=True)
-help_in = on_command("修仙帮助", aliases={"修仙菜单"}, priority=12, block=True)
+# 帮助、菜单、修仙菜单、修仙帮助 all open the same help; the list lives with
+# the cooldown exemption that must know every one of them.
+XIUXIAN_HELP_ALIASES = sorted(XIUXIAN_HELP_COMMANDS - {"修仙帮助"})
+help_in = on_command("修仙帮助", aliases=set(XIUXIAN_HELP_ALIASES), priority=12, block=True)
 cultivation_records_help = on_command("修行记录帮助", priority=12, block=True)
 rank = on_command("排行榜", aliases={"修仙排行榜", "灵石排行榜", "战力排行榜", "境界排行榜", "宗门排行榜", "轮回排行榜"},
                   priority=7, block=True)

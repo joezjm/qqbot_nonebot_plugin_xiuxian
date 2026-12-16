@@ -28,6 +28,11 @@ from ...infrastructure.config.main import XiuConfig, JsonConfig
 from ...bootstrap.legacy import register_legacy_shutdown
 from .command_guard import result_failure
 from ...core.errors import DomainError
+
+# Every name that opens the main help. It is the one list in the code base:
+# the command registers its aliases from it and the exemption below matches on
+# it, so a new name cannot be live as a command yet treated as any other one.
+XIUXIAN_HELP_COMMANDS: frozenset[str] = frozenset({"修仙帮助", "修仙菜单", "帮助", "菜单"})
 from ...core.player_reasons import reason_text
 from .player_checks import check_user
 from .player_checks import consume_player_stamina
@@ -385,19 +390,19 @@ def Cooldown(
             from .matchers import _PRIMARY_COMMAND_NAMES  # type: ignore
 
             primary = _PRIMARY_COMMAND_NAMES.get(type(matcher)) or _PRIMARY_COMMAND_NAMES.get(matcher)
-            if primary in {"修仙帮助", "修仙菜单"}:
+            if primary in XIUXIAN_HELP_COMMANDS:
                 is_xiuxian_help = True
         except Exception:
             primary = None
         if not is_xiuxian_help:
             cmds = getattr(matcher, "commands", None) or set()
             is_xiuxian_help = any(
-                (isinstance(c, tuple) and c and str(c[0]) in {"修仙帮助", "修仙菜单"})
-                or str(c) in {"修仙帮助", "修仙菜单"}
+                (isinstance(c, tuple) and c and str(c[0]) in XIUXIAN_HELP_COMMANDS)
+                or str(c) in XIUXIAN_HELP_COMMANDS
                 for c in cmds
             )
         if not is_xiuxian_help and primary:
-            is_xiuxian_help = str(primary) in {"修仙帮助", "修仙菜单"}
+            is_xiuxian_help = str(primary) in XIUXIAN_HELP_COMMANDS
 
         limit_type = limit_all_run(str(event.get_user_id()))
         if limit_type is True:
