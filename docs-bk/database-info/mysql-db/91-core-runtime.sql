@@ -324,3 +324,12 @@ SET @ddl = IF((SELECT COUNT(*) FROM information_schema.statistics WHERE table_sc
   'CREATE UNIQUE INDEX `partner_invite_pending_target` ON `partner_cultivation_invites` (`target_id`,`pending_flag`)', 'SELECT 1');
 PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
 
+-- 「刷新状态」「灵石加速」按玩家找未结算的修炼。user_id 是 TEXT，按前缀建索引。
+SET @ddl = IF(
+  (SELECT COUNT(*) FROM information_schema.tables
+    WHERE table_schema = DATABASE() AND table_name = 'normal_training_operations') > 0
+  AND (SELECT COUNT(*) FROM information_schema.statistics
+    WHERE table_schema = DATABASE() AND table_name = 'normal_training_operations'
+      AND index_name = 'idx_normal_training_user_status') = 0,
+  'CREATE INDEX `idx_normal_training_user_status` ON `normal_training_operations` (`user_id`(191),`status`)', 'SELECT 1');
+PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;

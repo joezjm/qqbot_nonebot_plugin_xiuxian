@@ -492,6 +492,20 @@ def build_pagination_buttons(
         result[f"v{index}"] = value
     return result
 
+_BUTTON_LINK = re.compile(r"\[([^\]]+)\]\((mqqapi://aio/inlinecmd\?command=[^)&]*&enter=)false")
+
+
+def _send_on_click(md_text: str, labels) -> str:
+    """Make the buttons named in ``labels`` send their command when clicked.
+
+    Every other button keeps filling the input box for the user to complete.
+    """
+    wanted = {str(label) for label in (labels or ())}
+    if not wanted:
+        return md_text
+    return _BUTTON_LINK.sub(lambda m: f"{m.group(2)}true" if m.group(1) in wanted else m.group(0), md_text)
+
+
 async def handle_send(
     bot,
     event,
@@ -512,8 +526,14 @@ async def handle_send(
     keyboard_rows: list[list[tuple[str, str]]] | None = None,
     at_msg: bool = True,
     allow_plain_fallback: bool = True,
+    send_on_click: tuple[str, ...] = (),
 ):
     """统一消息入口：
+
+    send_on_click:
+      按钮显示名的集合。这些按钮点击后直接发送指令，其余按钮照旧只填入输入框。
+      仅对随消息传入的按钮生效，模板按钮不受影响；模板消息（markdown_id2）的
+      按钮行为由模板决定，此参数在那里不起作用。
     1) 优先MD体系
     2) MD失败自动降级普通消息
     3) 频道只走MD模板，不走原生MD
@@ -552,17 +572,24 @@ async def handle_send(
             if md_type:
                 if _markdown_buttons_enabled() and _allow_native_markdown(event) and not _has_button_id(button_id):
                     await handle_send_markdown_type(
-                        bot, event, msg, md_type, k1, v1, k2, v2, k3, v3, k4, v4, button_id=button_id
+                        bot, event, msg, md_type, k1, v1, k2, v2, k3, v3, k4, v4,
+                        button_id=button_id, send_on_click=send_on_click,
                     )
                     return
 
                 # 优先模板（频道也支持）
                 if XiuConfig().markdown_id2:
-                    await handle_send_md_type(bot, event, msg, md_type, k1, v1, k2, v2, k3, v3, k4, v4, button_id=button_id)
+                    await handle_send_md_type(
+                        bot, event, msg, md_type, k1, v1, k2, v2, k3, v3, k4, v4,
+                        button_id=button_id, send_on_click=send_on_click,
+                    )
                     return
                 # 无模板时，只有普通群/私聊允许原生MD
                 if _allow_native_markdown(event):
-                    await handle_send_markdown_type(bot, event, msg, md_type, k1, v1, k2, v2, k3, v3, k4, v4, button_id=button_id)
+                    await handle_send_markdown_type(
+                        bot, event, msg, md_type, k1, v1, k2, v2, k3, v3, k4, v4,
+                        button_id=button_id, send_on_click=send_on_click,
+                    )
                     return
                 # 频道无模板 -> 降级普通
                 await handle_send2(bot, event, msg)
@@ -1067,7 +1094,9 @@ def check_user_md_type(md_type, event):
     
     return k1, v1
 
-async def handle_send_md_type(bot, event, msg: str, md_type, k1, v1, k2, v2, k3, v3, k4, v4, button_id=None):
+async def handle_send_md_type(
+    bot, event, msg: str, md_type, k1, v1, k2, v2, k3, v3, k4, v4, button_id=None, send_on_click=(),
+):
     """
     发送md模板消息（type）（频道可用），失败降级普通消息
     """
@@ -1138,7 +1167,9 @@ async def handle_send_md_type(bot, event, msg: str, md_type, k1, v1, k2, v2, k3,
         logger.warning(f"md模板(type)发送失败，降级普通消息: {e}")
         await handle_send2(bot, event, raw_plain)
 
-async def handle_send_markdown_type(bot, event, msg: str, md_type, k1, v1, k2, v2, k3, v3, k4, v4, button_id=None):
+async def handle_send_markdown_type(
+    bot, event, msg: str, md_type, k1, v1, k2, v2, k3, v3, k4, v4, button_id=None, send_on_click=(),
+):
     """
     发送原生md(type)（仅普通群/私聊），失败降级普通消息
     """
@@ -1189,6 +1220,7 @@ async def handle_send_markdown_type(bot, event, msg: str, md_type, k1, v1, k2, v
     if _has_button_id(button_id):
         md_text = msg
 
+    md_text = _send_on_click(md_text, send_on_click)
     try:
         rows = []
         fallback_md_text = md_text

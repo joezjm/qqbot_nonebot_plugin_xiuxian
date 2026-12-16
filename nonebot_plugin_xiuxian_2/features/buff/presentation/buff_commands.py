@@ -245,6 +245,8 @@ in_closing = on_command("闭关", priority=5, block=True)
 up_exp = on_command("修炼", priority=5, block=True)
 reset_exp = on_command("重置修炼状态", priority=5, block=True)
 stone_exp = on_command("灵石修炼", aliases={"灵石修仙"}, priority=5, block=True)
+training_status = on_command("刷新状态", priority=5, block=True)
+training_speed_up = on_command("灵石加速", priority=5, block=True)
 mind_state = on_command("我的状态", priority=7, block=True)
 my_exp = on_command('我的修为', aliases={'修为'}, priority=10, block=True)
 qc = on_command("切磋", priority=6, block=True)
@@ -687,8 +689,14 @@ async def up_exp_(bot: Bot, event: GroupMessageEvent | PrivateMessageEvent):
             if not start_result.ok:
                 await handle_send(bot, event, result_failure("修炼", start_result))
                 await up_exp.finish()
-            msg = f"【{user_info['user_name']}开始修炼】\n盘膝而坐，五心朝天，闭目凝神，渐入空明之境...\n周身灵气如涓涓细流汇聚，在经脉中缓缓流转\n丹田内真元涌动，与天地灵气相互呼应\n渐入佳境，物我两忘，进入深度修炼状态\n预计修炼时间：60秒"
-        await handle_send(bot, event, msg)
+            expected_gain = min(exp, max(0, user_get_exp_max))
+            msg = f"【{user_info['user_name']}开始修炼】\n盘膝而坐，五心朝天，闭目凝神，渐入空明之境...\n周身灵气如涓涓细流汇聚，在经脉中缓缓流转\n丹田内真元涌动，与天地灵气相互呼应\n渐入佳境，物我两忘，进入深度修炼状态\n预计修炼时间：60秒\n\n点【刷新状态】查看修炼进度\n点【灵石加速】立即完成本次修炼（按实际可获修为换算，10灵石=1修为，本次预计消耗灵石：{number_to(expected_gain * 10)}）"
+        # 不传 button_id：模板按钮会覆盖这里传入的按钮。
+        await handle_send(
+            bot, event, msg, md_type="buff",
+            k1="刷新状态", v1="刷新状态", k2="灵石加速", v2="灵石加速",
+            send_on_click=("刷新状态", "灵石加速"),
+        )
         await asyncio.sleep(60)
         iso = runtime_clock.now().isocalendar()
         result = buff_application.training_complete(
@@ -707,6 +715,13 @@ async def up_exp_(bot: Bot, event: GroupMessageEvent | PrivateMessageEvent):
             recovery_msg += f",回复气血：{number_to(hp_gain)}"
         if mp_gain:
             recovery_msg += f",回复真元：{number_to(mp_gain)}"
+        paid = int(result_data.get("stone_cost", 0))
+        if paid:
+            # 灵石加速已把这次修炼结算掉；这里只确认，不重复报“修炼结束”。
+            msg = f"本次修炼已通过灵石加速完成，增加修为：{number_to(exp_gain)}{recovery_msg}，消耗灵石：{number_to(paid)}"
+            log_message(user_id, f"[修炼] 已由灵石加速结算，获得修为{number_to(exp_gain)}，消耗灵石{number_to(paid)}")
+            await handle_send(bot, event, msg, button_id=XiuConfig().button_id, md_type="buff", k1="修炼", v1="修炼", k2="存档", v2="我的修仙信息", k3="修为", v3="我的修为")
+            await up_exp.finish()
         capped = exp_gain >= user_get_exp_max
         prefix = "修炼结束，本次修炼到达上限，共增加修为：" if capped else "修炼结束，增加修为："
         msg = f"{prefix}{number_to(exp_gain)}{recovery_msg}{spirit_vein_msg}"
@@ -715,6 +730,69 @@ async def up_exp_(bot: Bot, event: GroupMessageEvent | PrivateMessageEvent):
         await up_exp.finish()
 
  
+@training_status.handle(parameterless=[Cooldown(cd_time=0)])
+@guard_command("刷新状态")
+async def training_status_(bot, event):
+    """查看进行中的修炼还剩多久、能得多少；只读，不影响随后的自动结算。"""
+    user_id = str(event.get_user_id())
+    if not await check_user(event):
+        return
+    pending = buff_application.training_status(user_id=user_id)
+    nav = dict(button_id=XiuConfig().button_id, md_type="buff", k1="修炼", v1="修炼", k2="存档", v2="我的修仙信息")
+    if pending is None:
+        await handle_send(bot, event, "当前没有进行中的修炼。", **nav)
+        return
+    try:
+        started = datetime.strptime(str(pending["create_time"]), "%Y-%m-%d %H:%M:%S.%f")
+        remaining = max(0, int((started + timedelta(seconds=60) - runtime_clock.now()).total_seconds()))
+    except ValueError:
+        remaining = 0
+    if remaining <= 0:
+        tail = "修炼时间已到，正在结算。"
+    else:
+        tail = f"距离结束还有 {remaining} 秒。\n现在可用【灵石加速】立即完成，预计消耗灵石：{number_to(int(pending['stone_cost']))}"
+    await handle_send(
+        bot, event,
+        f"【修炼进行中】\n剩余时间：{remaining} 秒\n本次预计获得修为：{number_to(int(pending['exp_gain']))}\n{tail}",
+        **nav,
+    )
+
+
+@training_speed_up.handle(parameterless=[Cooldown(cd_time=0)])
+@guard_command("灵石加速")
+async def training_speed_up_(bot, event):
+    """立即结算进行中的修炼，按实际获得的修为换算消耗灵石（10灵石=1修为）。"""
+    user_id = str(event.get_user_id())
+    if not await check_user(event):
+        return
+    result = buff_application.training_speed_up(
+        operation_id=_normal_training_operation_id(event, user_id), user_id=user_id,
+    )
+    if not result.ok:
+        # 没在修炼、已无可获修为、灵石不足等，都带着状态码回到这里。
+        await handle_send(bot, event, result_failure("灵石加速", result, messages={
+            "not_in_training": "当前没有进行中的修炼，无法加速。",
+            "nothing_to_gain": "本次修炼已无可获得的修为，无需加速。",
+            "stone_insufficient": "灵石不足，无法加速（10灵石=1修为）。",
+            "speed_up_unsupported": "灵石加速仅在默认仓储下可用。",
+        }))
+        return
+    data = result.data or {}
+    exp_gain = int(data.get("exp_gain", 0))
+    paid = int(data.get("stone_cost", 0))
+    recovery = ""
+    if int(data.get("hp_gain", 0)):
+        recovery += f"，回复气血：{number_to(int(data['hp_gain']))}"
+    if int(data.get("mp_gain", 0)):
+        recovery += f"，回复真元：{number_to(int(data['mp_gain']))}"
+    log_message(user_id, f"[修炼] 灵石加速结算，获得修为{number_to(exp_gain)}，消耗灵石{number_to(paid)}")
+    await handle_send(
+        bot, event,
+        f"灵石加速成功！本次修炼立即完成，增加修为：{number_to(exp_gain)}{recovery}，消耗灵石：{number_to(paid)}",
+        **nav,
+    )
+
+
 @stone_exp.handle(parameterless=[Cooldown(cd_time=0)])
 @guard_command("灵石修炼")
 async def stone_exp_(bot: Bot, event: GroupMessageEvent | PrivateMessageEvent, args: Message = CommandArg()):

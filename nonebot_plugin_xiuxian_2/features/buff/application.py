@@ -289,6 +289,45 @@ class BuffApplication(LegacyApplication):
             )
         return self._action("training_complete", operation_id=operation_id, user_id=user_id, **kwargs)
 
+    def _weekly_task_period(self) -> str:
+        iso = self.clock.now().isocalendar()
+        return f"{iso.year}-W{iso.week:02d}"
+
+    def training_status(self, *, user_id: str) -> dict | None:
+        """The cultivation ``user_id`` has not settled yet, or ``None``."""
+        user_id = str(user_id).strip()
+        if not user_id:
+            raise ValidationError("user_id is required")
+        if self._explicit_repository is not None:
+            raise ValidationError("查看修炼进度仅在默认仓储下可用")
+        try:
+            return NormalTrainingCompleteSqlRepository(
+                self.game_database, self.player_database
+            ).pending(user_id)
+        except _TrainingSchemaMissing:
+            return None
+
+    def training_speed_up(self, *, operation_id: str, user_id: str) -> OperationOutcome[dict[str, Any]]:
+        """Settle the pending cultivation now, paying its exp in stones.
+
+        It is a settlement of the same training, so it is recorded under the
+        settlement action, marked as a speed-up in the ledger payload.
+        """
+        if self._explicit_repository is None:
+            payload = {"user_id": user_id, "speed_up": True}
+            return self._training_lifecycle_execute(
+                operation_id, user_id, "buff.training_complete", payload,
+                lambda uow: NormalTrainingCompleteSqlRepository(
+                    self.game_database, self.player_database
+                ).speed_up_in_uow(uow, user_id, self._weekly_task_period()),
+                (self.game_database, self.player_database),
+            )
+        return OperationOutcome.rejected(
+            operation_id, "buff.training_complete", "灵石加速仅在默认仓储下可用。",
+            code="speed_up_unsupported", data={"status": "speed_up_unsupported"},
+            audit_category="buff", clock=self.clock,
+        )
+
     @staticmethod
     def _training_result_data(result: Any) -> dict[str, Any]:
         return {

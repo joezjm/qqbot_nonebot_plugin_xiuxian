@@ -420,6 +420,10 @@ def _ensure_user_xiuxian_unique_index(conn):
             ON user_xiuxian (user_id)
             """
         )
+    # 「刷新状态」「灵石加速」按玩家找未结算的修炼；没有这个索引每次都是全表扫描。
+    _create_index(
+        conn, "idx_normal_training_user_status", "normal_training_operations", ["user_id", "status"]
+    )
 
 
 def _migration_20260717_0001_dedupe_user_xiuxian(conn):

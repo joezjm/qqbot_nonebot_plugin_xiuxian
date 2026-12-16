@@ -10,10 +10,12 @@ from ...infrastructure.database import backend as db_backend
 
 
 class NormalTrainingCompleteResult:
-    def __init__(self, status: str, kind: str = "", create_time: str = "", exp_gain: int = 0, stone_gain: int = 0, hp_gain: int = 0, mp_gain: int = 0, reason: str = "") -> None:
+    def __init__(self, status: str, kind: str = "", create_time: str = "", exp_gain: int = 0, stone_gain: int = 0, hp_gain: int = 0, mp_gain: int = 0, reason: str = "", stone_cost: int = 0) -> None:
         self.status, self.kind, self.create_time = status, kind, create_time
         self.exp_gain, self.stone_gain, self.hp_gain, self.mp_gain = exp_gain, stone_gain, hp_gain, mp_gain
         self.reason = reason
+        # Set when this settlement was a speed-up; replayed from the receipt.
+        self.stone_cost = stone_cost
 
 
 class NormalTrainingCompleteSqlRepository:
@@ -48,13 +50,72 @@ class NormalTrainingCompleteSqlRepository:
         with DatabaseUnitOfWork(self.game_database, immediate=True) as uow:
             return self.complete_in_uow(uow, operation_id, task_period, user_id)
 
+    # A speed-up charges one stone per tenth of the exp it settles.
+    STONES_PER_EXP = 10
+
+    def _pending_cultivation(self, uow: DatabaseUnitOfWork, user_id: str) -> dict | None:
+        """The cultivation ``user_id`` has started and not settled, and what it still yields."""
+        row = uow.query_one(
+            "SELECT operation_id,payload,create_time FROM normal_training_operations "
+            "WHERE user_id=? AND kind='cultivation' AND status='pending' LIMIT 1",
+            (str(user_id),),
+        )
+        if row is None:
+            return None
+        values = json.loads(str(row["payload"]))
+        _expected_exp, _expected_stone, reward, exp_cap = map(int, values[2:6])
+        user = uow.query_one("SELECT COALESCE(exp,0) AS exp FROM user_xiuxian WHERE user_id=?", (str(user_id),))
+        gain = min(reward, max(0, exp_cap - as_int_like(user["exp"]))) if user is not None else 0
+        return {
+            "operation_id": str(row["operation_id"]),
+            "create_time": str(row["create_time"]),
+            "reward": reward,
+            "exp_gain": gain,
+            "stone_cost": gain * self.STONES_PER_EXP,
+        }
+
+    def pending(self, user_id: str) -> dict | None:
+        """What ``user_id``'s unsettled cultivation still yields; ``None`` when not training."""
+        if not db_backend.database_exists(self.game_database):
+            return None
+        with DatabaseUnitOfWork(self.game_database) as uow:
+            pending = self._pending_cultivation(uow, user_id)
+            return pending
+
+    def speed_up_in_uow(
+        self, uow: DatabaseUnitOfWork, user_id: str, task_period: str
+    ) -> NormalTrainingCompleteResult:
+        """Inside ``uow``: settle ``user_id``'s pending cultivation, charging its exp in stones.
+
+        ``task_period`` is the weekly-task key every other settlement uses.
+        """
+        if not task_period:
+            raise ValueError("task period is required")
+        pending = self._pending_cultivation(uow, user_id)
+        if pending is None:
+            return NormalTrainingCompleteResult("not_in_training")
+        if pending["exp_gain"] <= 0:
+            return NormalTrainingCompleteResult("nothing_to_gain")
+        return self.complete_in_uow(
+            uow, pending["operation_id"], task_period, user_id,
+            stone_cost=pending["stone_cost"],
+        )
+
     def complete_in_uow(
         self,
         uow: DatabaseUnitOfWork,
         operation_id: str,
         task_period: str,
         user_id: str | None,
+        *,
+        stone_cost: int = 0,
     ) -> NormalTrainingCompleteResult:
+        """Settle one training.
+
+        ``stone_cost`` is what a speed-up charges for settling before the
+        scheduled time. The fee must fit ``expected_stone``: the settlement
+        only runs on the state the training started from.
+        """
         if not operation_id or not task_period:
             raise ValueError("operation and task period are required")
         for table, required in self._GAME_COLUMNS.items():
@@ -109,6 +170,13 @@ class NormalTrainingCompleteSqlRepository:
                 return NormalTrainingCompleteResult("schema_missing", kind, create_time)
 
         exp_gain = min(reward, max(0, exp_cap - expected_exp)) if kind == "cultivation" else 0
+        if stone_cost:
+            if kind != "cultivation":
+                return NormalTrainingCompleteResult("not_cultivation", kind, create_time)
+            if exp_gain <= 0:
+                return NormalTrainingCompleteResult("nothing_to_gain", kind, create_time)
+            if expected_stone < stone_cost:
+                return NormalTrainingCompleteResult("stone_insufficient", kind, create_time)
         stone_gain = reward if kind == "mining" else 0
         hp_gain = mp_gain = 0
         if kind == "cultivation":
@@ -117,9 +185,11 @@ class NormalTrainingCompleteSqlRepository:
             new_mp = min(new_exp, as_int_like(user["mp"]) + expected_exp // 20)
             hp_gain, mp_gain = max(0, new_hp - as_int_like(user["hp"])), max(0, new_mp - as_int_like(user["mp"]))
             changed = uow.execute(
-                "UPDATE user_xiuxian SET exp=?,hp=?,mp=?,atk=?,power=ROUND(?*?,0) "
-                "WHERE user_id=? AND xiuxian_int_cmp(COALESCE(exp,0),?)=0 AND xiuxian_int_cmp(COALESCE(stone,0),?,1,'stone','actor')=0",
+                "UPDATE user_xiuxian SET exp=?,hp=?,mp=?,atk=?,power=ROUND(?*?,0)"
+                + (",stone=xiuxian_int_store(xiuxian_int_sub(COALESCE(stone,0),?,'stone','actor')) " if stone_cost else " ")
+                + "WHERE user_id=? AND xiuxian_int_cmp(COALESCE(exp,0),?)=0 AND xiuxian_int_cmp(COALESCE(stone,0),?,1,'stone','actor')=0",
                 (new_exp, new_hp, new_mp, expected_exp // 10, new_exp, multiplier,
+                 *((stone_cost,) if stone_cost else ()),
                  saved_user_id, expected_exp, expected_stone),
             )
         else:
@@ -149,6 +219,8 @@ class NormalTrainingCompleteSqlRepository:
             "exp_gain": exp_gain, "stone_gain": stone_gain,
             "hp_gain": hp_gain, "mp_gain": mp_gain,
         }
+        if stone_cost:
+            saved["stone_cost"] = stone_cost
         changed = uow.execute(
             "UPDATE normal_training_operations SET status='applied',result_json=? "
             "WHERE operation_id=? AND status='pending'",
