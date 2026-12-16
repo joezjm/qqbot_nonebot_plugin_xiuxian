@@ -18,6 +18,7 @@ from ....infrastructure.config.main import XiuConfig
 from ....infrastructure.config.item_catalog import Items
 from ....infrastructure.database.player_data_manager import DocumentWriteRejected
 from ....adapters.nonebot.player_checks import check_user
+from ....adapters.nonebot.markdown import build_md_command_link
 from ....adapters.nonebot.message_helpers import handle_send
 from ....adapters.nonebot.message_helpers import send_msg_handler
 from ....adapters.nonebot.message_helpers import send_help_message
@@ -239,75 +240,69 @@ quick_equip_accessory = on_command("快速装备饰品", priority=10, block=True
 # ========== 命令 ==========
 @accessory_help.handle(parameterless=[Cooldown(cd_time=3)])
 async def _(bot: Bot, event: GroupMessageEvent | PrivateMessageEvent):
-    msg = """
+    msg = f"""
 **饰品帮助**
 
 ---
 
 **基础操作**
-> 饰品基础帮助
-    > 查看、背包、详情、装备、卸下
+> {build_md_command_link("查看", "我的饰品")}、{build_md_command_link("背包", "饰品背包")}、{build_md_command_link("详情", "查看饰品")}、{build_md_command_link("装备", "装备饰品")}、{build_md_command_link("卸下", "卸下饰品")}
 
 **成长强化**
-> 饰品成长帮助
-    > 洗练、升阶、材料规则
+> {build_md_command_link("洗练", "饰品洗练")}、{build_md_command_link("升阶", "饰品升阶")}
 
 **整理预设**
-> 饰品整理帮助
-    > 分解、快速分解、预设、快速装备
+> {build_md_command_link("分解", "饰品分解")}、{build_md_command_link("快速分解", "快速分解饰品")}、{build_md_command_link("预设", "饰品预设")}、{build_md_command_link("快速装备", "快速装备饰品")}
 
 **查看信息**
-> 我的饰品 / 饰品背包
-    > 套装图鉴、收集进度、已激活效果
+> {build_md_command_link("饰品图鉴")}：套装图鉴、收集进度、已激活效果
+
+各玩法的详细说明，点最下方的基础帮助、成长帮助、整理帮助。
 """.strip()
 
     await send_help_message(
         bot, event, msg,
         k1="基础帮助", v1="饰品基础帮助",
         k2="成长帮助", v2="饰品成长帮助",
-        k3="饰品图鉴", v3="饰品图鉴",
+        k3="整理帮助", v3="饰品整理帮助",
         k4="饰品背包", v4="饰品背包"
     )
 
 
 @accessory_basic_help.handle(parameterless=[Cooldown(cd_time=3)])
 async def _(bot: Bot, event: GroupMessageEvent | PrivateMessageEvent):
-    msg = """
+    msg = f"""
 **饰品基础帮助**
 
 ---
 
 **查看已装备饰品**
    发送
-   > 我的饰品
+   > {build_md_command_link("我的饰品")}
 
 **查看饰品背包**
    发送
-   > 饰品背包 [页码|关键词]
+   > {build_md_command_link("饰品背包")}，后面可加页码或关键词
    例如
-   > 饰品背包 2 / 饰品背包 烈阳
+   > {build_md_command_link("饰品背包 2")} / {build_md_command_link("饰品背包 烈阳")}
 
 **查看单件饰品详情**
    发送
-   > 查看饰品 饰品UID
-   例如
-   > 查看饰品 acc_1730000000000_1234
+   > {build_md_command_link("查看饰品 饰品UID")}
 
 **套装图鉴**
    发送
-   > 饰品图鉴 [套装名]
+   > {build_md_command_link("饰品图鉴")}，可带套装名
    例如
-   > 饰品图鉴 烈阳
+   > {build_md_command_link("饰品图鉴 烈阳")}
 
 **装备饰品**
    发送
-   > 装备饰品 饰品UID
-   例如
-   > 装备饰品 acc_1730000000000_1234
+   > {build_md_command_link("装备饰品 饰品UID")}
 
 **卸下饰品**
    发送
-   > 卸下饰品 部位
+   > {build_md_command_link("卸下饰品 部位")}
    可用部位
    > 手镯 / 戒指 / 手环 / 项链
 """.strip()
@@ -323,14 +318,14 @@ async def _(bot: Bot, event: GroupMessageEvent | PrivateMessageEvent):
 
 @accessory_growth_help.handle(parameterless=[Cooldown(cd_time=3)])
 async def _(bot: Bot, event: GroupMessageEvent | PrivateMessageEvent):
-    msg = """
+    msg = f"""
 **饰品成长帮助**
 
 ---
 
 **洗练饰品**
    发送
-   > 饰品洗练 饰品UID
+   > {build_md_command_link("饰品洗练 饰品UID")}
    - 消耗【洗练石】随品阶增加
    - 一至三阶饰品2条词条，四至五阶饰品3条词条
    - 可锁定词条后洗练，锁定1条消耗翻2倍，锁定2条消耗翻3倍
@@ -341,19 +336,19 @@ async def _(bot: Bot, event: GroupMessageEvent | PrivateMessageEvent):
 
 **锁定 / 解锁词条**
    发送
-   > 饰品锁定 饰品UID 词条序号
+   > {build_md_command_link("饰品锁定 饰品UID 词条序号")}
    例如
    > 饰品锁定 acc_1730000000000_1234 1 2
    发送
-   > 饰品解锁 饰品UID 词条序号
+   > {build_md_command_link("饰品解锁 饰品UID 词条序号")}
    发送
-   > 饰品解锁 饰品UID 全部
+   > {build_md_command_link("饰品解锁 饰品UID 全部")}
 
 **饰品升阶**
    发送
-   > 饰品升阶 部位 材料UID1 [材料UID2 ...]
+   > {build_md_command_link("饰品升阶")} 部位 材料UID1 材料UID2（材料可填多个）
    例如
-   > 饰品升阶 项链 UID1 UID2
+   > {build_md_command_link("饰品升阶 项链 UID1 UID2")}
    规则：
    - 主饰品固定为该部位“当前已装备”的饰品
    - 该部位未装备时不可升阶
@@ -382,20 +377,20 @@ async def _(bot: Bot, event: GroupMessageEvent | PrivateMessageEvent):
 
 @accessory_manage_help.handle(parameterless=[Cooldown(cd_time=3)])
 async def _(bot: Bot, event: GroupMessageEvent | PrivateMessageEvent):
-    msg = """
+    msg = f"""
 **饰品整理帮助**
 
 ---
 
 **单件分解**
    命令
-   > 饰品分解 饰品UID
+   > {build_md_command_link("饰品分解 饰品UID")}
    限制
    > 已装备饰品不能直接分解，请先卸下
 
 **快速分解**
    命令
-   > 快速分解饰品 类型 品阶
+   > {build_md_command_link("快速分解饰品")} 类型 品阶
    类型
    > 全部 / 烈阳 / 玄渊 / 天衡 / 星痕 / 龙魄 / 手镯 / 戒指 / 手环 / 项链
    品阶
@@ -405,14 +400,14 @@ async def _(bot: Bot, event: GroupMessageEvent | PrivateMessageEvent):
 
 **饰品预设**
    发送
-   > 饰品预设 1/2/3
+   > {build_md_command_link("饰品预设")} 预设位（1、2、3）
    - 保存当前已装备饰品到对应预设位
    - 若原有记录存在，则自动覆盖
    - 直接发送【饰品预设】可查看所有预设
 
 **快速装备饰品**
    发送
-   > 快速装备饰品 1/2/3
+   > {build_md_command_link("快速装备饰品")} 预设位（1、2、3）
    - 一键装备对应预设中的饰品
    - 若预设中某个UID已不存在，会自动清理该失效记录
 """.strip()
