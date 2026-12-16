@@ -672,7 +672,9 @@ async def up_exp_(bot: Bot, event: GroupMessageEvent | PrivateMessageEvent):
                 await up_exp.finish()
             await handle_send(
                 bot, event, f"{msg}\n还有{remaining}秒", md_type="buff",
-                k1="刷新状态", v1="修炼", send_on_click=("修炼",),
+                k1="刷新状态", v1="修炼",
+                k2="灵石加速", v2="灵石加速",
+                send_on_click=("修炼",),
             )
         else:
             await handle_send(bot, event, msg, md_type="0", k2="修仙帮助", v2="修仙帮助", k3="重置修炼", v3="重置修炼状态")

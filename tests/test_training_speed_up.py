@@ -498,6 +498,28 @@ class TrainingRemainingTimeTests(unittest.TestCase):
         literal = "".join(part.value for part in texts[0].values if isinstance(part, ast.Constant))
         self.assertIn("\n还有", literal, "还有 N 秒放在第二行")
 
+    def test_in_progress_reply_offers_speed_up_instead_of_help(self) -> None:
+        source = (PACKAGE / "features" / "buff" / "presentation" / "buff_commands.py").read_text(encoding="utf-8")
+        tree = ast.parse(source)
+        up_exp = next(node for node in ast.walk(tree) if isinstance(node, ast.AsyncFunctionDef) and node.name == "up_exp_")
+
+        def shows_remaining(node: ast.AST) -> bool:
+            return (
+                isinstance(node, ast.JoinedStr)
+                and any(isinstance(part, ast.FormattedValue) and getattr(part.value, "id", None) == "remaining" for part in node.values)
+            )
+
+        replies = [
+            call for call in ast.walk(up_exp) if isinstance(call, ast.Call)
+            and any(shows_remaining(arg) for arg in call.args)
+        ]
+        self.assertEqual(len(replies), 1, "修炼中的回复只有一条")
+        buttons = {keyword.arg: getattr(keyword.value, "value", None) for keyword in replies[0].keywords}
+        self.assertEqual(buttons.get("k1"), "刷新状态")
+        self.assertEqual(buttons.get("k2"), "灵石加速", "第二个按钮是灵石加速，不是默认的帮助")
+        self.assertEqual(buttons.get("v2"), "灵石加速")
+        self.assertIsNone(buttons.get("k3"), "第三个按钮仍是默认的存档")
+
     def test_in_progress_reply_keeps_the_original_wording(self) -> None:
         source = (PACKAGE / "features" / "buff" / "presentation" / "buff_commands.py").read_text(encoding="utf-8")
         tree = ast.parse(source)
