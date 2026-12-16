@@ -52,6 +52,7 @@ from ..storage import (
     validate_pet_feed_item,
 )
 from ....adapters.nonebot.player_checks import check_user
+from ....adapters.nonebot.markdown import build_md_command_link
 from ....adapters.nonebot.message_helpers import handle_send
 from ....core.number_format import number_to
 from ....adapters.nonebot.message_helpers import send_help_message
@@ -516,26 +517,26 @@ async def _(bot: Bot, event: GroupMessageEvent | PrivateMessageEvent):
 ---
 
 **入门获取**
-> 宠物入门帮助
-    > 砸蛋、宠物蛋、查看宠物、切换出战
+> {build_md_command_link("砸蛋")}、{build_md_command_link("宠物蛋", "我的背包 灵宠蛋")}、{build_md_command_link("查看宠物")}、{build_md_command_link("切换出战", "出战宠物")}
 
 **成长技能**
-> 宠物成长帮助
-    > 喂食、融合突破、启明、技能替换
+> {build_md_command_link("喂食", "宠物喂食")}、{build_md_command_link("融合突破", "宠物融合")}、{build_md_command_link("启明", "宠物启明")}、{build_md_command_link("技能替换", "替换宠物技能")}
 
 **背包放生**
-> 宠物背包帮助
-    > 宠物背包、放生、一键放生、经验返还
+> {build_md_command_link("宠物背包")}、{build_md_command_link("放生", "放生宠物")}、{build_md_command_link("一键放生")}
+> 放生不白放：宠物八成的累计经验会折算成喂养材料（一阶天地灵髓）放回背包，可继续喂其他宠物
 
 **游历派遣**
-> 宠物游历帮助
-    > 派遣出战宠物外出，返回后领取材料、灵髓或宠物资源
+> {build_md_command_link("宠物游历")}：点开后直接发送即可，默认去灵草谷 4 小时
+> 派遣出战宠物外出，返回后领取材料、灵髓或宠物资源
 
 **查看信息**
-> 我的宠物 / 宠物背包
+> {build_md_command_link("我的宠物")}（查看当前出战的宠物）
 
 **背包筛选**
-> 宠物背包 [页码|关键词]，按宠物名/品种/稀有度/类型/UID 筛选，例如 `宠物背包 龙`
+> 在宠物背包后面加页码或关键词，可按宠物名、品种、稀有度、类型、UID 筛选，例如 {build_md_command_link("宠物背包 龙")}
+
+各玩法的详细说明，点最下方的入门帮助、成长帮助、背包帮助、游历帮助。
 
 """.strip()
 
@@ -563,7 +564,7 @@ async def _(bot: Bot, event: GroupMessageEvent | PrivateMessageEvent):
 
 **砸蛋**
    发送
-   > 砸蛋 [数量]
+   > {build_md_command_link("砸蛋")}，后面可加数量
    数量范围
    > 1-10
    消耗
@@ -573,22 +574,22 @@ async def _(bot: Bot, event: GroupMessageEvent | PrivateMessageEvent):
    保底
    > 累计砸蛋{EGG_PITY_THRESHOLD}次自动额外抽取1只卓越/传说/神话宠物（{_format_egg_pity_weight_text()}），连续9次保底未出神话则第10次保底必出神话。
    宠物蛋
-   > 发送【道具使用 宠物蛋名 [数量]】可孵化指定稀有度宠物。
+   > 点 {build_md_command_link("宠物蛋", "我的背包 灵宠蛋")} 可查看背包里已有的宠物蛋，再用「道具使用 蛋名」孵化指定稀有度的宠物。
 
 **查看宠物**
    发送
-   > 我的宠物（查看当前出战宠物）
+   > {build_md_command_link("我的宠物")}（查看当前出战宠物）
    发送
-   > 宠物背包 [页码]（查看所有宠物，出战宠物排在最前，其余按品阶从高到低排序）
+   > {build_md_command_link("宠物背包")}，后面可加页码（查看所有宠物，出战宠物排在最前，其余按品阶从高到低排序）
    发送
-   > 查看宠物 宠物UID
+   > {build_md_command_link("查看宠物 宠物UID")}
    每只宠物初始获得1个基础通用技能，技能受宠物稀有度、形态、品阶影响。
    满足条件的专属技能不会直接生效，只会在启明或整★领悟时概率随机出现。
    技能效果包含直伤、多段、持续伤害、控制、破盾、增益、护盾、净化、反伤等。
 
 **切换出战**
    发送
-   > 出战宠物 宠物UID
+   > {build_md_command_link("出战宠物 宠物UID")}
 """.strip()
 
     await send_help_message(
@@ -608,16 +609,16 @@ async def _(bot: Bot, event: GroupMessageEvent | PrivateMessageEvent):
 
 @pet_growth_help.handle(parameterless=[Cooldown(cd_time=3)])
 async def _(bot: Bot, event: GroupMessageEvent | PrivateMessageEvent):
-    msg = """
+    msg = f"""
 **宠物成长帮助**
 
 ---
 
 **喂食升级**
    发送
-   > 宠物喂食 材料名 [数量]
+   > {build_md_command_link("宠物喂食")} 材料名 数量
    例如
-   > 宠物喂食 恒心草 10
+   > {build_md_command_link("宠物喂食 恒心草 10")}
    可喂食
    > 药材 / 一至五阶天地灵髓
    药材经验
@@ -628,7 +629,7 @@ async def _(bot: Bot, event: GroupMessageEvent | PrivateMessageEvent):
 
 **宠物启明**
    发送
-   > 宠物启明 [宠物UID]
+   > {build_md_command_link("宠物启明")}，可带宠物UID
    消耗
    > 启明石 x1
    作用
@@ -636,9 +637,9 @@ async def _(bot: Bot, event: GroupMessageEvent | PrivateMessageEvent):
 
 **融合突破**
    发送
-   > 宠物融合 本体UID [本体UID...] [破阶UID]
+   > {build_md_command_link("宠物融合")} 本体UID 破阶UID（本体可填多个）
    例如
-   > 宠物融合 UID1 UID2 UID3
+   > {build_md_command_link("宠物融合 UID1 UID2 UID3")}
    规则：
    - 默认以当前出战宠物作为主宠
    - 只在当前品阶达到四个☆时使用；普通☆通过喂食经验提升
@@ -654,9 +655,9 @@ async def _(bot: Bot, event: GroupMessageEvent | PrivateMessageEvent):
 
 **技能替换**
    发送
-   > 替换宠物技能
+   > {build_md_command_link("替换宠物技能")}
    发送
-   > 保留宠物技能
+   > {build_md_command_link("保留宠物技能")}
    规则
    > 只在启明或突破产生候选技能后有效。
 """.strip()
@@ -678,34 +679,34 @@ async def _(bot: Bot, event: GroupMessageEvent | PrivateMessageEvent):
 
 @pet_bag_help.handle(parameterless=[Cooldown(cd_time=3)])
 async def _(bot: Bot, event: GroupMessageEvent | PrivateMessageEvent):
-    msg = """
+    msg = f"""
 **宠物背包帮助**
 
 ---
 
 **宠物背包**
    发送
-   > 宠物背包 [页码]
+   > {build_md_command_link("宠物背包")}，后面可加页码
    作用
    > 查看所有宠物，出战宠物排在最前，其余按品阶从高到低排序。
 
 **查看详情**
    发送
-   > 查看宠物 宠物UID
+   > {build_md_command_link("查看宠物 宠物UID")}
 
 **放生**
    发送
-   > 放生宠物 宠物UID
+   > {build_md_command_link("放生宠物 宠物UID")}
    不填UID时默认放生当前出战宠物
-   按累计宠物经验的80%返还一阶天地灵髓，不足1个时不返还
+   放生不白放：宠物八成的累计经验会折算成喂养材料（一阶天地灵髓）放回背包，不足1个时不返还
 
 **一键放生**
    发送
-   > 一键放生 稀有度/宠物名称
+   > {build_md_command_link("一键放生")} 稀有度/宠物名称
    例如
-   > 一键放生 常见
+   > {build_md_command_link("一键放生 常见")}
    例如
-   > 一键放生 山灵犬
+   > {build_md_command_link("一键放生 山灵犬")}
    规则
    > 只放生背包宠物，出战宠物会跳过
 """.strip()
@@ -734,9 +735,9 @@ async def _(bot: Bot, event: GroupMessageEvent | PrivateMessageEvent):
 
 **开始游历**
    发送
-   > 宠物游历 [地点] [小时]
+   > {build_md_command_link("宠物游历")} 地点 小时
    例如
-   > 宠物游历 灵草谷 4
+   > {build_md_command_link("宠物游历 灵草谷 4")}
    时长范围
    > {PET_TRAVEL_MIN_HOURS}-{PET_TRAVEL_MAX_HOURS}小时
    不填地点默认灵草谷，不填小时默认4小时。
@@ -744,9 +745,9 @@ async def _(bot: Bot, event: GroupMessageEvent | PrivateMessageEvent):
 
 **查看和领取**
    发送
-   > 宠物游历状态
+   > {build_md_command_link("宠物游历状态")}
    发送
-   > 领取宠物游历
+   > {build_md_command_link("领取宠物游历")}
 
 **游历地点**
 {_format_travel_scenes()}
