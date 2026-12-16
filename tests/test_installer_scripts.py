@@ -529,6 +529,14 @@ class InstallerScriptTests(unittest.TestCase):
             self.assertLess(close, watchdog)
             self.assertIn("[[ $fd =~ ^[0-9]+$ ]] && (( fd > 2 ))", text)
             self.assertIn("安装互斥锁正被其他安装、更新或测试进程占用", text)
+            # A Bot started by an older launcher keeps the lock held; with --restart it is
+            # stopped before the lock is taken, but only when it is the sole kind of holder.
+            release = text.index("release_lock_held_by_bot() {")
+            stop = text.index("bash \"${bin_dir}/start.sh\" stop", release)
+            for guard in ('[[ \" $* \" == *\" --restart \"* ]]', '[[ ${cwd} == "${bin_dir}" ]] || return 0', '*) return 0 ;;'):
+                self.assertLess(release, text.index(guard, release), guard)
+                self.assertLess(text.index(guard, release), stop, guard)
+            self.assertLess(text.index("release_lock_held_by_bot \"$@\""), text.index("update --locked"))
 
     def test_shipped_start_script_closes_inherited_descriptors_too(self) -> None:
         shipped = ROOT / "bin" / "start.sh"

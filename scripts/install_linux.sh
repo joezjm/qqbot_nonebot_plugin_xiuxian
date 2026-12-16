@@ -544,10 +544,34 @@ lock_file=/tmp/nonebot-project-validation.lock
 
 # The same lock file and wait limit as the rest of the project. Linux ships flock(1);
 # where it is missing a Python parent owns the lock while the script runs.
+# A Bot started by an older launcher inherited this lock and keeps it held for as
+# long as it runs. With --restart the Bot has to be stopped anyway, so when the lock
+# is held only by this deployment's Bot, its watchdog and their sleeps, the Bot is
+# stopped before the lock is taken. Otherwise the update would wait for the very
+# process it is about to stop.
+release_lock_held_by_bot() {
+  [[ " $* " == *" --restart "* ]] || return 0
+  local bin_dir pid cwd cmd holders
+  bin_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")/../bin" && pwd -P) || return 0
+  holders=$(lsof -t "$lock_file" 2>/dev/null) || true
+  [[ -n ${holders} ]] || return 0
+  for pid in ${holders}; do
+    cwd=$(lsof -a -p "$pid" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p' | head -n 1)
+    cmd=$(ps -o args= -p "$pid" 2>/dev/null) || true
+    [[ ${cwd} == "${bin_dir}" ]] || return 0
+    case ${cmd} in
+      *"venv/bin/python ./bot.py"*|*"start.sh __watch"*|sleep*) ;;
+      *) return 0 ;;
+    esac
+  done
+  printf '更新互斥锁正被本部署的 Bot 占着（它由旧版启动脚本启动），先停止它再更新。\n'
+  bash "${bin_dir}/start.sh" stop
+}
+
 with_validation_lock() {
   if command -v flock >/dev/null; then
     flock -n "$lock_file" true 2>/dev/null ||
-      printf '安装互斥锁正被其他安装、更新或测试进程占用，等待中（最多 600 秒）。\n可用 lsof %s 查看占用者。\n' "$lock_file" "$lock_file" >&2
+      printf '安装互斥锁正被其他安装、更新或测试进程占用，等待中（最多 600 秒）。\n可用 lsof %s 查看占用者。\n' "$lock_file" >&2
     XIUXIAN_LINUX_INSTALL_LOCKED=1 flock -w 600 "$lock_file" bash "$self" "$@"
   else
     exec python3 -c '
@@ -752,6 +776,14 @@ run_update() {
   # quotepath=off: Git would otherwise print non-ASCII paths octal-escaped and
   # quoted, which are not real paths (Chinese resource folders would never sync).
   git -C "$repo" -c core.quotepath=off ls-files -- nonebot_plugin_xiuxian_2 > "$dest/tracked.txt"
+  # Only tracked files are synced below. A new file unknown to Git would be left
+  # behind while the modules importing it are copied, and the plugin then fails to
+  # import at startup (seen with a new adapter module that was never added).
+  local untracked
+  untracked=$(git -C "$repo" -c core.quotepath=off ls-files --others --exclude-standard -- nonebot_plugin_xiuxian_2 docker)
+  [[ -z $untracked ]] || fail "以下文件还没有加入 git，更新后运行目录会缺少它们，插件将无法加载：
+${untracked}
+请先执行 git add <文件>（或提交）后重试。"
   # One pass decides what to copy: a file whose bytes already match is left alone,
   # so an update that changes little copies little. Same result as cp -p for the
   # rest (mode and mtime kept), without one process per file.
@@ -886,6 +918,7 @@ if [[ ${1:-} == update ]]; then
   shift
   if [[ ${XIUXIAN_LINUX_INSTALL_LOCKED:-} != 1 ]]; then
     ensure_install_dependencies
+    release_lock_held_by_bot "$@"
     with_validation_lock update --locked "$@"
     exit $?
   fi

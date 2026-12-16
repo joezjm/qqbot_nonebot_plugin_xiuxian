@@ -89,6 +89,9 @@ def _load_feature_plugins_if_initialized() -> None:
     missing = set(plugin_modules) - {plugin.module_name for plugin in loaded}
     if missing:
         raise RuntimeError("Failed to load feature commands: " + ", ".join(sorted(missing)))
+    from .adapters.nonebot.slash_commands import register_slash_menu_commands
+
+    register_slash_menu_commands()
     from .adapters.web import server  # noqa: F401
     from .plugin import install_driver_hooks
 
