@@ -86,7 +86,7 @@ bash bin/start.sh stop                        # 只停本部署的 Bot：先 TER
 bash scripts/install_macos.sh update          # 交互确认
 bash scripts/install_macos.sh update --yes    # 非交互
 bash scripts/install_macos.sh update --yes --apply-migrations   # 同步后顺带执行迁移和健康检查
-bash scripts/install_macos.sh update --yes --restart              # 一键：停止 Bot -> 更新 -> 重新启动（原本未运行则不启动）
+bash scripts/install_macos.sh update --yes --restart              # 一键：停止 Bot -> 更新 -> 启动（原本未运行也会启动）
 # 3. 重新启动
 bash bin/start.sh
 ```

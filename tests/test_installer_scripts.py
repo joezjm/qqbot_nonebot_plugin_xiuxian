@@ -575,13 +575,13 @@ class InstallerScriptTests(unittest.TestCase):
         self.assertIn("requirements.lock\" nonebot-adapter-onebot websockets", source)
         # Fixed upgrade path for an existing bin/ deployment.
         self.assertIn("if [[ ${1:-} == update ]]; then", source)
-        # --restart: stop -> update -> start again, all inside the validation lock, and only
-        # a Bot that was running is started again. Shared by both installers.
+        # --restart: stop -> update -> start, all inside the validation lock. The Bot is
+        # started afterwards whether or not it was running. Shared by both installers.
         for name in ("install_macos.sh", "install_linux.sh"):
             text = (SCRIPTS / name).read_text(encoding="utf-8")
             self.assertIn("--restart) restart=1 ;;", text)
             self.assertIn('bash "$local_dir/start.sh" stop || fail', text)
-            self.assertIn("正在运行* ]]; then was_running=1", text)
+            self.assertNotIn("was_running", text)
             self.assertIn('bash "$local_dir/start.sh" || fail', text)
             self.assertIn("update --restart 一键停止、更新、重启", text)
         self.assertIn("run_update \"$@\"", source)
