@@ -10,6 +10,7 @@ usage() {
 更新选项:
   --yes                   不询问确认（非交互时自动视为确认）
   --apply-migrations      同步后执行待处理迁移并运行健康检查
+  --restart               一键：停止本部署的 Bot，更新完成后重新启动（原本未运行则不启动）
   --mysql-backup[=DIR]    升级前用 mysqldump 备份五个业务库。不带 DIR 时存入本次升级备份目录
                           （随升级备份保留最近 3 份）；带 DIR 时存入该目录（绝对路径）
   --no-mysql-backup       不备份 MySQL 数据
@@ -17,7 +18,8 @@ usage() {
 更新流程是固定的：确认 Bot 已停止 -> 持互斥锁 -> 冷备配置/数据并校验 -> (可选) 备份 MySQL 数据
 -> 按受 Git 跟踪的文件同步插件源码（含未提交改动）-> 同步依赖 -> 编译与逐文件比对 -> 刷新启动脚本
 -> 补全核心结构（仅加法，幂等）-> 预览待执行迁移 -> 清理较早的升级备份，只保留最近 3 个。
-不启动 Bot；已删除的源码文件被移入备份而非删除。MySQL 备份失败时中止，此时尚未改动任何文件。
+默认不启动 Bot；带 --restart 时在锁内先停止、更新后启动，更新失败则保持停止。
+已删除的源码文件被移入备份而非删除。MySQL 备份失败时中止，此时尚未改动任何文件。
 
 安装选项:
   --interactive            首次安装交互输入 MySQL 信息（无连接参数且有终端时默认启用）
@@ -603,18 +605,20 @@ backup_mysql() {
   printf 'MySQL 备份完成，校验和见 %s/SHA256SUMS\n' "$dest"
 }
 
-# Fixed upgrade path for an existing bin/ deployment. Nothing here starts the Bot.
+# Fixed upgrade path for an existing bin/ deployment. Nothing here starts the Bot
+# unless --restart was given, which stops it first and starts it again afterwards.
 run_update() {
-  local assume_yes=0 apply_migrations=0 mysql_backup='' arg
+  local assume_yes=0 apply_migrations=0 mysql_backup='' restart=0 arg
   for arg in "$@"; do
     case "$arg" in
       --locked) ;;
       --yes|-y) assume_yes=1 ;;
       --apply-migrations) apply_migrations=1 ;;
+      --restart) restart=1 ;;
       --no-mysql-backup) mysql_backup=__none__ ;;
       --mysql-backup) mysql_backup=__default__ ;;
       --mysql-backup=*) mysql_backup=${arg#--mysql-backup=} ;;
-      *) fail "未知更新参数: ${arg} (可用: --yes, --apply-migrations, --mysql-backup[=DIR], --no-mysql-backup)" ;;
+      *) fail "未知更新参数: ${arg} (可用: --yes, --apply-migrations, --mysql-backup[=DIR], --no-mysql-backup, --restart)" ;;
     esac
   done
   for program in python3 uv git; do
@@ -632,10 +636,18 @@ run_update() {
   for pid in $(pgrep -f "venv/bin/python ([.]/)?bot[.]py" || true); do
     if [[ -r /proc/$pid/cwd ]]; then cwd=$(readlink "/proc/$pid/cwd" || true)
     else cwd=$(lsof -a -p "$pid" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p'); fi
-    if [[ $cwd == "$local_dir" ]]; then
-      fail 'Bot 正在运行 (PID '"$pid"')：请先执行 bash bin/start.sh stop 停止，再更新'
+    if [[ $cwd == "$local_dir" && ${restart} != 1 ]]; then
+      fail 'Bot 正在运行 (PID '"$pid"')：请先执行 bash bin/start.sh stop 停止，再更新（或用 update --restart 一键停止、更新、重启）'
     fi
   done
+  # --restart, all under the same validation lock: stop -> update -> start again.
+  # Only a Bot that was running is started again; a stop that fails aborts before
+  # anything is touched.
+  local was_running=0
+  if [[ ${restart} == 1 ]]; then
+    if [[ $(bash "$local_dir/start.sh" status 2>/dev/null) == *正在运行* ]]; then was_running=1; fi
+    bash "$local_dir/start.sh" stop || fail '未能停止本部署的 Bot，未做任何更新'
+  fi
   local dirty reply choice
   dirty=$(git -C "$repo" status --porcelain -- nonebot_plugin_xiuxian_2 docker requirements.lock | wc -l | tr -d ' ')
   if (( assume_yes == 0 )) && [[ -t 0 ]]; then
@@ -832,7 +844,11 @@ PY
   fi
   (( removed == 0 )) || printf '已清理 %s 个较早的升级备份，保留最近 3 个\n' "$removed"
   (( apply_migrations == 1 )) || printf '提示: 未执行待处理迁移；Bot 启动时会自动迁移，或运行 update --apply-migrations。\n'
-  printf '启动: bash %s/start.sh\n' "$local_dir"
+  if [[ ${was_running} == 1 ]]; then
+    bash "$local_dir/start.sh" || fail '代码已更新但 Bot 启动失败；备份在 '"$dest"'，可稍后执行 bash bin/start.sh 排查启动'
+  else
+    printf '启动: bash %s/start.sh\n' "$local_dir"
+  fi
 }
 
 if [[ ${XIUXIAN_LINUX_INSTALLER_LIBRARY_ONLY:-} == 1 ]]; then

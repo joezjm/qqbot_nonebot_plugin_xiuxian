@@ -153,6 +153,7 @@ bash scripts/install_linux.sh update
 bash scripts/install_linux.sh update --yes --mysql-backup
 bash scripts/install_linux.sh update --yes --mysql-backup=/data/backups/xiuxian
 bash scripts/install_linux.sh update --yes --no-mysql-backup
+bash scripts/install_linux.sh update --yes --no-mysql-backup --restart   # 一键：停止 Bot -> 更新 -> 重新启动
 ```
 
 备份用 `mysqldump` 导出五个业务库，包含存储例程、触发器和事件。每个文件导出后立即验证完整性，再导出下一个。全部导出完成后生成 `SHA256SUMS`。
