@@ -40,6 +40,21 @@ class _Profile:
         return 10000
 
 
+class SectFairylandDefaultProfilePathTests(unittest.TestCase):
+    def test_default_profile_reader_resolves_data_beside_player_database(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        data = Path(temp.name)
+        (data / "炼体").mkdir()
+        (data / "炼体" / "炼体境界.json").write_text(
+            json.dumps({"初境": {"rank": 1, "hp_gain_per_min": 2, "need_hp": 1000}}),
+            encoding="utf-8",
+        )
+        repository = SectFairylandSqlRepository(data / "player.sqlite3")
+        self.assertEqual(repository.profile.path, data / "炼体" / "炼体境界.json")
+        self.assertEqual(repository.profile.default_data()["tianti_level"], "初境")
+
+
 class SectFairylandSqlRepositoryTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()

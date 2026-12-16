@@ -130,7 +130,7 @@ class TiantiSettlementSqlRepository:
             })
         elif window.status == "init":
             data["last_settle_time"] = settled_at.strftime("%Y-%m-%d %H:%M:%S")
-        profile_rows = upsert_tianti_profile(uow, user_id, fields, data)
+        profile_rows = upsert_tianti_profile(uow, user_id, fields, data, database_alias="player_data")
         if profile_rows != 1:
             raise DomainError(
                 "tianti_settlement_profile_write_rejected",

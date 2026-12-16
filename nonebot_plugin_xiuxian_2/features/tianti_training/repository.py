@@ -731,7 +731,7 @@ class TiantiBreakthroughSqlRepository:
                 raise RuntimeError("tianti training schema is not ready; run migrations first")
             row = uow.query_one("SELECT 1 AS present FROM tianti_info WHERE user_id=?", (user_id,))
             if row is None:
-                upsert_tianti_profile(uow, user_id, fields, self.profile.clean({}))
+                upsert_tianti_profile(uow, user_id, fields, self.profile.clean({}), database_alias="player_data")
 
     def breakthrough(self, operation_id: str, user_id: str, *, cultivation_rank: int, roll_success: bool) -> Any:
         operation_id, user_id = str(operation_id).strip(), str(user_id)
@@ -775,7 +775,7 @@ class TiantiBreakthroughSqlRepository:
             if decision.status != "completed":
                 return BreakthroughPersistenceResult(decision.status, user_id, old_level, old_level, 0, decision.new_hp, False)
             data["tianti_level"], data["tianti_hp"] = decision.new_level, decision.new_hp
-            profile_write = upsert_tianti_profile(uow, user_id, fields, data)
+            profile_write = upsert_tianti_profile(uow, user_id, fields, data, database_alias="player_data")
             if profile_write != 1:
                 raise DomainError(
                     "tianti_breakthrough_profile_write_rejected",
@@ -911,7 +911,7 @@ class TiantiQiaoxueSqlRepository:
             data["tianti_hp"] = old_hp - hp_cost
             data["opened_qiaoxue"] = opened + [chosen["name"]]
             data["opened_qiaoxue_detail"] = detail
-            profile_write = upsert_tianti_profile(uow, user_id, fields, data)
+            profile_write = upsert_tianti_profile(uow, user_id, fields, data, database_alias="player_data")
             if profile_write != 1:
                 raise DomainError(
                     "tianti_qiaoxue_profile_write_rejected",

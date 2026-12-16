@@ -51,7 +51,7 @@ class SectFairylandSqlRepository:
         spirit_vein_multiplier: Callable[[], float] | None = None,
     ) -> None:
         self.player_database = str(player_database)
-        self.profile = profile_reader or TiantiProfileReader(Path(player_database).parent / "xiuxian")
+        self.profile = profile_reader or TiantiProfileReader(Path(player_database).parent)
         self.clock = clock or SystemClock()
         self.spirit_vein_multiplier = spirit_vein_multiplier or (lambda: 1.0)
 
@@ -114,7 +114,7 @@ class SectFairylandSqlRepository:
 
     def _write_profile(self, uow: DatabaseUnitOfWork, user_id: str, data: Mapping[str, Any]) -> None:
         fields = tuple(self.profile.default_data())
-        upsert_tianti_profile(uow, user_id, fields, data)
+        upsert_tianti_profile(uow, user_id, fields, data, database_alias="player_data")
 
     def _write_legacy_projection(self, uow: DatabaseUnitOfWork, user_id: str, sect_id: str, day: str) -> None:
         table = uow.query_one(
