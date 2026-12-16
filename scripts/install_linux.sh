@@ -374,6 +374,20 @@ watch_log() {
   flush_log
 }
 
+# The Bot and its watchdog outlive the installer, which holds the project's
+# validation lock while it starts them. A descriptor they inherit would keep that
+# lock held for as long as the Bot runs, and every later install or update would
+# wait on it without output. Everything above the standard streams is closed first.
+close_inherited_fds() {
+  local fd entry
+  for entry in /proc/self/fd/* /dev/fd/*; do
+    fd=${entry##*/}
+    [[ $fd =~ ^[0-9]+$ ]] && (( fd > 2 )) || continue
+    eval "exec $fd>&-" 2>/dev/null || true
+  done
+  return 0
+}
+
 start_bot() {
   local pid i
   mkdir -p "$log_dir"
@@ -385,12 +399,14 @@ start_bot() {
     cd "$local_dir"
     export PYTHONUNBUFFERED=1
     : > "$buffer_file"
+    close_inherited_fds
     nohup ./venv/bin/python ./bot.py >> "$buffer_file" 2>&1 < /dev/null &
     printf '%s\n' "$!" > "$log_dir/bot.pid"
   )
   pid=$(< "$log_dir/bot.pid")
   # A watchdog splits the log files; it exits by itself once the Bot is gone.
-  nohup bash "$local_dir/start.sh" __watch "$pid" > /dev/null 2>&1 < /dev/null &
+  (close_inherited_fds
+   nohup bash "$local_dir/start.sh" __watch "$pid" > /dev/null 2>&1 < /dev/null &)
   for ((i = 0; i < 5; i++)); do
     sleep 1
     if ! kill -0 "$pid" 2>/dev/null; then
@@ -530,10 +546,13 @@ lock_file=/tmp/nonebot-project-validation.lock
 # where it is missing a Python parent owns the lock while the script runs.
 with_validation_lock() {
   if command -v flock >/dev/null; then
+    flock -n "$lock_file" true 2>/dev/null ||
+      printf '安装互斥锁正被其他安装、更新或测试进程占用，等待中（最多 600 秒）。\n可用 lsof %s 查看占用者。\n' "$lock_file" "$lock_file" >&2
     XIUXIAN_LINUX_INSTALL_LOCKED=1 flock -w 600 "$lock_file" bash "$self" "$@"
   else
     exec python3 -c '
 import fcntl, os, subprocess, sys, time
+waited = False
 with open(sys.argv[1], "a+") as lock:
     deadline = time.monotonic() + 600
     while True:
@@ -541,8 +560,11 @@ with open(sys.argv[1], "a+") as lock:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
             break
         except BlockingIOError:
+            if not waited:
+                print("安装互斥锁正被其他安装、更新或测试进程占用，等待中（最多 600 秒）；可用 lsof %s 查看占用者。" % sys.argv[1], file=sys.stderr, flush=True)
+                waited = True
             if time.monotonic() >= deadline:
-                sys.exit("等待安装互斥锁超时（600 秒）")
+                sys.exit("等待安装互斥锁超时（600 秒）。请先用 lsof %s 查看是哪个进程占着锁。" % sys.argv[1])
             time.sleep(0.2)
 sys.exit(subprocess.call(["bash", sys.argv[2], *sys.argv[3:]], env=dict(os.environ, XIUXIAN_LINUX_INSTALL_LOCKED="1")))
 ' "$lock_file" "$self" "$@"

@@ -518,7 +518,24 @@ class InstallerScriptTests(unittest.TestCase):
                 cwd=ROOT,
             )
 
-    def test_macos_installer_help_and_invalid_options_do_not_install(self) -> None:
+    def test_background_bot_does_not_keep_the_install_lock_held(self) -> None:
+        # The Bot and its watchdog outlive an install/update, which holds the
+        # validation lock while it starts them; descriptors inherited from the
+        # launcher kept that lock held for as long as the Bot ran.
+        for name in ("install_linux.sh", "install_macos.sh"):
+            text = (SCRIPTS / name).read_text(encoding="utf-8")
+            close = text.index("close_inherited_fds\n    nohup ./venv/bin/python ./bot.py")
+            watchdog = text.index("(close_inherited_fds\n   nohup bash \"$local_dir/start.sh\" __watch")
+            self.assertLess(close, watchdog)
+            self.assertIn("[[ $fd =~ ^[0-9]+$ ]] && (( fd > 2 ))", text)
+            self.assertIn("安装互斥锁正被其他安装、更新或测试进程占用", text)
+
+    def test_shipped_start_script_closes_inherited_descriptors_too(self) -> None:
+        shipped = ROOT / "bin" / "start.sh"
+        if not shipped.exists():
+            self.skipTest("bin/ is not installed on this machine")
+        text = shipped.read_text(encoding="utf-8")
+        self.assertLess(text.index("close_inherited_fds\n    nohup ./venv/bin/python ./bot.py"), text.index("(close_inherited_fds\n   nohup bash"))
         installer = SCRIPTS / "install_macos.sh"
         target = ROOT / "bin"
         existed = target.exists() or target.is_symlink()
