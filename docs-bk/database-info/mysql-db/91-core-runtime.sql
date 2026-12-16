@@ -324,6 +324,9 @@ SET @ddl = IF((SELECT COUNT(*) FROM information_schema.statistics WHERE table_sc
   'CREATE UNIQUE INDEX `partner_invite_pending_target` ON `partner_cultivation_invites` (`target_id`,`pending_flag`)', 'SELECT 1');
 PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
 
+-- 回到核心库：上面一段在 player_data，守卫条件按 DATABASE() 查表，不切库会静默跳过。
+USE `game_data`;
+
 -- 「刷新状态」「灵石加速」按玩家找未结算的修炼。user_id 是 TEXT，按前缀建索引。
 SET @ddl = IF(
   (SELECT COUNT(*) FROM information_schema.tables
@@ -331,5 +334,5 @@ SET @ddl = IF(
   AND (SELECT COUNT(*) FROM information_schema.statistics
     WHERE table_schema = DATABASE() AND table_name = 'normal_training_operations'
       AND index_name = 'idx_normal_training_user_status') = 0,
-  'CREATE INDEX `idx_normal_training_user_status` ON `normal_training_operations` (`user_id`(191),`status`)', 'SELECT 1');
+  'CREATE INDEX `idx_normal_training_user_status` ON `normal_training_operations` (`user_id`(191),`status`(16))', 'SELECT 1');
 PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;

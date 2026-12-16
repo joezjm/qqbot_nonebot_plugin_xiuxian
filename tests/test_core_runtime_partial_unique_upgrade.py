@@ -171,5 +171,77 @@ class CoreRuntimePartialUniqueUpgradeTests(unittest.TestCase):
             mysql.close()
 
 
+class CoreRuntimeGuardsTargetTheSelectedSchemaTests(unittest.TestCase):
+    """91 号文件的守卫按 ``DATABASE()`` 查表，所以每条守卫查询的表必须在它前面最近的 ``USE`` 所选的库里。
+
+    否则守卫恒为假，语句变成 ``SELECT 1``：导入成功、什么都没补，启动时才报“缺少热点索引”。
+    """
+
+    DIR = SQL_FILE.parent
+    # 建表文件 -> 库名
+    SCHEMAS = {
+        "10-game_data.sql": "game_data",
+        "20-player_data.sql": "player_data",
+        "30-trade_data.sql": "trade_data",
+        "40-impart_data.sql": "impart_data",
+        "50-message_data.sql": "message_data",
+    }
+
+    def test_every_guard_finds_its_table_in_the_selected_schema(self) -> None:
+        tables: dict[str, set[str]] = {name: set() for name in self.SCHEMAS.values()}
+        for filename, schema in self.SCHEMAS.items():
+            text = (self.DIR / filename).read_text(encoding="utf-8")
+            tables[schema] |= set(re.findall(r"CREATE TABLE IF NOT EXISTS `(\w+)`", text))
+        core = SQL_FILE.read_text(encoding="utf-8")
+        tables["game_data"] |= set(re.findall(r"CREATE TABLE IF NOT EXISTS `(\w+)`", core))
+        for copy in (SQL_FILE, self._backup_copy()):
+            tables["game_data"] |= set(re.findall(r"CREATE TABLE IF NOT EXISTS `(\w+)`", copy.read_text(encoding="utf-8")))
+
+        current: str | None = None
+        statements: list[str] = []
+        for copy in (SQL_FILE, self._backup_copy()):
+            raw = copy.read_text(encoding="utf-8")
+            with tempfile.NamedTemporaryFile("w", suffix=".sql", delete=False) as handle:
+                handle.write(raw)
+                path = Path(handle.name)
+            try:
+                statements.extend(item for item in _installer_statements()(path) if item)
+            finally:
+                path.unlink()
+            # 每个副本都从自己的第一个 USE 开始；最后一个 USE 留给下一个副本之前重置。
+            statements.append("__reset__")
+        problems: list[str] = []
+        for statement in statements:
+            if statement == "__reset__":
+                current = None
+                continue
+            use = re.match(r"USE `(\w+)`", statement)
+            if use:
+                current = use.group(1)
+                continue
+            if current is None:
+                continue  # 第一个 USE 之前只有 SET NAMES 之类的设置语句
+            tables_here = set(re.findall(r"table_name = '(\w+)'", statement))
+            if not tables_here:
+                continue
+            if current not in tables:
+                problems.append(f"USE 了未知的库 {current}")
+                continue
+            for table in tables_here:
+                if table not in tables[current]:
+                    problems.append(f"{current} 里没有 {table}: {statement[:70]!r}")
+        self.assertEqual([], problems)
+
+    def test_the_two_copies_of_the_file_are_identical(self) -> None:
+        backup = self._backup_copy()
+        normalise = lambda text: text.replace("\r\n", "\n")  # noqa: E731
+        self.assertEqual(normalise(backup.read_text(encoding="utf-8")), normalise(SQL_FILE.read_text(encoding="utf-8")))
+
+    @staticmethod
+    def _backup_copy() -> Path:
+        """安装器实际导入的那份（docs-bk）；包内 SQL 是给运行期参照的副本。"""
+        return SQL_FILE.parents[4] / "docs-bk/database-info/mysql-db/91-core-runtime.sql"
+
+
 if __name__ == "__main__":
     unittest.main()
