@@ -15,6 +15,7 @@ from ...features.tianti_training.presentation import (
     get_sect_fairyland_bonus,
     medicine_bath_active,
     parse_tianti_time,
+    to_tianti_local_time,
 )
 from ...infrastructure.database import DatabaseUnitOfWork
 
@@ -85,6 +86,7 @@ class TiantiSettlementSqlRepository:
             if str(previous["user_id"]) != user_id or int(previous["sect_level"]) != int(sect_fairyland_level):
                 return {"status": "state_changed", "reason": "operation_conflict", "user_id": user_id, "detail": {}}
             return {"status": "duplicate", "user_id": user_id, "detail": json.loads(previous["detail_json"])}
+        settled_at = to_tianti_local_time(settled_at)
         row = uow.query_one("SELECT * FROM tianti_info WHERE user_id=?", (user_id,))
         data = self.profile.clean(row or {})
         for field in ("opened_qiaoxue", "opened_qiaoxue_detail", "qiaoxue_stage_opened"):

@@ -5,11 +5,18 @@ from datetime import datetime
 from typing import Any, Callable, Mapping, Sequence
 
 
+def to_tianti_local_time(value: datetime) -> datetime:
+    """Match the local wall-clock values stored in Tianti profiles."""
+    if value.utcoffset() is None:
+        return value
+    return value.astimezone().replace(tzinfo=None)
+
+
 def parse_tianti_time(value: Any) -> datetime | None:
     if not value:
         return None
     if isinstance(value, datetime):
-        return value
+        return to_tianti_local_time(value)
     for fmt in ("%Y-%m-%d %H:%M:%S", "%Y-%m-%d %H:%M:%S.%f"):
         try:
             return datetime.strptime(str(value), fmt)
@@ -35,7 +42,7 @@ def calc_qiaoxue_bonus(data: Mapping[str, Any]) -> tuple[float, float]:
 
 def get_active_medicine_bath(data: Mapping[str, Any], now: datetime) -> dict[str, Any] | None:
     end_time = parse_tianti_time(data.get("medicine_end_time"))
-    if end_time is None or now > end_time:
+    if end_time is None or to_tianti_local_time(now) > end_time:
         return None
     try:
         effect = float(data.get("medicine_effect", 0) or 0)
@@ -159,16 +166,8 @@ def bath_schedule(
 
 def bath_remaining_text(end_time: Any, now: datetime) -> str:
     """``剩余 N 分钟`` for an active window; empty when it already ended."""
-    end_time = parse_tianti_time(end_time)
-    if end_time is None or not isinstance(now, datetime):
-        return ""
-    try:
-        minutes = int((end_time - now).total_seconds() // 60)
-    except (TypeError, ValueError, OverflowError, OSError):
-        return ""
-    if minutes <= 0:
-        return ""
-    return f"剩余 {minutes} 分钟"
+    minutes = _remaining_minutes(end_time, now)
+    return f"剩余 {minutes} 分钟" if minutes > 0 else ""
 
 
 def medicine_bath_active(data: Mapping[str, Any], now: datetime) -> dict[str, Any] | None:
@@ -211,7 +210,7 @@ def _remaining_minutes(end_time: Any, now: datetime) -> int:
     if end_time is None or not isinstance(now, datetime):
         return 0
     try:
-        return max(0, int((end_time - now).total_seconds() // 60))
+        return max(0, int((end_time - to_tianti_local_time(now)).total_seconds() // 60))
     except (TypeError, ValueError, OverflowError, OSError):
         return 0
 
@@ -411,4 +410,5 @@ __all__ = [
     "render_bath_schedule",
     "render_bath_status",
     "render_breakthrough_status",
+    "to_tianti_local_time",
 ]

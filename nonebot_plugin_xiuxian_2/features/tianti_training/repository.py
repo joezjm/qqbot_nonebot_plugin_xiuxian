@@ -16,7 +16,7 @@ from .presentation import get_sect_fairyland_bonus as _get_sect_fairyland_bonus
 from .presentation import medicine_bath_active
 from .presentation import breakthrough_progress
 from .presentation import parse_tianti_time as _parse_tianti_time
-from .presentation import qiaoxue_unlock_limit
+from .presentation import qiaoxue_unlock_limit, to_tianti_local_time
 from .domain import (
     decide_breakthrough,
     decide_medicine_bath_activation,
@@ -502,6 +502,7 @@ class TiantiMedicineBathSqlRepository:
         plan = tuple({"item_id": int(item["item_id"]), "name": str(item["name"]), "amount": int(item["amount"])} for item in consume_plan)
         if not operation_id or not plan or any(item["amount"] <= 0 for item in plan):
             raise ValueError("operation_id and positive consume plan are required")
+        started_at = to_tianti_local_time(started_at)
         fields = tuple(self.profile.default_data().keys())
         now_text = started_at.strftime("%Y-%m-%d %H:%M:%S")
         with DatabaseUnitOfWork(self.game_database, immediate=True) as uow:

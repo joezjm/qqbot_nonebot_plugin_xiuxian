@@ -50,6 +50,7 @@ from ...tianti_training.presentation import (
     render_bath_schedule,
     render_bath_status,
     render_breakthrough_status,
+    to_tianti_local_time,
 )
 from ....paths import get_paths
 from ....infrastructure.ids import UUIDGenerator
@@ -453,11 +454,12 @@ async def _(bot: Bot, event: GroupMessageEvent | PrivateMessageEvent, args: Mess
 
     user_id = str(user_info["user_id"])
     now_t = runtime_clock.now()
+    local_now = to_tianti_local_time(now_t)
     raw_text = args.extract_plain_text().strip()
-    slot = _medicine_bath_slot(now_t.hour)
+    slot = _medicine_bath_slot(local_now.hour)
 
     if not raw_text:
-        lines = render_bath_schedule(bath_schedule(MEDICINE_BATH_TIME_CONFIG, now_t))
+        lines = render_bath_schedule(bath_schedule(MEDICINE_BATH_TIME_CONFIG, local_now))
         schedule_block = "\n".join(lines) if lines else "（当前未配置任何药浴时段）"
         await handle_send(
             bot,
