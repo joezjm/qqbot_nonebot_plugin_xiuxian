@@ -522,21 +522,27 @@ class InstallerScriptTests(unittest.TestCase):
         # The Bot and its watchdog outlive an install/update, which holds the
         # validation lock while it starts them; descriptors inherited from the
         # launcher kept that lock held for as long as the Bot ran.
+        # The launcher and the lock helpers live in the file both installers share;
+        # each installer only has to call them.
+        common = (SCRIPTS / "install_common.sh").read_text(encoding="utf-8")
+        text = common
+        close = text.index("close_inherited_fds\n    nohup ./venv/bin/python ./bot.py")
+        watchdog = text.index("(close_inherited_fds\n   nohup bash \"$local_dir/start.sh\" __watch")
+        self.assertLess(close, watchdog)
+        self.assertIn("[[ $fd =~ ^[0-9]+$ ]] && (( fd > 2 ))", text)
+        self.assertIn("安装互斥锁正被其他安装、更新或测试进程占用", text)
+        # A Bot started by an older launcher keeps the lock held; with --restart it is
+        # stopped before the lock is taken, but only when it is the sole kind of holder.
+        release = text.index("release_lock_held_by_bot() {")
+        stop = text.index("bash \"${bin_dir}/start.sh\" stop", release)
+        for guard in ('[[ \" $* \" == *\" --restart \"* ]]', '[[ ${cwd} == "${bin_dir}" ]] || return 0', '*) return 0 ;;'):
+            self.assertLess(release, text.index(guard, release), guard)
+            self.assertLess(text.index(guard, release), stop, guard)
         for name in ("install_linux.sh", "install_macos.sh"):
-            text = (SCRIPTS / name).read_text(encoding="utf-8")
-            close = text.index("close_inherited_fds\n    nohup ./venv/bin/python ./bot.py")
-            watchdog = text.index("(close_inherited_fds\n   nohup bash \"$local_dir/start.sh\" __watch")
-            self.assertLess(close, watchdog)
-            self.assertIn("[[ $fd =~ ^[0-9]+$ ]] && (( fd > 2 ))", text)
-            self.assertIn("安装互斥锁正被其他安装、更新或测试进程占用", text)
-            # A Bot started by an older launcher keeps the lock held; with --restart it is
-            # stopped before the lock is taken, but only when it is the sole kind of holder.
-            release = text.index("release_lock_held_by_bot() {")
-            stop = text.index("bash \"${bin_dir}/start.sh\" stop", release)
-            for guard in ('[[ \" $* \" == *\" --restart \"* ]]', '[[ ${cwd} == "${bin_dir}" ]] || return 0', '*) return 0 ;;'):
-                self.assertLess(release, text.index(guard, release), guard)
-                self.assertLess(text.index(guard, release), stop, guard)
-            self.assertLess(text.index("release_lock_held_by_bot \"$@\""), text.index("update --locked"))
+            installer = (SCRIPTS / name).read_text(encoding="utf-8")
+            self.assertNotIn("nohup ./venv/bin/python ./bot.py", installer)
+            self.assertIn('source "$(dirname "${BASH_SOURCE[0]}")/install_common.sh"', installer)
+            self.assertLess(installer.index("release_lock_held_by_bot \"$@\""), installer.index("update --locked"))
 
     def test_shipped_start_script_closes_inherited_descriptors_too(self) -> None:
         shipped = ROOT / "bin" / "start.sh"
@@ -565,7 +571,8 @@ class InstallerScriptTests(unittest.TestCase):
         self.assertEqual(existed, target.exists() or target.is_symlink())
 
     def test_macos_installer_detects_local_mysql_without_reusing_data(self) -> None:
-        source = (SCRIPTS / "install_macos.sh").read_text(encoding="utf-8")
+        # The installer's own text plus the update path it shares with install_linux.sh.
+        source = (SCRIPTS / "install_macos.sh").read_text(encoding="utf-8") + (SCRIPTS / "install_common.sh").read_text(encoding="utf-8")
         self.assertIn("socket='' user=root expected_datadir=''", source)
         self.assertIn('socket=$(mysql_config --socket)', source)
         self.assertIn('[[ ! -e $local_dir && ! -L $local_dir ]]', source)
@@ -585,8 +592,9 @@ class InstallerScriptTests(unittest.TestCase):
         self.assertIn("if [[ ${1:-} == update ]]; then", source)
         # --restart: stop -> update -> start, all inside the validation lock. The Bot is
         # started afterwards whether or not it was running. Shared by both installers.
+        common = (SCRIPTS / "install_common.sh").read_text(encoding="utf-8")
         for name in ("install_macos.sh", "install_linux.sh"):
-            text = (SCRIPTS / name).read_text(encoding="utf-8")
+            text = common + (SCRIPTS / name).read_text(encoding="utf-8")
             self.assertIn("--restart) restart=1 ;;", text)
             self.assertIn('bash "$local_dir/start.sh" stop || fail', text)
             self.assertNotIn("was_running", text)
@@ -595,7 +603,7 @@ class InstallerScriptTests(unittest.TestCase):
         self.assertIn("run_update \"$@\"", source)
         # After updating, the script must not fall through into the install option parser.
         self.assertIn("run_update \"$@\"\n  # Do not fall through into the install option parser with the update's own flags.\n  exit $?", source)
-        self.assertIn("with_validation_lock \"$0\" update --locked \"$@\"", source)
+        self.assertIn("with_validation_lock update --locked \"$@\"", source)
         self.assertIn("backup-update-$stamp", source)
         # Update copies only files whose bytes differ and verifies every tracked file
         # byte for byte in one pass (same guarantee as the former cmp loop).
@@ -606,11 +614,14 @@ class InstallerScriptTests(unittest.TestCase):
         self.assertNotIn('cmp -s "$source_root/$sub" "$target_root/$sub"', source)
         # The update backup holds only what Git cannot: configuration, data and the
         # deployment's commit. Source code is not copied any more.
-        self.assertIn("local -a config_files=(.env .env.dev runtime.env)", source)
+        # The update path is shared with install_linux.sh, which also backs up its client config.
+        self.assertIn("local -a config_files=(.env .env.dev runtime.env mysql-client.cnf)", source)
         self.assertIn("> \"$dest/deployment.txt\"", source)
         self.assertIn("rev-parse HEAD", source)
         self.assertNotIn('"$dest/src-plugins"', source)
-        self.assertIn("MySQL 中的数据不在备份范围内", source)
+        # MySQL data is backed up on request, the same way install_linux.sh does it.
+        self.assertIn("--mysql-backup[=DIR]", source)
+        self.assertIn("mysqldump", source)
         # quotepath=off keeps non-ASCII resource paths real instead of octal-escaped.
         self.assertIn("git -C \"$repo\" -c core.quotepath=off ls-files -- nonebot_plugin_xiuxian_2 > \"$dest/tracked.txt\"", source)
         self.assertIn("m nonebot_plugin_xiuxian_2 migrate --data-dir \"$XIUXIAN_DATA_DIR\" --dry-run", source)
@@ -628,7 +639,10 @@ class InstallerScriptTests(unittest.TestCase):
         self.assertEqual(1, source.count("write_start_script() {"))
         self.assertEqual(2, len(re.findall(r"^  write_start_script$|^write_start_script$", source, re.M)))
         self.assertIn('chmod 700 "$local_dir/start.sh"', source)
-        self.assertIn('"${cli[@]}" < "$repo/docs-bk/database-info/mysql-db/91-core-runtime.sql"', source)
+        # Core objects are re-imported through the deployment's own client settings.
+        self.assertIn("build_client_args", source)
+        self.assertIn("command -v mysql >/dev/null", source)
+        self.assertIn('mysql "${CLIENT_ARGS[@]}" < "$repo/docs-bk/database-info/mysql-db/91-core-runtime.sql"', source)
         self.assertIn('/tmp/nonebot-project-validation.lock', source)
         self.assertIn('git -C "$repo" ls-files --cached -z', source)
         self.assertNotIn('DROP DATABASE', source)
@@ -668,10 +682,13 @@ class InstallerScriptTests(unittest.TestCase):
 
     @unittest.skipUnless(sys.platform == "darwin", "requires lsof on macOS")
     def test_macos_start_script_restarts_only_this_deployment_safely(self) -> None:
-        source = (SCRIPTS / "install_macos.sh").read_text(encoding="utf-8")
-        start = re.search(r"cat > \"\$local_dir/start\.sh\" <<'EOF'\n(.*?)\nEOF\n", source, re.S)
-        self.assertIsNotNone(start, "installer must still generate start.sh")
-        script = start.group(1)
+        # The launcher text is shared by both installers.
+        source = (SCRIPTS / "install_common.sh").read_text(encoding="utf-8")
+        start = re.search(r"cat > \"\$local_dir/start\.sh\" <<'BOT_START'\n(.*?)\nBOT_START\n", source, re.S)
+        self.assertIsNotNone(start, "the shared installer must still generate start.sh")
+        # The installer fills the platform's date(1) arguments in when it writes the launcher.
+        script = start.group(1).replace("__XIUXIAN_PRUNE_DATE__", "-v-5d")
+        self.assertNotIn("__XIUXIAN_PRUNE_DATE__", script)
         self.assertIn("pgrep -f 'venv/bin/python ([.]/)?bot[.]py'", script)
         # KILL is only reachable behind --force after the graceful wait times out.
         self.assertLess(script.index("kill -TERM $pids"), script.index("(( force )) || fail"))
