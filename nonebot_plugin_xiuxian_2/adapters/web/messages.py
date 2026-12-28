@@ -33,7 +33,6 @@ from .core import (
     url_for,
 )
 from ..nonebot.broadcast import format_broadcast_status, start_broadcast
-from ..nonebot.qq.group_info import qq_group_info_directory
 from ...infrastructure.messaging.delivery_exports import delivery_service
 from ...infrastructure.http.proxy import http_client
 from ...features.admin.config_application import AdminConfigApplication
@@ -150,47 +149,6 @@ def _prepare_message_rows(rows: list[dict], conn=None) -> list[dict]:
     return rows
 
 
-_GROUP_INFO_BATCH_LIMIT = 20
-
-
-def _is_qq_group_session(row: dict) -> bool:
-    return bool(
-        is_qq_adapter_name(row.get("adapter"))
-        and str(row.get("scene") or "").strip() == "group"
-        and str(row.get("target_id") or "").strip()
-    )
-
-
-def _apply_cached_group_info(rows: list[dict]) -> None:
-    """只读进程缓存补群名/人数；未缓存或过期的群标记 pending，由前端异步补全。"""
-    for row in rows:
-        if not _is_qq_group_session(row):
-            continue
-        target_id = str(row.get("target_id") or "").strip()
-        info = qq_group_info_directory.get(target_id)
-        row["group_info_pending"] = qq_group_info_directory.is_due(target_id)
-        if info is None:
-            continue
-        row["group_info_error"] = "" if info.ok else info.reason
-        if not info.ok:
-            continue
-        row["group_name"] = info.group_name
-        row["group_member_num"] = info.member_num
-        row["group_finger_memo"] = info.finger_memo
-        row["group_class_text"] = info.class_text
-        row["group_tags"] = list(info.tags)
-        title = str(row.get("title") or "").strip()
-        if info.group_name and (not title or title == target_id):
-            row["title"] = info.group_name
-
-
-def _bot_adapter_name(bot) -> str:
-    try:
-        return str(bot.adapter.get_name() or "")
-    except Exception:
-        return ""
-
-
 def _prepare_session_rows(rows: list[dict], conn=None) -> list[dict]:
     lookup_ids = {
         str(row.get("target_id") or "").strip()
@@ -218,8 +176,7 @@ def _prepare_session_rows(rows: list[dict], conn=None) -> list[dict]:
             if is_placeholder_user_name(row.get("nickname"), target_id):
                 row["nickname"] = human_name
 
-    rows = fill_session_display_profiles(rows, human_names=human_names)
-    _apply_cached_group_info(rows)
+    rows = _apply_cached_group_info(fill_session_display_profiles(rows, human_names=human_names))
 
     full_groups: set[str] = set()
     remarks: dict[str, str] = {}
@@ -297,45 +254,6 @@ def api_messages_group_remark():
         })
     except Exception as e:
         return jsonify({"success": False, "error": f"设置群备注失败: {e}"})
-
-
-@app.route('/api/messages/group_info', methods=['POST'])
-def api_messages_group_info():
-    """QQ 官方群基本信息（群名、人数等），带进程缓存与限流，供会话列表异步补全。"""
-    if 'admin_id' not in session:
-        return jsonify({"success": False, "error": "未登录"})
-    try:
-        data = request.get_json(silent=True) or {}
-        raw_ids = data.get("group_ids")
-        if isinstance(raw_ids, str):
-            raw_ids = [raw_ids]
-        if not isinstance(raw_ids, list):
-            return jsonify({"success": False, "error": "group_ids 必须是数组"})
-        group_ids = list(dict.fromkeys(
-            str(value or "").strip() for value in raw_ids if str(value or "").strip()
-        ))
-        if not group_ids:
-            return jsonify({"success": False, "error": "缺少 group_ids"})
-        if len(group_ids) > _GROUP_INFO_BATCH_LIMIT:
-            return jsonify({
-                "success": False,
-                "error": f"单次最多查询 {_GROUP_INFO_BATCH_LIMIT} 个群",
-            })
-
-        bot = get_bot_for_message_row({"bot_id": data.get("bot_id"), "adapter": "QQ"})
-        if bot is None or not is_qq_adapter_name(_bot_adapter_name(bot)):
-            return jsonify({"success": False, "error": "未找到在线 QQ 官方 Bot"})
-
-        entries = run_async(qq_group_info_directory.refresh(bot, group_ids))
-        groups = {group_id: entry.to_payload() for group_id, entry in entries.items()}
-        return jsonify({
-            "success": True,
-            "groups": groups,
-            "pending": [group_id for group_id in group_ids if group_id not in groups],
-        })
-    except Exception as e:
-        logger.exception("Web 获取群信息失败")
-        return jsonify({"success": False, "error": f"获取群信息失败: {e}"})
 
 
 @app.route('/api/messages/session_pin', methods=['POST'])
@@ -1640,3 +1558,89 @@ def build_session_preview(
             return f"{sender}：{text}"
 
     return text
+
+
+# QQ 官方群基本信息（GET /v2/groups/{group_openid}/info）。
+# 追加在文件末尾：上方路由的行号被 phase2 冻结清单引用，保持不变。
+from ..nonebot.qq.group_info import qq_group_info_directory
+
+
+_GROUP_INFO_BATCH_LIMIT = 20
+
+
+def _is_qq_group_session(row: dict) -> bool:
+    return bool(
+        is_qq_adapter_name(row.get("adapter"))
+        and str(row.get("scene") or "").strip() == "group"
+        and str(row.get("target_id") or "").strip()
+    )
+
+
+def _apply_cached_group_info(rows: list[dict]) -> list[dict]:
+    """只读进程缓存补群名/人数；未缓存或过期的群标记 pending，由前端异步补全。"""
+    for row in rows:
+        if not _is_qq_group_session(row):
+            continue
+        target_id = str(row.get("target_id") or "").strip()
+        info = qq_group_info_directory.get(target_id)
+        row["group_info_pending"] = qq_group_info_directory.is_due(target_id)
+        if info is None:
+            continue
+        row["group_info_error"] = "" if info.ok else info.reason
+        if not info.ok:
+            continue
+        row["group_name"] = info.group_name
+        row["group_member_num"] = info.member_num
+        row["group_finger_memo"] = info.finger_memo
+        row["group_class_text"] = info.class_text
+        row["group_tags"] = list(info.tags)
+        title = str(row.get("title") or "").strip()
+        if info.group_name and (not title or title == target_id):
+            row["title"] = info.group_name
+    return rows
+
+
+def _bot_adapter_name(bot) -> str:
+    try:
+        return str(bot.adapter.get_name() or "")
+    except Exception:
+        return ""
+
+
+@app.route('/api/messages/group_info', methods=['POST'])
+def api_messages_group_info():
+    """QQ 官方群基本信息（群名、人数等），带进程缓存与限流，供会话列表异步补全。"""
+    if 'admin_id' not in session:
+        return jsonify({"success": False, "error": "未登录"})
+    try:
+        data = request.get_json(silent=True) or {}
+        raw_ids = data.get("group_ids")
+        if isinstance(raw_ids, str):
+            raw_ids = [raw_ids]
+        if not isinstance(raw_ids, list):
+            return jsonify({"success": False, "error": "group_ids 必须是数组"})
+        group_ids = list(dict.fromkeys(
+            str(value or "").strip() for value in raw_ids if str(value or "").strip()
+        ))
+        if not group_ids:
+            return jsonify({"success": False, "error": "缺少 group_ids"})
+        if len(group_ids) > _GROUP_INFO_BATCH_LIMIT:
+            return jsonify({
+                "success": False,
+                "error": f"单次最多查询 {_GROUP_INFO_BATCH_LIMIT} 个群",
+            })
+
+        bot = get_bot_for_message_row({"bot_id": data.get("bot_id"), "adapter": "QQ"})
+        if bot is None or not is_qq_adapter_name(_bot_adapter_name(bot)):
+            return jsonify({"success": False, "error": "未找到在线 QQ 官方 Bot"})
+
+        entries = run_async(qq_group_info_directory.refresh(bot, group_ids))
+        groups = {group_id: entry.to_payload() for group_id, entry in entries.items()}
+        return jsonify({
+            "success": True,
+            "groups": groups,
+            "pending": [group_id for group_id in group_ids if group_id not in groups],
+        })
+    except Exception as e:
+        logger.exception("Web 获取群信息失败")
+        return jsonify({"success": False, "error": f"获取群信息失败: {e}"})

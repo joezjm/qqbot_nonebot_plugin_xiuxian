@@ -4129,6 +4129,22 @@
       "path": "/api/dashboard/summary"
     },
     {
+      "file": "nonebot_plugin_xiuxian_2/adapters/web/entertainment_menu_web.py",
+      "function": "api_entertainment_menu_reset",
+      "methods": [
+        "POST"
+      ],
+      "path": "/api/entertainment_menu/reset"
+    },
+    {
+      "file": "nonebot_plugin_xiuxian_2/adapters/web/entertainment_menu_web.py",
+      "function": "api_entertainment_menu_visibility",
+      "methods": [
+        "POST"
+      ],
+      "path": "/api/entertainment_menu/visibility"
+    },
+    {
       "file": "nonebot_plugin_xiuxian_2/adapters/web/logs.py",
       "function": "api_logs_files",
       "methods": [
@@ -4616,6 +4632,14 @@
         "GET"
       ],
       "path": "/economy_logs/export"
+    },
+    {
+      "file": "nonebot_plugin_xiuxian_2/adapters/web/entertainment_menu_web.py",
+      "function": "entertainment_menu",
+      "methods": [
+        "GET"
+      ],
+      "path": "/entertainment_menu"
     },
     {
       "file": "nonebot_plugin_xiuxian_2/adapters/web/commands.py",
