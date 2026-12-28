@@ -4371,7 +4371,8 @@ class XIUXIAN_IMPART_BUFF:
     def impart_lv_reset(self):
         """重置所有用户虚神界等级"""
         with self._conn_lock:
-            sql = "UPDATE xiuxian_impart SET impart_lv=0 WHERE rowid IN (SELECT MIN(rowid) FROM xiuxian_impart GROUP BY user_id)"
+            # user_id 是主键；MySQL 不允许 UPDATE 子查询读同表（1093）。
+            sql = "UPDATE xiuxian_impart SET impart_lv=0"
             cur = self.conn.cursor()
             cur.execute(sql)
             self._commit_write()
@@ -4379,7 +4380,8 @@ class XIUXIAN_IMPART_BUFF:
     def impart_num_reset(self):
         """重置所有用户传承抽卡次数"""
         with self._conn_lock:
-            sql = "UPDATE xiuxian_impart SET impart_num=0 WHERE rowid IN (SELECT MIN(rowid) FROM xiuxian_impart GROUP BY user_id)"
+            # user_id 是主键；MySQL 不允许 UPDATE 子查询读同表（1093）。
+            sql = "UPDATE xiuxian_impart SET impart_num=0"
             cur = self.conn.cursor()
             cur.execute(sql)
             self._commit_write()
@@ -4430,28 +4432,29 @@ class XIUXIAN_IMPART_BUFF:
         :param num: 要增加/减少的数值
         :param operation: 1-增加, 2-减少
         """
+        # user_id 是 xiuxian_impart 的主键，每人只有一行，无需再按 user_id 去重；
+        # MySQL 也不允许 UPDATE 在子查询中读取同一张表（错误 1093）。
+        # 减少时先比较再相减：绑定参数按无符号处理，impart_lv - %s 为负会报 1690。
         with self._conn_lock:
             cur = self.conn.cursor()
             if operation == 1:
                 sql = """
-                UPDATE xiuxian_impart 
-                SET impart_lv = CASE 
-                    WHEN impart_lv + %s > 30 THEN 30 
-                    ELSE impart_lv + %s 
-                END 
+                UPDATE xiuxian_impart
+                SET impart_lv = CASE
+                    WHEN impart_lv + %s > 30 THEN 30
+                    ELSE impart_lv + %s
+                END
                 WHERE impart_lv >= 0
-                AND rowid IN (SELECT MIN(rowid) FROM xiuxian_impart GROUP BY user_id)
                 """
                 cur.execute(sql, (num, num))
             elif operation == 2:
                 sql = """
-                UPDATE xiuxian_impart 
-                SET impart_lv = CASE 
-                    WHEN impart_lv - %s < 0 THEN 0 
-                    ELSE impart_lv - %s 
-                END 
+                UPDATE xiuxian_impart
+                SET impart_lv = CASE
+                    WHEN impart_lv <= %s THEN 0
+                    ELSE impart_lv - %s
+                END
                 WHERE impart_lv > 0
-                AND rowid IN (SELECT MIN(rowid) FROM xiuxian_impart GROUP BY user_id)
                 """
                 cur.execute(sql, (num, num))
             else:
