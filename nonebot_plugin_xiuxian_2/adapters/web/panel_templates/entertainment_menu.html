@@ -1,0 +1,241 @@
+{% extends "base.html" %}
+
+{% block title %}娱乐菜单 - 修仙管理面板{% endblock %}
+
+{% block content %}
+<style>
+.fun-menu-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+    gap: 1.25rem;
+    margin-top: 1.25rem;
+    align-items: start;
+}
+.fun-menu-layout > .card { margin-top: 0; }
+.fun-menu-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-bottom: 1rem;
+}
+.fun-menu-toolbar p { margin: 0; }
+.fun-menu-item-text { display: flex; flex-direction: column; gap: 0.2rem; min-width: 0; }
+.fun-menu-item-detail { font-size: 0.8rem; color: var(--text-muted, #9a94a8); word-break: break-all; }
+.fun-menu-preview-card { position: sticky; top: 1rem; }
+.fun-menu-preview {
+    margin: 0;
+    padding: 0.9rem 1rem;
+    max-height: 60vh;
+    overflow: auto;
+    white-space: pre-wrap;
+    word-break: break-word;
+    font-family: var(--font-mono, "IBM Plex Mono", monospace);
+    font-size: 0.85rem;
+    line-height: 1.6;
+    border-radius: var(--radius-md, 10px);
+    border: 1px solid var(--glass-border-muted, rgba(255, 255, 255, 0.08));
+    background: color-mix(in srgb, var(--bg-primary, #0d0b12) 70%, transparent);
+}
+.fun-menu-buttons { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.75rem; }
+.fun-menu-buttons .status-pill { font-size: 0.8rem; }
+.fun-menu-alert {
+    margin: 1.25rem 0 0;
+    padding: 0.75rem 1rem;
+    border-radius: var(--radius-md, 10px);
+    background: color-mix(in srgb, var(--danger-color, #f07178) 16%, transparent);
+    border: 1px solid color-mix(in srgb, var(--danger-color, #f07178) 35%, transparent);
+}
+@media (max-width: 960px) {
+    .fun-menu-layout { grid-template-columns: minmax(0, 1fr); }
+    .fun-menu-preview-card { position: static; }
+}
+</style>
+
+<section class="page-hero">
+    <div>
+        <p class="page-kicker">Entertainment Menu</p>
+        <h1 class="page-title">娱乐帮助菜单</h1>
+    </div>
+    <div class="hero-actions">
+        <span class="status-pill"><i class="fas fa-layer-group"></i> {{ stats.sections }} 个分组</span>
+        <span class="status-pill"><i class="fas fa-list"></i> {{ stats.total }} 个条目</span>
+        <span class="status-pill"><i class="fas fa-eye-slash"></i> 已隐藏 {{ stats.hidden }}</span>
+    </div>
+</section>
+
+{% if load_error %}
+<p class="fun-menu-alert" role="alert"><i class="fas fa-triangle-exclamation"></i> {{ load_error }}</p>
+{% endif %}
+
+<div class="fun-menu-layout">
+    <div class="card command-registry-card">
+        <div class="fun-menu-toolbar">
+            <p class="muted-text">只控制「娱乐帮助」里展示哪些条目，指令本身仍可使用；要停用指令请到「指令管理」。修改后立即生效，无需重启。</p>
+            <button type="button" class="btn btn-secondary btn-sm" id="funMenuReset"><i class="fas fa-rotate-left" aria-hidden="true"></i> 恢复默认</button>
+        </div>
+
+        <p id="funMenuToast" class="command-registry-toast" role="status" hidden></p>
+
+        <div class="command-registry-accordion">
+            {% for section in sections %}
+            <details class="cmd-mod-group" open>
+                <summary class="cmd-mod-summary">
+                    <span class="cmd-mod-title">
+                        <i class="fas fa-chevron-right cmd-mod-chevron" aria-hidden="true"></i>
+                        <strong>{{ section.title }}</strong>
+                        <span class="cmd-mod-meta">展示 {{ section.visible_count }}/{{ section.total }}</span>
+                    </span>
+                    <span class="cmd-mod-bulk" data-no-progress="true">
+                        <button type="button" class="btn btn-secondary btn-sm fun-bulk-show"><i class="fas fa-eye" aria-hidden="true"></i> 全部展示</button>
+                        <button type="button" class="btn btn-secondary btn-sm fun-bulk-hide"><i class="fas fa-eye-slash" aria-hidden="true"></i> 全部隐藏</button>
+                    </span>
+                </summary>
+                <ul class="cmd-mod-list">
+                    {% for item in section["items"] %}
+                    <li class="cmd-mod-row {% if not item.visible %}is-disabled{% endif %}" data-item-key="{{ item.key }}">
+                        <span class="fun-menu-item-text">
+                            <span class="cmd-mod-name">{{ item.text }}</span>
+                            {% if item.detail %}<span class="fun-menu-item-detail">{{ item.detail }}</span>{% endif %}
+                        </span>
+                        <label class="cmd-toggle" title="{% if item.visible %}点击隐藏{% else %}点击展示{% endif %}">
+                            <input type="checkbox" class="cmd-toggle-input fun-menu-toggle" aria-label="展示 {{ item.text }}" data-key="{{ item.key }}" {% if item.visible %}checked{% endif %}>
+                            <span class="cmd-toggle-track" aria-hidden="true"></span>
+                            <span class="cmd-toggle-label">{% if item.visible %}展示{% else %}隐藏{% endif %}</span>
+                        </label>
+                    </li>
+                    {% endfor %}
+                </ul>
+            </details>
+            {% endfor %}
+        </div>
+    </div>
+
+    <div class="card fun-menu-preview-card">
+        <div class="card-header">
+            <h2 class="card-title"><i class="fas fa-eye"></i> 预览</h2>
+        </div>
+        <p class="muted-text">完整菜单内容；玩家在 QQ 中按每页 3 个分组翻页查看。</p>
+        <pre class="fun-menu-preview" id="funMenuPreview">{{ preview_text }}</pre>
+        <p class="muted-text" style="margin-top: 0.75rem;">快捷按钮（实际最多显示 4 个，翻页按钮优先）：</p>
+        <div class="fun-menu-buttons">
+            {% for label, command in preview_buttons %}
+            <span class="status-pill" title="{{ command }}">{{ label }}</span>
+            {% else %}
+            <span class="muted-text">无</span>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+
+<script>
+(function () {
+    const toast = document.getElementById('funMenuToast');
+    let toastTimer = null;
+    let busy = false;
+
+    function setBusy(value) {
+        busy = value;
+        document.querySelectorAll('.fun-menu-toggle, .fun-bulk-show, .fun-bulk-hide, #funMenuReset').forEach(function (control) {
+            control.disabled = value;
+        });
+    }
+
+    function refresh() {
+        if (window.XiuxianWeb && typeof window.XiuxianWeb.loadFreshPage === 'function') {
+            window.XiuxianWeb.loadFreshPage(window.location.href, false);
+        } else {
+            window.location.reload();
+        }
+    }
+
+    function showToast(text, ok) {
+        if (!toast) return;
+        toast.hidden = false;
+        toast.textContent = text;
+        toast.classList.toggle('is-error', !ok);
+        toast.classList.toggle('is-ok', !!ok);
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(function () { toast.hidden = true; }, 3200);
+    }
+
+    async function postJson(url, body) {
+        const res = await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(body),
+        });
+        let data = null;
+        try { data = await res.json(); } catch (e) { data = null; }
+        if (!res.ok || !data || !data.success) throw new Error((data && data.error) || '操作失败');
+        return data;
+    }
+
+    async function saveVisibility(keys, visible, okText) {
+        if (busy) return false;
+        setBusy(true);
+        try {
+            await postJson('{{ url_for("api_entertainment_menu_visibility") }}', { keys: keys, visible: visible });
+            showToast(okText, true);
+            refresh();
+            return true;
+        } catch (e) {
+            showToast(e.message || '网络错误', false);
+            return false;
+        } finally {
+            setBusy(false);
+        }
+    }
+
+    document.querySelectorAll('.fun-menu-toggle').forEach(function (input) {
+        input.addEventListener('change', async function () {
+            const visible = input.checked;
+            const row = input.closest('.cmd-mod-row');
+            const name = row ? row.querySelector('.cmd-mod-name').textContent : input.dataset.key;
+            const ok = await saveVisibility([input.dataset.key], visible, (visible ? '已展示：' : '已隐藏：') + name);
+            if (!ok) input.checked = !visible;
+        });
+    });
+
+    function bindBulk(selector, visible) {
+        document.querySelectorAll(selector).forEach(function (btn) {
+            btn.addEventListener('click', async function (ev) {
+                ev.preventDefault();
+                ev.stopPropagation();
+                const group = btn.closest('.cmd-mod-group');
+                const keys = Array.from(group.querySelectorAll('.fun-menu-toggle'), input => input.dataset.key);
+                const label = group.querySelector('strong').textContent;
+                const verb = visible ? '展示' : '隐藏';
+                await saveVisibility(keys, visible, '已' + verb + '「' + label + '」' + keys.length + ' 个条目');
+            });
+        });
+    }
+
+    bindBulk('.fun-bulk-show', true);
+    bindBulk('.fun-bulk-hide', false);
+
+    document.querySelectorAll('.cmd-mod-bulk').forEach(function (el) {
+        el.addEventListener('click', function (ev) { ev.stopPropagation(); });
+    });
+
+    const resetBtn = document.getElementById('funMenuReset');
+    if (resetBtn) {
+        resetBtn.addEventListener('click', async function () {
+            if (busy) return;
+            if (!confirm('确定恢复默认？娱乐帮助将重新展示全部条目。')) return;
+            setBusy(true);
+            try {
+                await postJson('{{ url_for("api_entertainment_menu_reset") }}', {});
+                showToast('已恢复默认，全部条目已展示', true);
+                refresh();
+            } catch (e) {
+                showToast(e.message || '网络错误', false);
+            } finally {
+                setBusy(false);
+            }
+        });
+    }
+})();
+</script>
+{% endblock %}

@@ -1,6 +1,7 @@
 from nonebot.params import CommandArg
 
 from .command import *
+from ..help_menu import EntertainmentHelpMenuApplication
 from ....adapters.nonebot.message_helpers import (
     parse_page_arg,
     paginate_text_blocks,
@@ -47,55 +48,6 @@ from .mod.alist_webdav import *
 fun_menu_cmd = on_command("娱乐帮助", aliases={"娱乐菜单", "娱乐功能"}, priority=5, block=True)
 
 
-__FUN_HELP__ = """**娱乐帮助**
-
-**日常趣味**
-- 今日老婆
-- 今日超能力
-- 答案之书
-- 舔狗日记
-- 随机一言
-- 历史上的今天
-- 肯德基文案
-- 搞笑段子
-- 弱智吧问答
-- 脑筋急转弯
-
-**图片与资讯**
-- 每日Bing图
-- 摸鱼日报
-- 随机猫猫 / 猫猫说 / 猫猫帮助
-- 随机二次元 / 随机猫娘 / 抱抱 / 贴贴 / 摸摸
-- 番剧（Bangumi）
-- 今日番剧 / 番剧周表（别名：每日番剧、番剧日历、每周番剧、番剧总表）
-- 番剧盲盒 / 随机番剧
-- 宝可梦盲盒 / 宝可梦图鉴
-- 热榜图片
-- 60S读世界
-- 每日60S图片
-
-**音视频**
-- 随机点歌
-- 随机语音
-- 点歌帮助
-- 随机小姐姐
-- 哈基米
-
-**其他**
-- Steam喜加一
-- NewAPI
-> newapi帮助 / newapi绑定 / newapi查看 / newapi签到 / newapi签到历史 / newapi自动签到 / newapi信息 / newapi删除
-- WebDAV
-> webdav帮助 / webdav查看 / webdav列表 / webdav信息 / webdav链接 / webdav文件；绑定和删除仅管理员可用
-- 链接解析（视频解析 / 解析链接）
-- 发含分享链接的消息可自动解析
-
-**小游戏**
-- 小游戏帮助
-- 五子棋帮助 / 扫雷帮助 / 十点半帮助 / 猜数字帮助 / 猜数谜帮助
-""".strip()
-
-
 __GAME_HELP__ = """**小游戏帮助**
 
 **虚空幻境**
@@ -138,27 +90,14 @@ __GAME_HELP__ = """**小游戏帮助**
 @fun_menu_cmd.handle(parameterless=[Cooldown(cd_time=3)])
 async def fun_menu_cmd_(bot: Bot, event: GroupMessageEvent | PrivateMessageEvent, args: Message = CommandArg()):
     page = parse_page_arg(args.extract_plain_text())
-    msg, page, total_pages = paginate_text_blocks(__FUN_HELP__, page, per_page=3)
-    msg = f"{msg}\n\n翻页：娱乐帮助 页码；小游戏详见「小游戏帮助」。"
+    view = EntertainmentHelpMenuApplication().chat_view()
+    msg, page, total_pages = paginate_text_blocks(view.text, page, per_page=3)
+    msg = f"{msg}\n\n{view.footer}"
     button_kwargs = build_pagination_buttons(
         "娱乐帮助",
         page,
         total_pages,
-        extras=[
-            ("舔狗日记", "舔狗日记"),
-            ("答案之书", "答案之书"),
-            ("摸鱼日报", "摸鱼日报"),
-            ("猫猫", "随机猫猫"),
-            ("二次元", "二次元帮助"),
-            ("宝可梦", "宝可梦盲盒"),
-            ("番剧盲盒", "番剧盲盒"),
-            ("今日番剧", "今日番剧"),
-            ("WebDAV", "webdav帮助"),
-            ("链接解析", "链接解析"),
-            ("NewAPI", "newapi帮助"),
-            ("小游戏", "小游戏帮助"),
-            ("点歌", "点歌帮助"),
-        ],
+        extras=list(view.buttons),
     )
     await send_help_message(
         bot,
