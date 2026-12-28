@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import re
+
 from ...core.numeric import as_int_like
 from datetime import timedelta
 from pathlib import Path
@@ -38,6 +40,19 @@ def _parse_non_negative_int(raw_value: Any, default: int = 0, max_value: int | N
     return min(value, max_value) if max_value is not None else value
 
 
+# 浏览器 datetime-local 提交 "YYYY-MM-DDTHH:MM[:SS]"（秒为 0 时省略），
+# created_at 按文本 "YYYY-MM-DD HH:MM:SS" 比较，必须先归一化。
+_PICKER_TIME_RE = re.compile(r"^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2})(:\d{2})?$")
+
+
+def _normalize_time_filter(value: str) -> str:
+    match = _PICKER_TIME_RE.match(value)
+    if match is None:
+        return value
+    date, hour_minute, seconds = match.groups()
+    return f"{date} {hour_minute}{seconds or ':00'}"
+
+
 def _parse_page_args(args: Mapping[str, Any]) -> tuple[int, int]:
     page = _parse_positive_int(args.get("page", 1), 1)
     page_size = _parse_positive_int(
@@ -66,7 +81,7 @@ class EconomyLedgerApplication:
         for field in (*FILTER_FIELDS, *TIME_FILTER_FIELDS):
             value = str(args.get(field, "")).strip()
             if value:
-                filters[field] = value[:100] if field in FILTER_FIELDS else value[:32]
+                filters[field] = value[:100] if field in FILTER_FIELDS else _normalize_time_filter(value[:32])
 
         preset = str(args.get("preset", "")).strip()
         if preset in QUICK_PRESETS:

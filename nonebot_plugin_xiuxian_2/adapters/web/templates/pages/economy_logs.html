@@ -74,8 +74,8 @@
         <label>时间预设
             <select name="preset"><option value="">全部</option><option value="today" {% if filters.get('preset') == 'today' %}selected{% endif %}>今天</option><option value="7d" {% if filters.get('preset') == '7d' %}selected{% endif %}>近 7 天</option><option value="30d" {% if filters.get('preset') == '30d' %}selected{% endif %}>近 30 天</option></select>
         </label>
-        <label>开始时间<input name="start_time" value="{{ filters.get('start_time', '') }}" placeholder="YYYY-MM-DD HH:MM:SS"></label>
-        <label>结束时间<input name="end_time" value="{{ filters.get('end_time', '') }}" placeholder="YYYY-MM-DD HH:MM:SS"></label>
+        <label>开始时间<input type="datetime-local" step="1" name="start_time" value="{{ filters.get('start_time', '')|replace(' ', 'T') }}"></label>
+        <label>结束时间<input type="datetime-local" step="1" name="end_time" value="{{ filters.get('end_time', '')|replace(' ', 'T') }}"></label>
         <label>最小灵石变动<input type="number" min="0" name="min_abs_stone_delta" value="{{ filters.get('min_abs_stone_delta', '') }}"></label>
         <label>异常阈值<input type="number" min="0" name="anomaly_stone_delta" value="{{ filters.get('anomaly_stone_delta', '') }}"></label>
         <label>每页条数<input type="number" min="1" max="500" name="page_size" value="{{ result.get('page_size', 100) }}"></label>
@@ -146,5 +146,19 @@
         </div>
     </section>
 </main>
+<script>
+(function () {
+    var form = document.querySelector('form.filters');
+    if (!form) return;
+    var preset = form.elements.namedItem('preset');
+    var times = [form.elements.namedItem('start_time'), form.elements.namedItem('end_time')];
+    preset.addEventListener('change', function () {
+        times.forEach(function (input) { input.value = ''; });
+    });
+    times.forEach(function (input) {
+        input.addEventListener('change', function () { preset.value = ''; });
+    });
+})();
+</script>
 </body>
 </html>

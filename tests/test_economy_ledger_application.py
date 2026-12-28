@@ -55,5 +55,33 @@ class EconomyLedgerApplicationTest(unittest.TestCase):
             )
 
 
+class EconomyLedgerTimeFilterTest(unittest.TestCase):
+    def _filters(self, **args: str) -> dict[str, str]:
+        application = EconomyLedgerApplication("unused.db", repository=object(), clock=_Clock())
+        return application._filters(args)
+
+    def test_datetime_picker_values_match_the_stored_text_format(self) -> None:
+        filters = self._filters(start_time="2026-10-01T08:05", end_time="2026-10-08T23:59:59")
+        self.assertEqual(filters["start_time"], "2026-10-01 08:05:00")
+        self.assertEqual(filters["end_time"], "2026-10-08 23:59:59")
+
+    def test_typed_values_keep_their_existing_meaning(self) -> None:
+        filters = self._filters(start_time="2026-10-01 08:05:09", end_time="2026-10-08")
+        self.assertEqual(filters["start_time"], "2026-10-01 08:05:09")
+        self.assertEqual(filters["end_time"], "2026-10-08")
+
+    def test_page_renders_native_datetime_pickers(self) -> None:
+        from jinja2 import Environment, FileSystemLoader
+
+        templates = Path(__file__).resolve().parents[1] / "nonebot_plugin_xiuxian_2/adapters/web/templates"
+        html = Environment(loader=FileSystemLoader(templates)).get_template("pages/economy_logs.html").render(
+            result={"filters": {"start_time": "2026-10-01 08:05:00"}},
+            page_links={},
+            export_url="",
+        )
+        self.assertIn('type="datetime-local" step="1" name="start_time" value="2026-10-01T08:05:00"', html)
+        self.assertIn('type="datetime-local" step="1" name="end_time" value=""', html)
+
+
 if __name__ == "__main__":
     unittest.main()
