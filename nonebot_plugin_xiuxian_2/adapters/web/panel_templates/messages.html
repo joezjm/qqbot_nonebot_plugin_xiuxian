@@ -675,6 +675,24 @@
     flex-shrink: 0;
 }
 
+.session-badge-members {
+    font-size: 0.62rem;
+    line-height: 1;
+    padding: 2px 5px;
+    border-radius: 4px;
+    background: #f1f3f5;
+    color: #5f6b7a;
+    border: 1px solid #dde2e8;
+    font-weight: 600;
+    flex-shrink: 0;
+}
+
+[data-theme='dark'] .session-badge-members {
+    background: rgba(160, 174, 192, 0.14);
+    color: #cbd5e0;
+    border-color: rgba(160, 174, 192, 0.3);
+}
+
 [data-theme='dark'] .session-badge-full {
     background: rgba(66, 153, 225, 0.18);
     color: #90cdf4;
@@ -4744,8 +4762,125 @@ function normalizeSessionRows(rows) {
 }
 
 function getSessionRenderKey(s) {
-    // 含备注/置顶，silent 刷新时列表标题也能更新
-    return `${getSessionKey(s)}__${s.last_row_id || ''}__${s.last_time || ''}__${s.group_remark || ''}__${s.is_pinned ? 1 : 0}__${s.title || ''}`;
+    // 含备注/置顶/群信息，silent 刷新时列表标题也能更新
+    return `${getSessionKey(s)}__${s.last_row_id || ''}__${s.last_time || ''}__${s.group_remark || ''}__${s.is_pinned ? 1 : 0}__${s.title || ''}__${s.group_member_num ?? ''}__${s.group_info_error || ''}`;
+}
+
+// QQ 官方群基本信息（群名、人数等）：会话列表先渲染，再分批异步补全
+const GROUP_INFO_BATCH_SIZE = 20;
+const GROUP_INFO_RETRY_MS = 60000;
+const groupInfoAttemptedAt = new Map();
+let groupInfoHydrating = false;
+
+function isQqGroupSession(s) {
+    return !!(s && String(s.adapter || '').trim().toLowerCase() === 'qq' && s.scene === 'group' && s.target_id);
+}
+
+function hasGroupMemberNum(s) {
+    return s && s.group_member_num !== undefined && s.group_member_num !== null && s.group_member_num !== '';
+}
+
+function buildGroupInfoTooltip(s) {
+    const lines = [];
+    if (s.group_remark) lines.push(`备注：${s.group_remark}`);
+    const name = s.group_name || s.raw_title || '';
+    if (name && name !== s.target_id && name !== s.group_remark) lines.push(`群名：${name}`);
+    if (hasGroupMemberNum(s)) lines.push(`成员：${s.group_member_num} 人`);
+    if (s.group_class_text) lines.push(`分类：${s.group_class_text}`);
+    if (Array.isArray(s.group_tags) && s.group_tags.length) lines.push(`标签：${s.group_tags.join('、')}`);
+    if (s.group_finger_memo) lines.push(`简介：${s.group_finger_memo}`);
+    if (s.group_info_error) lines.push(`群信息：${s.group_info_error}`);
+    lines.push(`群ID：${s.target_id || ''}`);
+    return lines.join('\n');
+}
+
+function buildSessionSubtitle(s) {
+    const parts = [s.adapter || '全部适配器', SCENE_LABELS[s.scene] || s.scene];
+    if (hasGroupMemberNum(s)) parts.push(`${s.group_member_num} 人`);
+    if (s.group_class_text) parts.push(s.group_class_text);
+    parts.push(s.target_id);
+    return parts.join(' ｜ ');
+}
+
+function updateChatHeaderForSession(s) {
+    document.getElementById('chatTitle').innerText = s.title || '未知会话';
+    const sub = document.getElementById('chatSubTitle');
+    sub.innerText = buildSessionSubtitle(s);
+    sub.title = (s.scene === 'group' || s.scene === 'channel_group') ? buildGroupInfoTooltip(s) : '';
+}
+
+function applyGroupInfoToSession(s, info) {
+    s.group_info_pending = false;
+    if (!info.ok) {
+        s.group_info_error = info.reason || '群信息获取失败';
+        return;
+    }
+    s.group_info_error = '';
+    s.group_name = info.group_name || '';
+    s.group_member_num = info.group_member_num;
+    s.group_finger_memo = info.group_finger_memo || '';
+    s.group_class_text = info.group_class_text || '';
+    s.group_tags = Array.isArray(info.group_tags) ? info.group_tags : [];
+    if (!s.group_name) return;
+    if (s.group_remark) {
+        s.raw_title = s.group_name;
+    } else if (!s.title || s.title === s.target_id) {
+        s.title = s.group_name;
+        s.avatar_text = getInitial(s.group_name);
+    }
+}
+
+function applyGroupInfos(groups) {
+    let changed = false;
+    sessionsCache.forEach(s => {
+        const info = isQqGroupSession(s) ? groups[s.target_id] : null;
+        if (!info) return;
+        applyGroupInfoToSession(s, info);
+        changed = true;
+    });
+    if (isQqGroupSession(currentSession) && groups[currentSession.target_id]) {
+        applyGroupInfoToSession(currentSession, groups[currentSession.target_id]);
+        updateChatHeaderForSession(currentSession);
+    }
+    if (changed) renderSessionsFromCache(true);
+}
+
+async function hydrateGroupInfos() {
+    if (groupInfoHydrating) return;
+    groupInfoHydrating = true;
+    try {
+        while (true) {
+            const now = Date.now();
+            const due = sessionsCache.filter(s =>
+                isQqGroupSession(s) &&
+                s.group_info_pending &&
+                now - (groupInfoAttemptedAt.get(s.target_id) || 0) >= GROUP_INFO_RETRY_MS
+            );
+            if (!due.length) break;
+            const botId = String(due[0].bot_id || '');
+            const ids = due
+                .filter(s => String(s.bot_id || '') === botId)
+                .slice(0, GROUP_INFO_BATCH_SIZE)
+                .map(s => s.target_id);
+            ids.forEach(id => groupInfoAttemptedAt.set(id, now));
+
+            const res = await fetch('/api/messages/group_info', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ group_ids: ids, bot_id: botId })
+            });
+            const data = await res.json();
+            if (!data.success) {
+                console.warn('群信息补全失败：', data.error || '未知错误');
+                break;
+            }
+            applyGroupInfos(data.groups || {});
+        }
+    } catch (e) {
+        console.error('群信息补全请求异常', e);
+    } finally {
+        groupInfoHydrating = false;
+    }
 }
 
 function updateLastSessionRowId(rows, reset = false, fallback = 0) {
@@ -4969,8 +5104,11 @@ function renderSessionsFromCache(silent = false) {
         const pinBadge = s.is_pinned
             ? `<span class="session-badge-pin" title="已置顶">置顶</span>`
             : '';
-        const remarkHint = s.group_remark
-            ? ` title="备注：${escapeHtml(s.group_remark)}\n原名：${escapeHtml(s.raw_title || s.target_id || '')}"`
+        const memberBadge = (isGroup && hasGroupMemberNum(s))
+            ? `<span class="session-badge-members" title="群成员数">${escapeHtml(String(s.group_member_num))}人</span>`
+            : '';
+        const remarkHint = isGroup
+            ? ` title="${escapeHtml(buildGroupInfoTooltip(s))}"`
             : ` title="${escapeHtml(s.target_id || title)}"`;
         const sessionAvatar = isHttpUrl(s.avatar)
             ? renderAvatarImage(s.avatar)
@@ -4985,7 +5123,7 @@ function renderSessionsFromCache(silent = false) {
                 <div class="session-info">
                     <div class="session-title-row">
                         <div class="session-title"${remarkHint}>${escapeHtml(title)}</div>
-                        <div class="session-badges">${pinBadge}${fullBadge}</div>
+                        <div class="session-badges">${memberBadge}${pinBadge}${fullBadge}</div>
                         <div class="session-time">${escapeHtml(shortTime(s.last_time))}</div>
                     </div>
                     <div class="session-meta">${escapeHtml(s.last_preview || s.target_id || '')}</div>
@@ -5025,6 +5163,7 @@ async function loadSessions(silent = false) {
         sessionsCache = sortSessionsByPinnedThenLatest(normalizeSessionRows(data.rows || []));
         updateLastSessionRowId(sessionsCache, true, data.last_row_id || 0);
         renderSessionsFromCache(silent);
+        hydrateGroupInfos();
     } catch (e) {
         if (!silent) {
             list.innerHTML = `<div class="error">请求异常：${escapeHtml(e)}</div>`;
@@ -5066,6 +5205,7 @@ async function loadSessionUpdates() {
         updates.forEach(s => byKey.set(getSessionKey(s), s));
         sessionsCache = sortSessionsByPinnedThenLatest(Array.from(byKey.values()));
         renderSessionsFromCache(true);
+        hydrateGroupInfos();
     } catch (e) {
         console.error('会话增量加载失败', e);
     }
@@ -5094,7 +5234,13 @@ async function selectSession(index) {
         is_full_message: !!s.is_full_message,
         group_remark: s.group_remark || '',
         raw_title: s.raw_title || s.title || s.target_id || '',
-        is_pinned: !!s.is_pinned
+        is_pinned: !!s.is_pinned,
+        group_name: s.group_name || '',
+        group_member_num: s.group_member_num,
+        group_finger_memo: s.group_finger_memo || '',
+        group_class_text: s.group_class_text || '',
+        group_tags: Array.isArray(s.group_tags) ? s.group_tags : [],
+        group_info_error: s.group_info_error || ''
     };
 
     selectedReplyMessageId = '';
@@ -5108,9 +5254,7 @@ async function selectSession(index) {
     updateReplyBar();
 
     setChatAvatar(currentSession.avatar_text || '?', currentSession.avatar);
-    document.getElementById('chatTitle').innerText = currentSession.title || '未知会话';
-    document.getElementById('chatSubTitle').innerText =
-        `${currentSession.adapter || '全部适配器'} ｜ ${SCENE_LABELS[currentSession.scene] || currentSession.scene} ｜ ${currentSession.target_id}`;
+    updateChatHeaderForSession(currentSession);
 
     document.getElementById('sendBtn').disabled = false;
     updateMediaBadge();
@@ -6020,6 +6164,7 @@ function resetChatPanel() {
     setChatAvatar('?', '');
     document.getElementById('chatTitle').innerText = '请选择一个会话';
     document.getElementById('chatSubTitle').innerText = '左侧选择群聊或私聊后查看消息';
+    document.getElementById('chatSubTitle').title = '';
     document.getElementById('sendBtn').disabled = true;
     updateMediaBadge();
     updateSendHint();

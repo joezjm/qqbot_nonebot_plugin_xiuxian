@@ -6,6 +6,7 @@ license: MIT
 vendored date: 2026-07-17
 local changes: keep
 - bot.py: REFIDX/msg_idx extraction, auto message_reference when only msg_ref_id, stream/prompt_keyboard/action_button send paths
+- bot.py: get_group_info (GET /v2/groups/{group_openid}/info) for the web message panel
 - event.py: C2C/group get_user_id fallback to author.id when openid missing
 - models/qq.py: optional/default author & scene fields, PostMessagesExtInfo, richer post message returns
 - config.py: Intents.group_members default True (member join/leave without env)

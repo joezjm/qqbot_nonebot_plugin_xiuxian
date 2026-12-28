@@ -10,6 +10,7 @@ Every test uses its own ``t_<name>`` schema, created and dropped by the test.
 
 from __future__ import annotations
 
+import json
 import os
 import math
 from tests import mysql_client
@@ -21,11 +22,18 @@ from decimal import Decimal
 from pathlib import Path
 from unittest.mock import patch
 
+from nonebot_plugin_xiuxian_2.features.logs.history_repository import MessageHistoryRepository
 from nonebot_plugin_xiuxian_2.infrastructure.database import backend as db_backend
-from nonebot_plugin_xiuxian_2.infrastructure.database.mysql_settings import MySQLNotConfigured, read_settings
+from nonebot_plugin_xiuxian_2.infrastructure.database.mysql_settings import (
+    MySQLNotConfigured,
+    read_settings,
+    schema_for,
+    schema_prefix,
+)
 from nonebot_plugin_xiuxian_2.infrastructure.database.mysql_uow import (
     MySQLOperationalError,
     MySQLUnitOfWork,
+    _text_value,
     close_pool,
 )
 
@@ -232,6 +240,55 @@ class MySQLUnitOfWorkTests(_MySQLEnv):
         with self.assertRaises(MySQLNotConfigured):
             with DatabaseUnitOfWork(self.db_a):
                 pass
+
+
+class BinaryProtocolTextValueTests(unittest.TestCase):
+    def test_bytes_of_a_text_column_are_decoded(self) -> None:
+        self.assertEqual(_text_value(b"10001"), "10001")
+        self.assertEqual(_text_value(bytearray("测试群".encode())), "测试群")
+
+    def test_other_values_and_undecodable_bytes_are_returned_as_is(self) -> None:
+        for value in (None, "s", 7, Decimal("1.5")):
+            self.assertIs(_text_value(value), value)
+        raw = b"\xff\xfe"
+        self.assertIs(_text_value(raw), raw)
+
+
+ISOLATED = bool(os.environ.get("XIUXIAN_MYSQL_SCHEMA_PREFIX") and os.environ.get("XIUXIAN_MYSQL_USER"))
+
+
+@unittest.skipUnless(ISOLATED, "needs the isolated test schemas (XIUXIAN_MYSQL_SCHEMA_PREFIX)")
+class PreparedTextColumnTests(unittest.TestCase):
+    """A nullable ``utf8mb4_bin`` VARCHAR came back as ``bytes`` from the prepared cursor.
+
+    The message panel's session list selects ``adapter`` / ``target_id`` / ``user_id``
+    that way and the page failed with ``Object of type bytes is not JSON serializable``.
+    """
+
+    def setUp(self) -> None:
+        schema, _ = schema_for("message.db")
+        # The guard of the shared fixture: writes only ever reach a prefixed schema.
+        self.assertTrue(schema.startswith(schema_prefix()), schema)
+        with DatabaseUnitOfWork("message.db") as uow:
+            uow.execute(
+                "INSERT INTO messages (adapter, bot_id, direction, scene, group_id, group_name, user_id, "
+                "username, nickname, avatar, content, created_at) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                ("OneBot", "bot-1", "recv", "group", "10001", "测试群", "20002", "甲", "甲", "", "你好", "2026-12-28 10:00:00"),
+            )
+
+    def test_nullable_varchar_columns_are_text(self) -> None:
+        columns = ("adapter", "group_id", "user_id", "scene", "bot_id", "group_name")
+        with DatabaseUnitOfWork("message.db", read_only=True) as uow:
+            row = uow.query_one(f"SELECT {', '.join(columns)} FROM messages WHERE group_id = ?", ("10001",))
+            self.assertEqual([type(row[name]).__name__ for name in columns], ["str"] * len(columns))
+            self.assertEqual((row["group_id"], row["user_id"], row["group_name"]), ("10001", "20002", "测试群"))
+
+    def test_session_list_is_json_serializable(self) -> None:
+        result = MessageHistoryRepository("message.db").sessions(scene="group")
+        self.assertTrue(result["success"])
+        self.assertEqual(len(result["rows"]), 1)
+        json.dumps(result, ensure_ascii=False)
 
 
 if __name__ == "__main__":

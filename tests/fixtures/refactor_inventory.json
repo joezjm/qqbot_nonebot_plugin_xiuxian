@@ -4218,6 +4218,14 @@
     },
     {
       "file": "nonebot_plugin_xiuxian_2/adapters/web/messages.py",
+      "function": "api_messages_group_info",
+      "methods": [
+        "POST"
+      ],
+      "path": "/api/messages/group_info"
+    },
+    {
+      "file": "nonebot_plugin_xiuxian_2/adapters/web/messages.py",
       "function": "api_messages_group_remark",
       "methods": [
         "POST"

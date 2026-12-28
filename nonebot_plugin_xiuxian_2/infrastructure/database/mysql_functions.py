@@ -23,6 +23,8 @@ application writes to, whenever such a schema is created or entered.
 
 from __future__ import annotations
 
+import re
+
 IMPORT_SCHEMAS = ("game_data", "player_data", "trade_data", "impart_data", "message_data")
 
 # Bump when a function body changes: schemas whose functions carry another
@@ -199,9 +201,13 @@ def statements() -> list[str]:
 
 
 def drop_statements() -> list[str]:
-    names = [f"{name}_{arity}" for name, arities in ARGUMENTS.items() for arity in arities]
-    names += [f"{name}_{arity}" for name, arity in RENAMED.items()]
-    return [f"DROP FUNCTION IF EXISTS {name}" for name in names]
+    # Every name ``statements`` creates, plus the un-prefixed names earlier
+    # releases installed (``typeof_1``). A created name missing here keeps its
+    # old body when the version changes and the rebuild stops on 1304.
+    names = {re.match(r"CREATE FUNCTION (\w+)\(", sql).group(1) for sql in statements()}
+    names.update(f"{name}_{arity}" for name, arities in ARGUMENTS.items() for arity in arities)
+    names.update(f"{name}_{arity}" for name, arity in RENAMED.items())
+    return [f"DROP FUNCTION IF EXISTS {name}" for name in sorted(names)]
 
 
 __all__ = ["ARGUMENTS", "CURRENCY_SIGNAL", "IMPORT_SCHEMAS", "RENAMED", "VERSION_COMMENT", "drop_statements", "statements"]

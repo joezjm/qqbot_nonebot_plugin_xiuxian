@@ -98,6 +98,25 @@ class _Row(tuple):
         return tuple.__getitem__(self, item)
 
 
+def _text_value(value):
+    """A text column of the binary protocol as ``str``.
+
+    The prepared cursor leaves a string column's value as ``bytes`` when BINARY
+    is the column's only flag (the driver compares the flags with ``==``): a
+    nullable, unindexed ``utf8mb4_bin`` VARCHAR. NOT NULL, key and TEXT columns
+    carry another flag and the driver decodes them. No schema has a binary
+    column, so such a value is text; the message panel's session list failed to
+    serialize with ``Object of type bytes is not JSON serializable``. A value
+    that is not valid UTF-8 is returned as the driver gave it.
+    """
+    if isinstance(value, (bytes, bytearray)):
+        try:
+            return bytes(value).decode("utf-8")
+        except UnicodeDecodeError:
+            return value
+    return value
+
+
 class _NoopCursor:
     """What a statement that needs no server round trip returns."""
 
@@ -986,7 +1005,7 @@ class MySQLUnitOfWork:
                 # surface only on the first fetch (and an unread result would
                 # break the next statement and the commit). Read it all now:
                 # errors appear where the statement ran, as they do on legacy engine.
-                rows = cursor.fetchall()
+                rows = [tuple(_text_value(value) for value in row) for row in cursor.fetchall()]
         except BaseException as exc:
             self._read_failed = True
             refusal = business_refusal(exc)

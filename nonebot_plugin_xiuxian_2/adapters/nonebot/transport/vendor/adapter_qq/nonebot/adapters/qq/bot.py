@@ -2321,6 +2321,15 @@ class Bot(BaseBot):
         return await self._request(request)
 
     @API
+    async def get_group_info(self, *, group_openid: str) -> dict[str, Any]:
+        """获取群基本信息：GET /v2/groups/{group_openid}/info"""
+        request = Request(
+            "GET",
+            self.adapter.get_api_base().joinpath("v2", "groups", group_openid, "info"),
+        )
+        return await self._request(request)
+
+    @API
     async def post_group_members(
         self,
         *,
