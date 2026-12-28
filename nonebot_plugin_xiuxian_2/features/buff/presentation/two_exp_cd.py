@@ -65,8 +65,10 @@ class TWO_EXP_CD:
     def re_data(self):
         self.data = {"two_exp_cd": {}}
         self.__save()
+        # 每日重置只清空次数：表归 buff.003 迁移所有，MySQL 工作单元禁止 DROP，
+        # 其他双修路径（partner_token_repository 等）也要求该表存在。
         with db_backend.transaction(get_paths().player_db) as conn:
-            conn.execute("DROP TABLE IF EXISTS partner_two_exp_usage")
+            conn.execute("DELETE FROM partner_two_exp_usage")
 
     def remove_user(self, user_id, count=1):
         user_id = str(user_id)

@@ -64,6 +64,16 @@ class TwoExpCdSelfHealTests(unittest.TestCase):
                 ).fetchone()[0]
             )
 
+    def test_daily_reset_clears_counts_and_keeps_the_table(self) -> None:
+        user_id = "two-exp-reset-user"
+        self.cd.add_user(user_id)
+        self.assertEqual(self.usage(user_id), 1)
+        self.cd.re_data()
+        self.assertTrue(self.table_exists())
+        self.assertEqual(self.cd.find_user(user_id), 0)
+        self.cd.add_user(user_id)
+        self.assertEqual(self.usage(user_id), 1)
+
 
 if __name__ == "__main__":
     unittest.main()
