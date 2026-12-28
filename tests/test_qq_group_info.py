@@ -9,7 +9,9 @@ import nonebot
 
 nonebot.init()
 
+from nonebot.drivers import Request
 from nonebot.exception import ActionFailed, ApiNotAvailable, NetworkError
+from yarl import URL
 
 from nonebot_plugin_xiuxian_2.adapters.nonebot.qq.group_info import (
     GROUP_GONE_CODE,
@@ -59,15 +61,29 @@ class FakeAdapter:
     def get_name(self) -> str:
         return self._name
 
+    def get_api_base(self) -> URL:
+        return URL("https://api.sgroup.qq.com/")
+
 
 class FakeQQBot:
+    """模拟 pip 版 QQ Bot：没有 get_group_info，未知属性经 __getattr__ 报错。"""
+
     def __init__(self, responses: dict | None = None, *, adapter: str = "QQ", delay: float = 0.0) -> None:
         self.responses = responses or {}
         self.calls: list[str] = []
+        self.requests: list[tuple[str, str]] = []
         self.adapter = FakeAdapter(adapter)
         self.delay = delay
 
-    async def get_group_info(self, *, group_openid: str):
+    def __getattr__(self, name: str):
+        raise AttributeError(f'"Bot" object has no attribute "{name}"')
+
+    async def _request(self, request: Request):
+        url = str(request.url)
+        self.requests.append((request.method, url))
+        prefix = "https://api.sgroup.qq.com/v2/groups/"
+        assert url.startswith(prefix) and url.endswith("/info"), url
+        group_openid = url[len(prefix):-len("/info")]
         self.calls.append(group_openid)
         if self.delay:
             await asyncio.sleep(self.delay)
@@ -128,6 +144,7 @@ class QQGroupInfoDirectoryTests(unittest.IsolatedAsyncioTestCase):
         entries = await self.directory.refresh(bot, ["g1", " g1 ", ""])
         payload = entries["g1"].to_payload()
         self.assertEqual(bot.calls, ["g1"])
+        self.assertEqual(bot.requests, [("GET", "https://api.sgroup.qq.com/v2/groups/g1/info")])
         self.assertEqual(
             payload,
             {
@@ -231,6 +248,14 @@ class QQGroupInfoDirectoryTests(unittest.IsolatedAsyncioTestCase):
         self.assertIsNone(directory.get("a"))
         self.assertIsNotNone(directory.get("b"))
         self.assertIsNotNone(directory.get("c"))
+
+
+class QQAdapterContractTests(unittest.TestCase):
+    def test_loaded_adapter_exposes_request_primitives(self) -> None:
+        from nonebot.adapters.qq import Adapter, Bot
+
+        self.assertTrue(callable(getattr(Bot, "_request", None)))
+        self.assertTrue(callable(getattr(Adapter, "get_api_base", None)))
 
 
 class SessionGroupInfoPresenterTests(unittest.TestCase):

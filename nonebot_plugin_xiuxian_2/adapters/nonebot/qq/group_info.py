@@ -8,6 +8,7 @@ from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from typing import Any
 
+from nonebot.drivers import Request
 from nonebot.exception import ActionFailed, ApiNotAvailable, NetworkError
 from nonebot.log import logger as default_logger
 
@@ -87,6 +88,19 @@ def parse_group_info(group_id: str, data: Any, *, fetched_at: float, expires_at:
         fetched_at=fetched_at,
         expires_at=expires_at,
     )
+
+
+async def request_group_info(bot: Any, group_id: str) -> Any:
+    """GET /v2/groups/{group_openid}/info，复用适配器自身的鉴权与 401 刷新。
+
+    运行时 ``nb run`` 先加载 pip 版 QQ 适配器，vendor 里的 Bot 方法不会生效，
+    因此这里只依赖 pip 与 vendor 都有的 ``adapter.get_api_base`` 和 ``Bot._request``。
+    """
+    request = Request(
+        "GET",
+        bot.adapter.get_api_base().joinpath("v2", "groups", group_id, "info"),
+    )
+    return await bot._request(request)
 
 
 class _Throttle:
@@ -211,7 +225,7 @@ class QQGroupInfoDirectory:
 
     async def _fetch(self, bot: Any, group_id: str) -> QQGroupInfo:
         try:
-            data = await bot.get_group_info(group_openid=group_id)
+            data = await request_group_info(bot, group_id)
         except Exception as exc:
             return self._failure(group_id, exc)
         now = self._clock()
