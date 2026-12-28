@@ -66,6 +66,28 @@ class PetApplicationTests(unittest.TestCase):
             self.assertTrue(feed.ok)
             self.assertEqual(repository.calls, ["claim", "feed"])
 
+    def test_committed_claim_reports_compensation_when_effects_read_fails(self):
+        from unittest.mock import Mock, patch
+        from uuid import uuid4
+
+        from nonebot_plugin_xiuxian_2.compatibility.game_event_effects import LegacyGameEventEffects
+
+        class _EffectsRepository(_Repository):
+            def travel_claim(self, *args, **kwargs):
+                return {**super().travel_claim(), "effects_event_id": f"pet.travel.effects:{args[0]}"}
+
+        with tempfile.TemporaryDirectory() as directory:
+            with DatabaseUnitOfWork(Path(directory) / "game.db") as uow:
+                apply_platform_schema(uow)
+                apply_pet_game_operations(uow)
+            effects = LegacyGameEventEffects(Path(directory) / "game.db", Path(directory) / "player.db", statistics=Mock())
+            app = PetApplication(Path(directory) / "game.db", Path(directory) / "player.db", repository=_EffectsRepository(), game_event_effects=effects)
+            module = "nonebot_plugin_xiuxian_2.compatibility.game_event_effects"
+            with patch(f"{module}.DatabaseUnitOfWork", side_effect=RuntimeError("connection lost")), patch(f"{module}.logger"):
+                outcome = app.claim_travel(operation_id=f"pet-claim-{uuid4().hex}", user_id="u", expected_travel={"pet_uid": "p"}, stone=10, exp=20, items=[], max_goods_num=99)
+            self.assertTrue(outcome.ok)
+            self.assertEqual(outcome.message, "游历奖励已发放，统计和进度正在补偿。")
+
     def test_invalid_hatch_does_not_call_repository(self):
         with tempfile.TemporaryDirectory() as directory:
             repository = _Repository()

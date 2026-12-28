@@ -45,5 +45,41 @@ class GameEventProjectionTests(unittest.TestCase):
         self.assertNotIn("pet.004", player)
 
 
+class GameEventDispatchFailureTests(unittest.TestCase):
+    """Dispatch runs after the reward transaction committed: it must not raise."""
+
+    MODULE = "nonebot_plugin_xiuxian_2.compatibility.game_event_effects"
+
+    def _effects(self) -> LegacyGameEventEffects:
+        return LegacyGameEventEffects("xiuxian.db", "player.db", statistics=Mock())
+
+    def test_read_failure_is_logged_and_left_for_replay(self) -> None:
+        effects = self._effects()
+        with patch(f"{self.MODULE}.DatabaseUnitOfWork", side_effect=RuntimeError("connection lost")), patch(f"{self.MODULE}.logger") as logger:
+            self.assertFalse(effects.dispatch("pet.travel.effects:op-1"))
+        logger.opt.assert_called_once()
+        self.assertIn("event_id=pet.travel.effects:op-1", logger.opt.return_value.error.call_args.args[0])
+
+    def test_missing_receipt_is_logged_instead_of_raised(self) -> None:
+        effects = self._effects()
+        effects.outbox = Mock()
+        effects.outbox.get.return_value = None
+        with patch(f"{self.MODULE}.DatabaseUnitOfWork"), patch(f"{self.MODULE}.logger") as logger:
+            self.assertFalse(effects.dispatch("pet.travel.effects:op-2"))
+        self.assertIsInstance(logger.opt.call_args.kwargs["exception"], RuntimeError)
+
+    def test_projection_and_mark_failures_are_both_logged(self) -> None:
+        effects = self._effects()
+        effects.outbox = Mock()
+        effects.outbox.get.return_value = {"status": "pending", "payload_json": "{}"}
+        effects.outbox.mark_failed.side_effect = RuntimeError("lock wait timeout")
+        with patch(f"{self.MODULE}.DatabaseUnitOfWork"), patch(f"{self.MODULE}.logger") as logger, patch.object(
+            effects, "on_outbox_event", side_effect=ValueError("projection broken")
+        ):
+            self.assertFalse(effects.dispatch("pet.travel.effects:op-3"))
+        logged = [call.kwargs["exception"] for call in logger.opt.call_args_list]
+        self.assertEqual([type(exc) for exc in logged], [ValueError, RuntimeError])
+
+
 if __name__ == "__main__":
     unittest.main()

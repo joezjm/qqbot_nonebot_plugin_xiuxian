@@ -4,6 +4,8 @@ import json
 from pathlib import Path
 from typing import Any
 
+from nonebot.log import logger
+
 from ..features.game_events.statistics import GameEventStatisticsRepository
 from ..infrastructure.clock import SystemClock
 from ..infrastructure.database import DatabaseUnitOfWork, OutboxStore
@@ -55,25 +57,36 @@ class LegacyGameEventEffects:
         )
 
     def dispatch(self, event_id: str) -> bool:
+        """Project one committed event right away; ``False`` leaves it for replay.
+
+        Callers dispatch after their business transaction has committed, so a
+        failure here must never surface as a failed command: the rewards are
+        already granted and the pending outbox row is the compensation record.
+        """
         event_id = str(event_id)
-        with DatabaseUnitOfWork(self.game_database, read_only=True) as uow:
-            row = self.outbox.get(uow, event_id)
-        if row is None:
-            raise RuntimeError("game event outbox receipt is missing")
-        if str(row["status"]) == "sent":
-            return True
-        record = {**dict(row), "payload": json.loads(str(row["payload_json"]))}
+        try:
+            with DatabaseUnitOfWork(self.game_database, read_only=True) as uow:
+                row = self.outbox.get(uow, event_id)
+            if row is None:
+                raise RuntimeError("game event outbox receipt is missing")
+            if str(row["status"]) == "sent":
+                return True
+            record = {**dict(row), "payload": json.loads(str(row["payload_json"]))}
+        except Exception as exc:
+            logger.opt(exception=exc).error(f"[game_event.projection] 读取待投影事件失败，留待补偿 event_id={event_id}")
+            return False
         try:
             self.on_outbox_event(record)
             with DatabaseUnitOfWork(self.game_database, immediate=True) as uow:
                 self.outbox.mark_sent(uow, event_id)
             return True
-        except Exception:
+        except Exception as exc:
+            logger.opt(exception=exc).warning(f"[game_event.projection] 投影失败，留待补偿 event_id={event_id}")
             try:
                 with DatabaseUnitOfWork(self.game_database, immediate=True) as uow:
                     self.outbox.mark_failed(uow, event_id)
-            except Exception:
-                pass
+            except Exception as mark_exc:
+                logger.opt(exception=mark_exc).error(f"[game_event.projection] 记录投影失败次数失败 event_id={event_id}")
             return False
 
 
