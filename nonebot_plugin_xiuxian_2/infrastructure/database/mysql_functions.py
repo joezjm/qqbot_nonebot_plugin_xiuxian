@@ -27,7 +27,7 @@ IMPORT_SCHEMAS = ("game_data", "player_data", "trade_data", "impart_data", "mess
 
 # Bump when a function body changes: schemas whose functions carry another
 # version are rebuilt the next time they are entered (before a transaction).
-VERSION = 5
+VERSION = 6
 VERSION_COMMENT = f"xiuxian-functions:v{VERSION}"
 
 # Parameter lists of every (function, arity) the application SQL uses.
@@ -36,7 +36,7 @@ ARGUMENTS: dict[str, dict[int, str]] = {
     "xiuxian_int_sub": {2: "a b", 4: "a b ctx_field ctx_subject"},
     "xiuxian_int_store": {1: "a", 3: "a ctx_field ctx_subject"},
     "xiuxian_int_text": {1: "a", 3: "a ctx_field ctx_subject"},
-    "xiuxian_int_abs": {1: "a"},
+    "xiuxian_int_abs": {1: "a", 3: "a ctx_field ctx_subject"},
     "xiuxian_int_nonneg": {1: "a"},
     "xiuxian_int_cmp": {2: "a b", 3: "a b strict_mode", 5: "a b strict_mode ctx_field ctx_subject"},
     "xiuxian_crystal_exact_text": {2: "a storage_type"},
@@ -134,8 +134,10 @@ def statements() -> list[str]:
         out.append(_create(f"xiuxian_int_text_{arity}", _params(args), _TEXT,
                            _refuse("a", "ctx_field" in args)
                            + f"  RETURN IF(a IS NULL, NULL, CAST({_exact('a')} AS CHAR CHARACTER SET ascii));\n"))
-    out.append(_create("xiuxian_int_abs_1", _params("a", "VARCHAR(128)"), _TEXT,
-                       _refuse("a") + f"  RETURN CAST(ABS({_exact('a')}) AS CHAR CHARACTER SET ascii);\n"))
+    for arity, args in ARGUMENTS["xiuxian_int_abs"].items():
+        out.append(_create(f"xiuxian_int_abs_{arity}", _params(args), _TEXT,
+                           _refuse("a", "ctx_field" in args)
+                           + f"  RETURN CAST(ABS({_exact('a')}) AS CHAR CHARACTER SET ascii);\n"))
     out.append(_create("xiuxian_int_nonneg_1", _params("a", "VARCHAR(128)"), _NUM,
                        _refuse("a") + f"  RETURN GREATEST({_exact('a')}, 0);\n"))
 
