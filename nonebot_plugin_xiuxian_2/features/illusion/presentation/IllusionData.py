@@ -4,6 +4,7 @@ from datetime import datetime
 
 from ....infrastructure.filesystem.json_store import (
     load_json_file,
+    peek_json_file,
     save_json_file,
     update_json_file,
 )
@@ -448,28 +449,31 @@ class IllusionData:
         return {"question_stats": normalized}
     
     @classmethod
+    def _normalize_user_data(cls, data, default_data):
+        if cls._check_reset(data.get("last_participate")):
+            data = dict(default_data)
+        else:
+            for key, value in default_data.items():
+                data.setdefault(key, value)
+
+        question_index = data.get("question_index")
+        if (
+            not isinstance(question_index, int)
+            or question_index < 0
+            or question_index >= len(DEFAULT_QUESTIONS)
+        ):
+            data["question_index"] = default_data["question_index"]
+        return data
+
+    @classmethod
     def get_or_create_user_illusion_info(cls, user_id):
         """获取或创建用户幻境信息"""
         user_id = str(user_id)
         file_path = cls.DATA_PATH / f"{user_id}.json"
         default_data = cls._default_user_data()
-        question_count = len(DEFAULT_QUESTIONS)
 
         def normalize(data):
-            if cls._check_reset(data.get("last_participate")):
-                data = dict(default_data)
-            else:
-                for key, value in default_data.items():
-                    data.setdefault(key, value)
-
-            question_index = data.get("question_index")
-            if (
-                not isinstance(question_index, int)
-                or question_index < 0
-                or question_index >= question_count
-            ):
-                data["question_index"] = default_data["question_index"]
-            return data
+            return cls._normalize_user_data(data, default_data)
 
         return update_json_file(
             file_path,
@@ -477,6 +481,15 @@ class IllusionData:
             normalize,
             expected_type=dict,
         )
+
+    @classmethod
+    def peek_user_illusion_info(cls, user_id):
+        """只读查询：与 ``get_or_create_user_illusion_info`` 判定相同，但不建文件、不写回重置结果。"""
+        user_id = str(user_id)
+        file_path = cls.DATA_PATH / f"{user_id}.json"
+        default_data = cls._default_user_data()
+        data = peek_json_file(file_path, default_data, expected_type=dict)
+        return cls._normalize_user_data(data, default_data)
     
     @classmethod
     def save_user_illusion_info(cls, user_id, data):

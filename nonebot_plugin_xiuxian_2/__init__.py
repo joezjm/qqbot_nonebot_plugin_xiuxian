@@ -93,6 +93,7 @@ def _load_feature_plugins_if_initialized() -> None:
 
     register_slash_menu_commands()
     from .adapters.web import server  # noqa: F401
+    from .adapters.player_web import server as _player_web_server  # noqa: F401
     from .plugin import install_driver_hooks
 
     install_driver_hooks(driver)

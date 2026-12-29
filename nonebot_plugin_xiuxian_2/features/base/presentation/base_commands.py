@@ -3,6 +3,7 @@ import random
 import asyncio
 import time
 import os
+import uuid
 from types import SimpleNamespace
 from datetime import datetime
 from typing import Any
@@ -27,6 +28,7 @@ from ....adapters.nonebot.event_bridge import (
     PrivateMessageEvent,
     get_at_user_id,
 )
+from nonebot.exception import NoneBotException
 from nonebot.log import logger
 from nonebot.params import CommandArg
 from ....infrastructure.config.game_catalog import jsondata
@@ -1146,8 +1148,24 @@ async def help_in_(bot: Bot, event: GroupMessageEvent | PrivateMessageEvent, arg
         k4="地图",
         v4="地图帮助",
         button_id=XiuConfig().button_id2,
+        extra_rows=await _help_web_rows(bot, event),
     )
     await help_in.finish()
+
+
+async def _help_web_rows(bot, event):
+    """私聊整页帮助末尾的“修仙状态查看”按钮；任何异常只记日志，帮助照常发出。"""
+    try:
+        from ...player_web.presentation.help_entry import build_help_web_row
+
+        row = await build_help_web_row(bot, event)
+    except NoneBotException:
+        raise
+    except Exception:
+        error_id = uuid.uuid4().hex[:12]
+        logger.exception(f"[玩家网页] 帮助页按钮生成失败 定位号={error_id}")
+        return None
+    return [row] if row else None
 
 
 __cultivation_records_help__ = """**修行记录帮助**

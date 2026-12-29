@@ -378,6 +378,15 @@ class TiantiDataManager:
 
         return self._clean_user_data(row)
 
+    def peek_user_tianti_info(self, user_id: str):
+        """只读：不建表、不占管理器连接锁（玩家网页端用）。"""
+        from ...infrastructure.database.player_data_manager import peek_player_fields
+
+        row = peek_player_fields(str(user_id), self.TABLE)
+        if not row:
+            return self._default()
+        return self._clean_user_data(row)
+
     def get_user_tianti_info(self, user_id: str):
         """Legacy write-through getter retained for compatibility callers."""
         data = self.read_user_tianti_info(user_id)

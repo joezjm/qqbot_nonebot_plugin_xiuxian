@@ -127,6 +127,15 @@ class NormalTrainingCompleteSqlRepository:
             pending = self._pending_cultivation(uow, user_id)
             return pending
 
+    def peek_pending(self, user_id: str) -> dict | None:
+        """只读版 ``pending``：只读事务；库或修炼表不存在时返回 ``None``（玩家网页端用）。"""
+        if not db_backend.database_exists(self.game_database):
+            return None
+        if not db_backend.table_exists(self.game_database, "normal_training_operations"):
+            return None
+        with DatabaseUnitOfWork(self.game_database, read_only=True) as uow:
+            return self._pending_cultivation(uow, user_id)
+
     def speed_up_in_uow(
         self, uow: DatabaseUnitOfWork, user_id: str, task_period: str
     ) -> NormalTrainingCompleteResult:

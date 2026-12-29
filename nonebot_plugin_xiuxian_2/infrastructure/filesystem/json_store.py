@@ -66,6 +66,26 @@ def load_json_file(
             return deepcopy(default)
 
 
+def peek_json_file(
+    path: str | Path,
+    default: Any,
+    expected_type: type | tuple[type, ...] | None = None,
+) -> Any:
+    """只读版 ``load_json_file``：缺文件、解析失败或根类型不符时返回默认值副本，不写不备份。"""
+    file_path = Path(path)
+    with _path_lock(file_path):
+        try:
+            with file_path.open("r", encoding="utf-8") as f:
+                data = json.load(f)
+        except FileNotFoundError:
+            return deepcopy(default)
+        except json.JSONDecodeError:
+            return deepcopy(default)
+    if expected_type is not None and not isinstance(data, expected_type):
+        return deepcopy(default)
+    return data
+
+
 def save_json_file(path: str | Path, data: Any, **dump_kwargs) -> None:
     file_path = Path(path)
     with _path_lock(file_path):

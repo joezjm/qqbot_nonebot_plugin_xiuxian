@@ -74,6 +74,13 @@ class BossLimit:
         data = self._load_data(user_id)
         return data.get("boss_battle_count", 0)
 
+    def peek_battle_count(self, user_id):
+        """只读版 ``get_battle_count``：无记录按 0，不写默认行（玩家网页端用）。"""
+        from ...infrastructure.database.player_data_manager import peek_player_fields
+
+        data = peek_player_fields(user_id, "boss") or self.default_data
+        return data.get("boss_battle_count", 0)
+
     def update_integral(self, user_id, amount):
         """更新用户今日BOSS积分"""
         data = self._load_data(user_id)

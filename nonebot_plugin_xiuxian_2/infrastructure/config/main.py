@@ -116,6 +116,18 @@ class XiuConfig:
         # Web 管理面板会话有效期（分钟）
         self.web_allowed_hosts = []
         # Host 白名单，留空不限制；示例 ["127.0.0.1", "example.com"]
+        self.player_web_enabled = False
+        # 玩家网页端总开关（只读 H5，从 QQ 私聊进入）；重启生效
+        self.player_web_host = "127.0.0.1"
+        # 玩家网页端监听地址；由反向代理提供 HTTPS，默认只监听本机；重启生效
+        self.player_web_port = 5889
+        # 玩家网页端监听端口，不能与管理面板端口相同；重启生效
+        self.player_web_trusted_proxies = ["127.0.0.1"]
+        # 只信任这些来源（IP 或网段）的 X-Forwarded-For/Proto
+        self.player_web_view_ticket_ttl = 86400
+        # 查阅链接有效期（秒），300–86400
+        self.player_web_max_concurrent_reads = 2
+        # 玩家网页端同时读取上限，1–4 且不超过数据库连接池的一半
         self.cloud_backup_enabled = False
         # 是否开启云备份（True 才会上传）
         self.webdav_url = ""

@@ -1095,6 +1095,20 @@ REASONS = {
     "accessory_batch_decompose_state_projection_mismatch": "饰品快速分解状态与请求不一致，本次快速分解已撤销，请联系管理员核对。",
     "accessory_batch_decompose_receipt_write_rejected": "饰品快速分解操作回执保存失败，本次快速分解已撤销，请稍后重试。",
     "accessory_batch_decompose_receipt_projection_mismatch": "饰品快速分解操作回执不一致，本次快速分解已撤销，请联系管理员核对。",
+    "player_web_private_only": "网页版请私聊机器人发送「网页」获取。",
+    "player_web_impersonating": "伪装中不能获取网页链接，请先结束伪装。",
+    "player_web_disabled": "网页版暂未开放。",
+    "player_web_not_configured": "网页版尚未配置访问地址，请联系服主。",
+    "player_web_config_invalid": "网页版配置有误，暂时无法使用，请联系服主。",
+    "player_web_not_in_mobile_qq": "请在手机 QQ 中打开网页版；也可以回到 QQ 私聊机器人发送「网页」重新获取。",
+    "player_web_ticket_invalid": "链接无效，请回到 QQ 私聊机器人发送「网页」重新获取。",
+    "player_web_ticket_expired": "链接已过期，请回到 QQ 私聊机器人发送「网页」重新获取。",
+    "player_web_character_missing": "角色不存在，请先在 QQ 中发送「我要修仙」创建角色。",
+    "player_web_read_only": "网页版只能查看，操作请复制指令回 QQ 发送。",
+    "player_web_rate_limited": "访问太频繁，请稍后再试。",
+    "player_web_data_unavailable": "数据暂时无法加载，请稍后刷新。",
+    "player_web_busy": "当前查看的人较多，请稍后刷新。",
+    "player_web_not_found": "页面不存在，请回到 QQ 私聊机器人发送「网页」重新获取链接。",
 }
 
 

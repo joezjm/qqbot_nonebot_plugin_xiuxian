@@ -72,15 +72,31 @@ def bind_partner_storage(manager=None, mentor_history_limit=None, mentor_breakth
         MENTOR_BREAKTHROUGH_REWARD_LIMIT = mentor_breakthrough_reward_limit
 
 
-def load_partner(user_id):
+def _peek_fields(user_id, table_name):
+    from ...infrastructure.database.player_data_manager import peek_player_fields
+
+    return peek_player_fields(user_id, table_name)
+
+
+def _peek_fields_by_ids(table_name, user_ids, fields, *, ensure_fields=False):
+    from ...infrastructure.database.player_data_manager import peek_player_fields_by_ids
+
+    return peek_player_fields_by_ids(table_name, user_ids, fields)
+
+
+def load_partner(user_id, *, fields_reader=None):
     """
     加载用户自己的道侣数据。
 
     修复点：
     1. 不再读取对方的 partner 表，避免亲密度、绑定时间读错。
     2. 兼容历史 "None" / "null" / "" 脏数据。
+    ``fields_reader`` 为空时用管理器 ``get_fields``；网页端传只读读法。
     """
-    info = _player_data_manager().get_fields(str(user_id), "partner")
+    if fields_reader is None:
+        info = _player_data_manager().get_fields(str(user_id), "partner")
+    else:
+        info = fields_reader(str(user_id), "partner")
 
     if not info:
         return default_partner_data()
@@ -143,9 +159,12 @@ def save_partner(user_id, data):
     )
 
 
-def load_mentor(user_id):
-    """加载用户师徒数据。"""
-    info = _player_data_manager().get_fields(str(user_id), "mentor")
+def load_mentor(user_id, *, fields_reader=None):
+    """加载用户师徒数据。``fields_reader`` 同 ``load_partner``。"""
+    if fields_reader is None:
+        info = _player_data_manager().get_fields(str(user_id), "mentor")
+    else:
+        info = fields_reader(str(user_id), "mentor")
 
     if not info:
         return default_mentor_data()
@@ -205,14 +224,17 @@ def load_mentor(user_id):
     }
 
 
-def get_display_apprentice_ids(mentor_id, mentor_data):
+def get_display_apprentice_ids(mentor_id, mentor_data, *, rows_reader=None):
     """Batch live backlinks for display; action eligibility keeps its own reads."""
     apprentice_ids = _normalize_id_list(mentor_data.get("apprentice_ids"))
     if not apprentice_ids:
         return []
-    rows = _player_data_manager().get_fields_by_ids(
-        "mentor", apprentice_ids, ("mentor_id",), ensure_fields=False
-    )
+    if rows_reader is None:
+        rows = _player_data_manager().get_fields_by_ids(
+            "mentor", apprentice_ids, ("mentor_id",), ensure_fields=False
+        )
+    else:
+        rows = rows_reader("mentor", apprentice_ids, ("mentor_id",), ensure_fields=False)
     result = []
     for apprentice_id in apprentice_ids:
         backlink = rows.get(apprentice_id, {}).get("mentor_id")
@@ -220,6 +242,19 @@ def get_display_apprentice_ids(mentor_id, mentor_data):
         if backlink == str(mentor_id):
             result.append(apprentice_id)
     return result
+
+
+def peek_partner(user_id):
+    """只读：不建表、不占管理器连接锁（玩家网页端用）。"""
+    return load_partner(user_id, fields_reader=_peek_fields)
+
+
+def peek_mentor(user_id):
+    return load_mentor(user_id, fields_reader=_peek_fields)
+
+
+def peek_display_apprentice_ids(mentor_id, mentor_data):
+    return get_display_apprentice_ids(mentor_id, mentor_data, rows_reader=_peek_fields_by_ids)
 
 
 def save_mentor(user_id, data):

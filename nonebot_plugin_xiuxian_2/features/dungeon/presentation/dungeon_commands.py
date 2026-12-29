@@ -133,6 +133,11 @@ class _LazyDungeonManager:
 # Preserve the module-level manager API without importing dungeon state.
 dungeon_manager = _LazyDungeonManager()
 
+
+def dungeon_business_date() -> str:
+    """与 ``DungeonManager._get_current_date`` 同口径的业务日期，不构造管理器（网页只读读法用）。"""
+    return runtime_clock.now().astimezone(getattr(scheduler, "timezone", None)).date().isoformat()
+
 # =========================
 # 组队冷却配置
 # =========================

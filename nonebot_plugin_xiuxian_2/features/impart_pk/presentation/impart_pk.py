@@ -66,6 +66,16 @@ class IMPART_PK(object):
         except KeyError:
             return None
 
+    def peek_user_data(self, user_id):
+        """只读版 ``find_user_data``：缺用户或缺字段时按默认值返回副本，不写 JSON（玩家网页端用）。"""
+        user_id = str(user_id)
+        current = self.data.get(user_id)
+        if current is None:
+            return self._default_user_data(len(self.data) + 1)
+        current = dict(current)
+        defaults = self._default_user_data(current.get("number", len(self.data)))
+        return {**defaults, **current}
+
     def update_user_data(self, user_id, type_):
         """
         更新用户数据

@@ -125,6 +125,10 @@ class DungeonApplication:
     def ensure_player_status(self, user_id: str, fallback_snapshot: Mapping[str, Any] | None = None) -> dict[str, Any]:
         return self._reset_repository().ensure_player_status(user_id, fallback_snapshot)
 
+    def peek_player_status(self, user_id: str, business_date: Any) -> dict[str, Any]:
+        """只读：无当日记录按“未开始”判定，不初始化（网页端用）。"""
+        return self._reset_repository().peek_player_status(user_id, business_date)
+
     def replay(self, *, operation_id: str, user_id: str) -> Any:
         return self._repository().replay(operation_id, user_id)
 

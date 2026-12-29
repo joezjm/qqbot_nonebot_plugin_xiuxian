@@ -13,7 +13,6 @@ from ....adapters.nonebot.player_checks import get_user_profile
 from ....adapters.nonebot.player_checks import get_player_attributes
 from ....infrastructure.messaging.text_image import get_msg_pic
 from ....adapters.nonebot.message_helpers import handle_send
-from ....core.number_format import number_to
 from ....adapters.nonebot.message_helpers import handle_pic_send
 from ....adapters.nonebot.message_helpers import handle_pic_msg_send
 from ....adapters.nonebot.player_checks import update_last_check_info_time
@@ -28,6 +27,7 @@ from ...sect.sect_info_repository import SectInfoSqlRepository
 from ....paths import get_paths
 from ....infrastructure.config.game_catalog import jsondata
 from ..draw_user_info import draw_user_info_img, draw_user_info_img_with_default_bg
+from ..profile_detail import build_profile_detail
 from ....infrastructure.config.main import XiuConfig
 from ...buff.presentation.buff_commands import load_mentor, load_partner
 from ...buff.partner_storage import get_display_apprentice_ids
@@ -92,6 +92,61 @@ def _profile_impart_data(user_id):
             {"reason": "profile_impart_read_failed", "subject": "player_impart"},
         ) from exc
 
+class _ProfileCommandReaders:
+    """QQ 侧沿用原有读法；调用时才查找模块全局，测试 patch 照常生效。"""
+
+    def final_attributes(self, user_id, user_info, user_buff_data, impart_provider):
+        # 统一属性口径；动态属性和信息展示共享本次命令的只读 Buff 快照。
+        attribute_providers = {
+            "buff_data_provider": user_buff_data,
+            "base_provider": lambda _user_id: _base_attributes_from_profile(user_info),
+        }
+        if impart_provider is not None:
+            attribute_providers["impart_provider"] = impart_provider
+        return get_player_attributes(user_id, **attribute_providers)
+
+    def root_rate(self, user_id, user_info):
+        return _sql_message().get_root_rate(
+            user_info['root_type'], user_id, root_level=user_info.get('root_level', 0)
+        )
+
+    def level_data(self):
+        return jsondata.level_data()
+
+    def level_rate_data(self):
+        return jsondata.level_rate_data()
+
+    def levels(self):
+        return OtherSet().level
+
+    def level_power(self, level):
+        return _sql_message().get_level_power(level)
+
+    def sect_name(self, sect_id):
+        return SectInfoSqlRepository(get_paths().game_db).get_name_by_id(sect_id)
+
+    def sect_positions(self):
+        return jsondata.sect_config_data()
+
+    def partner(self, user_id):
+        return load_partner(user_id)
+
+    def mentor(self, user_id):
+        return load_mentor(user_id)
+
+    def apprentice_ids(self, user_id, mentor_data):
+        return get_display_apprentice_ids(user_id, mentor_data)
+
+    def user_names(self, relation_ids, apprentice_ids):
+        return _sql_message().get_user_names_by_ids(relation_ids + apprentice_ids)
+
+    def natal(self, user_id):
+        return NatalTreasure.read_existing_data(user_id)
+
+
+_PROFILE_COMMAND_READERS = _ProfileCommandReaders()
+
+
 async def get_user_xiuxian_info(
     user_id,
     *,
@@ -104,138 +159,14 @@ async def get_user_xiuxian_info(
     Command handlers already load and validate the effective profile in
     ``check_user``. Reuse that snapshot when it belongs to the same user;
     standalone callers keep the historical read-through behavior.
+    计算在 ``profile_detail.build_profile_detail``；本函数负责 QQ 侧写入与排名读取。
     """
     if user_info is None or str(user_info.get("user_id")) != str(user_id):
         user_info = get_user_profile(user_id)
-    user_name = user_info['user_name']
 
-    user_num = user_info['id']
-    rank = await run_exact_rank_read(_sql_message(), user_id)
-    user_rank = int(rank[0])
-    user_stone = int(rank[1])
-
-    if not user_name:
-        user_name = f"无名氏(发送修仙改名+道号更新)"
-
-    user_buff_data = UserBuffDate(user_id, initialize_missing=False)
-
-    # 统一属性口径；动态属性和信息展示共享本次命令的只读 Buff 快照。
-    attribute_providers = {
-        "buff_data_provider": user_buff_data,
-        "base_provider": lambda _user_id: _base_attributes_from_profile(user_info),
-    }
-    if impart_provider is not None:
-        attribute_providers["impart_provider"] = impart_provider
-    final_attr = get_player_attributes(user_id, **attribute_providers)
-    final_atk = final_attr["final_atk"] if final_attr else user_info['atk']
-
-    level_rate = _sql_message().get_root_rate(
-        user_info['root_type'], user_id, root_level=user_info.get('root_level', 0)
-    )
-    realm_rate = jsondata.level_data()[user_info['level']]["spend"]
-    level_rate_data = jsondata.level_rate_data()
-    sect_id = user_info['sect_id']
-    if sect_id:
-        sectmsg = SectInfoSqlRepository(get_paths().game_db).get_name_by_id(sect_id)
-        sectmsg = sectmsg if sectmsg is not None else "宗门记录不存在"
-        positions = jsondata.sect_config_data()
-        position = user_info.get("sect_position")
-        position_data = positions.get(str(position)) if position is not None else None
-        sectzw = position_data.get("title") if isinstance(position_data, dict) else None
-        sectzw = sectzw if sectzw is not None else "宗门职位未登记"
-    else:
-        sectmsg = f"无宗门"
-        sectzw = f"无"
-
-    list_all = len(OtherSet().level) - 1
-    now_index = OtherSet().level.index(user_info['level'])
-    if list_all == now_index:
-        exp_meg = f"位面至高"
-    else:
-        is_updata_level = OtherSet().level[now_index + 1]
-        need_exp = _sql_message().get_level_power(is_updata_level)
-        get_exp = need_exp - user_info['exp']
-        if get_exp > 0:
-            exp_meg = f"还需{number_to(get_exp)}修为可突破！"
-        else:
-            exp_meg = f"可突破！"
-
-    partner_data = load_partner(user_id)
-    mentor_data = load_mentor(user_id)
-    mentor_id = mentor_data.get("mentor_id")
-    apprentice_ids = get_display_apprentice_ids(user_id, mentor_data)
-    partner_user_id = partner_data.get("partner_id")
-    relation_ids = [user for user in (partner_user_id, mentor_id) if user is not None]
-    names = _sql_message().get_user_names_by_ids(relation_ids + apprentice_ids) if relation_ids or apprentice_ids else {}
-    if not partner_data or partner_data.get('partner_id') is None:
-        partner_info = "无"
-    else:
-        partner_user_id = partner_data["partner_id"]
-        affection = partner_data["affection"]
-        if affection >= 10000:
-            affection_level = "💖 深情厚谊"
-        elif affection >= 5000:
-            affection_level = "💕 心有灵犀"
-        elif affection >= 1000:
-            affection_level = "💗 初识情愫"
-        else:
-            affection_level = "💓 缘分伊始"
-        partner_info = f"{names[partner_user_id]} ({affection_level})" if partner_user_id in names else "无"
-
-    if mentor_id:
-        mentor_info = names[mentor_id] if mentor_id in names else "数据异常"
-    else:
-        mentor_info = "无"
-
-    apprentice_names = []
-    for apprentice_id in apprentice_ids:
-        if apprentice_id in names:
-            apprentice_names.append(names[apprentice_id])
-    apprentice_info = "、".join(apprentice_names[:3]) if apprentice_names else "无"
-    if len(apprentice_names) > 3:
-        apprentice_info += f"等{len(apprentice_names)}人"
-    relationship_info = f"道侣：{partner_info}；师父：{mentor_info}；徒弟：{apprentice_info}"
-
-    user_main_buff_date = user_buff_data.get_user_main_buff_data()
-    user_sub_buff_date = user_buff_data.get_user_sub_buff_data()
-    user_sec_buff_date = user_buff_data.get_user_sec_buff_data()
-    user_effect1_buff_date = user_buff_data.get_user_effect1_buff_data()
-    user_effect2_buff_date = user_buff_data.get_user_effect2_buff_data()
-    user_weapon_data = user_buff_data.get_user_weapon_data()
-    user_armor_data = user_buff_data.get_user_armor_buff_data()
-
-    main_buff_name = f"无"
-    sub_buff_name = f"无"
-    sec_buff_name = f"无"
-    effect1_buff_buff_name = f"无"
-    effect2_buff_buff_name = f"无"
-    weapon_name = f"无"
-    armor_name = f"无"
-
-    if user_main_buff_date is not None:
-        main_buff_name = f"{user_main_buff_date['name']}({user_main_buff_date['level']})"
-    if user_sub_buff_date is not None:
-        sub_buff_name = f"{user_sub_buff_date['name']}({user_sub_buff_date['level']})"
-    if user_sec_buff_date is not None:
-        sec_buff_name = f"{user_sec_buff_date['name']}({user_sec_buff_date['level']})"
-    if user_effect1_buff_date is not None:
-        effect1_buff_buff_name = f"{user_effect1_buff_date['name']}({user_effect1_buff_date['level']})"
-    if user_effect2_buff_date is not None:
-        effect2_buff_buff_name = f"{user_effect2_buff_date['name']}({user_effect2_buff_date['level']})"
-    if user_weapon_data is not None:
-        weapon_name = f"{user_weapon_data['name']}({user_weapon_data['level']})"
-    if user_armor_data is not None:
-        armor_name = f"{user_armor_data['name']}({user_armor_data['level']})"
-
-    main_rate_buff = user_main_buff_date
     update_last_check_info_time(user_id)
-    leveluprate = int(user_info['level_up_rate'])
-    number = main_rate_buff["number"] if main_rate_buff is not None else 0
-
-    natal_name_level = "无"
-    natal_data = NatalTreasure.read_existing_data(user_id)
-    if natal_data is not None:
-        natal_name_level = f"{natal_data.get('name', '未知法宝')} (Lv.{natal_data.get('level', 0)})"
+    rank = await run_exact_rank_read(_sql_message(), user_id)
+    user_buff_data = UserBuffDate(user_id, initialize_missing=False)
 
     # ===== 获取称号信息 =====
     if equipped_title_id is _TITLE_ID_UNSET:
@@ -243,67 +174,15 @@ async def get_user_xiuxian_info(
     else:
         title_name = get_equipped_title_display(user_id, title_id=equipped_title_id)
 
-    DETAIL_MAP = {
-        "ID": f"{user_id}",
-        "道号": f"{user_name}",
-        "称号": f"{title_name}" if title_name else "无",
-        "境界": f"{user_info['level']}",
-        "修为": f"{number_to(user_info['exp'])}",
-        "灵石": f"{number_to(user_info['stone'])}",
-        "战力": f"{number_to(int(user_info['exp'] * level_rate * realm_rate))}",
-        "灵根": f"{user_info['root']}({user_info['root_type']}+{int(level_rate * 100)}%)",
-        "突破状态": f"{exp_meg}概率：{level_rate_data[user_info['level']] + leveluprate + number}%",
-        "修炼等级": f"攻修{user_info['atkpractice']}级，元血{user_info['hppractice']}级，灵海{user_info['mppractice']}级",
-        "攻击力": f"{number_to(final_atk)}",
-        "所在宗门": sectmsg,
-        "宗门职位": sectzw,
-        "主修功法": main_buff_name,
-        "辅修功法": sub_buff_name,
-        "副修神通": sec_buff_name,
-        "身法": effect1_buff_buff_name,
-        "瞳术": effect2_buff_buff_name,
-        "法器": weapon_name,
-        "防具": armor_name,
-        "道侣": partner_info,
-        "师父": mentor_info,
-        "徒弟": apprentice_info,
-        "关系": relationship_info,
-        "本命法宝": natal_name_level,
-        "注册位数": f"第{int(user_num)}人",
-        "修为排行": f"第{int(user_rank)}位",
-        "灵石排行": f"第{int(user_stone)}位",
-    }
-
-    title_line = f"\n称号: {title_name}" if title_name else ""
-
-    text_msg = f"""
-道号: {user_name}{title_line}
-境界: {user_info['level']}
-修为: {number_to(user_info['exp'])}
-灵石: {number_to(user_info['stone'])}
-战力: {number_to(int(user_info['exp'] * level_rate * realm_rate))}
-灵根: {user_info['root']}({user_info['root_type']}+{int(level_rate * 100)}%)
-突破状态: {exp_meg}概率：{level_rate_data[user_info['level']] + leveluprate + number}%
-攻击力: {number_to(final_atk)}
-攻修等级: {user_info['atkpractice']}级
-元血等级: {user_info['hppractice']}级
-灵海等级: {user_info['mppractice']}级
-所在宗门: {sectmsg}
-宗门职位: {sectzw}
-主修功法: {main_buff_name}
-辅修功法: {sub_buff_name}
-副修神通: {sec_buff_name}
-身法: {effect1_buff_buff_name}
-瞳术: {effect2_buff_buff_name}
-法器: {weapon_name}
-防具: {armor_name}
-关系：{relationship_info}
-本命法宝: {natal_name_level}
-注册位数: 第{int(user_num)}人
-修为排行: 第{int(user_rank)}位
-灵石排行: 第{int(user_stone)}位"""
-
-    return DETAIL_MAP, text_msg
+    detail = build_profile_detail(
+        user_info,
+        buff_data=user_buff_data,
+        rank=rank,
+        title_name=title_name,
+        impart_provider=impart_provider,
+        readers=_PROFILE_COMMAND_READERS,
+    )
+    return detail.detail_map, detail.text
 
 @xiuxian_message.handle(parameterless=[Cooldown(cd_time=0)])
 @guard_command(

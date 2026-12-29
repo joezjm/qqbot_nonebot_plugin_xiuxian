@@ -8,13 +8,12 @@ from ..application import BuffApplication
 from ....adapters.nonebot.command_guard import guard_command, result_failure, report_exception
 from ...base.economy_application import PlayerEconomyApplication
 from ...player_state.application import PlayerStateApplication
-from ...mixelixir.harvest_rules import field_status_text
 from ..pvp_battle import calculate_battle
 from ....infrastructure.clock import SystemClock
 from ..training_complete_repository import remaining_seconds, settlement_is_overdue
 from ....infrastructure.random_source import SystemRandom
 from ....infrastructure.ids import UUIDGenerator
-from datetime import datetime, timedelta
+from datetime import datetime
 from ....adapters.nonebot.matchers import on_command
 from ....adapters.nonebot.event_bridge import (
     Bot,
@@ -32,7 +31,7 @@ from ....infrastructure.database.game_storage import (
     XIUXIAN_IMPART_BUFF, leave_harm_time,
     get_base_attributes
 )
-from ....infrastructure.config.main import XiuConfig, convert_rank
+from ....infrastructure.config.main import XiuConfig
 from ....infrastructure.config.game_catalog import jsondata
 from nonebot.params import CommandArg
 from ....core.number_format import number_to
@@ -62,7 +61,9 @@ from ...training.training_limit import training_limit
 from ...illusion.presentation.IllusionData import IllusionData
 from ...dungeon.presentation.dungeon_commands import dungeon_manager
 from .two_exp_cd import two_exp_cd
-from ..relation_utils import remaining_whole_count, whole_count_limit
+from ..combat_status import build_combat_status, format_combat_status
+from ..daily_status import build_daily_status, format_daily_message
+from ..exp_summary import build_exp_summary, format_exp_summary
 from ..transaction_service import BlessedSpotService
 from ..transaction_service import ClosingSettlementService
 from ..transaction_service import StoneTrainingSettlementService
@@ -1095,164 +1096,21 @@ async def mind_state_(bot: Bot, event: GroupMessageEvent | PrivateMessageEvent):
         "真元": final_attr["current_mp"],
     }
 
-    status_map = {
-        "on": "🔓 开启",
-        "off": "🔒 关闭",
-        "refusal": "🚫 拒绝"
-    }
-    current_status_display = status_map.get(current_status, "🔒 关闭")
-
-    level_rate = _sql_message().get_root_rate(
-        user_info['root_type'], user_id, root_level=user_info.get('root_level', 0)
+    status = build_combat_status(
+        user_info,
+        player_data=player_data,
+        final_attr=final_attr,
+        buff_data=user_buff_data,
+        dual_status=current_status,
+        root_rate=_sql_message().get_root_rate(
+            user_info['root_type'], user_id, root_level=user_info.get('root_level', 0)
+        ),
+        levels=OtherSet().level,
+        level_power=_sql_message().get_level_power,
+        level_data=jsondata.level_data,
+        level_rate_data=jsondata.level_rate_data,
     )
-    realm_rate = jsondata.level_data()[user_info['level']]["spend"]
-    user_blessed_spot_data = user_buff_data.BuffInfo['blessed_spot'] * 0.5 if user_buff_data.BuffInfo else 0
-    main_buff_data = user_buff_data.get_user_main_buff_data()
-
-    boss_damage_bonus = float(final_attr.get("boss_damage_bonus", 0) * 100)
-
-    main_buff_rate_buff = main_buff_data['ratebuff'] if main_buff_data is not None else 0
-    leveluprate = int(user_info['level_up_rate'])
-    main_buff_number = main_buff_data["number"] if main_buff_data is not None else 0
-
-    user_attack = int(final_attr["final_atk"])
-    total_crit_rate = float(final_attr["crit_rate"] * 100)
-    crit_damage = float(final_attr.get("crit_damage", 1.5) * 100)
-    user_js = float(final_attr["damage_reduction"] * 100)
-    max_hp = int(final_attr["max_hp"])
-    max_mp = int(final_attr["max_mp"])
-
-    crit_resist = float(final_attr.get("crit_resist", 0) * 100)
-    crit_damage_reduction = float(final_attr.get("crit_damage_reduction", 0) * 100)
-    armor_penetration = float(final_attr.get("armor_penetration", 0) * 100)
-    panel_speed = int(final_attr.get("speed", 0))
-
-    accessory_effect = final_attr.get("accessory_effect", {}) or {}
-    set_bonus_effects = final_attr.get("set_bonus_effects", []) or []
-
-    # 饰品加成展示
-    accessory_lines = []
-    if accessory_effect:
-        hp_pct = accessory_effect.get("hp_pct", 0)
-        atk_pct = accessory_effect.get("atk_pct", 0)
-        crit_rate_pct = accessory_effect.get("crit_rate", 0)
-        crit_damage_pct = accessory_effect.get("crit_damage", 0)
-        dmg_reduction_pct = accessory_effect.get("dmg_reduction", 0)
-        crit_resist_pct = accessory_effect.get("crit_resist", 0)
-        accessory_speed_flat = accessory_effect.get("speed", 0)
-        accessory_speed_pct = accessory_effect.get("speed_pct", 0)
-
-        if hp_pct:
-            accessory_lines.append(f"气血+{hp_pct * 100:.2f}%")
-        if atk_pct:
-            accessory_lines.append(f"攻击+{atk_pct * 100:.2f}%")
-        if crit_rate_pct:
-            accessory_lines.append(f"会心+{crit_rate_pct * 100:.2f}%")
-        if crit_damage_pct:
-            accessory_lines.append(f"会伤+{crit_damage_pct * 100:.2f}%")
-        if dmg_reduction_pct:
-            accessory_lines.append(f"减伤+{dmg_reduction_pct * 100:.2f}%")
-        if crit_resist_pct:
-            accessory_lines.append(f"抗暴+{crit_resist_pct * 100:.2f}%")
-        if accessory_speed_flat:
-            accessory_lines.append(f"速度+{accessory_speed_flat:.0f}点")
-        if accessory_speed_pct:
-            accessory_lines.append(f"速度+{accessory_speed_pct * 100:.2f}%")
-
-    # 套装效果展示
-    set_bonus_lines = []
-    if set_bonus_effects:
-        type_name_map = {
-            "attack": "攻击提升",
-            "true_damage": "附加真伤",
-            "shield": "开场护盾",
-            "reflect": "反伤",
-            "armor_pen": "护甲穿透",
-            "dmg_reduction": "伤害减免",
-            "crit_rate": "会心率",
-            "dodge": "闪避",
-            "shield_break": "护盾穿透",
-            "speed_pct": "速度提升",
-        }
-        for sb in set_bonus_effects:
-            set_name = sb.get("set", "未知")
-            pieces = sb.get("pieces", 0)
-            sb_type = sb.get("type", "")
-            sb_value = float(sb.get("value", 0))
-            show_name = type_name_map.get(sb_type, sb_type)
-
-            if sb_type == "dodge":
-                set_bonus_lines.append(f"{set_name}{pieces}件：{show_name}+{sb_value:.0f}点")
-            else:
-                set_bonus_lines.append(f"{set_name}{pieces}件：{show_name}+{sb_value * 100:.2f}%")
-
-    list_all = len(OtherSet().level) - 1
-    now_index = OtherSet().level.index(user_info['level'])
-    if list_all == now_index:
-        exp_meg = "👑 位面至高"
-    else:
-        is_updata_level = OtherSet().level[now_index + 1]
-        need_exp = _sql_message().get_level_power(is_updata_level)
-        get_exp = need_exp - user_info['exp']
-        if get_exp > 0:
-            exp_meg = f"⏳ 还需{number_to(get_exp)}修为可突破！"
-        else:
-            exp_meg = "❗ 可突破！"
-
-    accessory_msg = "无"
-    if accessory_lines:
-        accessory_msg = "、".join(accessory_lines)
-
-    set_bonus_msg = "无"
-    if set_bonus_lines:
-        set_bonus_msg = "；".join(set_bonus_lines)
-
-    msg = f"""
-**我的状态**
----
-道号
-> {player_data['道号']}
-气血
-> {number_to(player_data['气血'])}/{number_to(max_hp)} ({((player_data['气血'] / max_hp) * 100):.2f}%)
-真元
-> {number_to(player_data['真元'])}/{number_to(max_mp)} ({((player_data['真元'] / max_mp) * 100):.2f}%)
-攻击
-> {number_to(user_attack)}
-
-突破状态
-> {exp_meg}
-突破概率
-> {jsondata.level_rate_data()[user_info['level']] + leveluprate + main_buff_number}%
-
-攻击修炼
-> {user_info['atkpractice']}级（+{user_info['atkpractice'] * 4}%）
-元血修炼
-> {user_info['hppractice']}级（+{user_info['hppractice'] * 5}%）
-灵海修炼
-> {user_info['mppractice']}级（+{user_info['mppractice'] * 5}%）
-
-修炼效率
-> {int(((level_rate * realm_rate) * (1 + main_buff_rate_buff) * (1 + user_blessed_spot_data)) * 100)}%
-会心率
-> {total_crit_rate:.2f}%
-会心伤害
-> {crit_damage:.2f}%
-减伤率
-> {user_js:.2f}%
-抗暴率
-> {crit_resist:.2f}%
-减会伤
-> {crit_damage_reduction:.2f}%
-护甲穿透
-> {armor_penetration:.2f}%
-速度
-> {panel_speed}
-boss增伤
-> {boss_damage_bonus:.2f}%
-
-双修保护
-> {current_status_display}
-""".strip()
+    msg = format_combat_status(status)
 
     await handle_send(bot, event, msg, md_type="0", k2="修仙帮助", v2="修仙帮助", k3="修为", v3="我的修为")
     await mind_state.finish()
@@ -1260,8 +1118,6 @@ boss增伤
 @my_exp.handle(parameterless=[Cooldown(cd_time=10)])
 async def my_exp_(bot: Bot, event: GroupMessageEvent | PrivateMessageEvent):
     """我的修为（群聊/私聊；高境界修为走 as_int_like 避免科学计数/超大数炸）"""
-    from ....infrastructure.database.number_binding import as_int_like
-
     bot, send_group_id = await assign_bot(bot=bot, event=event)
     isUser, user_info, msg = check_user(event)
     if not isUser:
@@ -1270,76 +1126,20 @@ async def my_exp_(bot: Bot, event: GroupMessageEvent | PrivateMessageEvent):
 
     try:
         user_id = user_info['user_id']
-        user_msg = user_info
         user_buff_data = UserBuffDate(user_id)
-        level_name = user_msg.get('level') or user_info.get('level') or '未知'
-        leveluprate = as_int_like(user_msg.get('level_up_rate', 0))
-        main_buff_data = user_buff_data.get_user_main_buff_data()
-        main_buff_number_buff = main_buff_data['number'] if main_buff_data is not None else 0
-        main_buff_rate_buff = main_buff_data['ratebuff'] if main_buff_data is not None else 0
-        main_buff_clo_exp = main_buff_data['clo_exp'] if main_buff_data is not None else 0
-        level_rate = _sql_message().get_root_rate(
-            user_info['root_type'], user_id, root_level=user_info.get('root_level', 0)
+        summary = build_exp_summary(
+            user_info,
+            buff_data=user_buff_data,
+            root_rate=_sql_message().get_root_rate(
+                user_info['root_type'], user_id, root_level=user_info.get('root_level', 0)
+            ),
+            levels=OtherSet().level,
+            level_power=_sql_message().get_level_power,
+            closing_exp=XiuConfig().closing_exp,
+            level_data=jsondata.level_data,
+            level_rate_data=jsondata.level_rate_data,
         )
-        realm_rate = jsondata.level_data()[user_info['level']]["spend"]
-        blessed = 0.0
-        try:
-            blessed = float(user_buff_data.BuffInfo.get('blessed_spot') or 0) * 0.5
-        except Exception:
-            blessed = 0.0
-        levels = OtherSet().level
-        list_all = len(levels) - 1
-        try:
-            now_index = levels.index(user_info['level'])
-        except ValueError:
-            now_index = 0
-        user_exp = as_int_like(user_info.get('exp', 0))
-        exp_efficiency = (
-            float(level_rate)
-            * float(realm_rate)
-            * (1 + float(main_buff_rate_buff or 0))
-            * (1 + float(main_buff_clo_exp or 0))
-            * (1 + blessed)
-        )
-        exp_per_min = as_int_like(XiuConfig().closing_exp * exp_efficiency)
-
-        if list_all == now_index:
-            need_exp = user_exp
-            exp_meg = "👑 位面至高"
-        else:
-            is_updata_level = levels[now_index + 1]
-            need_exp = as_int_like(_sql_message().get_level_power(is_updata_level))
-            get_exp = need_exp - user_exp
-            if get_exp > 0:
-                exp_meg = f"⏳ 还需{number_to(get_exp)}修为可突破！"
-            else:
-                exp_meg = "❗ 可突破！"
-
-        try:
-            base_rate = int(jsondata.level_rate_data()[level_name])
-        except Exception:
-            base_rate = 0
-        next_rate = base_rate + leveluprate + as_int_like(main_buff_number_buff)
-
-        # 上限展示：need*1.5 对超大 int 安全；用 as_int_like 避免 float 精度坑
-        cap_exp = as_int_like(need_exp * 3 // 2) if need_exp else 0
-
-        msg = (
-            f"**我的修为**\n"
-            f"---\n"
-            f"境界\n"
-            f"> {level_name}\n"
-            f"修为\n"
-            f"> {number_to(user_exp)}（上限{number_to(cap_exp)}）\n"
-            f"状态\n"
-            f"> {exp_meg}\n"
-            f"概率\n"
-            f"> 下一次突破成功概率为{next_rate}%\n"
-            f"效率\n"
-            f"> {int(exp_efficiency * 100)}%\n"
-            f"每分钟修为\n"
-            f"> {number_to(exp_per_min)}"
-        )
+        msg = format_exp_summary(summary)
     except Exception:
         logger.exception("我的修为查询失败 user_id={}", user_info.get("user_id"))
         msg = "修为信息读取失败：查询过程异常。"
@@ -1440,6 +1240,79 @@ async def del_exp_decimal_(bot: Bot, event: GroupMessageEvent | PrivateMessageEv
     await del_exp_decimal.finish()
 
 
+class _DailyCommandReaders:
+    """``日常`` 指令沿用的读取（含原有的幻境建档、副本初始化等写入）。"""
+
+    @property
+    def dual_base_limit(self):
+        return two_exp_limit
+
+    @property
+    def work_limit(self):
+        return count
+
+    @property
+    def battle_limit(self):
+        return DAILY_BATTLE_COUNT
+
+    def now(self):
+        return runtime_clock.now()
+
+    def dual_used(self, user_id):
+        return two_exp_cd.find_user(user_id)
+
+    def impart_info(self, user_id):
+        return xiuxian_impart.get_user_impart_info_with_id(user_id)
+
+    def main_buff(self, user_id):
+        return UserBuffDate(user_id).get_user_main_buff_data()
+
+    def mix_elixir_info(self, user_id):
+        return get_player_info(user_id, "mix_elixir_info")
+
+    def sect_config(self):
+        return get_config()
+
+    def active_sect_task(self, user_id):
+        return get_user_sect_task(user_id)
+
+    def work_num(self, user_id):
+        return _sql_message().get_work_num(user_id)
+
+    def impart_pk_data(self, user_id):
+        return impart_pk.find_user_data(user_id)
+
+    def sect_info(self, sect_id):
+        return _sql_message().get_sect_info(sect_id)
+
+    def battle_count(self, user_id):
+        return boss_limit.get_battle_count(user_id)
+
+    def current_rift(self):
+        try:
+            return group_rift[GLOBAL_RIFT_KEY]
+        except KeyError:
+            return None
+
+    def user_cd(self, user_id):
+        return _sql_message().get_user_cd(user_id)
+
+    def rift_info(self, user_id):
+        return read_rift_data(user_id)
+
+    def training_info(self, user_id):
+        return training_limit.get_user_training_info(user_id)
+
+    def illusion_info(self, user_id):
+        return IllusionData.get_or_create_user_illusion_info(user_id)
+
+    def dungeon_status(self, user_id):
+        return dungeon_manager.get_player_status(user_id)
+
+
+_DAILY_COMMAND_READERS = _DailyCommandReaders()
+
+
 @daily_info.handle(parameterless=[Cooldown(cd_time=0)])
 @guard_command("日常")
 async def daily_info_(bot: Bot, event: GroupMessageEvent | PrivateMessageEvent):
@@ -1450,254 +1323,10 @@ async def daily_info_(bot: Bot, event: GroupMessageEvent | PrivateMessageEvent):
         await handle_send(bot, event, msg, md_type="我要修仙")
         await daily_info.finish()
     
-    user_id = user_info['user_id']
-    
-    # 1. 获取签到状态信息
-    sign_status = user_info['is_sign']
-    if sign_status == 1:
-        sign_msg = "✅ 今日已签到"
-    else:
-        sign_msg = "❗ 今日未签到"
-    
-    # 2. 获取双修次数信息
-    limt = two_exp_cd.find_user(user_id)
-    impart_data = xiuxian_impart.get_user_impart_info_with_id(user_id)
-    impart_two_exp = impart_data['impart_two_exp'] if impart_data is not None else 0
-    main_two_data = UserBuffDate(user_id).get_user_main_buff_data()
-    main_two = main_two_data['two_buff'] if main_two_data is not None else 0
-    max_two_exp = whole_count_limit(two_exp_limit, impart_two_exp, main_two)
-    remaining_two_exp = max(max_two_exp - limt, 0)
-    if remaining_two_exp <= 0:
-        two_exp_msg = f"✅ 已用尽 0/{max_two_exp}"
-    else:
-        two_exp_msg = f"❗ {remaining_two_exp}/{max_two_exp}"
-    
-    # 3. 获取灵田收取时间信息
-    mix_elixir_info = get_player_info(user_id, "mix_elixir_info")
-    if mix_elixir_info and '收取时间' in mix_elixir_info:
-        lingtian_msg = field_status_text(mix_elixir_info['收取时间'], runtime_clock.now())
-    else:
-        lingtian_msg = "⬜ 未开启"
-    
-    # 4. 获取宗门任务信息
-    if user_info['sect_id']:
-        user_now_num = int(user_info['sect_task'])
-        max_task_num = get_config()["每日宗门任务次上限"]
-        remaining_task = max(max_task_num - user_now_num, 0)
-        
-        # 检查是否有未完成的任务
-        active_sect_task = get_user_sect_task(user_id)
-        if active_sect_task:
-            task_name = active_sect_task['任务名称']
-            sect_task_msg = f"🔄 进行中({task_name}) {remaining_task}/{max_task_num}"
-        elif remaining_task <= 0:
-            sect_task_msg = f"✅ 已完成 0/{max_task_num}"
-        else:
-            sect_task_msg = f"❗ 可接取 {remaining_task}/{max_task_num}"
-    else:
-        sect_task_msg = "⬜ 未加入宗门"
-    
-    # 5. 获取悬赏令次数信息
-    work_nums = _sql_message().get_work_num(user_id)
-    max_work_nums = count
-    if work_nums <= 0:
-        work_msg = "✅ 已完成"
-    else:
-        work_msg = f"❗ {work_nums}/{max_work_nums}"
-    
-    # 6. 获取虚神界对决次数信息
-    impart_pk_data = impart_pk.find_user_data(user_id)
-    max_pk_num = 7
-    if impart_pk_data:
-        pk_num = impart_pk_data["pk_num"]
-        if pk_num == 0:
-            pk_msg = "✅ 已完成"
-        else:
-            pk_msg = f"❗ {pk_num}/{max_pk_num}"
-    else:
-        pk_msg = f"❗ {max_pk_num}/{max_pk_num}"
-    
-    # 7. 获取虚神界探索次数信息
-    max_impart_num = 10
-    if impart_pk_data:
-        impart_num = impart_pk_data["impart_num"]
-        if impart_num == 0:
-            impart_msg = "✅ 已完成"
-        else:
-            impart_msg = f"❗ {impart_num}/{max_impart_num}"
-    else:
-        impart_msg = f"❗ {max_impart_num}/{max_impart_num}"
-    
-    # 8. 获取宗门丹药信息
-    sect_id = user_info['sect_id']
-    if sect_id:
-        sect_info = _sql_message().get_sect_info(sect_id)
-        if sect_info and int(sect_info['elixir_room_level']) > 0:
-            # 检查用户是否已领取今日丹药
-            user_elixir_get = user_info.get('sect_elixir_get', 0)
-            if user_elixir_get == 1:
-                sect_elixir_msg = "✅ 已领取"
-            else:
-                # 检查贡献度是否足够
-                if int(user_info['sect_contribution']) >= get_config()['宗门丹房参数']['领取贡献度要求']:
-                    sect_elixir_msg = "❗ 可领取"
-                else:
-                    sect_elixir_msg = f"❌ 贡献不足(需{get_config()['宗门丹房参数']['领取贡献度要求']})"
-        else:
-            sect_elixir_msg = "⬜ 无丹房"
-    else:
-        sect_elixir_msg = "⬜ 未加入宗门"
+    status = build_daily_status(user_info, _DAILY_COMMAND_READERS)
+    msg = format_daily_message(status)
+    from ...info.status_card import daily_action_buttons, nav_kwargs
 
-    # 9. 获取讨伐次数信息
-    today_battle_count = boss_limit.get_battle_count(user_id)
-    max_battle_count = DAILY_BATTLE_COUNT
-    battle_count = max_battle_count - today_battle_count
-    if battle_count == 0:
-        battle_msg = "✅ 已完成"
-    else:
-        battle_msg = f"❗ {battle_count}/{max_battle_count}"
-
-    # 10. 获取秘境状态信息
-    # 检查当前是否有秘境
-    try:
-        group_rift_data = group_rift[GLOBAL_RIFT_KEY]
-        rift_exists = True
-    except KeyError:
-        rift_exists = False
-    
-    if rift_exists:
-        # 检查用户是否在秘境中
-        user_cd_data = _sql_message().get_user_cd(user_id)
-        user_in_rift = user_cd_data and user_cd_data['type'] == 3  # 状态3表示在秘境中
-        
-        # 检查用户是否已参与当前秘境
-        user_participated = user_id in group_rift_data.l_user_id
-        
-        if user_in_rift:
-            # 检查是否可结算
-            rift_info = read_rift_data(user_id)
-            user_cd_message = _sql_message().get_user_cd(user_id)
-            from ....infrastructure.clock_parsing import elapsed_minutes_from_cd_time
-
-            # create_time 可能无微秒（%H:%M:%S），不能写死 .%f
-            exp_time = elapsed_minutes_from_cd_time(
-                user_cd_message.get("create_time") if user_cd_message else None,
-                on_error=0,
-            )
-            time2 = int(rift_info.get("time") or 0)
-            
-            if exp_time >= time2:
-                rift_status = "❗ 可结算"
-            else:
-                rift_status = f"⏳ 探索{rift_info['name']} {max(0, time2 - exp_time)}分后"
-        elif user_participated:
-            rift_status = "✅ 已探索"
-        else:
-            # 检查用户是否符合进入条件
-            user_rank = convert_rank(user_info["level"])[0]
-            required_rank = convert_rank("感气境中期")[0] - group_rift_data.rank
-            
-            if user_rank > required_rank:
-                rank_name_list = convert_rank(user_info["level"])[1]
-                required_rank_name = rank_name_list[len(rank_name_list) - required_rank - 1]
-                rift_status = f"❌ 境界不足(需{required_rank_name})"
-            else:
-                rift_status = "❗ 可探索"
-    else:
-        rift_status = "⬜ 无秘境"
-
-    # 11. 获取历练状态信息
-    training_info = training_limit.get_user_training_info(user_id)
-    now = runtime_clock.now()
-    
-    if training_info["last_time"]:
-        last_time = training_info["last_time"]
-        in_same_hour = last_time.year == now.year and last_time.month == now.month and last_time.day == now.day and last_time.hour == now.hour
-        
-        if in_same_hour:
-            next_time = (last_time + timedelta(hours=1)).replace(minute=0, second=0, microsecond=0)
-            wait_minutes = (next_time - now).seconds // 60
-            training_msg = f"⏳ 已历练({wait_minutes}分后)"
-        else:
-            training_msg = "❗ 可历练"
-    else:
-        training_msg = "❗ 可历练"
-    
-    # 12. 获取幻境寻心状态信息
-    illusion_info = IllusionData.get_or_create_user_illusion_info(user_id)
-    
-    if illusion_info["today_choice"] is not None:
-        illusion_msg = "✅ 已参与"
-    else:
-        # 检查是否需要重置(每天8点)
-        if IllusionData._check_reset(illusion_info.get("last_participate")):
-            illusion_msg = "❗ 可参与"
-        else:
-            illusion_msg = "❗ 可参与"
-    
-    # 13. 获取副本状态信息（新增）
-    dungeon_msg = "⬜ 未开始"
-    try:
-        # 获取玩家副本状态
-        player_dungeon_data = dungeon_manager.get_player_status(user_id)
-        
-        if player_dungeon_data:
-            dungeon_status = player_dungeon_data.get("dungeon_status", "not_started")
-            current_layer = player_dungeon_data.get("current_layer", 0)
-            total_layers = player_dungeon_data.get("total_layers", 0)
-            
-            if dungeon_status == "completed":
-                dungeon_msg = f"✅ 已完成({current_layer}/{total_layers})"
-            elif dungeon_status == "exploring":
-                dungeon_msg = f"🔄 进行中({current_layer}/{total_layers})"
-            else:
-                dungeon_msg = "❗ 可挑战"
-    except Exception as e:
-        # 如果副本功能未启用或出现错误，显示默认状态
-        dungeon_msg = "⬜ 未开启"
-
-    msg = f"""
-**日常中心**
----
-修仙签到
-> {sign_msg}
-灵田状态
-> {lingtian_msg}
-秘境状态
-> {rift_status}
-宗门任务
-> {sect_task_msg}
-宗门丹药
-> {sect_elixir_msg}
-悬赏令
-> {work_msg}
-讨伐次数
-> {battle_msg}
-双修次数
-> {two_exp_msg}
-虚神界对决
-> {pk_msg}
-虚神界探索
-> {impart_msg}
-历练状态
-> {training_msg}
-幻境寻心
-> {illusion_msg}
-副本状态
-> {dungeon_msg}
-"""
-    from ...info.status_card import daily_action_buttons, is_can_do_line, nav_kwargs
-
-    flags = {
-        "sign": is_can_do_line(sign_msg),
-        "work": is_can_do_line(work_msg),
-        "field": is_can_do_line(lingtian_msg),
-        "sect_task": is_can_do_line(sect_task_msg),
-        "sect_elixir": is_can_do_line(sect_elixir_msg),
-        "rift": is_can_do_line(rift_status),
-        "training": is_can_do_line(training_msg),
-        "dual": is_can_do_line(two_exp_msg),
-    }
-    btns = daily_action_buttons(flags)
+    btns = daily_action_buttons(status.button_flags())
     await handle_send(bot, event, msg, **nav_kwargs(md_type="修仙", buttons=btns))
     await daily_info.finish()

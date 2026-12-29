@@ -1,0 +1,38 @@
+{% extends "_layout.html" %}
+{% block title %}修仙 · 网页版{% endblock %}
+{% block body_class %}page-app{% endblock %}
+{% block body %}
+<div class="app-shell" id="appShell" data-expires-in="{{ expires_in }}" data-landing="{{ landing }}">
+  <header class="app-header">
+    <button type="button" class="app-back" id="appBack" hidden>‹ 总览</button>
+    <h1 class="app-title" id="appTitle">修仙 · 网页版</h1>
+  </header>
+  <div class="ticket-bar" role="status">
+    <span class="ticket-bar-text">只能查看，操作请回 QQ</span>
+    <span class="ticket-bar-left" id="ticketLeft"></span>
+  </div>
+  <main class="app-main" id="appMain" aria-live="polite">
+    <p class="app-loading">加载中…</p>
+  </main>
+  <nav class="tabbar" aria-label="页面">
+    <a class="tab" href="#/home" data-tab="home"><span class="tab-icon tab-icon-home" aria-hidden="true"></span><span class="tab-label">总览</span></a>
+    <a class="tab" href="#/daily" data-tab="daily"><span class="tab-icon tab-icon-daily" aria-hidden="true"></span><span class="tab-label">日常</span><span class="tab-badge" id="dailyBadge" hidden></span></a>
+    <a class="tab" href="#/rank" data-tab="rank"><span class="tab-icon tab-icon-rank" aria-hidden="true"></span><span class="tab-label">排行榜</span></a>
+    <a class="tab" href="#/backpack" data-tab="backpack"><span class="tab-icon tab-icon-backpack" aria-hidden="true"></span><span class="tab-label">背包</span></a>
+  </nav>
+  <div class="sheet-mask" id="sheetMask" hidden></div>
+  <section class="sheet" id="sheet" role="dialog" aria-modal="true" hidden></section>
+</div>
+<main class="notice" id="expiredView" role="main" hidden>
+  <div class="notice-icon" aria-hidden="true">!</div>
+  <h1 class="notice-title" id="expiredTitle">链接已过期</h1>
+  <p class="notice-message" id="expiredMessage">链接已过期，请回到 QQ 私聊机器人重新发送「网页」。</p>
+  <div class="notice-actions">
+    <button type="button" class="btn btn-primary" id="expiredCopy" data-command="网页">复制指令「网页」</button>
+    <button type="button" class="btn btn-secondary" id="expiredBack">回到 QQ</button>
+  </div>
+  <p class="notice-hint" id="expiredHint" hidden>请点击左上角关闭网页，回到 QQ 私聊机器人。</p>
+  <p class="notice-foot">网页版没有账号密码，只能从手机 QQ 进入</p>
+</main>
+<script src="{{ static_url('player.js') }}" defer></script>
+{% endblock %}

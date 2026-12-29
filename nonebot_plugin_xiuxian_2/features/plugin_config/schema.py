@@ -237,6 +237,42 @@ CONFIG_EDITABLE_FIELDS = {
         "type": "list[str]",
         "category": "Web安全"
     },
+    "player_web_enabled": {
+        "name": "玩家网页端",
+        "description": "开启后玩家可在 QQ 私聊发送「网页」获取只读网页链接；重启生效",
+        "type": "bool",
+        "category": "玩家网页端"
+    },
+    "player_web_host": {
+        "name": "监听地址",
+        "description": "玩家网页端监听地址，默认只监听本机，由反向代理提供 HTTPS；重启生效",
+        "type": "str",
+        "category": "玩家网页端"
+    },
+    "player_web_port": {
+        "name": "监听端口",
+        "description": "玩家网页端监听端口，不能与管理面板端口相同；重启生效",
+        "type": "int",
+        "category": "玩家网页端"
+    },
+    "player_web_trusted_proxies": {
+        "name": "可信代理",
+        "description": "只信任这些来源（IP 或网段）的 X-Forwarded-For/Proto，多个用逗号分隔",
+        "type": "list[str]",
+        "category": "玩家网页端"
+    },
+    "player_web_view_ticket_ttl": {
+        "name": "链接有效期",
+        "description": "网页链接有效期（秒），300–86400，默认 86400（24 小时）",
+        "type": "int",
+        "category": "玩家网页端"
+    },
+    "player_web_max_concurrent_reads": {
+        "name": "同时读取上限",
+        "description": "玩家网页端同时进行的读取上限，1–4，且不超过数据库连接池的一半",
+        "type": "int",
+        "category": "玩家网页端"
+    },
     "level_up_cd": {
         "name": "突破CD",
         "description": "突破CD（分钟）",

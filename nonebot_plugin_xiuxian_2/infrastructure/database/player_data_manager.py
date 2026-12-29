@@ -804,3 +804,56 @@ class PlayerDataManager:
             self._ensured_fields.clear()
             process_read_cache.invalidate_snapshot_database(self.database_path)
             logger.opt(colors=True).info(f"<green>player数据库已重连！</green>")
+
+
+def peek_player_fields(user_id, table_name, *, database=None):
+    """只读版 ``get_fields``：不建表、不补字段、不占管理器连接锁（玩家网页端用）。
+
+    表不存在或无该行时返回 ``None``；字段解码与 ``get_fields`` 相同。
+    """
+    from .uow import DatabaseUnitOfWork
+
+    if user_id is None:
+        return None
+    path = database if database is not None else get_paths().player_db
+    if not db_backend.table_exists(path, table_name):
+        return None
+    with DatabaseUnitOfWork(path, read_only=True) as uow:
+        row = uow.query_one(
+            f"SELECT * FROM {db_backend.quote_ident(table_name)} WHERE user_id=?", (str(user_id),)
+        )
+    if row is None:
+        return None
+    return {col: _decode_field(table_name, col, val) for col, val in dict(row).items()}
+
+
+def peek_player_fields_by_ids(table_name, user_ids, fields, *, database=None) -> dict:
+    """只读版 ``get_fields_by_ids(..., ensure_fields=False)``：缺表 / 缺列返回 ``{}``，不占管理器连接锁。"""
+    from .uow import DatabaseUnitOfWork
+
+    selected_fields = list(dict.fromkeys(str(field) for field in fields if str(field)))
+    ids = list(dict.fromkeys(str(user_id) for user_id in user_ids if user_id is not None))
+    if not ids:
+        return {}
+    path = database if database is not None else get_paths().player_db
+    if not db_backend.table_exists(path, table_name):
+        return {}
+    result: dict = {}
+    field_sql = ", ".join(db_backend.quote_ident(field) for field in ["user_id", *selected_fields])
+    with DatabaseUnitOfWork(path, read_only=True) as uow:
+        available = {str(row["name"]).casefold() for row in uow.query_all(f"PRAGMA table_info({table_name})")}
+        if not {"user_id", *(field.casefold() for field in selected_fields)} <= available:
+            return {}
+        for offset in range(0, len(ids), 400):
+            batch = ids[offset: offset + 400]
+            placeholders = ",".join(["?"] * len(batch))
+            rows = uow.query_all(
+                f"SELECT {field_sql} FROM {db_backend.quote_ident(table_name)} WHERE user_id IN ({placeholders})",
+                tuple(batch),
+            )
+            for row in rows:
+                record = {column: _decode_field(table_name, column, value) for column, value in dict(row).items()}
+                user_id = str(record.get("user_id") or "")
+                if user_id:
+                    result.setdefault(user_id, record)
+    return result

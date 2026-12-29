@@ -10,7 +10,7 @@ FEATURE_COMMAND_IDENTITIES = {
         "activity", "admin", "arena", "back", "bank", "base", "beg", "boss",
         "buff", "compensation", "dongfu", "dufang", "dungeon", "entertainment",
         "fusion", "impart", "impart_pk", "info", "lunhui", "map", "mixelixir",
-        "natal_treasure", "past_life", "pet", "puppet", "rift", "scheduler",
+        "natal_treasure", "past_life", "pet", "player_web", "puppet", "rift", "scheduler",
         "sect", "status", "tasks", "tianti", "title", "tower", "trade",
         "training", "work", "world_events",
     )},

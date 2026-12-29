@@ -1028,13 +1028,20 @@ async def send_help_message(
     v4=None,
     button_id=None,
     at_msg: bool = True,
+    extra_rows: list[list[tuple[str, str]]] | None = None,
     **_,
 ):
-    """发送帮助文本：Markdown 开启时自动生成蓝字命令，关闭时保持纯文本。"""
+    """发送帮助文本：Markdown 开启时自动生成蓝字命令，关闭时保持纯文本。
+
+    extra_rows：追加在按钮行末尾的额外行（如私聊帮助的网页链接按钮），仅在按钮行生效时追加；
+    不进入缓存、不写入正文与纯文本退化，``None`` 时输出与原来逐字一致。
+    """
     buttons = ((k1, v1), (k2, v2), (k3, v3), (k4, v4))
     has_button_id = _has_button_id(button_id)
     md_msg, fallback_msg, cached_rows = _cached_help_message_payload(str(msg or " "), buttons, has_button_id)
     rows = [list(row) for row in cached_rows] if _markdown_buttons_enabled() and not has_button_id else None
+    if rows is not None and extra_rows:
+        rows.extend(list(row) for row in extra_rows if row)
     await handle_send(
         bot,
         event,

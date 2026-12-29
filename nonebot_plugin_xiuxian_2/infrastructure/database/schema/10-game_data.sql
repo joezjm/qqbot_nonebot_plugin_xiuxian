@@ -3980,6 +3980,19 @@ CREATE TABLE IF NOT EXISTS `player_stamina_operations` (
   UNIQUE KEY `uk_rowid` (`rowid`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='体力变更回执';
 
+-- 定义: features/player_web/repository.py:18
+CREATE TABLE IF NOT EXISTS `player_web_tickets` (
+  `token_hash` CHAR(64) NOT NULL COMMENT '查阅票据的 SHA-256 摘要（十六进制）；明文只出现在发给玩家的链接里',
+  `kind` VARCHAR(16) NOT NULL COMMENT '票据类型：view 查阅（一期）；login 预留给二期',
+  `user_id` VARCHAR(191) NOT NULL COMMENT '玩家 ID（角色主键，签发时的化身当前 ID）',
+  `landing` VARCHAR(32) NOT NULL COMMENT '落地页：home/daily/rank/backpack/train/breakthrough',
+  `expires_at` BIGINT NOT NULL COMMENT '过期时间（Unix 秒）',
+  `created_at` BIGINT NOT NULL COMMENT '签发时间（Unix 秒）',
+  `rowid` BIGINT NOT NULL AUTO_INCREMENT INVISIBLE COMMENT '行序号（对应 SQLite 隐式 rowid：按插入先后递增，SELECT * 不返回）',
+  PRIMARY KEY (`token_hash`),
+  UNIQUE KEY `uk_rowid` (`rowid`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='玩家网页端查阅票据（只存摘要，过期一天后由清理任务删除）';
+
 -- 定义: features/puppet/migrations.py:5
 CREATE TABLE IF NOT EXISTS `puppet_feature_migrations` (
   `version` VARCHAR(191) NOT NULL COMMENT '[auto] version（主键）',

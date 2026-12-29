@@ -80,6 +80,8 @@ from .features.pet.migrations import (
     apply_pet_skill_replace,
     apply_pet_travel_claim,
 )
+from .features.player_web.manifest import FEATURE as PLAYER_WEB_FEATURE
+from .features.player_web.migrations import apply_player_web
 from .features.game_events.migrations import (
     apply_dongfu_harvest_statistics_player,
     apply_game_event_statistics_player,
@@ -548,6 +550,7 @@ def build_migrations() -> tuple[Migration, ...]:
         Migration("pet.005", "pet_player_operation_receipts", apply_pet_player_operations),
         Migration("pet.006", "pet_game_operation_receipts", apply_pet_game_operations),
         Migration("platform.001", "operation_ledger_outbox", apply_platform_schema),
+        Migration("player_web.001", "player_web_tickets", apply_player_web),
         Migration("puppet.001", "puppet_feature_migrations", apply_puppet),
         Migration("puppet.002", "puppet_status_column", apply_puppet_status),
         Migration("puppet.003", "puppet_operations", apply_puppet_operations),
@@ -924,6 +927,8 @@ def build_registry(*, disabled: set[str] | frozenset[str] | tuple[str, ...] = ()
         registry.register(PACKAGE_REWARD_FEATURE)
     if PET_FEATURE.key not in disabled:
         registry.register(PET_FEATURE)
+    if PLAYER_WEB_FEATURE.key not in disabled:
+        registry.register(PLAYER_WEB_FEATURE)
     if PUPPET_FEATURE.key not in disabled:
         registry.register(PUPPET_FEATURE)
     if RIFT_FEATURE.key not in disabled:
@@ -1548,6 +1553,15 @@ def build_lifecycle(context: RuntimeContext | None = None) -> tuple[Lifecycle, R
                 elif feature.key == VOID_REALM_FEATURE.key:
                     from .features.void_realm.jobs import advance_pending
                     handler = lambda scheduled_at=None: advance_pending(context.services["void_realm_pvp"], scheduled_at)
+                elif feature.key == PLAYER_WEB_FEATURE.key:
+                    from .features.player_web.jobs import cleanup_job_handler
+
+                    def _player_web_application():
+                        from .adapters.player_web.runtime import application
+
+                        return application()
+
+                    handler = cleanup_job_handler(_player_web_application)
                 else:
                     handler = None
                 context.jobs.register_manifest(job, handler=handler)

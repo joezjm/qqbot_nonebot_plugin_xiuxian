@@ -27,6 +27,31 @@
             <small>请使用 QQ 扫码并确认授权，二维码约 10 分钟后失效。</small>
         </div>
     </section>
+
+    <section class="qq-bind-panel pw-deploy-panel" id="playerWebDeployPanel">
+        <div class="qq-bind-copy">
+            <h3><i class="fas fa-mobile-alt"></i> 玩家网页端部署配置</h3>
+            <p>公网访问地址写入 <code id="pwDeployEnvFile">.env</code>，重启后生效。玩家端默认只监听本机，需由反向代理（Nginx / Caddy）提供 HTTPS 公网域名并转发；管理面板端口不要转发到公网。开关、端口等运行配置在下方“玩家网页端”分类中修改。</p>
+            <div id="pwDeployRuntime" class="pw-deploy-runtime"></div>
+            <div id="pwDeployFields"></div>
+            <div class="qq-bind-actions">
+                <button type="button" id="pwDeploySave" class="btn btn-primary" onclick="savePlayerWebDeploy()">
+                    <i class="fas fa-save"></i> 保存部署配置
+                </button>
+                <button type="button" id="pwDeployRestart" class="btn btn-success" onclick="restartForPlayerWeb()">
+                    <i class="fas fa-redo"></i> 重启生效
+                </button>
+            </div>
+            <div id="pwDeployStatus" class="qq-bind-status"></div>
+            <details class="pw-deploy-proxy">
+                <summary>反向代理配置示例</summary>
+                <p>Nginx</p>
+                <pre id="pwDeployNginx"></pre>
+                <p>Caddy</p>
+                <pre id="pwDeployCaddy"></pre>
+            </details>
+        </div>
+    </section>
     
     <!-- 标签导航 -->
     <div class="tab-nav">
@@ -307,6 +332,29 @@
 .config-form .form-group > small {
     color: var(--text-secondary, #666) !important;
 }
+.pw-deploy-panel { grid-template-columns: minmax(0, 1fr); }
+.pw-deploy-runtime { margin: 0.5rem 0 0.75rem; }
+.pw-deploy-field { margin-bottom: 0.75rem; }
+.pw-deploy-field input[type="text"] { width: 100%; max-width: 520px; }
+.pw-deploy-field small { display: block; color: var(--text-secondary, #666); }
+.pw-deploy-badge {
+    display: inline-block;
+    margin-left: 0.4rem;
+    padding: 0 0.45rem;
+    border-radius: 4px;
+    font-size: 0.8rem;
+    background: #fef3c7;
+    color: #92400e;
+}
+.pw-deploy-warn { color: #b45309 !important; }
+.pw-deploy-error { color: #dc2626 !important; }
+.pw-deploy-proxy pre {
+    overflow-x: auto;
+    padding: 0.6rem;
+    border-radius: 6px;
+    background: var(--bg-secondary, #f1f3f5);
+    color: var(--text-primary, inherit);
+}
 @media (max-width: 720px) {
     .qq-bind-panel { grid-template-columns: 1fr; }
 }
@@ -429,6 +477,157 @@ async function pollQqBind() {
         setQqBindStatus(error.message || String(error), '#dc2626');
     }
 }
+
+let playerWebDeployFields = [];
+
+function setPlayerWebDeployStatus(message, color = 'inherit') {
+    const status = document.getElementById('pwDeployStatus');
+    status.textContent = message;
+    status.style.color = color;
+}
+
+function pwDeployLine(text, className = '') {
+    const line = document.createElement('small');
+    line.textContent = text;
+    if (className) line.className = className;
+    return line;
+}
+
+function renderPlayerWebDeploy(data) {
+    document.getElementById('pwDeployEnvFile').textContent = data.env_file || '.env';
+    const runtime = data.runtime || {};
+    const runtimeBox = document.getElementById('pwDeployRuntime');
+    runtimeBox.replaceChildren();
+    runtimeBox.appendChild(pwDeployLine(
+        `玩家端状态：${runtime.state_text || runtime.state || '未知'}（监听 ${runtime.listen || '-'}）` +
+        (runtime.reason ? `，原因：${runtime.reason}` : ''),
+        runtime.state === 'failed' || runtime.state === 'config_invalid' ? 'pw-deploy-error' : ''
+    ));
+    (runtime.problems || []).forEach(problem => {
+        runtimeBox.appendChild(pwDeployLine(`运行配置 ${problem.field}：${problem.message}`, 'pw-deploy-error'));
+    });
+    if (runtime.issue_rejection_text) {
+        runtimeBox.appendChild(pwDeployLine(`当前不能签发网页链接：${runtime.issue_rejection_text}`, 'pw-deploy-warn'));
+    }
+
+    playerWebDeployFields = data.fields || [];
+    const container = document.getElementById('pwDeployFields');
+    container.replaceChildren();
+    playerWebDeployFields.forEach(field => {
+        const group = document.createElement('div');
+        group.className = 'pw-deploy-field form-group';
+        const label = document.createElement('label');
+        label.htmlFor = `pwDeploy_${field.key}`;
+        label.textContent = field.label;
+        if (field.pending_restart) {
+            const badge = document.createElement('span');
+            badge.className = 'pw-deploy-badge';
+            badge.textContent = '待重启';
+            label.appendChild(badge);
+        }
+        const input = document.createElement('input');
+        input.type = 'text';
+        input.id = `pwDeploy_${field.key}`;
+        input.value = field.saved || '';
+        input.placeholder = field.placeholder || '';
+        input.autocomplete = 'off';
+        const clearLabel = document.createElement('label');
+        const clear = document.createElement('input');
+        clear.type = 'checkbox';
+        clear.id = `pwDeployClear_${field.key}`;
+        clearLabel.appendChild(clear);
+        clearLabel.appendChild(document.createTextNode(' 清除此项'));
+        group.append(label, input, clearLabel);
+        group.appendChild(pwDeployLine(`已保存（.env）：${field.saved_present ? (field.saved || '（空）') : '（未设置）'}`));
+        const sourceText = { environ: '系统环境变量', env_file: 'env 文件', unset: '未设置' }[field.effective_source] || field.effective_source;
+        group.appendChild(pwDeployLine(`当前生效（运行中）：${field.effective || '（空）'}，来源：${sourceText}`));
+        if (field.saved_error) group.appendChild(pwDeployLine(`已保存的值不合法：${field.saved_error}`, 'pw-deploy-error'));
+        if (field.effective_error) group.appendChild(pwDeployLine(`当前生效的值不合法：${field.effective_error}`, 'pw-deploy-error'));
+        if (field.occurrences > 1) group.appendChild(pwDeployLine(`该键在文件中出现 ${field.occurrences} 次，保存时替换最后一次。`, 'pw-deploy-warn'));
+        if (field.overridden_by_environ) group.appendChild(pwDeployLine('该键已由系统环境变量设置，修改 .env 不会生效。', 'pw-deploy-warn'));
+        container.appendChild(group);
+    });
+
+    const examples = data.proxy_examples || {};
+    document.getElementById('pwDeployNginx').textContent = examples.nginx || '';
+    document.getElementById('pwDeployCaddy').textContent = examples.caddy || '';
+}
+
+async function loadPlayerWebDeploy() {
+    try {
+        const response = await fetch('/api/player-web/deploy-config');
+        const data = await response.json();
+        if (!response.ok || !data.success) throw new Error(data.error || '读取部署配置失败');
+        renderPlayerWebDeploy(data);
+    } catch (error) {
+        setPlayerWebDeployStatus(error.message || String(error), '#dc2626');
+    }
+}
+
+async function savePlayerWebDeploy() {
+    const button = document.getElementById('pwDeploySave');
+    const values = {};
+    const clear = [];
+    playerWebDeployFields.forEach(field => {
+        const input = document.getElementById(`pwDeploy_${field.key}`);
+        const clearBox = document.getElementById(`pwDeployClear_${field.key}`);
+        if (clearBox && clearBox.checked) {
+            clear.push(field.key);
+        } else if (input && input.value.trim() && input.value.trim() !== (field.saved || '')) {
+            values[field.key] = input.value.trim();
+        }
+    });
+    if (!clear.length && !Object.keys(values).length) {
+        setPlayerWebDeployStatus('没有需要保存的修改。', '#6b7280');
+        return;
+    }
+    button.disabled = true;
+    setPlayerWebDeployStatus('正在保存...', '#2563eb');
+    try {
+        const response = await fetch('/api/player-web/deploy-config', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ values, clear })
+        });
+        const data = await response.json();
+        if (!response.ok || !data.success) throw new Error(data.error || '保存部署配置失败');
+        await loadPlayerWebDeploy();
+        setPlayerWebDeployStatus(data.message || '已保存，重启后生效。', '#15803d');
+    } catch (error) {
+        setPlayerWebDeployStatus(error.message || String(error), '#dc2626');
+    } finally {
+        button.disabled = false;
+    }
+}
+
+async function restartForPlayerWeb() {
+    const button = document.getElementById('pwDeployRestart');
+    button.disabled = true;
+    try {
+        const response = await fetch('/api/player-web/restart-capability');
+        const capability = await response.json();
+        if (!response.ok || !capability.success) throw new Error(capability.error || '无法检测重启方式');
+        if (!capability.automatic) {
+            setPlayerWebDeployStatus(capability.message || '请手动重启 NoneBot。', '#b45309');
+            return;
+        }
+        if (!confirm('确认重启机器人？重启期间机器人与管理面板会短暂中断。')) return;
+        const restartResponse = await fetch('/api/player-web/restart', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ confirm: true })
+        });
+        const result = await restartResponse.json();
+        if (!restartResponse.ok || !result.success) throw new Error(result.error || '提交重启失败');
+        setPlayerWebDeployStatus(result.message || '正在重启，请稍后刷新页面。', '#15803d');
+    } catch (error) {
+        setPlayerWebDeployStatus(error.message || String(error), '#dc2626');
+    } finally {
+        button.disabled = false;
+    }
+}
+
+document.addEventListener('DOMContentLoaded', loadPlayerWebDeploy);
 
 // 标签切换功能
 document.querySelectorAll('.tab-link').forEach(tab => {

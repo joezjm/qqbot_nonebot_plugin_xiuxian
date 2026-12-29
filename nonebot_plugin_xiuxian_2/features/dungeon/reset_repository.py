@@ -235,3 +235,34 @@ class DungeonResetSqlRepository:
                 if row != dict(zip(columns, values)):
                     raise DomainError("dungeon_status_initialization_projection_mismatch", "dungeon status initialization projection mismatch", {"subject": user_id})
             return {**row, "current_layer": int(row["current_layer"] or 0), "total_layers": int(row["total_layers"] or 0), "reset_generation": int(row["reset_generation"] or 0)}
+
+    def peek_player_status(self, user_id: str, business_date: Any) -> dict[str, Any]:
+        """只读查询：与“跨天同步 + ``ensure_player_status``”给出相同的玩家视角，但不初始化、不写库。
+
+        无全局状态、全局日期不是 ``business_date``（QQ 侧会跨天重置）、无玩家行、
+        或玩家行与当前全局代次不符（QQ 侧会改写为未开始）时，均按“未开始”返回。
+        """
+        user_id = str(user_id).strip()
+        if not user_id:
+            raise ValueError("user_id is required")
+        if not db_backend.database_exists(self.database):
+            raise RuntimeError("dungeon schema_missing")
+        today = self._date(business_date)
+        columns = ("dungeon_id","dungeon_name","dungeon_status","current_layer","total_layers","last_reset_date","reset_generation","reset_operation_id")
+        with DatabaseUnitOfWork(self.database, read_only=True) as uow:
+            if not self.schema_ready(uow):
+                raise RuntimeError("dungeon schema_missing")
+            global_row = uow.query_one("SELECT dungeon_id,dungeon_name,date,total_layers,reset_generation,reset_operation_id FROM dungeon_global_state WHERE user_id='0'")
+            row = uow.query_one("SELECT " + ",".join(columns) + " FROM player_dungeon_status WHERE user_id=?", (user_id,))
+        not_started = {"dungeon_id": "", "dungeon_name": "", "dungeon_status": "not_started", "current_layer": 0,
+                       "total_layers": 0, "last_reset_date": today, "reset_generation": 0, "reset_operation_id": ""}
+        if global_row is None or str(global_row["date"] or "") != today:
+            return not_started
+        current = (str(global_row["dungeon_id"] or ""), str(global_row["date"] or ""),
+                   int(global_row["reset_generation"] or 0), str(global_row["reset_operation_id"] or ""))
+        if row is None or (str(row["dungeon_id"] or ""), str(row["last_reset_date"] or ""),
+                           int(row["reset_generation"] or 0), str(row["reset_operation_id"] or "")) != current:
+            return {**not_started, "dungeon_id": current[0], "dungeon_name": str(global_row["dungeon_name"] or ""),
+                    "total_layers": int(global_row["total_layers"] or 0), "reset_generation": current[2],
+                    "reset_operation_id": current[3]}
+        return {**row, "current_layer": int(row["current_layer"] or 0), "total_layers": int(row["total_layers"] or 0), "reset_generation": int(row["reset_generation"] or 0)}

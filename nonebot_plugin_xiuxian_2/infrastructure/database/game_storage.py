@@ -1883,6 +1883,12 @@ class XiuxianDateManage:
                 self.insert_user_cd(user_id)
                 return None
 
+    def peek_user_cd(self, user_id):
+        """只读版 ``get_user_cd``：无行返回 ``None`` 且不补行；走只读连接池，不占主连接锁（玩家网页端用）。"""
+        return self._read_query(
+            "SELECT * FROM user_cd WHERE user_id=%s", (user_id,), one=True, dict_row=True
+        )
+
     def insert_user_cd(self, user_id) -> None:
         """添加用户至CD表"""
         with self._conn_lock:
@@ -4656,6 +4662,17 @@ def get_user_accessory_data(user_id: str | int) -> dict:
     }
     """
     data = player_data_manager.get_fields(str(user_id), "player_accessory")
+    return _normalize_accessory_data(data)
+
+
+def peek_user_accessory_data(user_id: str | int) -> dict:
+    """只读版 ``get_user_accessory_data``：不建表、不占管理器连接锁（玩家网页端用）。"""
+    from .player_data_manager import peek_player_fields
+
+    return _normalize_accessory_data(peek_player_fields(str(user_id), "player_accessory"))
+
+
+def _normalize_accessory_data(data) -> dict:
     if not data:
         return {
             "equipped": {"手镯": None, "戒指": None, "手环": None, "项链": None},
@@ -5027,8 +5044,8 @@ def save_player_info(user_id, data, info_name):
     for field, value in data.items():
         player_data_manager.update_or_write_data(user_id_str, info_name, field, value, data_type="TEXT")
 
-def get_player_info(user_id, info_name):
-    MIXELIXIRINFOCONFIG = {
+def _mix_elixir_info_defaults():
+    return {
         "收取时间": datetime.now().strftime('%Y-%m-%d %H:%M:%S'), # str
         "收取等级": 0,
         "灵田数量": 1,
@@ -5039,15 +5056,37 @@ def get_player_info(user_id, info_name):
         "炼丹记录": {},
         "炼丹经验": 0
     }
-    
-    player_info = read_player_info(user_id, info_name)
-    
-    # 检查并补全缺失字段
+
+
+def _fill_player_info_defaults(player_info):
+    defaults = _mix_elixir_info_defaults()
     updated_info = False
     for key in mix_elixir_infoconfigkey:
         if key not in player_info:
-            player_info[key] = MIXELIXIRINFOCONFIG[key]
+            player_info[key] = defaults[key]
             updated_info = True
+    return updated_info
+
+
+def peek_player_info(user_id, info_name):
+    """只读版 ``get_player_info``：缺字段同样按默认值补全，但不保存、不建表（玩家网页端用）。"""
+    from .player_data_manager import peek_player_fields
+
+    record = peek_player_fields(str(user_id), info_name)
+    player_info = {}
+    if record:
+        for field in mix_elixir_infoconfigkey:
+            if field in record:
+                player_info[field] = record[field]
+    _fill_player_info_defaults(player_info)
+    return player_info
+
+
+def get_player_info(user_id, info_name):
+    player_info = read_player_info(user_id, info_name)
+    
+    # 检查并补全缺失字段
+    updated_info = _fill_player_info_defaults(player_info)
             
     if updated_info: # 如果有更新，则保存
         save_player_info(user_id, player_info, info_name)

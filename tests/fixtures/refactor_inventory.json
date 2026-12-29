@@ -2358,6 +2358,12 @@
     },
     {
       "aliases": [],
+      "feature": "player_web",
+      "name": "网页",
+      "permission": "user"
+    },
+    {
+      "aliases": [],
       "feature": "admin",
       "name": "群聊广播",
       "permission": "superuser"
@@ -3350,6 +3356,7 @@
     "player_rename_operations",
     "player_root_reroll_operations",
     "player_stamina_operations",
+    "player_web_tickets",
     "puppet_feature_migrations",
     "puppet_harvest_operations",
     "puppet_operations",
@@ -3582,6 +3589,7 @@
     "package_reward",
     "past_life",
     "pet",
+    "player_web",
     "plugin_backups",
     "plugin_config",
     "puppet",
@@ -3839,6 +3847,12 @@
       "id": "newapi_auto_checkin_daily",
       "owner": "compatibility",
       "schedule": "legacy"
+    },
+    {
+      "feature": "player_web",
+      "id": "player_web.ticket_cleanup",
+      "owner": "gameplay",
+      "schedule": "daily:04:30"
     },
     {
       "feature": "legacy_scheduler",
@@ -4359,6 +4373,38 @@
         "GET"
       ],
       "path": "/api/messages/stickers/install/<job_id>"
+    },
+    {
+      "file": "nonebot_plugin_xiuxian_2/adapters/web/player_web_deploy_routes.py",
+      "function": "player_web_deploy_config",
+      "methods": [
+        "GET"
+      ],
+      "path": "/api/player-web/deploy-config"
+    },
+    {
+      "file": "nonebot_plugin_xiuxian_2/adapters/web/player_web_deploy_routes.py",
+      "function": "player_web_deploy_config_save",
+      "methods": [
+        "POST"
+      ],
+      "path": "/api/player-web/deploy-config"
+    },
+    {
+      "file": "nonebot_plugin_xiuxian_2/adapters/web/player_web_deploy_routes.py",
+      "function": "player_web_restart",
+      "methods": [
+        "POST"
+      ],
+      "path": "/api/player-web/restart"
+    },
+    {
+      "file": "nonebot_plugin_xiuxian_2/adapters/web/player_web_deploy_routes.py",
+      "function": "player_web_restart_capability",
+      "methods": [
+        "GET"
+      ],
+      "path": "/api/player-web/restart-capability"
     },
     {
       "file": "nonebot_plugin_xiuxian_2/adapters/web/reward_center.py",

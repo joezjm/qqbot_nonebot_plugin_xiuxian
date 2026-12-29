@@ -1,0 +1,18 @@
+{% extends "_layout.html" %}
+{% block title %}{{ title }} · 修仙网页版{% endblock %}
+{% block body_class %}page-notice{% endblock %}
+{% block body %}
+<main class="notice" role="main">
+  <div class="notice-icon" aria-hidden="true">!</div>
+  <h1 class="notice-title">{{ title }}</h1>
+  <p class="notice-message">{{ message }}</p>
+  {% if error_id %}<p class="notice-id">定位号 {{ error_id }}</p>{% endif %}
+  <div class="notice-actions">
+    <button type="button" class="btn btn-primary" id="copyCommand" data-command="{{ command }}">复制指令「{{ command }}」</button>
+    <button type="button" class="btn btn-secondary" id="backToQQ">回到 QQ</button>
+  </div>
+  <p class="notice-hint" id="backHint" hidden>请点击左上角关闭网页，回到 QQ 私聊机器人。</p>
+  <p class="notice-foot">网页版没有账号密码，只能从手机 QQ 进入</p>
+</main>
+<script src="{{ static_url('entry.js') }}" defer></script>
+{% endblock %}

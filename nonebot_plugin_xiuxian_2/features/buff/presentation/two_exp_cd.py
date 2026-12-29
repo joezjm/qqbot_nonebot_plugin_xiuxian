@@ -52,6 +52,23 @@ class TWO_EXP_CD:
                 return legacy_count
             return int(row[0])
 
+    def peek_user(self, user_id):
+        """只读版 ``find_user``：缺表 / 缺行时同样回落旧 JSON 计数，但不建表、不插行（玩家网页端用）。"""
+        from ....infrastructure.database import DatabaseUnitOfWork
+
+        user_id = str(user_id)
+        legacy_count = int(self.data["two_exp_cd"].get(user_id, 0) or 0)
+        database = get_paths().player_db
+        if not db_backend.table_exists(database, "partner_two_exp_usage"):
+            return legacy_count
+        with DatabaseUnitOfWork(database, read_only=True) as uow:
+            row = uow.query_one(
+                "SELECT used_count FROM partner_two_exp_usage WHERE user_id=?", (user_id,)
+            )
+        if row is None:
+            return legacy_count
+        return int(row["used_count"])
+
     def add_user(self, user_id) -> bool:
         user_id = str(user_id)
         current = self.find_user(user_id)

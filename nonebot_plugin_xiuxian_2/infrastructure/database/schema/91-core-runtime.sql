@@ -346,3 +346,23 @@ SET @ddl = IF(
       AND index_name = 'idx_normal_training_user_status') = 0,
   'CREATE INDEX `idx_normal_training_user_status` ON `normal_training_operations` (`user_id`(191),`status`(16))', 'SELECT 1');
 PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+-- 玩家网页端票据表（features/player_web，迁移 player_web.001）。新装由 10/90 号文件创建；
+-- 已有部署升级时从这里补建：表用 IF NOT EXISTS，索引先查 information_schema 再建。
+CREATE TABLE IF NOT EXISTS `player_web_tickets` (
+  `token_hash` CHAR(64) NOT NULL COMMENT '查阅票据的 SHA-256 摘要（十六进制）；明文只出现在发给玩家的链接里',
+  `kind` VARCHAR(16) NOT NULL COMMENT '票据类型：view 查阅（一期）；login 预留给二期',
+  `user_id` VARCHAR(191) NOT NULL COMMENT '玩家 ID（角色主键，签发时的化身当前 ID）',
+  `landing` VARCHAR(32) NOT NULL COMMENT '落地页：home/daily/rank/backpack/train/breakthrough',
+  `expires_at` BIGINT NOT NULL COMMENT '过期时间（Unix 秒）',
+  `created_at` BIGINT NOT NULL COMMENT '签发时间（Unix 秒）',
+  `rowid` BIGINT NOT NULL AUTO_INCREMENT INVISIBLE COMMENT '行序号（对应 SQLite 隐式 rowid：按插入先后递增，SELECT * 不返回）',
+  PRIMARY KEY (`token_hash`),
+  UNIQUE KEY `uk_rowid` (`rowid`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin COMMENT='玩家网页端查阅票据（只存摘要，过期一天后由清理任务删除）';
+SET @ddl = IF((SELECT COUNT(*) FROM information_schema.statistics WHERE table_schema = DATABASE() AND table_name = 'player_web_tickets' AND index_name = 'idx_player_web_tickets_user') = 0,
+  'CREATE INDEX `idx_player_web_tickets_user` ON `player_web_tickets` (`user_id`,`created_at`)', 'SELECT 1');
+PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+SET @ddl = IF((SELECT COUNT(*) FROM information_schema.statistics WHERE table_schema = DATABASE() AND table_name = 'player_web_tickets' AND index_name = 'idx_player_web_tickets_expires') = 0,
+  'CREATE INDEX `idx_player_web_tickets_expires` ON `player_web_tickets` (`expires_at`)', 'SELECT 1');
+PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
