@@ -4,7 +4,6 @@ from datetime import datetime, timedelta
 from contextlib import contextmanager
 import math
 import json
-import os
 from pathlib import Path
 import queue
 import sys
@@ -13,6 +12,7 @@ from typing import Any
 
 from nonebot.log import logger
 from ...paths import get_paths
+from ..config import project_env
 
 from . import message_store
 from . import backend as db_backend
@@ -64,7 +64,7 @@ def migrate_legacy_message_db(
 
 def _env_int(name: str, default: int, minimum: int) -> int:
     try:
-        return max(minimum, int(os.getenv(name, str(default))))
+        return max(minimum, int(project_env.get(name, str(default))))
     except Exception:
         return default
 

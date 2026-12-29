@@ -1,0 +1,306 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1640" height="900" viewBox="0 0 1640 900" font-family="'PingFang SC','Hiragino Sans GB','Microsoft YaHei',sans-serif">
+<rect width="1640" height="900" fill="#fafafa"/>
+<text x="30" y="46" font-size="22" font-weight="700" fill="#333333">13 H5 · 世界信息（排行榜 / 宗门 / 坊市，P1）</text>
+<text x="1610" y="46" font-size="13" text-anchor="end" fill="#8a8a8a">Web 玩家端原型 · 线稿 v0.9 · 2026-12-29</text>
+<rect x="40" y="70" width="360" height="780" rx="36" fill="#fff" stroke="#333333" stroke-width="2"/>
+<rect x="170" y="82" width="100" height="18" rx="9" fill="#333333" stroke="none" stroke-width="1.5"/>
+<text x="70" y="96" font-size="12" font-weight="600" text-anchor="start" fill="#333333">9:41</text>
+<text x="64" y="140" font-size="17" font-weight="400" text-anchor="start" fill="#333333">✕</text>
+<text x="220" y="138" font-size="16" font-weight="600" text-anchor="middle" fill="#333333">排行榜</text>
+<text x="376" y="138" font-size="18" font-weight="700" text-anchor="end" fill="#333333">···</text>
+<line x1="40" y1="152" x2="400" y2="152" stroke="#bdbdbd" stroke-width="1"/>
+<rect x="56" y="166" width="328" height="34" rx="17" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<rect x="58" y="168" width="78" height="30" rx="15" fill="#333333" stroke="none" stroke-width="1.5"/>
+<text x="97" y="188" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">境界</text>
+<text x="179" y="188" font-size="13" font-weight="400" text-anchor="middle" fill="#333333">战力</text>
+<text x="261" y="188" font-size="13" font-weight="400" text-anchor="middle" fill="#333333">灵石</text>
+<text x="343" y="188" font-size="13" font-weight="400" text-anchor="middle" fill="#333333">竞技场</text>
+<text x="72" y="244" font-size="15" font-weight="700" text-anchor="middle" fill="#333333">1</text>
+<circle cx="110" cy="239" r="15" fill="#f2f2f2" stroke="#bdbdbd" stroke-width="1.5"/>
+<circle cx="110" cy="235.25" r="4.8" fill="#fff" stroke="#bdbdbd" stroke-width="1.5"/>
+<path d="M 101 248.3 Q 110 239.75 119 248.3" fill="none" stroke="#bdbdbd" stroke-width="1.5"/>
+<text x="136" y="236" font-size="14" font-weight="600" text-anchor="start" fill="#333333">玄霄真人</text>
+<text x="136" y="254" font-size="11" font-weight="400" text-anchor="start" fill="#8a8a8a">至尊境圆满</text>
+<text x="374" y="244" font-size="12" font-weight="400" text-anchor="end" fill="#8a8a8a">战力 98万</text>
+<line x1="56" y1="266" x2="384" y2="266" stroke="#e3e3e3" stroke-width="1"/>
+<text x="72" y="296" font-size="15" font-weight="700" text-anchor="middle" fill="#333333">2</text>
+<circle cx="110" cy="291" r="15" fill="#f2f2f2" stroke="#bdbdbd" stroke-width="1.5"/>
+<circle cx="110" cy="287.25" r="4.8" fill="#fff" stroke="#bdbdbd" stroke-width="1.5"/>
+<path d="M 101 300.3 Q 110 291.75 119 300.3" fill="none" stroke="#bdbdbd" stroke-width="1.5"/>
+<text x="136" y="288" font-size="14" font-weight="600" text-anchor="start" fill="#333333">紫阳子</text>
+<text x="136" y="306" font-size="11" font-weight="400" text-anchor="start" fill="#8a8a8a">至尊境中期</text>
+<text x="374" y="296" font-size="12" font-weight="400" text-anchor="end" fill="#8a8a8a">战力 91万</text>
+<line x1="56" y1="318" x2="384" y2="318" stroke="#e3e3e3" stroke-width="1"/>
+<text x="72" y="348" font-size="15" font-weight="700" text-anchor="middle" fill="#333333">3</text>
+<circle cx="110" cy="343" r="15" fill="#f2f2f2" stroke="#bdbdbd" stroke-width="1.5"/>
+<circle cx="110" cy="339.25" r="4.8" fill="#fff" stroke="#bdbdbd" stroke-width="1.5"/>
+<path d="M 101 352.3 Q 110 343.75 119 352.3" fill="none" stroke="#bdbdbd" stroke-width="1.5"/>
+<text x="136" y="340" font-size="14" font-weight="600" text-anchor="start" fill="#333333">云中鹤</text>
+<text x="136" y="358" font-size="11" font-weight="400" text-anchor="start" fill="#8a8a8a">至尊境初期</text>
+<text x="374" y="348" font-size="12" font-weight="400" text-anchor="end" fill="#8a8a8a">战力 84万</text>
+<line x1="56" y1="370" x2="384" y2="370" stroke="#e3e3e3" stroke-width="1"/>
+<text x="72" y="400" font-size="15" font-weight="400" text-anchor="middle" fill="#8a8a8a">4</text>
+<circle cx="110" cy="395" r="15" fill="#f2f2f2" stroke="#bdbdbd" stroke-width="1.5"/>
+<circle cx="110" cy="391.25" r="4.8" fill="#fff" stroke="#bdbdbd" stroke-width="1.5"/>
+<path d="M 101 404.3 Q 110 395.75 119 404.3" fill="none" stroke="#bdbdbd" stroke-width="1.5"/>
+<text x="136" y="392" font-size="14" font-weight="600" text-anchor="start" fill="#333333">清虚</text>
+<text x="136" y="410" font-size="11" font-weight="400" text-anchor="start" fill="#8a8a8a">遁一境圆满</text>
+<text x="374" y="400" font-size="12" font-weight="400" text-anchor="end" fill="#8a8a8a">战力 77万</text>
+<line x1="56" y1="422" x2="384" y2="422" stroke="#e3e3e3" stroke-width="1"/>
+<text x="72" y="452" font-size="15" font-weight="400" text-anchor="middle" fill="#8a8a8a">5</text>
+<circle cx="110" cy="447" r="15" fill="#f2f2f2" stroke="#bdbdbd" stroke-width="1.5"/>
+<circle cx="110" cy="443.25" r="4.8" fill="#fff" stroke="#bdbdbd" stroke-width="1.5"/>
+<path d="M 101 456.3 Q 110 447.75 119 456.3" fill="none" stroke="#bdbdbd" stroke-width="1.5"/>
+<text x="136" y="444" font-size="14" font-weight="600" text-anchor="start" fill="#333333">落霞</text>
+<text x="136" y="462" font-size="11" font-weight="400" text-anchor="start" fill="#8a8a8a">遁一境中期</text>
+<text x="374" y="452" font-size="12" font-weight="400" text-anchor="end" fill="#8a8a8a">战力 70万</text>
+<line x1="56" y1="474" x2="384" y2="474" stroke="#e3e3e3" stroke-width="1"/>
+<text x="72" y="504" font-size="15" font-weight="400" text-anchor="middle" fill="#8a8a8a">6</text>
+<circle cx="110" cy="499" r="15" fill="#f2f2f2" stroke="#bdbdbd" stroke-width="1.5"/>
+<circle cx="110" cy="495.25" r="4.8" fill="#fff" stroke="#bdbdbd" stroke-width="1.5"/>
+<path d="M 101 508.3 Q 110 499.75 119 508.3" fill="none" stroke="#bdbdbd" stroke-width="1.5"/>
+<text x="136" y="496" font-size="14" font-weight="600" text-anchor="start" fill="#333333">白石</text>
+<text x="136" y="514" font-size="11" font-weight="400" text-anchor="start" fill="#8a8a8a">遁一境初期</text>
+<text x="374" y="504" font-size="12" font-weight="400" text-anchor="end" fill="#8a8a8a">战力 63万</text>
+<line x1="56" y1="526" x2="384" y2="526" stroke="#e3e3e3" stroke-width="1"/>
+<text x="72" y="556" font-size="15" font-weight="400" text-anchor="middle" fill="#8a8a8a">7</text>
+<circle cx="110" cy="551" r="15" fill="#f2f2f2" stroke="#bdbdbd" stroke-width="1.5"/>
+<circle cx="110" cy="547.25" r="4.8" fill="#fff" stroke="#bdbdbd" stroke-width="1.5"/>
+<path d="M 101 560.3 Q 110 551.75 119 560.3" fill="none" stroke="#bdbdbd" stroke-width="1.5"/>
+<text x="136" y="548" font-size="14" font-weight="600" text-anchor="start" fill="#333333">无尘</text>
+<text x="136" y="566" font-size="11" font-weight="400" text-anchor="start" fill="#8a8a8a">斩我境圆满</text>
+<text x="374" y="556" font-size="12" font-weight="400" text-anchor="end" fill="#8a8a8a">战力 56万</text>
+<line x1="56" y1="578" x2="384" y2="578" stroke="#e3e3e3" stroke-width="1"/>
+<text x="72" y="608" font-size="15" font-weight="400" text-anchor="middle" fill="#8a8a8a">8</text>
+<circle cx="110" cy="603" r="15" fill="#f2f2f2" stroke="#bdbdbd" stroke-width="1.5"/>
+<circle cx="110" cy="599.25" r="4.8" fill="#fff" stroke="#bdbdbd" stroke-width="1.5"/>
+<path d="M 101 612.3 Q 110 603.75 119 612.3" fill="none" stroke="#bdbdbd" stroke-width="1.5"/>
+<text x="136" y="600" font-size="14" font-weight="600" text-anchor="start" fill="#333333">寒江</text>
+<text x="136" y="618" font-size="11" font-weight="400" text-anchor="start" fill="#8a8a8a">斩我境中期</text>
+<text x="374" y="608" font-size="12" font-weight="400" text-anchor="end" fill="#8a8a8a">战力 49万</text>
+<line x1="56" y1="630" x2="384" y2="630" stroke="#e3e3e3" stroke-width="1"/>
+<text x="72" y="660" font-size="15" font-weight="400" text-anchor="middle" fill="#8a8a8a">9</text>
+<circle cx="110" cy="655" r="15" fill="#f2f2f2" stroke="#bdbdbd" stroke-width="1.5"/>
+<circle cx="110" cy="651.25" r="4.8" fill="#fff" stroke="#bdbdbd" stroke-width="1.5"/>
+<path d="M 101 664.3 Q 110 655.75 119 664.3" fill="none" stroke="#bdbdbd" stroke-width="1.5"/>
+<text x="136" y="652" font-size="14" font-weight="600" text-anchor="start" fill="#333333">问道</text>
+<text x="136" y="670" font-size="11" font-weight="400" text-anchor="start" fill="#8a8a8a">斩我境初期</text>
+<text x="374" y="660" font-size="12" font-weight="400" text-anchor="end" fill="#8a8a8a">战力 42万</text>
+<line x1="56" y1="682" x2="384" y2="682" stroke="#e3e3e3" stroke-width="1"/>
+<rect x="56" y="700" width="328" height="64" rx="10" fill="#f2f2f2" stroke="#333333" stroke-width="1.5"/>
+<text x="72" y="728" font-size="14" font-weight="700" text-anchor="start" fill="#333333">我的排名　第 1,024 名</text>
+<text x="72" y="750" font-size="12" font-weight="400" text-anchor="start" fill="#8a8a8a">青云子 · 感气境初期</text>
+<line x1="40" y1="780" x2="400" y2="780" stroke="#bdbdbd" stroke-width="1"/>
+<rect x="66" y="794" width="20" height="20" rx="5" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<text x="76" y="832" font-size="11" font-weight="400" text-anchor="middle" fill="#8a8a8a">总览</text>
+<rect x="138" y="794" width="20" height="20" rx="5" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<text x="148" y="832" font-size="11" font-weight="400" text-anchor="middle" fill="#8a8a8a">修炼</text>
+<rect x="210" y="794" width="20" height="20" rx="5" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<text x="220" y="832" font-size="11" font-weight="400" text-anchor="middle" fill="#8a8a8a">背包</text>
+<rect x="282" y="794" width="20" height="20" rx="5" fill="#333333" stroke="#333333" stroke-width="1.5"/>
+<text x="292" y="832" font-size="11" font-weight="700" text-anchor="middle" fill="#333333">排行</text>
+<rect x="354" y="794" width="20" height="20" rx="5" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<text x="364" y="832" font-size="11" font-weight="400" text-anchor="middle" fill="#8a8a8a">我的</text>
+<rect x="450" y="70" width="360" height="780" rx="36" fill="#fff" stroke="#333333" stroke-width="2"/>
+<rect x="580" y="82" width="100" height="18" rx="9" fill="#333333" stroke="none" stroke-width="1.5"/>
+<text x="480" y="96" font-size="12" font-weight="600" text-anchor="start" fill="#333333">9:41</text>
+<text x="474" y="140" font-size="17" font-weight="400" text-anchor="start" fill="#333333">✕</text>
+<text x="630" y="138" font-size="16" font-weight="600" text-anchor="middle" fill="#333333">宗门详情</text>
+<text x="786" y="138" font-size="18" font-weight="700" text-anchor="end" fill="#333333">···</text>
+<line x1="450" y1="152" x2="810" y2="152" stroke="#bdbdbd" stroke-width="1"/>
+<rect x="466" y="166" width="328" height="132" rx="10" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<rect x="482" y="182" width="60" height="60" rx="4" fill="#f2f2f2" stroke="#bdbdbd" stroke-width="1.5"/>
+<line x1="482" y1="182" x2="542" y2="242" stroke="#bdbdbd" stroke-width="1"/>
+<line x1="542" y1="182" x2="482" y2="242" stroke="#bdbdbd" stroke-width="1"/>
+<text x="556" y="200" font-size="18" font-weight="700" text-anchor="start" fill="#333333">太虚宗</text>
+<text x="556" y="224" font-size="12" font-weight="400" text-anchor="start" fill="#8a8a8a">宗主 玄霄真人 · 成员 48 / 50</text>
+<text x="556" y="246" font-size="12" font-weight="400" text-anchor="start" fill="#8a8a8a">建设度 12,000 · 宗门排名 第 3</text>
+<rect x="556" y="258" width="120" height="30" rx="6" fill="#444" stroke="#333333" stroke-width="1.5"/>
+<text x="616" y="277.68" font-size="13" font-weight="600" text-anchor="middle" fill="#fff">去 QQ 加入</text>
+<rect x="466" y="312" width="328" height="34" rx="17" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<rect x="468" y="314" width="105" height="30" rx="15" fill="#333333" stroke="none" stroke-width="1.5"/>
+<text x="520" y="334" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">成员</text>
+<text x="629" y="334" font-size="13" font-weight="400" text-anchor="middle" fill="#333333">宗门任务</text>
+<text x="738" y="334" font-size="13" font-weight="400" text-anchor="middle" fill="#333333">宗门商店</text>
+<circle cx="488" cy="384" r="15" fill="#f2f2f2" stroke="#bdbdbd" stroke-width="1.5"/>
+<circle cx="488" cy="380.25" r="4.8" fill="#fff" stroke="#bdbdbd" stroke-width="1.5"/>
+<path d="M 479 393.3 Q 488 384.75 497 393.3" fill="none" stroke="#bdbdbd" stroke-width="1.5"/>
+<text x="514" y="390" font-size="14" font-weight="600" text-anchor="start" fill="#333333">玄霄真人</text>
+<rect x="580" y="373" width="40" height="23" rx="11.5" fill="#fff" stroke="#bdbdbd" stroke-width="1.5"/>
+<text x="600" y="388.46" font-size="11" font-weight="400" text-anchor="middle" fill="#333333">宗主</text>
+<text x="784" y="390" font-size="12" font-weight="400" text-anchor="end" fill="#8a8a8a">至尊境圆满</text>
+<line x1="466" y1="414" x2="794" y2="414" stroke="#e3e3e3" stroke-width="1"/>
+<circle cx="488" cy="438" r="15" fill="#f2f2f2" stroke="#bdbdbd" stroke-width="1.5"/>
+<circle cx="488" cy="434.25" r="4.8" fill="#fff" stroke="#bdbdbd" stroke-width="1.5"/>
+<path d="M 479 447.3 Q 488 438.75 497 447.3" fill="none" stroke="#bdbdbd" stroke-width="1.5"/>
+<text x="514" y="444" font-size="14" font-weight="600" text-anchor="start" fill="#333333">紫阳子</text>
+<rect x="566" y="427" width="40" height="23" rx="11.5" fill="#fff" stroke="#bdbdbd" stroke-width="1.5"/>
+<text x="586" y="442.46" font-size="11" font-weight="400" text-anchor="middle" fill="#333333">长老</text>
+<text x="784" y="444" font-size="12" font-weight="400" text-anchor="end" fill="#8a8a8a">至尊境中期</text>
+<line x1="466" y1="468" x2="794" y2="468" stroke="#e3e3e3" stroke-width="1"/>
+<circle cx="488" cy="492" r="15" fill="#f2f2f2" stroke="#bdbdbd" stroke-width="1.5"/>
+<circle cx="488" cy="488.25" r="4.8" fill="#fff" stroke="#bdbdbd" stroke-width="1.5"/>
+<path d="M 479 501.3 Q 488 492.75 497 501.3" fill="none" stroke="#bdbdbd" stroke-width="1.5"/>
+<text x="514" y="498" font-size="14" font-weight="600" text-anchor="start" fill="#333333">落霞</text>
+<rect x="552" y="481" width="40" height="23" rx="11.5" fill="#fff" stroke="#bdbdbd" stroke-width="1.5"/>
+<text x="572" y="496.46" font-size="11" font-weight="400" text-anchor="middle" fill="#333333">长老</text>
+<text x="784" y="498" font-size="12" font-weight="400" text-anchor="end" fill="#8a8a8a">遁一境中期</text>
+<line x1="466" y1="522" x2="794" y2="522" stroke="#e3e3e3" stroke-width="1"/>
+<circle cx="488" cy="546" r="15" fill="#f2f2f2" stroke="#bdbdbd" stroke-width="1.5"/>
+<circle cx="488" cy="542.25" r="4.8" fill="#fff" stroke="#bdbdbd" stroke-width="1.5"/>
+<path d="M 479 555.3 Q 488 546.75 497 555.3" fill="none" stroke="#bdbdbd" stroke-width="1.5"/>
+<text x="514" y="552" font-size="14" font-weight="600" text-anchor="start" fill="#333333">白石</text>
+<rect x="552" y="535" width="40" height="23" rx="11.5" fill="#fff" stroke="#bdbdbd" stroke-width="1.5"/>
+<text x="572" y="550.46" font-size="11" font-weight="400" text-anchor="middle" fill="#333333">亲传</text>
+<text x="784" y="552" font-size="12" font-weight="400" text-anchor="end" fill="#8a8a8a">遁一境初期</text>
+<line x1="466" y1="576" x2="794" y2="576" stroke="#e3e3e3" stroke-width="1"/>
+<circle cx="488" cy="600" r="15" fill="#f2f2f2" stroke="#bdbdbd" stroke-width="1.5"/>
+<circle cx="488" cy="596.25" r="4.8" fill="#fff" stroke="#bdbdbd" stroke-width="1.5"/>
+<path d="M 479 609.3 Q 488 600.75 497 609.3" fill="none" stroke="#bdbdbd" stroke-width="1.5"/>
+<text x="514" y="606" font-size="14" font-weight="600" text-anchor="start" fill="#333333">寒江</text>
+<rect x="552" y="589" width="40" height="23" rx="11.5" fill="#fff" stroke="#bdbdbd" stroke-width="1.5"/>
+<text x="572" y="604.46" font-size="11" font-weight="400" text-anchor="middle" fill="#333333">内门</text>
+<text x="784" y="606" font-size="12" font-weight="400" text-anchor="end" fill="#8a8a8a">斩我境中期</text>
+<line x1="466" y1="630" x2="794" y2="630" stroke="#e3e3e3" stroke-width="1"/>
+<circle cx="488" cy="654" r="15" fill="#f2f2f2" stroke="#bdbdbd" stroke-width="1.5"/>
+<circle cx="488" cy="650.25" r="4.8" fill="#fff" stroke="#bdbdbd" stroke-width="1.5"/>
+<path d="M 479 663.3 Q 488 654.75 497 663.3" fill="none" stroke="#bdbdbd" stroke-width="1.5"/>
+<text x="514" y="660" font-size="14" font-weight="600" text-anchor="start" fill="#333333">问道</text>
+<rect x="552" y="643" width="40" height="23" rx="11.5" fill="#fff" stroke="#bdbdbd" stroke-width="1.5"/>
+<text x="572" y="658.46" font-size="11" font-weight="400" text-anchor="middle" fill="#333333">外门</text>
+<text x="784" y="660" font-size="12" font-weight="400" text-anchor="end" fill="#8a8a8a">斩我境初期</text>
+<line x1="466" y1="684" x2="794" y2="684" stroke="#e3e3e3" stroke-width="1"/>
+<circle cx="488" cy="708" r="15" fill="#f2f2f2" stroke="#bdbdbd" stroke-width="1.5"/>
+<circle cx="488" cy="704.25" r="4.8" fill="#fff" stroke="#bdbdbd" stroke-width="1.5"/>
+<path d="M 479 717.3 Q 488 708.75 497 717.3" fill="none" stroke="#bdbdbd" stroke-width="1.5"/>
+<text x="514" y="714" font-size="14" font-weight="600" text-anchor="start" fill="#333333">松风</text>
+<rect x="552" y="697" width="40" height="23" rx="11.5" fill="#fff" stroke="#bdbdbd" stroke-width="1.5"/>
+<text x="572" y="712.46" font-size="11" font-weight="400" text-anchor="middle" fill="#333333">外门</text>
+<text x="784" y="714" font-size="12" font-weight="400" text-anchor="end" fill="#8a8a8a">大乘境圆满</text>
+<line x1="466" y1="738" x2="794" y2="738" stroke="#e3e3e3" stroke-width="1"/>
+<line x1="450" y1="780" x2="810" y2="780" stroke="#bdbdbd" stroke-width="1"/>
+<rect x="476" y="794" width="20" height="20" rx="5" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<text x="486" y="832" font-size="11" font-weight="400" text-anchor="middle" fill="#8a8a8a">总览</text>
+<rect x="548" y="794" width="20" height="20" rx="5" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<text x="558" y="832" font-size="11" font-weight="400" text-anchor="middle" fill="#8a8a8a">修炼</text>
+<rect x="620" y="794" width="20" height="20" rx="5" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<text x="630" y="832" font-size="11" font-weight="400" text-anchor="middle" fill="#8a8a8a">背包</text>
+<rect x="692" y="794" width="20" height="20" rx="5" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<text x="702" y="832" font-size="11" font-weight="400" text-anchor="middle" fill="#8a8a8a">排行</text>
+<rect x="764" y="794" width="20" height="20" rx="5" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<text x="774" y="832" font-size="11" font-weight="400" text-anchor="middle" fill="#8a8a8a">我的</text>
+<rect x="860" y="70" width="360" height="780" rx="36" fill="#fff" stroke="#333333" stroke-width="2"/>
+<rect x="990" y="82" width="100" height="18" rx="9" fill="#333333" stroke="none" stroke-width="1.5"/>
+<text x="890" y="96" font-size="12" font-weight="600" text-anchor="start" fill="#333333">9:41</text>
+<text x="884" y="140" font-size="17" font-weight="400" text-anchor="start" fill="#333333">✕</text>
+<text x="1040" y="138" font-size="16" font-weight="600" text-anchor="middle" fill="#333333">坊市</text>
+<text x="1196" y="138" font-size="18" font-weight="700" text-anchor="end" fill="#333333">···</text>
+<line x1="860" y1="152" x2="1220" y2="152" stroke="#bdbdbd" stroke-width="1"/>
+<rect x="876" y="166" width="328" height="34" rx="4" fill="#fff" stroke="#777" stroke-width="1.5"/>
+<text x="888" y="188" font-size="14" font-weight="400" text-anchor="start" fill="#8a8a8a">搜索物品或卖家</text>
+<rect x="876" y="210" width="42" height="24" rx="12" fill="#e6e6e6" stroke="#bdbdbd" stroke-width="1.5"/>
+<text x="897" y="226.32" font-size="12" font-weight="400" text-anchor="middle" fill="#333333">全部</text>
+<rect x="926" y="210" width="42" height="24" rx="12" fill="#fff" stroke="#bdbdbd" stroke-width="1.5"/>
+<text x="947" y="226.32" font-size="12" font-weight="400" text-anchor="middle" fill="#333333">丹药</text>
+<rect x="976" y="210" width="42" height="24" rx="12" fill="#fff" stroke="#bdbdbd" stroke-width="1.5"/>
+<text x="997" y="226.32" font-size="12" font-weight="400" text-anchor="middle" fill="#333333">装备</text>
+<rect x="1026" y="210" width="42" height="24" rx="12" fill="#fff" stroke="#bdbdbd" stroke-width="1.5"/>
+<text x="1047" y="226.32" font-size="12" font-weight="400" text-anchor="middle" fill="#333333">功法</text>
+<rect x="1076" y="210" width="42" height="24" rx="12" fill="#fff" stroke="#bdbdbd" stroke-width="1.5"/>
+<text x="1097" y="226.32" font-size="12" font-weight="400" text-anchor="middle" fill="#333333">材料</text>
+<rect x="876" y="260" width="56" height="56" rx="4" fill="#f2f2f2" stroke="#bdbdbd" stroke-width="1.5"/>
+<line x1="876" y1="260" x2="932" y2="316" stroke="#bdbdbd" stroke-width="1"/>
+<line x1="932" y1="260" x2="876" y2="316" stroke="#bdbdbd" stroke-width="1"/>
+<text x="944" y="280" font-size="14" font-weight="600" text-anchor="start" fill="#333333">渡厄丹</text>
+<text x="944" y="302" font-size="11" font-weight="400" text-anchor="start" fill="#8a8a8a">卖家 紫阳子 · 剩余 3</text>
+<text x="1204" y="280" font-size="13" font-weight="700" text-anchor="end" fill="#333333">1,200,000 灵石</text>
+<rect x="1144" y="292" width="60" height="28" rx="6" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<text x="1174" y="310.32" font-size="12" font-weight="400" text-anchor="middle" fill="#333333">去 QQ</text>
+<line x1="876" y1="330" x2="1204" y2="330" stroke="#e3e3e3" stroke-width="1"/>
+<rect x="876" y="344" width="56" height="56" rx="4" fill="#f2f2f2" stroke="#bdbdbd" stroke-width="1.5"/>
+<line x1="876" y1="344" x2="932" y2="400" stroke="#bdbdbd" stroke-width="1"/>
+<line x1="932" y1="344" x2="876" y2="400" stroke="#bdbdbd" stroke-width="1"/>
+<text x="944" y="364" font-size="14" font-weight="600" text-anchor="start" fill="#333333">玄铁剑</text>
+<text x="944" y="386" font-size="11" font-weight="400" text-anchor="start" fill="#8a8a8a">卖家 寒江 · 剩余 3</text>
+<text x="1204" y="364" font-size="13" font-weight="700" text-anchor="end" fill="#333333">8,800,000 灵石</text>
+<rect x="1144" y="376" width="60" height="28" rx="6" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<text x="1174" y="394.32" font-size="12" font-weight="400" text-anchor="middle" fill="#333333">去 QQ</text>
+<line x1="876" y1="414" x2="1204" y2="414" stroke="#e3e3e3" stroke-width="1"/>
+<rect x="876" y="428" width="56" height="56" rx="4" fill="#f2f2f2" stroke="#bdbdbd" stroke-width="1.5"/>
+<line x1="876" y1="428" x2="932" y2="484" stroke="#bdbdbd" stroke-width="1"/>
+<line x1="932" y1="428" x2="876" y2="484" stroke="#bdbdbd" stroke-width="1"/>
+<text x="944" y="448" font-size="14" font-weight="600" text-anchor="start" fill="#333333">青木诀</text>
+<text x="944" y="470" font-size="11" font-weight="400" text-anchor="start" fill="#8a8a8a">卖家 落霞 · 剩余 3</text>
+<text x="1204" y="448" font-size="13" font-weight="700" text-anchor="end" fill="#333333">3,000,000 灵石</text>
+<rect x="1144" y="460" width="60" height="28" rx="6" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<text x="1174" y="478.32" font-size="12" font-weight="400" text-anchor="middle" fill="#333333">去 QQ</text>
+<line x1="876" y1="498" x2="1204" y2="498" stroke="#e3e3e3" stroke-width="1"/>
+<rect x="876" y="512" width="56" height="56" rx="4" fill="#f2f2f2" stroke="#bdbdbd" stroke-width="1.5"/>
+<line x1="876" y1="512" x2="932" y2="568" stroke="#bdbdbd" stroke-width="1"/>
+<line x1="932" y1="512" x2="876" y2="568" stroke="#bdbdbd" stroke-width="1"/>
+<text x="944" y="532" font-size="14" font-weight="600" text-anchor="start" fill="#333333">筑基丹</text>
+<text x="944" y="554" font-size="11" font-weight="400" text-anchor="start" fill="#8a8a8a">卖家 白石 · 剩余 3</text>
+<text x="1204" y="532" font-size="13" font-weight="700" text-anchor="end" fill="#333333">560,000 灵石</text>
+<rect x="1144" y="544" width="60" height="28" rx="6" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<text x="1174" y="562.32" font-size="12" font-weight="400" text-anchor="middle" fill="#333333">去 QQ</text>
+<line x1="876" y1="582" x2="1204" y2="582" stroke="#e3e3e3" stroke-width="1"/>
+<rect x="876" y="596" width="56" height="56" rx="4" fill="#f2f2f2" stroke="#bdbdbd" stroke-width="1.5"/>
+<line x1="876" y1="596" x2="932" y2="652" stroke="#bdbdbd" stroke-width="1"/>
+<line x1="932" y1="596" x2="876" y2="652" stroke="#bdbdbd" stroke-width="1"/>
+<text x="944" y="616" font-size="14" font-weight="600" text-anchor="start" fill="#333333">灵草 ×10</text>
+<text x="944" y="638" font-size="11" font-weight="400" text-anchor="start" fill="#8a8a8a">卖家 松风 · 剩余 3</text>
+<text x="1204" y="616" font-size="13" font-weight="700" text-anchor="end" fill="#333333">90,000 灵石</text>
+<rect x="1144" y="628" width="60" height="28" rx="6" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<text x="1174" y="646.32" font-size="12" font-weight="400" text-anchor="middle" fill="#333333">去 QQ</text>
+<line x1="876" y1="666" x2="1204" y2="666" stroke="#e3e3e3" stroke-width="1"/>
+<rect x="876" y="680" width="56" height="56" rx="4" fill="#f2f2f2" stroke="#bdbdbd" stroke-width="1.5"/>
+<line x1="876" y1="680" x2="932" y2="736" stroke="#bdbdbd" stroke-width="1"/>
+<line x1="932" y1="680" x2="876" y2="736" stroke="#bdbdbd" stroke-width="1"/>
+<text x="944" y="700" font-size="14" font-weight="600" text-anchor="start" fill="#333333">聚灵符</text>
+<text x="944" y="722" font-size="11" font-weight="400" text-anchor="start" fill="#8a8a8a">卖家 问道 · 剩余 3</text>
+<text x="1204" y="700" font-size="13" font-weight="700" text-anchor="end" fill="#333333">150,000 灵石</text>
+<rect x="1144" y="712" width="60" height="28" rx="6" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<text x="1174" y="730.32" font-size="12" font-weight="400" text-anchor="middle" fill="#333333">去 QQ</text>
+<line x1="876" y1="750" x2="1204" y2="750" stroke="#e3e3e3" stroke-width="1"/>
+<line x1="860" y1="780" x2="1220" y2="780" stroke="#bdbdbd" stroke-width="1"/>
+<rect x="886" y="794" width="20" height="20" rx="5" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<text x="896" y="832" font-size="11" font-weight="400" text-anchor="middle" fill="#8a8a8a">总览</text>
+<rect x="958" y="794" width="20" height="20" rx="5" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<text x="968" y="832" font-size="11" font-weight="400" text-anchor="middle" fill="#8a8a8a">修炼</text>
+<rect x="1030" y="794" width="20" height="20" rx="5" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<text x="1040" y="832" font-size="11" font-weight="400" text-anchor="middle" fill="#8a8a8a">背包</text>
+<rect x="1102" y="794" width="20" height="20" rx="5" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<text x="1112" y="832" font-size="11" font-weight="400" text-anchor="middle" fill="#8a8a8a">排行</text>
+<rect x="1174" y="794" width="20" height="20" rx="5" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<text x="1184" y="832" font-size="11" font-weight="400" text-anchor="middle" fill="#8a8a8a">我的</text>
+<circle cx="58" cy="178" r="11" fill="#d0453a" stroke="none" stroke-width="1.5"/>
+<text x="58" y="182.5" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">1</text>
+<circle cx="58" cy="712" r="11" fill="#d0453a" stroke="none" stroke-width="1.5"/>
+<text x="58" y="716.5" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">2</text>
+<circle cx="708" cy="273" r="11" fill="#d0453a" stroke="none" stroke-width="1.5"/>
+<text x="708" y="277.5" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">3</text>
+<circle cx="1214" cy="306" r="11" fill="#d0453a" stroke="none" stroke-width="1.5"/>
+<text x="1214" y="310.5" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">4</text>
+<circle cx="1212" cy="166" r="11" fill="#d0453a" stroke="none" stroke-width="1.5"/>
+<text x="1212" y="170.5" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">5</text>
+<rect x="1260" y="70" width="350" height="800" rx="10" fill="#fff" stroke="#bdbdbd" stroke-width="1.5"/>
+<text x="1280" y="106" font-size="18" font-weight="700" text-anchor="start" fill="#333333">标注说明</text>
+<circle cx="1290" cy="141" r="11" fill="#d0453a" stroke="none" stroke-width="1.5"/>
+<text x="1290" y="145.5" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">1</text>
+<text x="1310" y="146" font-size="14" font-weight="400" text-anchor="start" fill="#333333">查看类页面对所有登录玩家开放，替代 QQ </text>
+<text x="1310" y="168" font-size="14" font-weight="400" text-anchor="start" fill="#333333">里刷屏的排行榜、宗门信息、坊市列表长文本。</text>
+<circle cx="1290" cy="201" r="11" fill="#d0453a" stroke="none" stroke-width="1.5"/>
+<text x="1290" y="205.5" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">2</text>
+<text x="1310" y="206" font-size="14" font-weight="400" text-anchor="start" fill="#333333">排行榜底部固定显示“我的排名”。</text>
+<circle cx="1290" cy="239" r="11" fill="#d0453a" stroke="none" stroke-width="1.5"/>
+<text x="1290" y="243.5" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">3</text>
+<text x="1310" y="244" font-size="14" font-weight="400" text-anchor="start" fill="#333333">宗门页按身份给出对应的 QQ 指令入口（如</text>
+<text x="1310" y="266" font-size="14" font-weight="400" text-anchor="start" fill="#333333">加入宗门），点击后复制指令回 QQ。</text>
+<circle cx="1290" cy="299" r="11" fill="#d0453a" stroke="none" stroke-width="1.5"/>
+<text x="1290" y="303.5" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">4</text>
+<text x="1310" y="304" font-size="14" font-weight="400" text-anchor="start" fill="#333333">坊市只读展示；购买、上架在 QQ 中完成，</text>
+<text x="1310" y="326" font-size="14" font-weight="400" text-anchor="start" fill="#333333">网页给出带编号的购买指令。</text>
+<circle cx="1290" cy="359" r="11" fill="#d0453a" stroke="none" stroke-width="1.5"/>
+<text x="1290" y="363.5" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">5</text>
+<text x="1310" y="364" font-size="14" font-weight="400" text-anchor="start" fill="#333333">本页为 P1，只读。</text>
+</svg>

@@ -21,6 +21,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
+from ..config import project_env
 from .mysql_settings import read_settings
 
 
@@ -62,7 +63,7 @@ def _option_file(settings: dict[str, Any]) -> Iterator[Path]:
 
 
 def _resolve_binary(env_name: str, default: str) -> str:
-    configured = os.environ.get(env_name, "").strip()
+    configured = project_env.get_str(env_name)
     if configured:
         if not Path(configured).is_file():
             raise MySQLDumpError(f"{env_name} 指向的文件不存在: {configured}")

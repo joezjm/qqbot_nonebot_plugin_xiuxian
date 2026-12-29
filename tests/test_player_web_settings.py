@@ -28,6 +28,8 @@ class DefaultsTests(unittest.TestCase):
     def test_defaults_are_closed_and_valid(self) -> None:
         settings = _load()
         self.assertFalse(settings.enabled)
+        self.assertFalse(settings.dev_mode)
+        self.assertTrue(settings.cookie_secure())
         self.assertEqual(("127.0.0.1", 5889), (settings.host, settings.port))
         self.assertEqual(("127.0.0.1/32",), settings.trusted_proxies)
         self.assertEqual(86400, settings.view_ticket_ttl)
@@ -155,6 +157,74 @@ class PublicBaseUrlTests(unittest.TestCase):
                 url, error = validate_public_base_url(value)
                 self.assertEqual("", url)
                 self.assertTrue(error)
+
+
+class DevModeTests(unittest.TestCase):
+    LOCAL_URL = "http://127.0.0.1:5889"
+
+    def test_dev_mode_accepts_http_and_local_addresses(self) -> None:
+        cases = {
+            "http://127.0.0.1:5889": "http://127.0.0.1:5889",
+            "http://localhost:5889/": "http://localhost:5889",
+            "http://localhost:80": "http://localhost",
+            "http://192.168.1.10:5889": "http://192.168.1.10:5889",
+            "https://127.0.0.1": "https://127.0.0.1",
+            "https://xiuxian.example.com:443": "https://xiuxian.example.com",
+        }
+        for value, expected in cases.items():
+            with self.subTest(value=value):
+                self.assertEqual((expected, None), validate_public_base_url(value, allow_local=True))
+                settings = _load(public_base_url=value, player_web_enabled=True, player_web_dev_mode=True)
+                self.assertTrue(settings.dev_mode)
+                self.assertEqual((), settings.problems)
+                self.assertEqual(expected, settings.public_base_url)
+                self.assertIsNone(settings.issue_rejection())
+                self.assertTrue(settings.can_listen())
+
+    def test_local_addresses_stay_rejected_without_dev_mode(self) -> None:
+        for value in (self.LOCAL_URL, "http://localhost:5889", "http://192.168.1.10:5889"):
+            with self.subTest(value=value):
+                url, error = validate_public_base_url(value)
+                self.assertEqual("", url)
+                self.assertIn("https", error)
+                settings = _load(public_base_url=value, player_web_enabled=True)
+                self.assertFalse(settings.dev_mode)
+                self.assertEqual(reasons.PLAYER_WEB_NOT_CONFIGURED, settings.issue_rejection())
+
+    def test_dev_mode_keeps_the_other_rules(self) -> None:
+        for value in (
+            "ftp://127.0.0.1",
+            "127.0.0.1:5889",
+            "http://127.0.0.1:5889/app",
+            "http://127.0.0.1:5889/?a=1",
+            "http://127.0.0.1:5889/#x",
+            "http://user:pass@localhost",
+            "http://localhost:99999",
+            "http://bad_name.example.com",
+            "http://xiuxian",
+            "http://127.0.0.1\t:5889",
+        ):
+            with self.subTest(value=value):
+                url, error = validate_public_base_url(value, allow_local=True)
+                self.assertEqual("", url)
+                self.assertTrue(error)
+                settings = _load(public_base_url=value, player_web_enabled=True, player_web_dev_mode=True)
+                self.assertEqual(reasons.PLAYER_WEB_NOT_CONFIGURED, settings.issue_rejection())
+
+    def test_invalid_dev_mode_flag_is_a_config_problem(self) -> None:
+        settings = _load(player_web_dev_mode="maybe", player_web_enabled=True, public_base_url=self.LOCAL_URL)
+        self.assertEqual(["player_web_dev_mode"], _fields(settings))
+        self.assertFalse(settings.dev_mode)
+        self.assertFalse(settings.can_listen())
+        self.assertEqual(reasons.PLAYER_WEB_CONFIG_INVALID, settings.issue_rejection())
+        self.assertTrue(_load(player_web_dev_mode="on").dev_mode)
+        self.assertFalse(_load(player_web_dev_mode="0").dev_mode)
+
+    def test_cookie_secure_only_dropped_for_http_in_dev_mode(self) -> None:
+        self.assertTrue(_load(public_base_url="https://xiuxian.example.com").cookie_secure())
+        self.assertTrue(_load(public_base_url="https://xiuxian.example.com", player_web_dev_mode=True).cookie_secure())
+        self.assertFalse(_load(public_base_url=self.LOCAL_URL, player_web_dev_mode=True).cookie_secure())
+        self.assertTrue(_load(public_base_url=self.LOCAL_URL).cookie_secure())
 
 
 class LandingTests(unittest.TestCase):

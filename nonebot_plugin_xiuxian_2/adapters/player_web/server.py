@@ -86,6 +86,8 @@ def start_player_web_server(
                 f"[玩家网页] 公网访问地址{detail}（来源：{current.public_base_url_source}），"
                 "玩家端照常监听，但不会发放网页链接"
             )
+        if settings.dev_mode:
+            logger.warning("[玩家网页] 本地调试模式已开启：链接可用 http / 本机地址并由浏览器直接打开，请勿用于生产环境")
         try:
             if snapshot is None:
                 provider = runtime.application
@@ -95,7 +97,10 @@ def start_player_web_server(
             read_models = PlayerWebReadModels(log=logger)
             app = create_player_app(
                 settings,
-                register_routes=(make_entry_routes(provider), make_api_routes(provider, read_models)),
+                register_routes=(
+                    make_entry_routes(provider, dev_mode=settings.dev_mode, cookie_secure=settings.cookie_secure()),
+                    make_api_routes(provider, read_models),
+                ),
             )
             server = server_factory(
                 settings.host, settings.port, app, threaded=True, request_handler=RedactingRequestHandler

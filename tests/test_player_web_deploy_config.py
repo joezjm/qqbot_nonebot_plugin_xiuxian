@@ -1,4 +1,4 @@
-"""玩家网页端部署配置：读取 / 保存 / 待重启 / 环境变量覆盖 / 审计 / 重启，以及管理面板路由边界。"""
+"""玩家网页端部署配置：读取 / 保存 / 待重启 / 审计 / 重启，以及管理面板路由边界。"""
 
 from __future__ import annotations
 
@@ -10,7 +10,6 @@ import tempfile
 import unittest
 from datetime import datetime
 from pathlib import Path
-from types import SimpleNamespace
 
 from nonebot_plugin_xiuxian_2.adapters.player_web import runtime
 from nonebot_plugin_xiuxian_2.adapters.web import access, core
@@ -28,8 +27,8 @@ CSRF = "player-web-deploy-csrf"
 
 
 def _snapshot(public_base_url="", *, enabled=True):
-    driver = SimpleNamespace(**({KEY.lower(): public_base_url} if public_base_url else {}))
-    return runtime.build_snapshot({"player_web_enabled": enabled}, environ={}, driver_config=driver, pool_size=8)
+    env_values = {KEY: public_base_url} if public_base_url else {}
+    return runtime.build_snapshot({"player_web_enabled": enabled}, environ=env_values, pool_size=8)
 
 
 class _AppCase(unittest.TestCase):
@@ -38,7 +37,6 @@ class _AppCase(unittest.TestCase):
         self.root = Path(self._directory.name)
         self.path = self.root / "bot.env"
         self.audits: list[dict] = []
-        self.environ: dict[str, str] = {}
         self.snapshot = _snapshot("https://running.example.com")
         self.status = {"state": "running", "reason": "", "listen": "127.0.0.1:5889"}
         self.capability = {"automatic": True, "mode": "manager", "command": "/srv/manage.sh", "message": "ok"}
@@ -53,7 +51,6 @@ class _AppCase(unittest.TestCase):
             env_file=lambda: self.path,
             runtime_snapshot=lambda: self.snapshot,
             server_status=lambda: self.status,
-            environ=lambda: self.environ,
             detect_restart=lambda root: dict(self.capability),
             schedule_restart=lambda capability: self.scheduled.append(capability) or self.schedule_result,
             project_root=lambda: self.root,
@@ -81,7 +78,7 @@ class ReadTests(_AppCase):
         self.assertEqual(field["effective"], "https://running.example.com")
         self.assertEqual(field["effective_source"], "env_file")
         self.assertFalse(field["pending_restart"])
-        self.assertFalse(field["overridden_by_environ"])
+        self.assertNotIn("overridden_by_environ", field)
         self.assertEqual(body["runtime"]["state_text"], "运行中")
         self.assertIsNone(body["runtime"]["issue_rejection"])
         self.assertIn("server_name running.example.com;", body["proxy_examples"]["nginx"])
@@ -93,17 +90,6 @@ class ReadTests(_AppCase):
         field = self.field(self.app().get().body)
         self.assertTrue(field["pending_restart"])
         self.assertEqual(field["saved_error"], "公网访问地址必须以 https:// 开头")
-
-    def test_environment_variable_override_is_reported_and_not_pending(self) -> None:
-        self.environ = {KEY: "https://env.example.com"}
-        self.snapshot = runtime.build_snapshot(
-            {"player_web_enabled": True}, environ=self.environ, driver_config=SimpleNamespace(), pool_size=8
-        )
-        self.path.write_text(f"{KEY}=https://file.example.com\n", encoding="utf-8")
-        field = self.field(self.app().get().body)
-        self.assertTrue(field["overridden_by_environ"])
-        self.assertFalse(field["pending_restart"])
-        self.assertEqual((field["effective"], field["effective_source"]), ("https://env.example.com", "environ"))
 
     def test_missing_configuration_reports_issue_rejection(self) -> None:
         self.snapshot = _snapshot("", enabled=True)
@@ -181,13 +167,11 @@ class SaveTests(_AppCase):
         self.assertEqual(cleared.body["cleared"], [KEY])
         self.assertEqual(self.path.read_text(encoding="utf-8"), f'{KEY}=""\n')
 
-    def test_environment_override_and_duplicates_are_explained_after_saving(self) -> None:
-        self.environ = {KEY: "https://env.example.com"}
+    def test_duplicates_are_explained_after_saving(self) -> None:
         self.path.write_text(f"{KEY}=https://a.example.com\n{KEY}=https://b.example.com\n", encoding="utf-8")
         body = self.app().save({"values": {KEY: "https://c.example.com"}}, actor="admin-1").body
         self.assertEqual(body["duplicates"], [KEY])
-        self.assertEqual(body["overridden_by_environ"], [KEY])
-        self.assertIn("修改 .env 不会生效", body["message"])
+        self.assertNotIn("overridden_by_environ", body)
         self.assertIn("出现多次", body["message"])
 
     def test_write_failure_reports_reason_and_locator_without_audit(self) -> None:
@@ -248,31 +232,26 @@ class RuntimeSnapshotTests(unittest.TestCase):
     def tearDown(self) -> None:
         runtime.reset_for_tests()
 
-    def test_environment_variable_takes_priority_over_env_file(self) -> None:
-        config = SimpleNamespace(**{KEY.lower(): "https://file.example.com"})
+    def test_public_base_url_comes_only_from_the_env_file(self) -> None:
         self.assertEqual(
-            runtime.read_public_base_url({KEY: "https://env.example.com"}, config), ("https://env.example.com", "environ")
+            runtime.read_public_base_url({KEY: "https://file.example.com"}), ("https://file.example.com", "env_file")
         )
-        self.assertEqual(runtime.read_public_base_url({}, config), ("https://file.example.com", "env_file"))
-        self.assertEqual(runtime.read_public_base_url({}, SimpleNamespace()), ("", "unset"))
+        self.assertEqual(runtime.read_public_base_url({}), ("", "unset"))
 
     def test_admin_port_conflict_is_a_configuration_problem(self) -> None:
         snapshot = runtime.build_snapshot(
             {"player_web_enabled": True, "player_web_port": 15888},
             environ={"XIUXIAN_WEB_PORT": "15888"},
-            driver_config=SimpleNamespace(),
             pool_size=8,
         )
         self.assertEqual(snapshot.settings.issue_rejection(), "player_web_config_invalid")
         self.assertIsNone(runtime.admin_web_port({"XIUXIAN_WEB_PORT": "abc"}))
 
     def test_status_defaults_follow_the_snapshot_until_the_server_reports(self) -> None:
-        runtime._snapshot = runtime.build_snapshot(
-            {"player_web_enabled": False}, environ={}, driver_config=SimpleNamespace(), pool_size=8
-        )
+        runtime._snapshot = runtime.build_snapshot({"player_web_enabled": False}, environ={}, pool_size=8)
         self.assertEqual(runtime.server_status()["state"], "disabled")
         runtime._snapshot = runtime.build_snapshot(
-            {"player_web_enabled": True, "player_web_view_ticket_ttl": 10}, environ={}, driver_config=SimpleNamespace(), pool_size=8
+            {"player_web_enabled": True, "player_web_view_ticket_ttl": 10}, environ={}, pool_size=8
         )
         self.assertEqual(runtime.server_status()["state"], "config_invalid")
         runtime.set_server_status("failed", reason="端口被占用", listen="127.0.0.1:5889")

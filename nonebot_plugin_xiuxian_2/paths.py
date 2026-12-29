@@ -73,7 +73,9 @@ _paths: XiuxianPaths | None = None
 
 def _normalize_data_dir(value: str | os.PathLike[str] | None) -> Path:
     if value is None or not str(value).strip():
-        value = os.environ.get(DATA_DIR_ENV)
+        from .infrastructure.config import project_env
+
+        value = project_env.get(DATA_DIR_ENV)
     if value is None or not str(value).strip():
         return Path.cwd() / "data" / "xiuxian"
     return Path(value).expanduser().resolve(strict=False)
@@ -92,8 +94,12 @@ def configure_paths(data_dir: str | os.PathLike[str] | None = None) -> XiuxianPa
 
 
 def configure_paths_from_nonebot(config: Any) -> XiuxianPaths:
-    value = getattr(config, "xiuxian_data_dir", None)
-    return configure_paths(value)
+    """按 ``.env`` 中的 ``XIUXIAN_DATA_DIR`` 配置路径。
+
+    ``config`` 仅为兼容旧调用保留：``driver.config`` 会混入进程环境变量，不再读取。
+    """
+    del config
+    return configure_paths(None)
 
 
 def get_paths() -> XiuxianPaths:

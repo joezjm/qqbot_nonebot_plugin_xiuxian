@@ -118,6 +118,8 @@ class XiuConfig:
         # Host 白名单，留空不限制；示例 ["127.0.0.1", "example.com"]
         self.player_web_enabled = False
         # 玩家网页端总开关（只读 H5，从 QQ 私聊进入）；重启生效
+        self.player_web_dev_mode = False
+        # 玩家网页端本地调试模式：允许 http / 本机地址，浏览器可直接打开链接；仅本地测试，重启生效
         self.player_web_host = "127.0.0.1"
         # 玩家网页端监听地址；由反向代理提供 HTTPS，默认只监听本机；重启生效
         self.player_web_port = 5889

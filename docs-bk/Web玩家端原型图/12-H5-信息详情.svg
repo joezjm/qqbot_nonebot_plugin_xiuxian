@@ -1,0 +1,295 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1640" height="900" viewBox="0 0 1640 900" font-family="'PingFang SC','Hiragino Sans GB','Microsoft YaHei',sans-serif">
+<rect width="1640" height="900" fill="#fafafa"/>
+<text x="30" y="46" font-size="22" font-weight="700" fill="#333333">12 H5 · 信息详情（背包 / 物品详情 / 修为与突破）</text>
+<text x="1610" y="46" font-size="13" text-anchor="end" fill="#8a8a8a">Web 玩家端原型 · 线稿 v0.9 · 2026-12-29</text>
+<rect x="40" y="70" width="360" height="780" rx="36" fill="#fff" stroke="#333333" stroke-width="2"/>
+<rect x="170" y="82" width="100" height="18" rx="9" fill="#333333" stroke="none" stroke-width="1.5"/>
+<text x="70" y="96" font-size="12" font-weight="600" text-anchor="start" fill="#333333">9:41</text>
+<text x="64" y="140" font-size="17" font-weight="400" text-anchor="start" fill="#333333">✕</text>
+<text x="220" y="138" font-size="16" font-weight="600" text-anchor="middle" fill="#333333">我的背包</text>
+<text x="376" y="138" font-size="18" font-weight="700" text-anchor="end" fill="#333333">···</text>
+<line x1="40" y1="152" x2="400" y2="152" stroke="#bdbdbd" stroke-width="1"/>
+<rect x="56" y="166" width="328" height="34" rx="4" fill="#fff" stroke="#777" stroke-width="1.5"/>
+<text x="68" y="188" font-size="14" font-weight="400" text-anchor="start" fill="#8a8a8a">搜索物品</text>
+<text x="64" y="228" font-size="14" font-weight="700" text-anchor="start" fill="#333333">全部</text>
+<text x="126" y="228" font-size="14" font-weight="400" text-anchor="start" fill="#8a8a8a">丹药</text>
+<text x="188" y="228" font-size="14" font-weight="400" text-anchor="start" fill="#8a8a8a">装备</text>
+<text x="250" y="228" font-size="14" font-weight="400" text-anchor="start" fill="#8a8a8a">功法</text>
+<text x="312" y="228" font-size="14" font-weight="400" text-anchor="start" fill="#8a8a8a">材料</text>
+<line x1="62" y1="238" x2="94" y2="238" stroke="#333333" stroke-width="3"/>
+<rect x="56" y="252" width="100" height="116" rx="8" fill="#fff" stroke="#333333" stroke-width="3"/>
+<rect x="74" y="262" width="64" height="54" rx="4" fill="#f2f2f2" stroke="#bdbdbd" stroke-width="1.5"/>
+<line x1="74" y1="262" x2="138" y2="316" stroke="#bdbdbd" stroke-width="1"/>
+<line x1="138" y1="262" x2="74" y2="316" stroke="#bdbdbd" stroke-width="1"/>
+<text x="106" y="338" font-size="13" font-weight="400" text-anchor="middle" fill="#333333">渡厄丹</text>
+<text x="106" y="358" font-size="11" font-weight="400" text-anchor="middle" fill="#8a8a8a">×20</text>
+<rect x="170" y="252" width="100" height="116" rx="8" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<rect x="188" y="262" width="64" height="54" rx="4" fill="#f2f2f2" stroke="#bdbdbd" stroke-width="1.5"/>
+<line x1="188" y1="262" x2="252" y2="316" stroke="#bdbdbd" stroke-width="1"/>
+<line x1="252" y1="262" x2="188" y2="316" stroke="#bdbdbd" stroke-width="1"/>
+<text x="220" y="338" font-size="13" font-weight="400" text-anchor="middle" fill="#333333">回元丹</text>
+<text x="220" y="358" font-size="11" font-weight="400" text-anchor="middle" fill="#8a8a8a">×5</text>
+<rect x="284" y="252" width="100" height="116" rx="8" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<rect x="302" y="262" width="64" height="54" rx="4" fill="#f2f2f2" stroke="#bdbdbd" stroke-width="1.5"/>
+<line x1="302" y1="262" x2="366" y2="316" stroke="#bdbdbd" stroke-width="1"/>
+<line x1="366" y1="262" x2="302" y2="316" stroke="#bdbdbd" stroke-width="1"/>
+<text x="334" y="338" font-size="13" font-weight="400" text-anchor="middle" fill="#333333">新手长剑</text>
+<text x="334" y="358" font-size="11" font-weight="400" text-anchor="middle" fill="#8a8a8a">已装备</text>
+<rect x="56" y="380" width="100" height="116" rx="8" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<rect x="74" y="390" width="64" height="54" rx="4" fill="#f2f2f2" stroke="#bdbdbd" stroke-width="1.5"/>
+<line x1="74" y1="390" x2="138" y2="444" stroke="#bdbdbd" stroke-width="1"/>
+<line x1="138" y1="390" x2="74" y2="444" stroke="#bdbdbd" stroke-width="1"/>
+<text x="106" y="466" font-size="13" font-weight="400" text-anchor="middle" fill="#333333">青木诀</text>
+<text x="106" y="486" font-size="11" font-weight="400" text-anchor="middle" fill="#8a8a8a">功法</text>
+<rect x="170" y="380" width="100" height="116" rx="8" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<rect x="188" y="390" width="64" height="54" rx="4" fill="#f2f2f2" stroke="#bdbdbd" stroke-width="1.5"/>
+<line x1="188" y1="390" x2="252" y2="444" stroke="#bdbdbd" stroke-width="1"/>
+<line x1="252" y1="390" x2="188" y2="444" stroke="#bdbdbd" stroke-width="1"/>
+<text x="220" y="466" font-size="13" font-weight="400" text-anchor="middle" fill="#333333">灵草</text>
+<text x="220" y="486" font-size="11" font-weight="400" text-anchor="middle" fill="#8a8a8a">×36</text>
+<rect x="284" y="380" width="100" height="116" rx="8" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<rect x="302" y="390" width="64" height="54" rx="4" fill="#f2f2f2" stroke="#bdbdbd" stroke-width="1.5"/>
+<line x1="302" y1="390" x2="366" y2="444" stroke="#bdbdbd" stroke-width="1"/>
+<line x1="366" y1="390" x2="302" y2="444" stroke="#bdbdbd" stroke-width="1"/>
+<text x="334" y="466" font-size="13" font-weight="400" text-anchor="middle" fill="#333333">筑基丹</text>
+<text x="334" y="486" font-size="11" font-weight="400" text-anchor="middle" fill="#8a8a8a">×1</text>
+<rect x="56" y="508" width="100" height="116" rx="8" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<rect x="74" y="518" width="64" height="54" rx="4" fill="#f2f2f2" stroke="#bdbdbd" stroke-width="1.5"/>
+<line x1="74" y1="518" x2="138" y2="572" stroke="#bdbdbd" stroke-width="1"/>
+<line x1="138" y1="518" x2="74" y2="572" stroke="#bdbdbd" stroke-width="1"/>
+<text x="106" y="594" font-size="13" font-weight="400" text-anchor="middle" fill="#333333">布衣</text>
+<text x="106" y="614" font-size="11" font-weight="400" text-anchor="middle" fill="#8a8a8a">已装备</text>
+<rect x="170" y="508" width="100" height="116" rx="8" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<rect x="188" y="518" width="64" height="54" rx="4" fill="#f2f2f2" stroke="#bdbdbd" stroke-width="1.5"/>
+<line x1="188" y1="518" x2="252" y2="572" stroke="#bdbdbd" stroke-width="1"/>
+<line x1="252" y1="518" x2="188" y2="572" stroke="#bdbdbd" stroke-width="1"/>
+<text x="220" y="594" font-size="13" font-weight="400" text-anchor="middle" fill="#333333">玄铁</text>
+<text x="220" y="614" font-size="11" font-weight="400" text-anchor="middle" fill="#8a8a8a">×12</text>
+<rect x="284" y="508" width="100" height="116" rx="8" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<rect x="302" y="518" width="64" height="54" rx="4" fill="#f2f2f2" stroke="#bdbdbd" stroke-width="1.5"/>
+<line x1="302" y1="518" x2="366" y2="572" stroke="#bdbdbd" stroke-width="1"/>
+<line x1="366" y1="518" x2="302" y2="572" stroke="#bdbdbd" stroke-width="1"/>
+<text x="334" y="594" font-size="13" font-weight="400" text-anchor="middle" fill="#333333">聚灵符</text>
+<text x="334" y="614" font-size="11" font-weight="400" text-anchor="middle" fill="#8a8a8a">×3</text>
+<rect x="56" y="636" width="100" height="116" rx="8" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<rect x="74" y="646" width="64" height="54" rx="4" fill="#f2f2f2" stroke="#bdbdbd" stroke-width="1.5"/>
+<line x1="74" y1="646" x2="138" y2="700" stroke="#bdbdbd" stroke-width="1"/>
+<line x1="138" y1="646" x2="74" y2="700" stroke="#bdbdbd" stroke-width="1"/>
+<text x="106" y="722" font-size="13" font-weight="400" text-anchor="middle" fill="#333333">洗髓丹</text>
+<text x="106" y="742" font-size="11" font-weight="400" text-anchor="middle" fill="#8a8a8a">×2</text>
+<rect x="170" y="636" width="100" height="116" rx="8" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<rect x="188" y="646" width="64" height="54" rx="4" fill="#f2f2f2" stroke="#bdbdbd" stroke-width="1.5"/>
+<line x1="188" y1="646" x2="252" y2="700" stroke="#bdbdbd" stroke-width="1"/>
+<line x1="252" y1="646" x2="188" y2="700" stroke="#bdbdbd" stroke-width="1"/>
+<text x="220" y="722" font-size="13" font-weight="400" text-anchor="middle" fill="#333333">天命丹</text>
+<text x="220" y="742" font-size="11" font-weight="400" text-anchor="middle" fill="#8a8a8a">×1</text>
+<rect x="284" y="636" width="100" height="116" rx="8" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<rect x="302" y="646" width="64" height="54" rx="4" fill="#f2f2f2" stroke="#bdbdbd" stroke-width="1.5"/>
+<line x1="302" y1="646" x2="366" y2="700" stroke="#bdbdbd" stroke-width="1"/>
+<line x1="366" y1="646" x2="302" y2="700" stroke="#bdbdbd" stroke-width="1"/>
+<text x="334" y="722" font-size="13" font-weight="400" text-anchor="middle" fill="#333333">兽皮</text>
+<text x="334" y="742" font-size="11" font-weight="400" text-anchor="middle" fill="#8a8a8a">×8</text>
+<line x1="40" y1="780" x2="400" y2="780" stroke="#bdbdbd" stroke-width="1"/>
+<rect x="66" y="794" width="20" height="20" rx="5" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<text x="76" y="832" font-size="11" font-weight="400" text-anchor="middle" fill="#8a8a8a">总览</text>
+<rect x="138" y="794" width="20" height="20" rx="5" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<text x="148" y="832" font-size="11" font-weight="400" text-anchor="middle" fill="#8a8a8a">修炼</text>
+<rect x="210" y="794" width="20" height="20" rx="5" fill="#333333" stroke="#333333" stroke-width="1.5"/>
+<text x="220" y="832" font-size="11" font-weight="700" text-anchor="middle" fill="#333333">背包</text>
+<rect x="282" y="794" width="20" height="20" rx="5" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<text x="292" y="832" font-size="11" font-weight="400" text-anchor="middle" fill="#8a8a8a">排行</text>
+<rect x="354" y="794" width="20" height="20" rx="5" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<text x="364" y="832" font-size="11" font-weight="400" text-anchor="middle" fill="#8a8a8a">我的</text>
+<rect x="450" y="70" width="360" height="780" rx="36" fill="#fff" stroke="#333333" stroke-width="2"/>
+<rect x="580" y="82" width="100" height="18" rx="9" fill="#333333" stroke="none" stroke-width="1.5"/>
+<text x="480" y="96" font-size="12" font-weight="600" text-anchor="start" fill="#333333">9:41</text>
+<text x="474" y="140" font-size="17" font-weight="400" text-anchor="start" fill="#333333">✕</text>
+<text x="630" y="138" font-size="16" font-weight="600" text-anchor="middle" fill="#333333">我的背包</text>
+<text x="786" y="138" font-size="18" font-weight="700" text-anchor="end" fill="#333333">···</text>
+<line x1="450" y1="152" x2="810" y2="152" stroke="#bdbdbd" stroke-width="1"/>
+<rect x="466" y="166" width="328" height="34" rx="4" fill="#fff" stroke="#777" stroke-width="1.5"/>
+<text x="478" y="188" font-size="14" font-weight="400" text-anchor="start" fill="#8a8a8a">搜索物品</text>
+<text x="474" y="228" font-size="14" font-weight="700" text-anchor="start" fill="#333333">全部</text>
+<text x="536" y="228" font-size="14" font-weight="400" text-anchor="start" fill="#8a8a8a">丹药</text>
+<text x="598" y="228" font-size="14" font-weight="400" text-anchor="start" fill="#8a8a8a">装备</text>
+<text x="660" y="228" font-size="14" font-weight="400" text-anchor="start" fill="#8a8a8a">功法</text>
+<text x="722" y="228" font-size="14" font-weight="400" text-anchor="start" fill="#8a8a8a">材料</text>
+<line x1="472" y1="238" x2="504" y2="238" stroke="#333333" stroke-width="3"/>
+<rect x="466" y="252" width="100" height="116" rx="8" fill="#fff" stroke="#333333" stroke-width="3"/>
+<rect x="484" y="262" width="64" height="54" rx="4" fill="#f2f2f2" stroke="#bdbdbd" stroke-width="1.5"/>
+<line x1="484" y1="262" x2="548" y2="316" stroke="#bdbdbd" stroke-width="1"/>
+<line x1="548" y1="262" x2="484" y2="316" stroke="#bdbdbd" stroke-width="1"/>
+<text x="516" y="338" font-size="13" font-weight="400" text-anchor="middle" fill="#333333">渡厄丹</text>
+<text x="516" y="358" font-size="11" font-weight="400" text-anchor="middle" fill="#8a8a8a">×20</text>
+<rect x="580" y="252" width="100" height="116" rx="8" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<rect x="598" y="262" width="64" height="54" rx="4" fill="#f2f2f2" stroke="#bdbdbd" stroke-width="1.5"/>
+<line x1="598" y1="262" x2="662" y2="316" stroke="#bdbdbd" stroke-width="1"/>
+<line x1="662" y1="262" x2="598" y2="316" stroke="#bdbdbd" stroke-width="1"/>
+<text x="630" y="338" font-size="13" font-weight="400" text-anchor="middle" fill="#333333">回元丹</text>
+<text x="630" y="358" font-size="11" font-weight="400" text-anchor="middle" fill="#8a8a8a">×5</text>
+<rect x="694" y="252" width="100" height="116" rx="8" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<rect x="712" y="262" width="64" height="54" rx="4" fill="#f2f2f2" stroke="#bdbdbd" stroke-width="1.5"/>
+<line x1="712" y1="262" x2="776" y2="316" stroke="#bdbdbd" stroke-width="1"/>
+<line x1="776" y1="262" x2="712" y2="316" stroke="#bdbdbd" stroke-width="1"/>
+<text x="744" y="338" font-size="13" font-weight="400" text-anchor="middle" fill="#333333">新手长剑</text>
+<text x="744" y="358" font-size="11" font-weight="400" text-anchor="middle" fill="#8a8a8a">已装备</text>
+<rect x="466" y="380" width="100" height="116" rx="8" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<rect x="484" y="390" width="64" height="54" rx="4" fill="#f2f2f2" stroke="#bdbdbd" stroke-width="1.5"/>
+<line x1="484" y1="390" x2="548" y2="444" stroke="#bdbdbd" stroke-width="1"/>
+<line x1="548" y1="390" x2="484" y2="444" stroke="#bdbdbd" stroke-width="1"/>
+<text x="516" y="466" font-size="13" font-weight="400" text-anchor="middle" fill="#333333">青木诀</text>
+<text x="516" y="486" font-size="11" font-weight="400" text-anchor="middle" fill="#8a8a8a">功法</text>
+<rect x="580" y="380" width="100" height="116" rx="8" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<rect x="598" y="390" width="64" height="54" rx="4" fill="#f2f2f2" stroke="#bdbdbd" stroke-width="1.5"/>
+<line x1="598" y1="390" x2="662" y2="444" stroke="#bdbdbd" stroke-width="1"/>
+<line x1="662" y1="390" x2="598" y2="444" stroke="#bdbdbd" stroke-width="1"/>
+<text x="630" y="466" font-size="13" font-weight="400" text-anchor="middle" fill="#333333">灵草</text>
+<text x="630" y="486" font-size="11" font-weight="400" text-anchor="middle" fill="#8a8a8a">×36</text>
+<rect x="694" y="380" width="100" height="116" rx="8" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<rect x="712" y="390" width="64" height="54" rx="4" fill="#f2f2f2" stroke="#bdbdbd" stroke-width="1.5"/>
+<line x1="712" y1="390" x2="776" y2="444" stroke="#bdbdbd" stroke-width="1"/>
+<line x1="776" y1="390" x2="712" y2="444" stroke="#bdbdbd" stroke-width="1"/>
+<text x="744" y="466" font-size="13" font-weight="400" text-anchor="middle" fill="#333333">筑基丹</text>
+<text x="744" y="486" font-size="11" font-weight="400" text-anchor="middle" fill="#8a8a8a">×1</text>
+<rect x="466" y="508" width="100" height="116" rx="8" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<rect x="484" y="518" width="64" height="54" rx="4" fill="#f2f2f2" stroke="#bdbdbd" stroke-width="1.5"/>
+<line x1="484" y1="518" x2="548" y2="572" stroke="#bdbdbd" stroke-width="1"/>
+<line x1="548" y1="518" x2="484" y2="572" stroke="#bdbdbd" stroke-width="1"/>
+<text x="516" y="594" font-size="13" font-weight="400" text-anchor="middle" fill="#333333">布衣</text>
+<text x="516" y="614" font-size="11" font-weight="400" text-anchor="middle" fill="#8a8a8a">已装备</text>
+<rect x="580" y="508" width="100" height="116" rx="8" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<rect x="598" y="518" width="64" height="54" rx="4" fill="#f2f2f2" stroke="#bdbdbd" stroke-width="1.5"/>
+<line x1="598" y1="518" x2="662" y2="572" stroke="#bdbdbd" stroke-width="1"/>
+<line x1="662" y1="518" x2="598" y2="572" stroke="#bdbdbd" stroke-width="1"/>
+<text x="630" y="594" font-size="13" font-weight="400" text-anchor="middle" fill="#333333">玄铁</text>
+<text x="630" y="614" font-size="11" font-weight="400" text-anchor="middle" fill="#8a8a8a">×12</text>
+<rect x="694" y="508" width="100" height="116" rx="8" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<rect x="712" y="518" width="64" height="54" rx="4" fill="#f2f2f2" stroke="#bdbdbd" stroke-width="1.5"/>
+<line x1="712" y1="518" x2="776" y2="572" stroke="#bdbdbd" stroke-width="1"/>
+<line x1="776" y1="518" x2="712" y2="572" stroke="#bdbdbd" stroke-width="1"/>
+<text x="744" y="594" font-size="13" font-weight="400" text-anchor="middle" fill="#333333">聚灵符</text>
+<text x="744" y="614" font-size="11" font-weight="400" text-anchor="middle" fill="#8a8a8a">×3</text>
+<rect x="466" y="636" width="100" height="116" rx="8" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<rect x="484" y="646" width="64" height="54" rx="4" fill="#f2f2f2" stroke="#bdbdbd" stroke-width="1.5"/>
+<line x1="484" y1="646" x2="548" y2="700" stroke="#bdbdbd" stroke-width="1"/>
+<line x1="548" y1="646" x2="484" y2="700" stroke="#bdbdbd" stroke-width="1"/>
+<text x="516" y="722" font-size="13" font-weight="400" text-anchor="middle" fill="#333333">洗髓丹</text>
+<text x="516" y="742" font-size="11" font-weight="400" text-anchor="middle" fill="#8a8a8a">×2</text>
+<rect x="580" y="636" width="100" height="116" rx="8" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<rect x="598" y="646" width="64" height="54" rx="4" fill="#f2f2f2" stroke="#bdbdbd" stroke-width="1.5"/>
+<line x1="598" y1="646" x2="662" y2="700" stroke="#bdbdbd" stroke-width="1"/>
+<line x1="662" y1="646" x2="598" y2="700" stroke="#bdbdbd" stroke-width="1"/>
+<text x="630" y="722" font-size="13" font-weight="400" text-anchor="middle" fill="#333333">天命丹</text>
+<text x="630" y="742" font-size="11" font-weight="400" text-anchor="middle" fill="#8a8a8a">×1</text>
+<rect x="694" y="636" width="100" height="116" rx="8" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<rect x="712" y="646" width="64" height="54" rx="4" fill="#f2f2f2" stroke="#bdbdbd" stroke-width="1.5"/>
+<line x1="712" y1="646" x2="776" y2="700" stroke="#bdbdbd" stroke-width="1"/>
+<line x1="776" y1="646" x2="712" y2="700" stroke="#bdbdbd" stroke-width="1"/>
+<text x="744" y="722" font-size="13" font-weight="400" text-anchor="middle" fill="#333333">兽皮</text>
+<text x="744" y="742" font-size="11" font-weight="400" text-anchor="middle" fill="#8a8a8a">×8</text>
+<rect x="450" y="152" width="360" height="268" fill="#000" fill-opacity="0.32"/>
+<rect x="452" y="390" width="356" height="458" rx="30" fill="#fff" stroke="#333333" stroke-width="2"/>
+<rect x="610" y="402" width="40" height="5" rx="2.5" fill="#bdbdbd" stroke="none" stroke-width="1.5"/>
+<text x="784" y="426" font-size="16" font-weight="400" text-anchor="end" fill="#333333">✕</text>
+<rect x="474" y="414" width="80" height="80" rx="4" fill="#f2f2f2" stroke="#bdbdbd" stroke-width="1.5"/>
+<line x1="474" y1="414" x2="554" y2="494" stroke="#bdbdbd" stroke-width="1"/>
+<line x1="554" y1="414" x2="474" y2="494" stroke="#bdbdbd" stroke-width="1"/>
+<text x="570" y="442" font-size="18" font-weight="700" text-anchor="start" fill="#333333">渡厄丹</text>
+<text x="570" y="468" font-size="12" font-weight="400" text-anchor="start" fill="#8a8a8a">丹药 · 持有 20 · 可交易</text>
+<text x="474" y="528" font-size="13" font-weight="400" text-anchor="start" fill="#333333">突破失败时不扣修为，并增加失败加成。请在「突破 </text>
+<text x="474" y="548" font-size="13" font-weight="400" text-anchor="start" fill="#333333">→ 渡厄突破」中消耗，直接使用不会触发保护。</text>
+<text x="474" y="612" font-size="12" font-weight="400" text-anchor="start" fill="#8a8a8a">获取途径：新手礼包、坊市、秘境</text>
+<rect x="474" y="636" width="312" height="44" rx="6" fill="#444" stroke="#333333" stroke-width="1.5"/>
+<text x="630" y="663.04" font-size="14" font-weight="600" text-anchor="middle" fill="#fff">去 QQ 渡厄突破（复制指令）</text>
+<rect x="474" y="692" width="312" height="44" rx="6" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<text x="630" y="719.04" font-size="14" font-weight="400" text-anchor="middle" fill="#333333">查看修为与突破</text>
+<text x="630" y="776" font-size="12" font-weight="400" text-anchor="middle" fill="#8a8a8a">网页只能查看，使用物品请回 QQ 发送指令</text>
+<rect x="860" y="70" width="360" height="780" rx="36" fill="#fff" stroke="#333333" stroke-width="2"/>
+<rect x="990" y="82" width="100" height="18" rx="9" fill="#333333" stroke="none" stroke-width="1.5"/>
+<text x="890" y="96" font-size="12" font-weight="600" text-anchor="start" fill="#333333">9:41</text>
+<text x="884" y="140" font-size="17" font-weight="400" text-anchor="start" fill="#333333">✕</text>
+<text x="1040" y="138" font-size="16" font-weight="600" text-anchor="middle" fill="#333333">修为与突破</text>
+<text x="1196" y="138" font-size="18" font-weight="700" text-anchor="end" fill="#333333">···</text>
+<line x1="860" y1="152" x2="1220" y2="152" stroke="#bdbdbd" stroke-width="1"/>
+<rect x="876" y="166" width="328" height="148" rx="10" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<text x="892" y="190" font-size="13" font-weight="400" text-anchor="start" fill="#8a8a8a">当前修为</text>
+<text x="892" y="224" font-size="26" font-weight="700" text-anchor="start" fill="#333333">1,250</text>
+<text x="976" y="224" font-size="15" font-weight="400" text-anchor="start" fill="#8a8a8a">/ 2,000</text>
+<rect x="892" y="238" width="296" height="12" rx="6" fill="#f2f2f2" stroke="#333333" stroke-width="1.2"/>
+<rect x="892" y="238" width="185" height="12" rx="6" fill="#888" stroke="none" stroke-width="1.5"/>
+<text x="892" y="276" font-size="13" font-weight="400" text-anchor="start" fill="#333333">每分钟修为　约 120</text>
+<text x="892" y="300" font-size="12" font-weight="400" text-anchor="start" fill="#8a8a8a">本境上限　3,000</text>
+<rect x="876" y="328" width="328" height="164" rx="10" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<text x="894" y="360" font-size="16" font-weight="600" text-anchor="start" fill="#333333">突破条件</text>
+<line x1="894" y1="374" x2="1186" y2="374" stroke="#bdbdbd" stroke-width="1"/>
+<text x="894" y="400" font-size="13" font-weight="400" text-anchor="start" fill="#8a8a8a">下一境界</text>
+<text x="1186" y="400" font-size="13" font-weight="600" text-anchor="end" fill="#333333">感气境中期</text>
+<text x="894" y="424" font-size="13" font-weight="400" text-anchor="start" fill="#8a8a8a">基础参数</text>
+<text x="1186" y="424" font-size="13" font-weight="600" text-anchor="end" fill="#333333">42</text>
+<text x="894" y="448" font-size="13" font-weight="400" text-anchor="start" fill="#8a8a8a">失败加成</text>
+<text x="1186" y="448" font-size="13" font-weight="600" text-anchor="end" fill="#333333">+8</text>
+<text x="894" y="472" font-size="13" font-weight="400" text-anchor="start" fill="#8a8a8a">实际成功率</text>
+<text x="1186" y="472" font-size="13" font-weight="600" text-anchor="end" fill="#333333">50 / 101 ≈ 49.5%</text>
+<rect x="876" y="504" width="328" height="206" rx="10" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<text x="894" y="536" font-size="16" font-weight="600" text-anchor="start" fill="#333333">突破记录</text>
+<line x1="894" y1="550" x2="1186" y2="550" stroke="#bdbdbd" stroke-width="1"/>
+<line x1="900" y1="566" x2="900" y2="676" stroke="#bdbdbd" stroke-width="1.5"/>
+<circle cx="900" cy="566" r="5" fill="#333333" stroke="#333333" stroke-width="1.5"/>
+<text x="914" y="571" font-size="11" font-weight="400" text-anchor="start" fill="#8a8a8a">12-29 10:18</text>
+<text x="994" y="571" font-size="12" font-weight="400" text-anchor="start" fill="#333333">渡厄突破 · 失败，加成 +8</text>
+<circle cx="900" cy="602" r="5" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<text x="914" y="607" font-size="11" font-weight="400" text-anchor="start" fill="#8a8a8a">12-28 21:02</text>
+<text x="994" y="607" font-size="12" font-weight="400" text-anchor="start" fill="#333333">直接突破 · 成功 → 感气境初期</text>
+<circle cx="900" cy="638" r="5" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<text x="914" y="643" font-size="11" font-weight="400" text-anchor="start" fill="#8a8a8a">12-28 20:55</text>
+<text x="994" y="643" font-size="12" font-weight="400" text-anchor="start" fill="#333333">灵石修炼 · 修为 +900</text>
+<circle cx="900" cy="674" r="5" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<text x="914" y="679" font-size="11" font-weight="400" text-anchor="start" fill="#8a8a8a">12-28 20:40</text>
+<text x="994" y="679" font-size="12" font-weight="400" text-anchor="start" fill="#333333">创建角色 · 江湖好手</text>
+<rect x="876" y="724" width="328" height="44" rx="6" fill="#444" stroke="#333333" stroke-width="1.5"/>
+<text x="1040" y="751.04" font-size="14" font-weight="600" text-anchor="middle" fill="#fff">去 QQ 突破（复制指令）</text>
+<line x1="860" y1="780" x2="1220" y2="780" stroke="#bdbdbd" stroke-width="1"/>
+<rect x="886" y="794" width="20" height="20" rx="5" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<text x="896" y="832" font-size="11" font-weight="400" text-anchor="middle" fill="#8a8a8a">总览</text>
+<rect x="958" y="794" width="20" height="20" rx="5" fill="#333333" stroke="#333333" stroke-width="1.5"/>
+<text x="968" y="832" font-size="11" font-weight="700" text-anchor="middle" fill="#333333">修炼</text>
+<rect x="1030" y="794" width="20" height="20" rx="5" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<text x="1040" y="832" font-size="11" font-weight="400" text-anchor="middle" fill="#8a8a8a">背包</text>
+<rect x="1102" y="794" width="20" height="20" rx="5" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<text x="1112" y="832" font-size="11" font-weight="400" text-anchor="middle" fill="#8a8a8a">排行</text>
+<rect x="1174" y="794" width="20" height="20" rx="5" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<text x="1184" y="832" font-size="11" font-weight="400" text-anchor="middle" fill="#8a8a8a">我的</text>
+<circle cx="58" cy="238" r="11" fill="#d0453a" stroke="none" stroke-width="1.5"/>
+<text x="58" y="242.5" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">1</text>
+<circle cx="470" cy="402" r="11" fill="#d0453a" stroke="none" stroke-width="1.5"/>
+<text x="470" y="406.5" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">2</text>
+<circle cx="470" cy="658" r="11" fill="#d0453a" stroke="none" stroke-width="1.5"/>
+<text x="470" y="662.5" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">3</text>
+<circle cx="878" cy="178" r="11" fill="#d0453a" stroke="none" stroke-width="1.5"/>
+<text x="878" y="182.5" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">4</text>
+<circle cx="878" cy="340" r="11" fill="#d0453a" stroke="none" stroke-width="1.5"/>
+<text x="878" y="344.5" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">5</text>
+<rect x="1260" y="70" width="350" height="800" rx="10" fill="#fff" stroke="#bdbdbd" stroke-width="1.5"/>
+<text x="1280" y="106" font-size="18" font-weight="700" text-anchor="start" fill="#333333">标注说明</text>
+<circle cx="1290" cy="141" r="11" fill="#d0453a" stroke="none" stroke-width="1.5"/>
+<text x="1290" y="145.5" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">1</text>
+<text x="1310" y="146" font-size="14" font-weight="400" text-anchor="start" fill="#333333">背包按类型分栏、可搜索，三列网格适配手机</text>
+<text x="1310" y="168" font-size="14" font-weight="400" text-anchor="start" fill="#333333">屏宽。</text>
+<circle cx="1290" cy="201" r="11" fill="#d0453a" stroke="none" stroke-width="1.5"/>
+<text x="1290" y="205.5" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">2</text>
+<text x="1310" y="206" font-size="14" font-weight="400" text-anchor="start" fill="#333333">物品详情用底部弹层，不跳页；关闭后保留列</text>
+<text x="1310" y="228" font-size="14" font-weight="400" text-anchor="start" fill="#333333">表滚动位置。</text>
+<circle cx="1290" cy="261" r="11" fill="#d0453a" stroke="none" stroke-width="1.5"/>
+<text x="1290" y="265.5" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">3</text>
+<text x="1310" y="266" font-size="14" font-weight="400" text-anchor="start" fill="#333333">按钮给出该物品在 QQ 中的指令（如「使用 </text>
+<text x="1310" y="288" font-size="14" font-weight="400" text-anchor="start" fill="#333333">回元丹」；突破类丹药给出「渡厄突破」），</text>
+<text x="1310" y="310" font-size="14" font-weight="400" text-anchor="start" fill="#333333">复制后回 QQ 发送，网页不直接使用。</text>
+<circle cx="1290" cy="343" r="11" fill="#d0453a" stroke="none" stroke-width="1.5"/>
+<text x="1290" y="347.5" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">4</text>
+<text x="1310" y="348" font-size="14" font-weight="400" text-anchor="start" fill="#333333">修为页把“我的修为”“突破概率”“我的突破统</text>
+<text x="1310" y="370" font-size="14" font-weight="400" text-anchor="start" fill="#333333">计”三条指令的信息合到一页。</text>
+<circle cx="1290" cy="403" r="11" fill="#d0453a" stroke="none" stroke-width="1.5"/>
+<text x="1290" y="407.5" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">5</text>
+<text x="1310" y="408" font-size="14" font-weight="400" text-anchor="start" fill="#333333">概率按真实判定展示（0~100 共 101 个结</text>
+<text x="1310" y="430" font-size="14" font-weight="400" text-anchor="start" fill="#333333">果）。</text>
+</svg>

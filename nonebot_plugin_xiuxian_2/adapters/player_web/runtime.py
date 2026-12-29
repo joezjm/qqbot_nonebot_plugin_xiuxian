@@ -1,19 +1,16 @@
 """玩家网页端运行期状态：启动时一次性读取的配置快照，以及玩家端 server 的状态。
 
-公网访问地址来源优先级与 NoneBot 配置一致：系统环境变量 > env 文件（``driver.config``）。
-NoneBot 不把 env 文件写进 ``os.environ``，所以先查环境变量、再查 driver 配置。
+公网访问地址只读 NoneBot 的 env 文件（``.env`` / ``.env.{ENVIRONMENT}``），不读进程环境变量。
 快照首次访问时生成，之后不重读；管理端改 ``.env`` 后需重启才生效。
 """
 
 from __future__ import annotations
 
-import os
 import threading
 from typing import Any, Mapping
 
 from ...features.player_web.deploy_config import (
     SOURCE_ENV_FILE,
-    SOURCE_ENVIRON,
     SOURCE_UNSET,
     STATE_CONFIG_INVALID,
     STATE_DISABLED,
@@ -21,6 +18,7 @@ from ...features.player_web.deploy_config import (
     RuntimeSnapshot,
 )
 from ...features.player_web.application import PlayerWebApplication
+from ...infrastructure.config import project_env
 from ...features.player_web.settings import PUBLIC_BASE_URL_ENV, load_player_web_settings
 
 _lock = threading.Lock()
@@ -29,31 +27,21 @@ _status: dict[str, str] | None = None
 _application: PlayerWebApplication | None = None
 
 
-def _driver_config() -> Any:
-    try:
-        from nonebot import get_driver
-
-        return get_driver().config
-    except Exception:
-        return None
+def _env_values(environ: Mapping[str, str] | None) -> Mapping[str, str]:
+    """``environ`` 仅供测试注入；缺省读取 env 文件的当前值。"""
+    return project_env.values() if environ is None else environ
 
 
-def read_public_base_url(
-    environ: Mapping[str, str] | None = None, config: Any = None
-) -> tuple[str, str]:
-    """返回 ``(原值, 来源)``，来源为 ``environ`` / ``env_file`` / ``unset``。"""
-    env = os.environ if environ is None else environ
-    if PUBLIC_BASE_URL_ENV in env:
-        return str(env.get(PUBLIC_BASE_URL_ENV) or ""), SOURCE_ENVIRON
-    source = _driver_config() if config is None else config
-    value = getattr(source, PUBLIC_BASE_URL_ENV.lower(), None) if source is not None else None
-    if value is None:
+def read_public_base_url(environ: Mapping[str, str] | None = None) -> tuple[str, str]:
+    """返回 ``(原值, 来源)``，来源为 ``env_file`` / ``unset``。"""
+    env = _env_values(environ)
+    if PUBLIC_BASE_URL_ENV not in env:
         return "", SOURCE_UNSET
-    return str(value), SOURCE_ENV_FILE
+    return str(env.get(PUBLIC_BASE_URL_ENV) or ""), SOURCE_ENV_FILE
 
 
 def admin_web_port(environ: Mapping[str, str] | None = None) -> int | None:
-    env = os.environ if environ is None else environ
+    env = _env_values(environ)
     try:
         return int(str(env.get("XIUXIAN_WEB_PORT", "5888")).strip())
     except ValueError:
@@ -64,10 +52,9 @@ def build_snapshot(
     config: Any = None,
     *,
     environ: Mapping[str, str] | None = None,
-    driver_config: Any = None,
     pool_size: int | None = None,
 ) -> RuntimeSnapshot:
-    raw, source = read_public_base_url(environ, driver_config)
+    raw, source = read_public_base_url(environ)
     settings = load_player_web_settings(
         config, public_base_url=raw, pool_size=pool_size, admin_web_port=admin_web_port(environ)
     )

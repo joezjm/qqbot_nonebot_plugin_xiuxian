@@ -1,0 +1,150 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1640" height="900" viewBox="0 0 1640 900" font-family="'PingFang SC','Hiragino Sans GB','Microsoft YaHei',sans-serif">
+<rect width="1640" height="900" fill="#fafafa"/>
+<text x="30" y="46" font-size="22" font-weight="700" fill="#333333">（二期）设置 / 绑定已有 QQ 角色</text>
+<text x="1610" y="46" font-size="13" text-anchor="end" fill="#8a8a8a">Web 玩家端原型 · 线稿 v0.9 · 2026-12-29</text>
+<rect x="30" y="70" width="1200" height="800" rx="10" fill="#fff" stroke="#333333" stroke-width="2"/>
+<line x1="30" y1="110" x2="1230" y2="110" stroke="#333333" stroke-width="1.5"/>
+<circle cx="50" cy="90" r="5" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<circle cx="68" cy="90" r="5" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<circle cx="86" cy="90" r="5" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<rect x="120" y="79" width="1020" height="22" rx="11" fill="#f2f2f2" stroke="#bdbdbd" stroke-width="1.5"/>
+<text x="136" y="95" font-size="12" font-weight="400" text-anchor="start" fill="#8a8a8a">https://&lt;服务器域名&gt;/play/</text>
+<line x1="30" y1="166" x2="1230" y2="166" stroke="#333333" stroke-width="1.5"/>
+<text x="50" y="145" font-size="18" font-weight="700" text-anchor="start" fill="#333333">修仙 · 网页版</text>
+<text x="230" y="145" font-size="15" font-weight="700" text-anchor="start" fill="#333333">青云子</text>
+<rect x="290" y="127" width="78" height="24" rx="12" fill="#f2f2f2" stroke="#bdbdbd" stroke-width="1.5"/>
+<text x="329" y="143.32" font-size="12" font-weight="400" text-anchor="middle" fill="#333333">感气境初期</text>
+<text x="420" y="145" font-size="14" font-weight="400" text-anchor="start" fill="#8a8a8a">灵石</text>
+<text x="456" y="145" font-size="15" font-weight="700" text-anchor="start" fill="#333333">12,345,678</text>
+<text x="590" y="145" font-size="14" font-weight="400" text-anchor="start" fill="#8a8a8a">体力</text>
+<text x="626" y="145" font-size="15" font-weight="700" text-anchor="start" fill="#333333">80 / 100</text>
+<rect x="1070" y="126" width="42" height="24" rx="12" fill="#f2f2f2" stroke="#bdbdbd" stroke-width="1.5"/>
+<text x="1091" y="142.32" font-size="12" font-weight="400" text-anchor="middle" fill="#333333">消息</text>
+<circle cx="1112" cy="128" r="8" fill="#333333" stroke="none" stroke-width="1.5"/>
+<text x="1112" y="132" font-size="10" font-weight="700" text-anchor="middle" fill="#fff">3</text>
+<circle cx="1180" cy="138" r="15" fill="#f2f2f2" stroke="#bdbdbd" stroke-width="1.5"/>
+<circle cx="1180" cy="134.25" r="4.8" fill="#fff" stroke="#bdbdbd" stroke-width="1.5"/>
+<path d="M 1171 147.3 Q 1180 138.75 1189 147.3" fill="none" stroke="#bdbdbd" stroke-width="1.5"/>
+<text x="1204" y="143" font-size="12" font-weight="400" text-anchor="start" fill="#8a8a8a">▾</text>
+<line x1="200" y1="166" x2="200" y2="870" stroke="#333333" stroke-width="1.5"/>
+<text x="60" y="212" font-size="15" font-weight="400" text-anchor="start" fill="#333333">总览</text>
+<text x="60" y="260" font-size="15" font-weight="400" text-anchor="start" fill="#333333">修炼</text>
+<text x="60" y="308" font-size="15" font-weight="400" text-anchor="start" fill="#333333">突破</text>
+<text x="60" y="356" font-size="15" font-weight="400" text-anchor="start" fill="#333333">背包</text>
+<text x="60" y="404" font-size="15" font-weight="400" text-anchor="start" fill="#333333">日常</text>
+<text x="60" y="452" font-size="15" font-weight="400" text-anchor="start" fill="#333333">功法</text>
+<rect x="146" y="437" width="30" height="22" rx="11" fill="#fff" stroke="#bdbdbd" stroke-width="1.5"/>
+<text x="161" y="451.6" font-size="10" font-weight="400" text-anchor="middle" fill="#8a8a8a">P1</text>
+<text x="60" y="500" font-size="15" font-weight="400" text-anchor="start" fill="#333333">宗门</text>
+<rect x="146" y="485" width="30" height="22" rx="11" fill="#fff" stroke="#bdbdbd" stroke-width="1.5"/>
+<text x="161" y="499.6" font-size="10" font-weight="400" text-anchor="middle" fill="#8a8a8a">P1</text>
+<text x="60" y="548" font-size="15" font-weight="400" text-anchor="start" fill="#333333">历练</text>
+<rect x="146" y="533" width="30" height="22" rx="11" fill="#fff" stroke="#bdbdbd" stroke-width="1.5"/>
+<text x="161" y="547.6" font-size="10" font-weight="400" text-anchor="middle" fill="#8a8a8a">P1</text>
+<text x="60" y="596" font-size="15" font-weight="400" text-anchor="start" fill="#333333">坊市</text>
+<rect x="146" y="581" width="30" height="22" rx="11" fill="#fff" stroke="#bdbdbd" stroke-width="1.5"/>
+<text x="161" y="595.6" font-size="10" font-weight="400" text-anchor="middle" fill="#8a8a8a">P1</text>
+<text x="60" y="644" font-size="15" font-weight="400" text-anchor="start" fill="#333333">排行榜</text>
+<rect x="146" y="629" width="30" height="22" rx="11" fill="#fff" stroke="#bdbdbd" stroke-width="1.5"/>
+<text x="161" y="643.6" font-size="10" font-weight="400" text-anchor="middle" fill="#8a8a8a">P1</text>
+<text x="60" y="692" font-size="15" font-weight="400" text-anchor="start" fill="#333333">消息</text>
+<rect x="38" y="714" width="154" height="40" rx="6" fill="#e6e6e6" stroke="none" stroke-width="1.5"/>
+<text x="60" y="740" font-size="15" font-weight="700" text-anchor="start" fill="#333333">设置</text>
+<rect x="220" y="186" width="480" height="664" rx="10" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<text x="238" y="218" font-size="16" font-weight="600" text-anchor="start" fill="#333333">账号</text>
+<line x1="238" y1="232" x2="682" y2="232" stroke="#bdbdbd" stroke-width="1"/>
+<text x="240" y="266" font-size="14" font-weight="400" text-anchor="start" fill="#8a8a8a">账号</text>
+<text x="330" y="266" font-size="15" font-weight="400" text-anchor="start" fill="#333333">qingyun_01</text>
+<text x="240" y="306" font-size="14" font-weight="400" text-anchor="start" fill="#8a8a8a">注册时间</text>
+<text x="330" y="306" font-size="15" font-weight="400" text-anchor="start" fill="#333333">2026-12-20 21:14</text>
+<text x="240" y="346" font-size="14" font-weight="400" text-anchor="start" fill="#8a8a8a">角色</text>
+<text x="330" y="346" font-size="15" font-weight="400" text-anchor="start" fill="#333333">青云子 · 感气境初期</text>
+<text x="240" y="386" font-size="14" font-weight="400" text-anchor="start" fill="#8a8a8a">密码</text>
+<text x="330" y="386" font-size="15" font-weight="400" text-anchor="start" fill="#333333">••••••••</text>
+<rect x="600" y="368" width="80" height="32" rx="6" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<text x="640" y="388.68" font-size="13" font-weight="400" text-anchor="middle" fill="#333333">修改</text>
+<text x="240" y="448" font-size="15" font-weight="600" text-anchor="start" fill="#333333">登录设备</text>
+<rect x="240" y="464" width="440" height="50" rx="6" fill="#fff" stroke="#bdbdbd" stroke-width="1.5"/>
+<text x="256" y="486" font-size="14" font-weight="400" text-anchor="start" fill="#333333">Chrome · macOS</text>
+<text x="256" y="504" font-size="12" font-weight="400" text-anchor="start" fill="#8a8a8a">当前设备 · 刚刚活跃</text>
+<rect x="610" y="477" width="42" height="24" rx="12" fill="#f2f2f2" stroke="#bdbdbd" stroke-width="1.5"/>
+<text x="631" y="493.32" font-size="12" font-weight="400" text-anchor="middle" fill="#8a8a8a">当前</text>
+<rect x="240" y="526" width="440" height="50" rx="6" fill="#fff" stroke="#bdbdbd" stroke-width="1.5"/>
+<text x="256" y="548" font-size="14" font-weight="400" text-anchor="start" fill="#333333">Safari · iPhone</text>
+<text x="256" y="566" font-size="12" font-weight="400" text-anchor="start" fill="#8a8a8a">2 小时前</text>
+<rect x="606" y="536" width="64" height="30" rx="6" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<text x="638" y="555.68" font-size="13" font-weight="400" text-anchor="middle" fill="#333333">下线</text>
+<rect x="240" y="588" width="440" height="50" rx="6" fill="#fff" stroke="#bdbdbd" stroke-width="1.5"/>
+<text x="256" y="610" font-size="14" font-weight="400" text-anchor="start" fill="#333333">Edge · Windows</text>
+<text x="256" y="628" font-size="12" font-weight="400" text-anchor="start" fill="#8a8a8a">3 天前</text>
+<rect x="606" y="598" width="64" height="30" rx="6" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<text x="638" y="617.68" font-size="13" font-weight="400" text-anchor="middle" fill="#333333">下线</text>
+<rect x="240" y="780" width="440" height="44" rx="6" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<text x="460" y="807.04" font-size="14" font-weight="400" text-anchor="middle" fill="#333333">退出登录</text>
+<rect x="720" y="186" width="490" height="664" rx="10" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<text x="738" y="218" font-size="16" font-weight="600" text-anchor="start" fill="#333333">绑定已有 QQ 角色（可选）</text>
+<line x1="738" y1="232" x2="1192" y2="232" stroke="#bdbdbd" stroke-width="1"/>
+<text x="740" y="262" font-size="13" font-weight="400" text-anchor="start" fill="#8a8a8a">适用于已在 QQ 群里玩过、想在网页继续的玩家；需要 QQ 机器人在线。</text>
+<circle cx="750" cy="317" r="10" fill="#333333" stroke="none" stroke-width="1.5"/>
+<text x="750" y="322" font-size="12" font-weight="700" text-anchor="middle" fill="#fff">1</text>
+<text x="768" y="322" font-size="15" font-weight="600" text-anchor="start" fill="#333333">生成绑定码</text>
+<rect x="740" y="338" width="450" height="84" rx="8" fill="#f2f2f2" stroke="#bdbdbd" stroke-width="1.5"/>
+<text x="760" y="394" font-size="34" font-weight="700" text-anchor="start" fill="#333333">482 913</text>
+<text x="1000" y="370" font-size="12" font-weight="400" text-anchor="start" fill="#8a8a8a">10 分钟内有效，一次性</text>
+<rect x="1000" y="380" width="110" height="30" rx="6" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<text x="1055" y="399.68" font-size="13" font-weight="400" text-anchor="middle" fill="#333333">重新生成</text>
+<circle cx="750" cy="447" r="10" fill="#333333" stroke="none" stroke-width="1.5"/>
+<text x="750" y="452" font-size="12" font-weight="700" text-anchor="middle" fill="#fff">2</text>
+<text x="768" y="452" font-size="15" font-weight="600" text-anchor="start" fill="#333333">在 QQ 中向机器人发送</text>
+<rect x="740" y="468" width="450" height="48" rx="8" fill="#fff" stroke="#333333" stroke-width="1.5" stroke-dasharray="4 3"/>
+<text x="760" y="498" font-size="16" font-weight="600" text-anchor="start" fill="#333333">绑定网页 482913</text>
+<rect x="1100" y="477" width="76" height="30" rx="6" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<text x="1138" y="496.68" font-size="13" font-weight="400" text-anchor="middle" fill="#333333">复制</text>
+<circle cx="750" cy="543" r="10" fill="#333333" stroke="none" stroke-width="1.5"/>
+<text x="750" y="548" font-size="12" font-weight="700" text-anchor="middle" fill="#fff">3</text>
+<text x="768" y="548" font-size="15" font-weight="600" text-anchor="start" fill="#333333">确认要接管的角色</text>
+<rect x="740" y="564" width="450" height="90" rx="8" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<circle cx="790" cy="609" r="28" fill="#f2f2f2" stroke="#bdbdbd" stroke-width="1.5"/>
+<circle cx="790" cy="602" r="8.96" fill="#fff" stroke="#bdbdbd" stroke-width="1.5"/>
+<path d="M 773.2 626.36 Q 790 610.4 806.8 626.36" fill="none" stroke="#bdbdbd" stroke-width="1.5"/>
+<text x="832" y="602" font-size="16" font-weight="700" text-anchor="start" fill="#333333">玄霄真人</text>
+<text x="832" y="628" font-size="12" font-weight="400" text-anchor="start" fill="#8a8a8a">元神境中期 · QQ 尾号 ****6521</text>
+<rect x="740" y="668" width="220" height="42" rx="6" fill="#444" stroke="#333333" stroke-width="1.5"/>
+<text x="850" y="694.04" font-size="14" font-weight="600" text-anchor="middle" fill="#fff">确认绑定</text>
+<rect x="970" y="668" width="220" height="42" rx="6" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<text x="1080" y="694.04" font-size="14" font-weight="400" text-anchor="middle" fill="#333333">取消</text>
+<rect x="740" y="726" width="450" height="106" rx="8" fill="#fff" stroke="#333333" stroke-width="1.5" stroke-dasharray="6 4"/>
+<text x="756" y="752" font-size="12" font-weight="400" text-anchor="start" fill="#8a8a8a">待确认规则：网页账号已有角色时是否允许绑定；QQ 角色已被其他网页账号绑</text>
+<text x="756" y="772" font-size="12" font-weight="400" text-anchor="start" fill="#8a8a8a">定时如何处理；绑定后能否解绑。</text>
+<circle cx="1196" cy="206" r="11" fill="#d0453a" stroke="none" stroke-width="1.5"/>
+<text x="1196" y="210.5" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">1</text>
+<circle cx="1201" cy="360" r="11" fill="#d0453a" stroke="none" stroke-width="1.5"/>
+<text x="1201" y="364.5" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">2</text>
+<circle cx="1201" cy="492" r="11" fill="#d0453a" stroke="none" stroke-width="1.5"/>
+<text x="1201" y="496.5" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">3</text>
+<circle cx="1201" cy="744" r="11" fill="#d0453a" stroke="none" stroke-width="1.5"/>
+<text x="1201" y="748.5" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">4</text>
+<circle cx="690" cy="470" r="11" fill="#d0453a" stroke="none" stroke-width="1.5"/>
+<text x="690" y="474.5" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">5</text>
+<rect x="1260" y="70" width="350" height="800" rx="10" fill="#fff" stroke="#bdbdbd" stroke-width="1.5"/>
+<text x="1280" y="106" font-size="18" font-weight="700" text-anchor="start" fill="#333333">标注说明</text>
+<circle cx="1290" cy="141" r="11" fill="#d0453a" stroke="none" stroke-width="1.5"/>
+<text x="1290" y="145.5" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">1</text>
+<text x="1310" y="146" font-size="14" font-weight="400" text-anchor="start" fill="#333333">网页账号独立可用；绑定 QQ 角色是可选能</text>
+<text x="1310" y="168" font-size="14" font-weight="400" text-anchor="start" fill="#333333">力，不影响无 QQ 的玩家。</text>
+<circle cx="1290" cy="201" r="11" fill="#d0453a" stroke="none" stroke-width="1.5"/>
+<text x="1290" y="205.5" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">2</text>
+<text x="1310" y="206" font-size="14" font-weight="400" text-anchor="start" fill="#333333">绑定码一次性、短时有效、限频；网页端不收</text>
+<text x="1310" y="228" font-size="14" font-weight="400" text-anchor="start" fill="#333333">集任何 QQ 密码。</text>
+<circle cx="1290" cy="261" r="11" fill="#d0453a" stroke="none" stroke-width="1.5"/>
+<text x="1290" y="265.5" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">3</text>
+<text x="1310" y="266" font-size="14" font-weight="400" text-anchor="start" fill="#333333">由 QQ 端发送绑定码，证明操作者是该 QQ </text>
+<text x="1310" y="288" font-size="14" font-weight="400" text-anchor="start" fill="#333333">角色的主人；绑定 / 解绑写审计。</text>
+<circle cx="1290" cy="321" r="11" fill="#d0453a" stroke="none" stroke-width="1.5"/>
+<text x="1290" y="325.5" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">4</text>
+<text x="1310" y="326" font-size="14" font-weight="400" text-anchor="start" fill="#333333">冲突规则待确认（见方案第 12 节）。</text>
+<circle cx="1290" cy="359" r="11" fill="#d0453a" stroke="none" stroke-width="1.5"/>
+<text x="1290" y="363.5" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">5</text>
+<text x="1310" y="364" font-size="14" font-weight="400" text-anchor="start" fill="#333333">可查看登录设备并下线其他会话；修改密码后</text>
+<text x="1310" y="386" font-size="14" font-weight="400" text-anchor="start" fill="#333333">其他会话全部失效。</text>
+</svg>

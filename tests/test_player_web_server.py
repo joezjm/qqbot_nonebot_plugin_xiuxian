@@ -10,7 +10,6 @@ import json
 import socket
 import unittest
 import urllib.request
-from types import SimpleNamespace
 from unittest import mock
 
 from werkzeug.serving import make_server
@@ -22,7 +21,7 @@ TOKEN = "B" * 43
 
 def _snapshot(**values):
     config = {"player_web_enabled": True, **values}
-    return runtime.build_snapshot(config, environ={}, driver_config=SimpleNamespace(), pool_size=8)
+    return runtime.build_snapshot(config, environ={}, pool_size=8)
 
 
 class RecordingLogger:

@@ -1,0 +1,81 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1640" height="900" viewBox="0 0 1640 900" font-family="'PingFang SC','Hiragino Sans GB','Microsoft YaHei',sans-serif">
+<rect width="1640" height="900" fill="#fafafa"/>
+<text x="30" y="46" font-size="22" font-weight="700" fill="#333333">（二期）网页注册 / 登录</text>
+<text x="1610" y="46" font-size="13" text-anchor="end" fill="#8a8a8a">Web 玩家端原型 · 线稿 v0.9 · 2026-12-29</text>
+<rect x="30" y="70" width="1200" height="800" rx="10" fill="#fff" stroke="#333333" stroke-width="2"/>
+<line x1="30" y1="110" x2="1230" y2="110" stroke="#333333" stroke-width="1.5"/>
+<circle cx="50" cy="90" r="5" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<circle cx="68" cy="90" r="5" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<circle cx="86" cy="90" r="5" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<rect x="120" y="79" width="1020" height="22" rx="11" fill="#f2f2f2" stroke="#bdbdbd" stroke-width="1.5"/>
+<text x="136" y="95" font-size="12" font-weight="400" text-anchor="start" fill="#8a8a8a">https://&lt;服务器域名&gt;/play/login</text>
+<rect x="110" y="210" width="480" height="300" rx="4" fill="#f2f2f2" stroke="#bdbdbd" stroke-width="1.5"/>
+<line x1="110" y1="210" x2="590" y2="510" stroke="#bdbdbd" stroke-width="1"/>
+<line x1="590" y1="210" x2="110" y2="510" stroke="#bdbdbd" stroke-width="1"/>
+<text x="110" y="570" font-size="34" font-weight="700" text-anchor="start" fill="#333333">修仙 · 网页版</text>
+<text x="110" y="612" font-size="18" font-weight="400" text-anchor="start" fill="#8a8a8a">无需 QQ，打开浏览器即可修仙</text>
+<text x="110" y="644" font-size="14" font-weight="400" text-anchor="start" fill="#8a8a8a">与 QQ 端共用同一个修仙世界，数据互通</text>
+<text x="110" y="800" font-size="13" font-weight="400" text-anchor="start" fill="#8a8a8a">公告：本服开放注册中 · 规则与 QQ 端一致</text>
+<rect x="700" y="160" width="440" height="680" rx="12" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<text x="790" y="212" font-size="18" font-weight="400" text-anchor="middle" fill="#8a8a8a">登录</text>
+<text x="1050" y="212" font-size="18" font-weight="700" text-anchor="middle" fill="#333333">注册</text>
+<line x1="720" y1="228" x2="1120" y2="228" stroke="#bdbdbd" stroke-width="1"/>
+<line x1="1010" y1="227" x2="1090" y2="227" stroke="#333333" stroke-width="3"/>
+<text x="740" y="270" font-size="14" font-weight="400" text-anchor="start" fill="#333333">账号</text>
+<rect x="740" y="280" width="360" height="42" rx="4" fill="#fff" stroke="#777" stroke-width="1.5"/>
+<text x="752" y="306" font-size="14" font-weight="400" text-anchor="start" fill="#8a8a8a">4-20 位字母、数字或下划线</text>
+<text x="740" y="345" font-size="14" font-weight="400" text-anchor="start" fill="#333333">密码</text>
+<rect x="740" y="355" width="360" height="42" rx="4" fill="#fff" stroke="#777" stroke-width="1.5"/>
+<text x="752" y="381" font-size="14" font-weight="400" text-anchor="start" fill="#8a8a8a">至少 8 位，区分大小写</text>
+<text x="740" y="420" font-size="14" font-weight="400" text-anchor="start" fill="#333333">确认密码</text>
+<rect x="740" y="430" width="360" height="42" rx="4" fill="#fff" stroke="#777" stroke-width="1.5"/>
+<text x="752" y="456" font-size="14" font-weight="400" text-anchor="start" fill="#8a8a8a">再次输入密码</text>
+<text x="740" y="495" font-size="14" font-weight="400" text-anchor="start" fill="#333333">邀请码（按服主配置，可选）</text>
+<rect x="740" y="505" width="360" height="42" rx="4" fill="#fff" stroke="#777" stroke-width="1.5"/>
+<text x="752" y="531" font-size="14" font-weight="400" text-anchor="start" fill="#8a8a8a">选填</text>
+<text x="740" y="570" font-size="14" font-weight="400" text-anchor="start" fill="#333333">人机校验</text>
+<rect x="740" y="580" width="230" height="42" rx="4" fill="#fff" stroke="#777" stroke-width="1.5"/>
+<text x="752" y="606" font-size="14" font-weight="400" text-anchor="start" fill="#8a8a8a">输入右侧字符</text>
+<rect x="985" y="580" width="115" height="42" rx="4" fill="#f2f2f2" stroke="#bdbdbd" stroke-width="1.5"/>
+<line x1="985" y1="580" x2="1100" y2="622" stroke="#bdbdbd" stroke-width="1"/>
+<line x1="1100" y1="580" x2="985" y2="622" stroke="#bdbdbd" stroke-width="1"/>
+<rect x="740" y="648" width="16" height="16" rx="3" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<text x="766" y="661" font-size="14" font-weight="400" text-anchor="start" fill="#333333">我已阅读并同意《用户协议》</text>
+<rect x="740" y="688" width="360" height="48" rx="6" fill="#444" stroke="#333333" stroke-width="1.5"/>
+<text x="920" y="717.76" font-size="16" font-weight="600" text-anchor="middle" fill="#fff">注册并进入</text>
+<text x="920" y="772" font-size="13" font-weight="400" text-anchor="middle" fill="#8a8a8a">已有账号？去登录</text>
+<text x="920" y="802" font-size="13" font-weight="400" text-anchor="middle" fill="#8a8a8a">已在 QQ 玩过？注册后到「设置」绑定原角色</text>
+<circle cx="1158" cy="300" r="11" fill="#d0453a" stroke="none" stroke-width="1.5"/>
+<text x="1158" y="304.5" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">1</text>
+<circle cx="1158" cy="526" r="11" fill="#d0453a" stroke="none" stroke-width="1.5"/>
+<text x="1158" y="530.5" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">2</text>
+<circle cx="1158" cy="601" r="11" fill="#d0453a" stroke="none" stroke-width="1.5"/>
+<text x="1158" y="605.5" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">3</text>
+<circle cx="1158" cy="798" r="11" fill="#d0453a" stroke="none" stroke-width="1.5"/>
+<text x="1158" y="802.5" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">4</text>
+<circle cx="1158" cy="180" r="11" fill="#d0453a" stroke="none" stroke-width="1.5"/>
+<text x="1158" y="184.5" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">5</text>
+<rect x="1260" y="70" width="350" height="800" rx="10" fill="#fff" stroke="#bdbdbd" stroke-width="1.5"/>
+<text x="1280" y="106" font-size="18" font-weight="700" text-anchor="start" fill="#333333">标注说明</text>
+<circle cx="1290" cy="141" r="11" fill="#d0453a" stroke="none" stroke-width="1.5"/>
+<text x="1290" y="145.5" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">1</text>
+<text x="1310" y="146" font-size="14" font-weight="400" text-anchor="start" fill="#333333">账号体系独立于 QQ：网页账号 = 用户名 +</text>
+<text x="1310" y="168" font-size="14" font-weight="400" text-anchor="start" fill="#333333"> 密码，不要求手机号、邮箱或 QQ。</text>
+<circle cx="1290" cy="201" r="11" fill="#d0453a" stroke="none" stroke-width="1.5"/>
+<text x="1290" y="205.5" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">2</text>
+<text x="1310" y="206" font-size="14" font-weight="400" text-anchor="start" fill="#333333">是否开放注册、是否需要邀请码，由服主在管</text>
+<text x="1310" y="228" font-size="14" font-weight="400" text-anchor="start" fill="#333333">理面板配置；可随时关闭注册。</text>
+<circle cx="1290" cy="261" r="11" fill="#d0453a" stroke="none" stroke-width="1.5"/>
+<text x="1290" y="265.5" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">3</text>
+<text x="1310" y="266" font-size="14" font-weight="400" text-anchor="start" fill="#333333">登录 / 注册有频率限制与人机校验，连续失</text>
+<text x="1310" y="288" font-size="14" font-weight="400" text-anchor="start" fill="#333333">败临时锁定。</text>
+<circle cx="1290" cy="321" r="11" fill="#d0453a" stroke="none" stroke-width="1.5"/>
+<text x="1290" y="325.5" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">4</text>
+<text x="1310" y="326" font-size="14" font-weight="400" text-anchor="start" fill="#333333">已有 QQ 角色的玩家：先注册网页账号，再</text>
+<text x="1310" y="348" font-size="14" font-weight="400" text-anchor="start" fill="#333333">到「设置 → 绑定 QQ 角色」接管原角色（</text>
+<text x="1310" y="370" font-size="14" font-weight="400" text-anchor="start" fill="#333333">见 09）。</text>
+<circle cx="1290" cy="403" r="11" fill="#d0453a" stroke="none" stroke-width="1.5"/>
+<text x="1290" y="407.5" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">5</text>
+<text x="1310" y="408" font-size="14" font-weight="400" text-anchor="start" fill="#333333">玩家端登录态只作用于玩家端，与管理面板会</text>
+<text x="1310" y="430" font-size="14" font-weight="400" text-anchor="start" fill="#333333">话、权限完全隔离。</text>
+</svg>

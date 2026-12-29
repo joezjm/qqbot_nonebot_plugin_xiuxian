@@ -4,9 +4,9 @@
 与 nonebot_plugin_xiuxian_2_pmv_file 安装脚本对齐：
 - Termux：跳过已由 pkg 提供的 numpy / Pillow / psutil / pathlib / asyncio
 - 始终使用 sys.executable -m pip（nb run / venv 激活后即为虚拟环境）
-- 默认清华 PyPI 镜像（可通过环境变量 XIUXIAN_PIP_INDEX 覆盖）
+- 默认清华 PyPI 镜像（可在 .env 中用 XIUXIAN_PIP_INDEX 覆盖）
 
-默认不会在插件启动时修改 Python 环境。设置
+默认不会在插件启动时修改 Python 环境。在 .env 中设置
 XIUXIAN_AUTO_INSTALL_DEPENDENCIES=1 后才会在 NoneBot startup 阶段执行；
 XIUXIAN_SKIP_AUTO_PIP=1 仍可强制跳过。
 """
@@ -19,6 +19,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+from ..infrastructure.config import project_env
 from ..infrastructure.config.main import Xiu_Plugin
 
 _PKG_LINE_RE = re.compile(
@@ -50,7 +51,7 @@ def _is_termux() -> bool:
 
 def get_configured_venv_path() -> Path:
     """Return the documented Linux venv or the native Termux default."""
-    override = os.environ.get("XIUXIAN_VENV_PATH", "").strip()
+    override = project_env.get_str("XIUXIAN_VENV_PATH")
     if override:
         return Path(override).expanduser()
     if _is_termux():
@@ -164,7 +165,7 @@ def _pip_base_cmd() -> list[str]:
 
 
 def _pip_install_args() -> list[str]:
-    index = (os.environ.get("XIUXIAN_PIP_INDEX") or _DEFAULT_INDEX).strip()
+    index = (project_env.get_str("XIUXIAN_PIP_INDEX") or _DEFAULT_INDEX).strip()
     args = ["install", "-U", "--upgrade-strategy", "eager"]
     if index:
         args.extend(["-i", index])
@@ -205,12 +206,7 @@ def ensure_plugin_dependencies(*, force: bool = False) -> None:
     global _ENSURE_RAN
     if _ENSURE_RAN and not force:
         return
-    if os.environ.get("XIUXIAN_SKIP_AUTO_PIP", "").strip().lower() in (
-        "1",
-        "true",
-        "yes",
-        "on",
-    ):
+    if project_env.get_bool("XIUXIAN_SKIP_AUTO_PIP", False):
         _log_info("<yellow>XIUXIAN_SKIP_AUTO_PIP 已设置，跳过自动 pip 安装</yellow>")
         _ENSURE_RAN = True
         return

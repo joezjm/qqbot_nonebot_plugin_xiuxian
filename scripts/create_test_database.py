@@ -26,6 +26,9 @@ import mysql.connector
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+# Test tooling: the plugin itself only reads .env files; the test bootstrap
+# bridges the shell environment in, exactly like the test suite does.
+import tests  # noqa: E402,F401
 from nonebot_plugin_xiuxian_2.infrastructure.database.mysql_settings import (  # noqa: E402
     BASE_SCHEMAS,
     MySQLNotConfigured,

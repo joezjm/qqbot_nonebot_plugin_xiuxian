@@ -1,0 +1,134 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1640" height="900" viewBox="0 0 1640 900" font-family="'PingFang SC','Hiragino Sans GB','Microsoft YaHei',sans-serif">
+<rect width="1640" height="900" fill="#fafafa"/>
+<text x="30" y="46" font-size="22" font-weight="700" fill="#333333">14（一期不做）H5 · 网页写操作（修炼计时 / 突破确认 / 结果页）</text>
+<text x="1610" y="46" font-size="13" text-anchor="end" fill="#8a8a8a">Web 玩家端原型 · 线稿 v0.9 · 2026-12-29</text>
+<rect x="40" y="70" width="360" height="780" rx="36" fill="#fff" stroke="#333333" stroke-width="2"/>
+<rect x="170" y="82" width="100" height="18" rx="9" fill="#333333" stroke="none" stroke-width="1.5"/>
+<text x="70" y="96" font-size="12" font-weight="600" text-anchor="start" fill="#333333">9:41</text>
+<text x="64" y="140" font-size="17" font-weight="400" text-anchor="start" fill="#333333">✕</text>
+<text x="220" y="138" font-size="16" font-weight="600" text-anchor="middle" fill="#333333">修炼</text>
+<text x="376" y="138" font-size="18" font-weight="700" text-anchor="end" fill="#333333">···</text>
+<line x1="40" y1="152" x2="400" y2="152" stroke="#bdbdbd" stroke-width="1"/>
+<text x="56" y="186" font-size="14" font-weight="600" text-anchor="start" fill="#333333">修为 1,250 / 2,000</text>
+<rect x="56" y="198" width="328" height="12" rx="6" fill="#f2f2f2" stroke="#333333" stroke-width="1.2"/>
+<rect x="56" y="198" width="205" height="12" rx="6" fill="#888" stroke="none" stroke-width="1.5"/>
+<text x="56" y="232" font-size="12" font-weight="400" text-anchor="start" fill="#8a8a8a">本境上限 3,000 · 状态 修炼中</text>
+<rect x="56" y="248" width="328" height="38" rx="19" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<rect x="58" y="250" width="105" height="34" rx="17" fill="#333333" stroke="none" stroke-width="1.5"/>
+<text x="110" y="272" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">修炼</text>
+<text x="219" y="272" font-size="13" font-weight="400" text-anchor="middle" fill="#333333">闭关</text>
+<text x="328" y="272" font-size="13" font-weight="400" text-anchor="middle" fill="#333333">灵石修炼</text>
+<circle cx="220" cy="412" r="84" fill="#fff" stroke="#bdbdbd" stroke-width="2"/>
+<path d="M 220 328 A 84 84 0 1 1 140.1112526312071 437.95742752749555" fill="none" stroke="#333333" stroke-width="6"/>
+<text x="220" y="418" font-size="32" font-weight="700" text-anchor="middle" fill="#333333">00:42</text>
+<text x="220" y="446" font-size="13" font-weight="400" text-anchor="middle" fill="#8a8a8a">修炼中</text>
+<text x="220" y="540" font-size="16" font-weight="700" text-anchor="middle" fill="#333333">预计 +108 ~ +156 修为</text>
+<text x="220" y="568" font-size="12" font-weight="400" text-anchor="middle" fill="#8a8a8a">约 60 秒后自动结算，可以离开页面</text>
+<text x="220" y="590" font-size="12" font-weight="400" text-anchor="middle" fill="#8a8a8a">结果写入消息中心</text>
+<rect x="56" y="712" width="328" height="50" rx="6" fill="#fff" stroke="#bdbdbd" stroke-width="1.5" stroke-dasharray="4 3"/>
+<text x="220" y="742.4" font-size="15" font-weight="400" text-anchor="middle" fill="#8a8a8a">修炼中…</text>
+<line x1="40" y1="780" x2="400" y2="780" stroke="#bdbdbd" stroke-width="1"/>
+<rect x="66" y="794" width="20" height="20" rx="5" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<text x="76" y="832" font-size="11" font-weight="400" text-anchor="middle" fill="#8a8a8a">总览</text>
+<rect x="138" y="794" width="20" height="20" rx="5" fill="#333333" stroke="#333333" stroke-width="1.5"/>
+<text x="148" y="832" font-size="11" font-weight="700" text-anchor="middle" fill="#333333">修炼</text>
+<rect x="210" y="794" width="20" height="20" rx="5" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<text x="220" y="832" font-size="11" font-weight="400" text-anchor="middle" fill="#8a8a8a">背包</text>
+<rect x="282" y="794" width="20" height="20" rx="5" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<text x="292" y="832" font-size="11" font-weight="400" text-anchor="middle" fill="#8a8a8a">排行</text>
+<rect x="354" y="794" width="20" height="20" rx="5" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<text x="364" y="832" font-size="11" font-weight="400" text-anchor="middle" fill="#8a8a8a">我的</text>
+<rect x="450" y="70" width="360" height="780" rx="36" fill="#fff" stroke="#333333" stroke-width="2"/>
+<rect x="580" y="82" width="100" height="18" rx="9" fill="#333333" stroke="none" stroke-width="1.5"/>
+<text x="480" y="96" font-size="12" font-weight="600" text-anchor="start" fill="#333333">9:41</text>
+<text x="474" y="140" font-size="17" font-weight="400" text-anchor="start" fill="#333333">✕</text>
+<text x="630" y="138" font-size="16" font-weight="600" text-anchor="middle" fill="#333333">突破</text>
+<text x="786" y="138" font-size="18" font-weight="700" text-anchor="end" fill="#333333">···</text>
+<line x1="450" y1="152" x2="810" y2="152" stroke="#bdbdbd" stroke-width="1"/>
+<rect x="466" y="166" width="328" height="96" rx="10" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<text x="482" y="194" font-size="15" font-weight="600" text-anchor="start" fill="#333333">下一境界：感气境中期</text>
+<text x="482" y="222" font-size="12" font-weight="400" text-anchor="start" fill="#8a8a8a">需求修为 2,000 · 当前 2,130 · 已达标</text>
+<text x="482" y="246" font-size="12" font-weight="400" text-anchor="start" fill="#8a8a8a">成功率 50 / 101 ≈ 49.5%</text>
+<rect x="466" y="276" width="328" height="58" rx="10" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<text x="482" y="310" font-size="15" font-weight="600" text-anchor="start" fill="#333333">直接突破</text>
+<rect x="466" y="346" width="328" height="58" rx="10" fill="#fff" stroke="#333333" stroke-width="3"/>
+<text x="482" y="380" font-size="15" font-weight="600" text-anchor="start" fill="#333333">渡厄突破</text>
+<rect x="466" y="416" width="328" height="58" rx="10" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<text x="482" y="450" font-size="15" font-weight="600" text-anchor="start" fill="#333333">渡厄金丹突破</text>
+<rect x="450" y="152" width="360" height="368" fill="#000" fill-opacity="0.32"/>
+<rect x="452" y="490" width="356" height="358" rx="30" fill="#fff" stroke="#333333" stroke-width="2"/>
+<rect x="610" y="502" width="40" height="5" rx="2.5" fill="#bdbdbd" stroke="none" stroke-width="1.5"/>
+<text x="474" y="536" font-size="18" font-weight="700" text-anchor="start" fill="#333333">确认渡厄突破</text>
+<text x="474" y="572" font-size="13" font-weight="400" text-anchor="start" fill="#8a8a8a">消耗</text>
+<text x="786" y="572" font-size="13" font-weight="600" text-anchor="end" fill="#333333">渡厄丹 ×1（持有 20）</text>
+<text x="474" y="600" font-size="13" font-weight="400" text-anchor="start" fill="#8a8a8a">成功率</text>
+<text x="786" y="600" font-size="13" font-weight="600" text-anchor="end" fill="#333333">50 / 101 ≈ 49.5%</text>
+<text x="474" y="628" font-size="13" font-weight="400" text-anchor="start" fill="#8a8a8a">失败后果</text>
+<text x="786" y="628" font-size="13" font-weight="600" text-anchor="end" fill="#333333">不扣修为，失败加成 +8</text>
+<rect x="474" y="646" width="16" height="16" rx="3" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<text x="500" y="659" font-size="13" font-weight="400" text-anchor="start" fill="#333333">连续尝试</text>
+<text x="474" y="684" font-size="11" font-weight="400" text-anchor="start" fill="#8a8a8a">最多 5 次，成功即停；预扣 15 体力（当前 80）</text>
+<rect x="474" y="712" width="120" height="48" rx="6" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<text x="534" y="741.04" font-size="14" font-weight="400" text-anchor="middle" fill="#333333">取消</text>
+<rect x="606" y="712" width="180" height="48" rx="6" fill="#444" stroke="#333333" stroke-width="1.5"/>
+<text x="696" y="741.4" font-size="15" font-weight="600" text-anchor="middle" fill="#fff">确认突破</text>
+<rect x="860" y="70" width="360" height="780" rx="36" fill="#fff" stroke="#333333" stroke-width="2"/>
+<rect x="990" y="82" width="100" height="18" rx="9" fill="#333333" stroke="none" stroke-width="1.5"/>
+<text x="890" y="96" font-size="12" font-weight="600" text-anchor="start" fill="#333333">9:41</text>
+<text x="884" y="140" font-size="17" font-weight="400" text-anchor="start" fill="#333333">✕</text>
+<text x="1040" y="138" font-size="16" font-weight="600" text-anchor="middle" fill="#333333">突破结果</text>
+<text x="1196" y="138" font-size="18" font-weight="700" text-anchor="end" fill="#333333">···</text>
+<line x1="860" y1="152" x2="1220" y2="152" stroke="#bdbdbd" stroke-width="1"/>
+<circle cx="1040" cy="240" r="40" fill="#fff" stroke="#333333" stroke-width="3"/>
+<text x="1040" y="252" font-size="34" font-weight="700" text-anchor="middle" fill="#333333">✓</text>
+<text x="1040" y="318" font-size="24" font-weight="700" text-anchor="middle" fill="#333333">突破成功</text>
+<text x="1040" y="350" font-size="15" font-weight="400" text-anchor="middle" fill="#333333">感气境初期 → 感气境中期</text>
+<rect x="876" y="378" width="328" height="160" rx="10" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<text x="892" y="414" font-size="13" font-weight="400" text-anchor="start" fill="#8a8a8a">修为</text>
+<text x="1188" y="414" font-size="13" font-weight="600" text-anchor="end" fill="#333333">2,130 → 2,130</text>
+<text x="892" y="448" font-size="13" font-weight="400" text-anchor="start" fill="#8a8a8a">渡厄丹</text>
+<text x="1188" y="448" font-size="13" font-weight="600" text-anchor="end" fill="#333333">20 → 19</text>
+<text x="892" y="482" font-size="13" font-weight="400" text-anchor="start" fill="#8a8a8a">尝试次数</text>
+<text x="1188" y="482" font-size="13" font-weight="600" text-anchor="end" fill="#333333">第 2 次成功</text>
+<text x="892" y="516" font-size="13" font-weight="400" text-anchor="start" fill="#8a8a8a">回执号</text>
+<text x="1188" y="516" font-size="13" font-weight="600" text-anchor="end" fill="#333333">R-20261229-0013</text>
+<rect x="876" y="566" width="328" height="46" rx="6" fill="#444" stroke="#333333" stroke-width="1.5"/>
+<text x="1040" y="594.04" font-size="14" font-weight="600" text-anchor="middle" fill="#fff">继续修炼</text>
+<rect x="876" y="624" width="328" height="46" rx="6" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<text x="1040" y="652.04" font-size="14" font-weight="400" text-anchor="middle" fill="#333333">回到 QQ</text>
+<text x="1040" y="700" font-size="12" font-weight="400" text-anchor="middle" fill="#8a8a8a">结果已写入消息中心，并同步推送到 QQ</text>
+<rect x="876" y="724" width="328" height="44" rx="10" fill="#fff" stroke="#333333" stroke-width="1.5" stroke-dasharray="5 4"/>
+<text x="1040" y="752" font-size="12" font-weight="400" text-anchor="middle" fill="#8a8a8a">失败 / 已拒绝 / 异常 / 未知 均用同一结果页</text>
+<circle cx="70" cy="330" r="11" fill="#d0453a" stroke="none" stroke-width="1.5"/>
+<text x="70" y="334.5" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">1</text>
+<circle cx="470" cy="502" r="11" fill="#d0453a" stroke="none" stroke-width="1.5"/>
+<text x="470" y="506.5" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">2</text>
+<circle cx="470" cy="654" r="11" fill="#d0453a" stroke="none" stroke-width="1.5"/>
+<text x="470" y="658.5" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">3</text>
+<circle cx="878" cy="390" r="11" fill="#d0453a" stroke="none" stroke-width="1.5"/>
+<text x="878" y="394.5" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">4</text>
+<circle cx="878" cy="636" r="11" fill="#d0453a" stroke="none" stroke-width="1.5"/>
+<text x="878" y="640.5" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">5</text>
+<rect x="1260" y="70" width="350" height="800" rx="10" fill="#fff" stroke="#bdbdbd" stroke-width="1.5"/>
+<text x="1280" y="106" font-size="18" font-weight="700" text-anchor="start" fill="#333333">标注说明</text>
+<circle cx="1290" cy="141" r="11" fill="#d0453a" stroke="none" stroke-width="1.5"/>
+<text x="1290" y="145.5" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">1</text>
+<text x="1310" y="146" font-size="14" font-weight="400" text-anchor="start" fill="#333333">计时只做展示，结算以服务端为准；关闭页面</text>
+<text x="1310" y="168" font-size="14" font-weight="400" text-anchor="start" fill="#333333">不影响结算。</text>
+<circle cx="1290" cy="201" r="11" fill="#d0453a" stroke="none" stroke-width="1.5"/>
+<text x="1290" y="205.5" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">2</text>
+<text x="1310" y="206" font-size="14" font-weight="400" text-anchor="start" fill="#333333">写操作统一用底部确认层：列出消耗、成功率</text>
+<text x="1310" y="228" font-size="14" font-weight="400" text-anchor="start" fill="#333333">和失败后果，再确认。</text>
+<circle cx="1290" cy="261" r="11" fill="#d0453a" stroke="none" stroke-width="1.5"/>
+<text x="1290" y="265.5" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">3</text>
+<text x="1310" y="266" font-size="14" font-weight="400" text-anchor="start" fill="#333333">连续模式在确认层勾选，写明“最多 5 次、</text>
+<text x="1310" y="288" font-size="14" font-weight="400" text-anchor="start" fill="#333333">成功即停、预扣体力”。</text>
+<circle cx="1290" cy="321" r="11" fill="#d0453a" stroke="none" stroke-width="1.5"/>
+<text x="1290" y="325.5" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">4</text>
+<text x="1310" y="326" font-size="14" font-weight="400" text-anchor="start" fill="#333333">结果页给出前后数值和回执号；拒绝、异常、</text>
+<text x="1310" y="348" font-size="14" font-weight="400" text-anchor="start" fill="#333333">未知三种状态沿用 08 的回执规则。</text>
+<circle cx="1290" cy="381" r="11" fill="#d0453a" stroke="none" stroke-width="1.5"/>
+<text x="1290" y="385.5" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">5</text>
+<text x="1310" y="386" font-size="14" font-weight="400" text-anchor="start" fill="#333333">“回到 QQ”关闭 H5 回到 QQ 会话，具体行</text>
+<text x="1310" y="408" font-size="14" font-weight="400" text-anchor="start" fill="#333333">为以 QQ 内置浏览器为准（待验证）。</text>
+</svg>

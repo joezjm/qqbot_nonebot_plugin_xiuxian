@@ -1,0 +1,130 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1640" height="900" viewBox="0 0 1640 900" font-family="'PingFang SC','Hiragino Sans GB','Microsoft YaHei',sans-serif">
+<rect width="1640" height="900" fill="#fafafa"/>
+<text x="30" y="46" font-size="22" font-weight="700" fill="#333333">16（一期不做）网页操作结果同步推送 QQ</text>
+<text x="1610" y="46" font-size="13" text-anchor="end" fill="#8a8a8a">Web 玩家端原型 · 线稿 v0.9 · 2026-12-29</text>
+<rect x="40" y="70" width="360" height="780" rx="36" fill="#fff" stroke="#333333" stroke-width="2"/>
+<rect x="170" y="82" width="100" height="18" rx="9" fill="#333333" stroke="none" stroke-width="1.5"/>
+<text x="70" y="96" font-size="12" font-weight="600" text-anchor="start" fill="#333333">9:41</text>
+<text x="64" y="140" font-size="17" font-weight="400" text-anchor="start" fill="#333333">✕</text>
+<text x="220" y="138" font-size="16" font-weight="600" text-anchor="middle" fill="#333333">突破结果</text>
+<text x="376" y="138" font-size="18" font-weight="700" text-anchor="end" fill="#333333">···</text>
+<line x1="40" y1="152" x2="400" y2="152" stroke="#bdbdbd" stroke-width="1"/>
+<circle cx="220" cy="220" r="36" fill="#fff" stroke="#333333" stroke-width="3"/>
+<text x="220" y="232" font-size="30" font-weight="700" text-anchor="middle" fill="#333333">✓</text>
+<text x="220" y="292" font-size="22" font-weight="700" text-anchor="middle" fill="#333333">突破成功</text>
+<text x="220" y="320" font-size="14" font-weight="400" text-anchor="middle" fill="#333333">感气境初期 → 感气境中期</text>
+<rect x="56" y="344" width="328" height="130" rx="10" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<text x="72" y="380" font-size="13" font-weight="400" text-anchor="start" fill="#8a8a8a">修为</text>
+<text x="368" y="380" font-size="13" font-weight="600" text-anchor="end" fill="#333333">2,130 → 2,130</text>
+<text x="72" y="414" font-size="13" font-weight="400" text-anchor="start" fill="#8a8a8a">渡厄丹</text>
+<text x="368" y="414" font-size="13" font-weight="600" text-anchor="end" fill="#333333">20 → 19</text>
+<text x="72" y="448" font-size="13" font-weight="400" text-anchor="start" fill="#8a8a8a">回执号</text>
+<text x="368" y="448" font-size="13" font-weight="600" text-anchor="end" fill="#333333">R-20261229-0013</text>
+<rect x="56" y="490" width="328" height="60" rx="10" fill="#f2f2f2" stroke="#bdbdbd" stroke-width="1.5"/>
+<text x="72" y="526" font-size="14" font-weight="400" text-anchor="start" fill="#333333">已同步推送到 QQ 私聊</text>
+<rect x="310" y="508" width="54" height="24" rx="12" fill="#f2f2f2" stroke="#bdbdbd" stroke-width="1.5"/>
+<text x="337" y="524.32" font-size="12" font-weight="400" text-anchor="middle" fill="#333333">已推送</text>
+<rect x="56" y="572" width="328" height="46" rx="6" fill="#444" stroke="#333333" stroke-width="1.5"/>
+<text x="220" y="600.04" font-size="14" font-weight="600" text-anchor="middle" fill="#fff">继续修炼</text>
+<rect x="56" y="630" width="328" height="46" rx="6" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<text x="220" y="658.04" font-size="14" font-weight="400" text-anchor="middle" fill="#333333">回到 QQ</text>
+<line x1="402" y1="520" x2="438" y2="520" stroke="#333333" stroke-width="2"/>
+<polygon points="446,520 436,514 436,526" fill="#333333"/>
+<rect x="450" y="70" width="360" height="780" rx="36" fill="#fff" stroke="#333333" stroke-width="2"/>
+<rect x="580" y="82" width="100" height="18" rx="9" fill="#333333" stroke="none" stroke-width="1.5"/>
+<text x="480" y="96" font-size="12" font-weight="600" text-anchor="start" fill="#333333">9:41</text>
+<text x="472" y="140" font-size="24" font-weight="400" text-anchor="start" fill="#333333">‹</text>
+<text x="630" y="138" font-size="16" font-weight="600" text-anchor="middle" fill="#333333">修仙机器人</text>
+<text x="786" y="138" font-size="20" font-weight="400" text-anchor="end" fill="#333333">≡</text>
+<line x1="450" y1="152" x2="810" y2="152" stroke="#bdbdbd" stroke-width="1"/>
+<circle cx="480" cy="184" r="14" fill="#f2f2f2" stroke="#bdbdbd" stroke-width="1.5"/>
+<circle cx="480" cy="180.5" r="4.48" fill="#fff" stroke="#bdbdbd" stroke-width="1.5"/>
+<path d="M 471.6 192.68 Q 480 184.7 488.4 192.68" fill="none" stroke="#bdbdbd" stroke-width="1.5"/>
+<rect x="502" y="170" width="292" height="128" rx="10" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<text x="518" y="196" font-size="13" font-weight="700" text-anchor="start" fill="#333333">【网页操作】渡厄突破成功</text>
+<text x="518" y="220" font-size="13" font-weight="400" text-anchor="start" fill="#333333">感气境初期 → 感气境中期</text>
+<text x="518" y="244" font-size="13" font-weight="400" text-anchor="start" fill="#333333">渡厄丹 20 → 19 · R-…0013</text>
+<rect x="518" y="258" width="120" height="30" rx="6" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<text x="578" y="277.32" font-size="12" font-weight="400" text-anchor="middle" fill="#333333">查看详情 ↗</text>
+<text x="630" y="322" font-size="11" font-weight="400" text-anchor="middle" fill="#8a8a8a">10:31</text>
+<circle cx="480" cy="348" r="14" fill="#f2f2f2" stroke="#bdbdbd" stroke-width="1.5"/>
+<circle cx="480" cy="344.5" r="4.48" fill="#fff" stroke="#bdbdbd" stroke-width="1.5"/>
+<path d="M 471.6 356.68 Q 480 348.7 488.4 356.68" fill="none" stroke="#bdbdbd" stroke-width="1.5"/>
+<rect x="502" y="334" width="292" height="104" rx="10" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<text x="518" y="360" font-size="13" font-weight="700" text-anchor="start" fill="#333333">【网页操作】灵石修炼</text>
+<text x="518" y="384" font-size="13" font-weight="400" text-anchor="start" fill="#333333">消耗 9,000 灵石，修为 +900</text>
+<rect x="518" y="398" width="120" height="30" rx="6" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<text x="578" y="417.32" font-size="12" font-weight="400" text-anchor="middle" fill="#333333">查看详情 ↗</text>
+<circle cx="480" cy="466" r="14" fill="#f2f2f2" stroke="#bdbdbd" stroke-width="1.5"/>
+<circle cx="480" cy="462.5" r="4.48" fill="#fff" stroke="#bdbdbd" stroke-width="1.5"/>
+<path d="M 471.6 474.68 Q 480 466.7 488.4 474.68" fill="none" stroke="#bdbdbd" stroke-width="1.5"/>
+<rect x="502" y="452" width="292" height="80" rx="10" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<text x="518" y="478" font-size="13" font-weight="700" text-anchor="start" fill="#333333">【网页操作】灵石修炼被拒绝</text>
+<text x="518" y="502" font-size="13" font-weight="400" text-anchor="start" fill="#8a8a8a">灵石不足：需要 9,000，当前 3,200</text>
+<circle cx="480" cy="560" r="14" fill="#f2f2f2" stroke="#bdbdbd" stroke-width="1.5"/>
+<circle cx="480" cy="556.5" r="4.48" fill="#fff" stroke="#bdbdbd" stroke-width="1.5"/>
+<path d="M 471.6 568.68 Q 480 560.7 488.4 568.68" fill="none" stroke="#bdbdbd" stroke-width="1.5"/>
+<rect x="502" y="546" width="292" height="80" rx="10" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<text x="518" y="572" font-size="13" font-weight="700" text-anchor="start" fill="#333333">【定时结算】修炼结束</text>
+<text x="518" y="596" font-size="13" font-weight="400" text-anchor="start" fill="#8a8a8a">获得修为 132（原有推送，不重复发送）</text>
+<rect x="466" y="790" width="280" height="40" rx="4" fill="#fff" stroke="#777" stroke-width="1.5"/>
+<text x="478" y="815" font-size="14" font-weight="400" text-anchor="start" fill="#8a8a8a">发消息…</text>
+<rect x="860" y="70" width="360" height="780" rx="36" fill="#fff" stroke="#333333" stroke-width="2"/>
+<rect x="990" y="82" width="100" height="18" rx="9" fill="#333333" stroke="none" stroke-width="1.5"/>
+<text x="890" y="96" font-size="12" font-weight="600" text-anchor="start" fill="#333333">9:41</text>
+<text x="884" y="140" font-size="17" font-weight="400" text-anchor="start" fill="#333333">✕</text>
+<text x="1040" y="138" font-size="16" font-weight="600" text-anchor="middle" fill="#333333">突破结果</text>
+<text x="1196" y="138" font-size="18" font-weight="700" text-anchor="end" fill="#333333">···</text>
+<line x1="860" y1="152" x2="1220" y2="152" stroke="#bdbdbd" stroke-width="1"/>
+<text x="1040" y="196" font-size="16" font-weight="700" text-anchor="middle" fill="#333333">突破成功 · 感气境中期</text>
+<text x="1040" y="220" font-size="12" font-weight="400" text-anchor="middle" fill="#8a8a8a">回执号 R-20261229-0013</text>
+<text x="876" y="262" font-size="12" font-weight="400" text-anchor="start" fill="#8a8a8a">推送异常的两种提示（示意）</text>
+<rect x="876" y="276" width="328" height="160" rx="10" fill="#fff" stroke="#333333" stroke-width="1.5" stroke-dasharray="6 4"/>
+<text x="892" y="306" font-size="14" font-weight="700" text-anchor="start" fill="#333333">未添加机器人好友，无法推送</text>
+<text x="892" y="332" font-size="12" font-weight="400" text-anchor="start" fill="#8a8a8a">本次结果已保存在消息中心；添加好友后，后续网页操</text>
+<text x="892" y="352" font-size="12" font-weight="400" text-anchor="start" fill="#8a8a8a">作结果会推送到 QQ。</text>
+<rect x="892" y="384" width="140" height="36" rx="6" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<text x="962" y="406.68" font-size="13" font-weight="400" text-anchor="middle" fill="#333333">去添加好友</text>
+<rect x="876" y="452" width="328" height="140" rx="10" fill="#fff" stroke="#333333" stroke-width="1.5" stroke-dasharray="6 4"/>
+<text x="892" y="482" font-size="14" font-weight="700" text-anchor="start" fill="#333333">QQ 推送未送达</text>
+<text x="892" y="508" font-size="12" font-weight="400" text-anchor="start" fill="#8a8a8a">推送失败不影响本次结算，结果以本页和消息中心为准；</text>
+<text x="892" y="528" font-size="12" font-weight="400" text-anchor="start" fill="#8a8a8a">系统不会因此重新执行操作。</text>
+<rect x="876" y="620" width="328" height="46" rx="6" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<text x="1040" y="648.04" font-size="14" font-weight="400" text-anchor="middle" fill="#333333">查看消息中心</text>
+<circle cx="424" cy="470" r="11" fill="#d0453a" stroke="none" stroke-width="1.5"/>
+<text x="424" y="474.5" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">1</text>
+<circle cx="424" cy="232" r="11" fill="#d0453a" stroke="none" stroke-width="1.5"/>
+<text x="424" y="236.5" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">2</text>
+<circle cx="834" cy="600" r="11" fill="#d0453a" stroke="none" stroke-width="1.5"/>
+<text x="834" y="604.5" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">3</text>
+<circle cx="1240" cy="470" r="11" fill="#d0453a" stroke="none" stroke-width="1.5"/>
+<text x="1240" y="474.5" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">4</text>
+<circle cx="1240" cy="300" r="11" fill="#d0453a" stroke="none" stroke-width="1.5"/>
+<text x="1240" y="304.5" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">5</text>
+<rect x="1260" y="70" width="350" height="800" rx="10" fill="#fff" stroke="#bdbdbd" stroke-width="1.5"/>
+<text x="1280" y="106" font-size="18" font-weight="700" text-anchor="start" fill="#333333">标注说明</text>
+<circle cx="1290" cy="141" r="11" fill="#d0453a" stroke="none" stroke-width="1.5"/>
+<text x="1290" y="145.5" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">1</text>
+<text x="1310" y="146" font-size="14" font-weight="400" text-anchor="start" fill="#333333">网页里每次写操作得到最终结果后，同步推送</text>
+<text x="1310" y="168" font-size="14" font-weight="400" text-anchor="start" fill="#333333">一条摘要到该玩家的 QQ 私聊，并带“查看详</text>
+<text x="1310" y="190" font-size="14" font-weight="400" text-anchor="start" fill="#333333">情”链接回到网页。</text>
+<circle cx="1290" cy="223" r="11" fill="#d0453a" stroke="none" stroke-width="1.5"/>
+<text x="1290" y="227.5" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">2</text>
+<text x="1310" y="228" font-size="14" font-weight="400" text-anchor="start" fill="#333333">推送注明【网页操作】，包含结果、关键数值</text>
+<text x="1310" y="250" font-size="14" font-weight="400" text-anchor="start" fill="#333333">变化和回执号；业务拒绝也推送，并带具体原</text>
+<text x="1310" y="272" font-size="14" font-weight="400" text-anchor="start" fill="#333333">因。</text>
+<circle cx="1290" cy="305" r="11" fill="#d0453a" stroke="none" stroke-width="1.5"/>
+<text x="1290" y="309.5" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">3</text>
+<text x="1310" y="310" font-size="14" font-weight="400" text-anchor="start" fill="#333333">原有定时结算 / 提醒推送保持不变；同一结</text>
+<text x="1310" y="332" font-size="14" font-weight="400" text-anchor="start" fill="#333333">果只推送一次，不因网页和 QQ 两端重复发</text>
+<text x="1310" y="354" font-size="14" font-weight="400" text-anchor="start" fill="#333333">送。</text>
+<circle cx="1290" cy="387" r="11" fill="#d0453a" stroke="none" stroke-width="1.5"/>
+<text x="1290" y="391.5" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">4</text>
+<text x="1310" y="392" font-size="14" font-weight="400" text-anchor="start" fill="#333333">推送只是附加通知：推送失败不改变业务结果，</text>
+<text x="1310" y="414" font-size="14" font-weight="400" text-anchor="start" fill="#333333">也不重新执行操作；结果页标明推送状态。</text>
+<circle cx="1290" cy="447" r="11" fill="#d0453a" stroke="none" stroke-width="1.5"/>
+<text x="1290" y="451.5" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">5</text>
+<text x="1310" y="452" font-size="14" font-weight="400" text-anchor="start" fill="#333333">未加机器人好友，或平台不允许主动推送时，</text>
+<text x="1310" y="474" font-size="14" font-weight="400" text-anchor="start" fill="#333333">结果只保存在消息中心并提示添加好友（QQ </text>
+<text x="1310" y="496" font-size="14" font-weight="400" text-anchor="start" fill="#333333">官方机器人主动消息能力待验证）。</text>
+</svg>

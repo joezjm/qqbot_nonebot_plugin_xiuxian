@@ -1,11 +1,36 @@
 from __future__ import annotations
 
+import importlib.util
 import os
 import shutil
+import sys
 from contextlib import contextmanager
 from functools import lru_cache
 from pathlib import Path
 from tempfile import TemporaryDirectory
+
+
+_PROJECT_ENV_MODULE = "nonebot_plugin_xiuxian_2.infrastructure.config.project_env"
+
+
+def install_process_environment_overlay():
+    """让测试继续用 ``os.environ`` 配置插件。
+
+    生产代码只读 NoneBot 的 ``.env`` 文件；测试在导入插件包之前，按规范模块名
+    单独预载 ``project_env``（它不做包内相对导入），再把进程环境注入为覆盖层，
+    避免插件包初始化时先按仓库 ``.env`` 解析出生产数据目录。
+    """
+    module = sys.modules.get(_PROJECT_ENV_MODULE)
+    if module is None:
+        path = Path(__file__).resolve().parents[1].joinpath(*_PROJECT_ENV_MODULE.split(".")).with_suffix(".py")
+        spec = importlib.util.spec_from_file_location(_PROJECT_ENV_MODULE, path)
+        if spec is None or spec.loader is None:
+            raise RuntimeError(f"无法加载 {path}")
+        module = importlib.util.module_from_spec(spec)
+        sys.modules[_PROJECT_ENV_MODULE] = module
+        spec.loader.exec_module(module)
+    module.install_overlay(lambda: os.environ)
+    return module
 
 
 # These directories are created by the runtime and must never be copied into
@@ -75,4 +100,4 @@ def isolated_data_dir():
             reset_paths_for_test()
 
 
-__all__ = ["copy_static_data", "isolated_data_dir"]
+__all__ = ["copy_static_data", "install_process_environment_overlay", "isolated_data_dir"]

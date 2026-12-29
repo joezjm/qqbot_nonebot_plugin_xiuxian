@@ -100,6 +100,7 @@ class StartupLayoutRecoveryTests(unittest.TestCase):
             "__init__.py", "paths.py", "infrastructure/filesystem/__init__.py",
             "infrastructure/filesystem/atomic.py", "infrastructure/filesystem/layout_upgrade.py",
             "infrastructure/filesystem/startup_upgrade.py", "infrastructure/config/upgrade.py",
+            "infrastructure/config/project_env.py",
             "infrastructure/config/main.py", "features/admin/config_application.py",
             "features/admin/config_repository.py",
         )
@@ -138,8 +139,10 @@ class StartupLayoutRecoveryTests(unittest.TestCase):
     def assert_fresh_start(self):
         evidence = self.root / "early.txt"
         command = "import nonebot_plugin_xiuxian_2; print('startup-import-ok')"
-        environment = os.environ | {
-            "PYTHONPATH": str(self.package.parent), "XIUXIAN_DATA_DIR": str(self.data),
+        # The plugin reads XIUXIAN_DATA_DIR only from the .env file in the working directory.
+        (self.root / ".env").write_text(f"XIUXIAN_DATA_DIR={self.data}\n", encoding="utf-8")
+        environment = {key: value for key, value in os.environ.items() if key != "XIUXIAN_DATA_DIR"} | {
+            "PYTHONPATH": str(self.package.parent),
             "EARLY_EVIDENCE": str(evidence), "FILTER_SOURCE": str(PACKAGE / "adapters/nonebot/events.py"),
         }
         result = subprocess.run([sys.executable, "-c", command], cwd=self.root,

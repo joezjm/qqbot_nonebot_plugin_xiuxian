@@ -22,6 +22,7 @@ try:
 except ImportError:  # pragma: no cover - exercised by Windows deployments
     pty = None
 
+from ...infrastructure.config import project_env
 from .repository import OsAdapterPort, PasswordProvider, PtySessionFactory, SelectPort
 from .schemas import (
     AUTHORIZATION_SESSION_KEY,
@@ -134,7 +135,7 @@ class TerminalApplication:
         owner_pid: int | None = None,
         clock: Callable[[], float] | None = None,
     ) -> None:
-        self._secret_provider = secret_provider or (lambda: os.environ.get(TERMINAL_PASSWORD_ENVIRONMENT_VARIABLE))
+        self._secret_provider = secret_provider or (lambda: project_env.get(TERMINAL_PASSWORD_ENVIRONMENT_VARIABLE))
         if runner is not None and session_factory is not None:
             raise ValueError("runner and session_factory are mutually exclusive")
         self._runner = session_factory or runner or SubprocessPtyRunner()

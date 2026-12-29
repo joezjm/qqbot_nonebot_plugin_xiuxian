@@ -1,0 +1,150 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1640" height="900" viewBox="0 0 1640 900" font-family="'PingFang SC','Hiragino Sans GB','Microsoft YaHei',sans-serif">
+<rect width="1640" height="900" fill="#fafafa"/>
+<text x="30" y="46" font-size="22" font-weight="700" fill="#333333">（二期）网页创建角色 / 新手引导</text>
+<text x="1610" y="46" font-size="13" text-anchor="end" fill="#8a8a8a">Web 玩家端原型 · 线稿 v0.9 · 2026-12-29</text>
+<rect x="30" y="70" width="1200" height="800" rx="10" fill="#fff" stroke="#333333" stroke-width="2"/>
+<line x1="30" y1="110" x2="1230" y2="110" stroke="#333333" stroke-width="1.5"/>
+<circle cx="50" cy="90" r="5" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<circle cx="68" cy="90" r="5" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<circle cx="86" cy="90" r="5" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<rect x="120" y="79" width="1020" height="22" rx="11" fill="#f2f2f2" stroke="#bdbdbd" stroke-width="1.5"/>
+<text x="136" y="95" font-size="12" font-weight="400" text-anchor="start" fill="#8a8a8a">https://&lt;服务器域名&gt;/play/</text>
+<line x1="30" y1="166" x2="1230" y2="166" stroke="#333333" stroke-width="1.5"/>
+<text x="50" y="145" font-size="18" font-weight="700" text-anchor="start" fill="#333333">修仙 · 网页版</text>
+<text x="240" y="145" font-size="15" font-weight="400" text-anchor="start" fill="#8a8a8a">尚未踏入仙途</text>
+<rect x="1070" y="126" width="42" height="24" rx="12" fill="#f2f2f2" stroke="#bdbdbd" stroke-width="1.5"/>
+<text x="1091" y="142.32" font-size="12" font-weight="400" text-anchor="middle" fill="#333333">消息</text>
+<circle cx="1112" cy="128" r="8" fill="#333333" stroke="none" stroke-width="1.5"/>
+<text x="1112" y="132" font-size="10" font-weight="700" text-anchor="middle" fill="#fff">3</text>
+<circle cx="1180" cy="138" r="15" fill="#f2f2f2" stroke="#bdbdbd" stroke-width="1.5"/>
+<circle cx="1180" cy="134.25" r="4.8" fill="#fff" stroke="#bdbdbd" stroke-width="1.5"/>
+<path d="M 1171 147.3 Q 1180 138.75 1189 147.3" fill="none" stroke="#bdbdbd" stroke-width="1.5"/>
+<text x="1204" y="143" font-size="12" font-weight="400" text-anchor="start" fill="#8a8a8a">▾</text>
+<line x1="200" y1="166" x2="200" y2="870" stroke="#333333" stroke-width="1.5"/>
+<rect x="38" y="186" width="154" height="40" rx="6" fill="#e6e6e6" stroke="none" stroke-width="1.5"/>
+<text x="60" y="212" font-size="15" font-weight="700" text-anchor="start" fill="#333333">总览</text>
+<text x="60" y="260" font-size="15" font-weight="400" text-anchor="start" fill="#8a8a8a">修炼</text>
+<text x="60" y="308" font-size="15" font-weight="400" text-anchor="start" fill="#8a8a8a">突破</text>
+<text x="60" y="356" font-size="15" font-weight="400" text-anchor="start" fill="#8a8a8a">背包</text>
+<text x="60" y="404" font-size="15" font-weight="400" text-anchor="start" fill="#8a8a8a">日常</text>
+<text x="60" y="452" font-size="15" font-weight="400" text-anchor="start" fill="#8a8a8a">功法</text>
+<rect x="146" y="437" width="30" height="22" rx="11" fill="#fff" stroke="#bdbdbd" stroke-width="1.5"/>
+<text x="161" y="451.6" font-size="10" font-weight="400" text-anchor="middle" fill="#8a8a8a">P1</text>
+<text x="60" y="500" font-size="15" font-weight="400" text-anchor="start" fill="#8a8a8a">宗门</text>
+<rect x="146" y="485" width="30" height="22" rx="11" fill="#fff" stroke="#bdbdbd" stroke-width="1.5"/>
+<text x="161" y="499.6" font-size="10" font-weight="400" text-anchor="middle" fill="#8a8a8a">P1</text>
+<text x="60" y="548" font-size="15" font-weight="400" text-anchor="start" fill="#8a8a8a">历练</text>
+<rect x="146" y="533" width="30" height="22" rx="11" fill="#fff" stroke="#bdbdbd" stroke-width="1.5"/>
+<text x="161" y="547.6" font-size="10" font-weight="400" text-anchor="middle" fill="#8a8a8a">P1</text>
+<text x="60" y="596" font-size="15" font-weight="400" text-anchor="start" fill="#8a8a8a">坊市</text>
+<rect x="146" y="581" width="30" height="22" rx="11" fill="#fff" stroke="#bdbdbd" stroke-width="1.5"/>
+<text x="161" y="595.6" font-size="10" font-weight="400" text-anchor="middle" fill="#8a8a8a">P1</text>
+<text x="60" y="644" font-size="15" font-weight="400" text-anchor="start" fill="#8a8a8a">排行榜</text>
+<rect x="146" y="629" width="30" height="22" rx="11" fill="#fff" stroke="#bdbdbd" stroke-width="1.5"/>
+<text x="161" y="643.6" font-size="10" font-weight="400" text-anchor="middle" fill="#8a8a8a">P1</text>
+<text x="60" y="692" font-size="15" font-weight="400" text-anchor="start" fill="#8a8a8a">消息</text>
+<text x="60" y="740" font-size="15" font-weight="400" text-anchor="start" fill="#8a8a8a">设置</text>
+<rect x="220" y="186" width="480" height="664" rx="10" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<text x="238" y="218" font-size="16" font-weight="600" text-anchor="start" fill="#333333">踏入仙途</text>
+<line x1="238" y1="232" x2="682" y2="232" stroke="#bdbdbd" stroke-width="1"/>
+<circle cx="460" cy="300" r="50" fill="#f2f2f2" stroke="#bdbdbd" stroke-width="1.5"/>
+<circle cx="460" cy="287.5" r="16" fill="#fff" stroke="#bdbdbd" stroke-width="1.5"/>
+<path d="M 430 331 Q 460 302.5 490 331" fill="none" stroke="#bdbdbd" stroke-width="1.5"/>
+<text x="460" y="385" font-size="18" font-weight="600" text-anchor="middle" fill="#333333">你还没有角色</text>
+<text x="250" y="418" font-size="13" font-weight="400" text-anchor="start" fill="#8a8a8a">点击后随机生成道号与灵根；初始为江湖好手、修为 100、灵石 0，规</text>
+<text x="250" y="440" font-size="13" font-weight="400" text-anchor="start" fill="#8a8a8a">则与 QQ 端「我要修仙」一致。</text>
+<rect x="320" y="478" width="280" height="48" rx="6" fill="#444" stroke="#333333" stroke-width="1.5"/>
+<text x="460" y="507.76" font-size="16" font-weight="600" text-anchor="middle" fill="#fff">我要修仙</text>
+<line x1="240" y1="556" x2="680" y2="556" stroke="#bdbdbd" stroke-width="1.5" stroke-dasharray="4 4"/>
+<text x="240" y="584" font-size="13" font-weight="400" text-anchor="start" fill="#8a8a8a">创建结果（示意）</text>
+<text x="250" y="624" font-size="14" font-weight="400" text-anchor="start" fill="#8a8a8a">道号</text>
+<text x="320" y="624" font-size="15" font-weight="600" text-anchor="start" fill="#333333">青云子</text>
+<text x="250" y="666" font-size="14" font-weight="400" text-anchor="start" fill="#8a8a8a">灵根</text>
+<text x="320" y="666" font-size="15" font-weight="600" text-anchor="start" fill="#333333">天灵根 · 火</text>
+<text x="250" y="708" font-size="14" font-weight="400" text-anchor="start" fill="#8a8a8a">境界</text>
+<text x="320" y="708" font-size="15" font-weight="600" text-anchor="start" fill="#333333">江湖好手</text>
+<text x="250" y="750" font-size="14" font-weight="400" text-anchor="start" fill="#8a8a8a">修为</text>
+<text x="320" y="750" font-size="15" font-weight="600" text-anchor="start" fill="#333333">100</text>
+<text x="250" y="792" font-size="14" font-weight="400" text-anchor="start" fill="#8a8a8a">灵石</text>
+<text x="320" y="792" font-size="15" font-weight="600" text-anchor="start" fill="#333333">0</text>
+<rect x="590" y="604" width="90" height="30" rx="6" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<text x="635" y="624.04" font-size="14" font-weight="400" text-anchor="middle" fill="#333333">改道号</text>
+<rect x="470" y="650" width="162" height="24" rx="12" fill="#fff" stroke="#bdbdbd" stroke-width="1.5" stroke-dasharray="4 3"/>
+<text x="551" y="666.32" font-size="12" font-weight="400" text-anchor="middle" fill="#8a8a8a">伪灵根时提示「重入仙途」</text>
+<rect x="720" y="186" width="490" height="664" rx="10" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<text x="738" y="218" font-size="16" font-weight="600" text-anchor="start" fill="#333333">新手引导</text>
+<line x1="738" y1="232" x2="1192" y2="232" stroke="#bdbdbd" stroke-width="1"/>
+<text x="740" y="264" font-size="13" font-weight="400" text-anchor="start" fill="#8a8a8a">跟着做，几分钟完成第一次突破</text>
+<rect x="740" y="280" width="400" height="12" rx="6" fill="#f2f2f2" stroke="#333333" stroke-width="1.2"/>
+<rect x="740" y="280" width="66.66666666666666" height="12" rx="6" fill="#888" stroke="none" stroke-width="1.5"/>
+<text x="1190" y="291" font-size="13" font-weight="400" text-anchor="end" fill="#333333">1 / 6</text>
+<rect x="742" y="328" width="16" height="16" rx="3" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<path d="M 745 336 L 749 340 L 755 332" fill="none" stroke="#333333" stroke-width="2"/>
+<text x="772" y="342" font-size="15" font-weight="600" text-anchor="start" fill="#8a8a8a">创建角色</text>
+<text x="772" y="366" font-size="13" font-weight="400" text-anchor="start" fill="#8a8a8a">已完成</text>
+<rect x="1110" y="332" width="54" height="24" rx="12" fill="#f2f2f2" stroke="#bdbdbd" stroke-width="1.5"/>
+<text x="1137" y="348.32" font-size="12" font-weight="400" text-anchor="middle" fill="#8a8a8a">已完成</text>
+<line x1="740" y1="388" x2="1190" y2="388" stroke="#bdbdbd" stroke-width="1"/>
+<rect x="742" y="408" width="16" height="16" rx="3" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<text x="772" y="422" font-size="15" font-weight="600" text-anchor="start" fill="#333333">领取新手礼包</text>
+<text x="772" y="446" font-size="13" font-weight="400" text-anchor="start" fill="#8a8a8a">注册 7 天内可领一次</text>
+<rect x="1090" y="408" width="100" height="34" rx="6" fill="#444" stroke="#333333" stroke-width="1.5"/>
+<text x="1140" y="430.04" font-size="14" font-weight="600" text-anchor="middle" fill="#fff">领取</text>
+<line x1="740" y1="468" x2="1190" y2="468" stroke="#bdbdbd" stroke-width="1"/>
+<rect x="742" y="488" width="16" height="16" rx="3" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<text x="772" y="502" font-size="15" font-weight="600" text-anchor="start" fill="#333333">仙途奇缘</text>
+<text x="772" y="526" font-size="13" font-weight="400" text-anchor="start" fill="#8a8a8a">新手期每日一次</text>
+<rect x="1090" y="488" width="100" height="34" rx="6" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<text x="1140" y="510.04" font-size="14" font-weight="400" text-anchor="middle" fill="#333333">领取</text>
+<line x1="740" y1="548" x2="1190" y2="548" stroke="#bdbdbd" stroke-width="1"/>
+<rect x="742" y="568" width="16" height="16" rx="3" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<text x="772" y="582" font-size="15" font-weight="600" text-anchor="start" fill="#333333">修仙签到</text>
+<text x="772" y="606" font-size="13" font-weight="400" text-anchor="start" fill="#8a8a8a">每日一次</text>
+<rect x="1090" y="568" width="100" height="34" rx="6" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<text x="1140" y="590.04" font-size="14" font-weight="400" text-anchor="middle" fill="#333333">签到</text>
+<line x1="740" y1="628" x2="1190" y2="628" stroke="#bdbdbd" stroke-width="1"/>
+<rect x="742" y="648" width="16" height="16" rx="3" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<text x="772" y="662" font-size="15" font-weight="600" text-anchor="start" fill="#333333">灵石修炼 9000</text>
+<text x="772" y="686" font-size="13" font-weight="400" text-anchor="start" fill="#8a8a8a">修为补到 1,000，达到感气境门槛</text>
+<rect x="1090" y="648" width="100" height="34" rx="6" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<text x="1140" y="670.04" font-size="14" font-weight="400" text-anchor="middle" fill="#333333">去修炼</text>
+<line x1="740" y1="708" x2="1190" y2="708" stroke="#bdbdbd" stroke-width="1"/>
+<rect x="742" y="728" width="16" height="16" rx="3" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<text x="772" y="742" font-size="15" font-weight="600" text-anchor="start" fill="#333333">直接突破</text>
+<text x="772" y="766" font-size="13" font-weight="400" text-anchor="start" fill="#8a8a8a">升到感气境初期</text>
+<rect x="1090" y="728" width="100" height="34" rx="6" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<text x="1140" y="750.04" font-size="14" font-weight="400" text-anchor="middle" fill="#333333">去突破</text>
+<text x="965" y="830" font-size="13" font-weight="400" text-anchor="middle" fill="#8a8a8a">跳过引导</text>
+<circle cx="618" cy="502" r="11" fill="#d0453a" stroke="none" stroke-width="1.5"/>
+<text x="618" y="506.5" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">1</text>
+<circle cx="710" cy="619" r="11" fill="#d0453a" stroke="none" stroke-width="1.5"/>
+<text x="710" y="623.5" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">2</text>
+<circle cx="710" cy="664" r="11" fill="#d0453a" stroke="none" stroke-width="1.5"/>
+<text x="710" y="668.5" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">3</text>
+<circle cx="1196" cy="206" r="11" fill="#d0453a" stroke="none" stroke-width="1.5"/>
+<text x="1196" y="210.5" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">4</text>
+<circle cx="360" cy="140" r="11" fill="#d0453a" stroke="none" stroke-width="1.5"/>
+<text x="360" y="144.5" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">5</text>
+<rect x="1260" y="70" width="350" height="800" rx="10" fill="#fff" stroke="#bdbdbd" stroke-width="1.5"/>
+<text x="1280" y="106" font-size="18" font-weight="700" text-anchor="start" fill="#333333">标注说明</text>
+<circle cx="1290" cy="141" r="11" fill="#d0453a" stroke="none" stroke-width="1.5"/>
+<text x="1290" y="145.5" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">1</text>
+<text x="1310" y="146" font-size="14" font-weight="400" text-anchor="start" fill="#333333">创建角色等同 QQ 端「我要修仙」，沿用同</text>
+<text x="1310" y="168" font-size="14" font-weight="400" text-anchor="start" fill="#333333">一套建档规则与默认值，网页端不另设规则。</text>
+<circle cx="1290" cy="201" r="11" fill="#d0453a" stroke="none" stroke-width="1.5"/>
+<text x="1290" y="205.5" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">2</text>
+<text x="1310" y="206" font-size="14" font-weight="400" text-anchor="start" fill="#333333">道号随机生成，之后可改道号（沿用现有改名</text>
+<text x="1310" y="228" font-size="14" font-weight="400" text-anchor="start" fill="#333333">规则与费用）。</text>
+<circle cx="1290" cy="261" r="11" fill="#d0453a" stroke="none" stroke-width="1.5"/>
+<text x="1290" y="265.5" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">3</text>
+<text x="1310" y="266" font-size="14" font-weight="400" text-anchor="start" fill="#333333">伪灵根时给出说明与「重入仙途」入口。</text>
+<circle cx="1290" cy="299" r="11" fill="#d0453a" stroke="none" stroke-width="1.5"/>
+<text x="1290" y="303.5" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">4</text>
+<text x="1310" y="304" font-size="14" font-weight="400" text-anchor="start" fill="#333333">新手引导把首次升级路径做成任务清单；每步</text>
+<text x="1310" y="326" font-size="14" font-weight="400" text-anchor="start" fill="#333333">直接执行对应操作，完成状态以角色真实数据</text>
+<text x="1310" y="348" font-size="14" font-weight="400" text-anchor="start" fill="#333333">为准。</text>
+<circle cx="1290" cy="381" r="11" fill="#d0453a" stroke="none" stroke-width="1.5"/>
+<text x="1290" y="385.5" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">5</text>
+<text x="1310" y="386" font-size="14" font-weight="400" text-anchor="start" fill="#333333">一个网页账号只对应一个角色；未建角色时其</text>
+<text x="1310" y="408" font-size="14" font-weight="400" text-anchor="start" fill="#333333">他页面置灰。</text>
+</svg>

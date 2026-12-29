@@ -20,6 +20,12 @@ FEATURE = FeatureManifest(
     ),
     config=(
         ConfigSpec("player_web_enabled", "bool", default=False, description="玩家网页端总开关，重启生效"),
+        ConfigSpec(
+            "player_web_dev_mode",
+            "bool",
+            default=False,
+            description="本地调试模式：允许 http 与本机地址，浏览器可直接打开链接；仅用于本地测试",
+        ),
         ConfigSpec("player_web_host", "str", default="127.0.0.1", description="玩家网页端监听地址，重启生效"),
         ConfigSpec("player_web_port", "int", default=5889, description="玩家网页端监听端口，重启生效"),
         ConfigSpec(

@@ -1,0 +1,134 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1640" height="900" viewBox="0 0 1640 900" font-family="'PingFang SC','Hiragino Sans GB','Microsoft YaHei',sans-serif">
+<rect width="1640" height="900" fill="#fafafa"/>
+<text x="30" y="46" font-size="22" font-weight="700" fill="#333333">02 新玩家引导（手Q 内 H5 → 加机器人好友 → 创建角色 → 回到 H5）</text>
+<text x="1610" y="46" font-size="13" text-anchor="end" fill="#8a8a8a">Web 玩家端原型 · 线稿 v0.9 · 2026-12-29</text>
+<rect x="40" y="70" width="360" height="780" rx="36" fill="#fff" stroke="#333333" stroke-width="2"/>
+<rect x="170" y="82" width="100" height="18" rx="9" fill="#333333" stroke="none" stroke-width="1.5"/>
+<text x="70" y="96" font-size="12" font-weight="600" text-anchor="start" fill="#333333">9:41</text>
+<text x="64" y="140" font-size="17" font-weight="400" text-anchor="start" fill="#333333">✕</text>
+<text x="220" y="138" font-size="16" font-weight="600" text-anchor="middle" fill="#333333">修仙 · 网页版</text>
+<text x="376" y="138" font-size="18" font-weight="700" text-anchor="end" fill="#333333">···</text>
+<line x1="40" y1="152" x2="400" y2="152" stroke="#bdbdbd" stroke-width="1"/>
+<rect x="140" y="176" width="160" height="110" rx="4" fill="#f2f2f2" stroke="#bdbdbd" stroke-width="1.5"/>
+<line x1="140" y1="176" x2="300" y2="286" stroke="#bdbdbd" stroke-width="1"/>
+<line x1="300" y1="176" x2="140" y2="286" stroke="#bdbdbd" stroke-width="1"/>
+<text x="220" y="320" font-size="20" font-weight="700" text-anchor="middle" fill="#333333">这个 QQ 还没有修仙角色</text>
+<text x="220" y="348" font-size="12" font-weight="400" text-anchor="middle" fill="#8a8a8a">QQ 互联已校验 · 角色需要先在 QQ 中创建</text>
+<rect x="56" y="370" width="328" height="150" rx="10" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<circle cx="82" cy="401" r="10" fill="#333333" stroke="none" stroke-width="1.5"/>
+<text x="82" y="406" font-size="12" font-weight="700" text-anchor="middle" fill="#fff">1</text>
+<text x="100" y="406" font-size="14" font-weight="600" text-anchor="start" fill="#333333">添加修仙机器人为 QQ 好友</text>
+<circle cx="82" cy="443" r="10" fill="#333333" stroke="none" stroke-width="1.5"/>
+<text x="82" y="448" font-size="12" font-weight="700" text-anchor="middle" fill="#fff">2</text>
+<text x="100" y="448" font-size="14" font-weight="600" text-anchor="start" fill="#333333">私聊发送「我要修仙」</text>
+<circle cx="82" cy="485" r="10" fill="#333333" stroke="none" stroke-width="1.5"/>
+<text x="82" y="490" font-size="12" font-weight="700" text-anchor="middle" fill="#fff">3</text>
+<text x="100" y="490" font-size="14" font-weight="600" text-anchor="start" fill="#333333">发送「网页」，点链接回来</text>
+<rect x="56" y="540" width="328" height="50" rx="6" fill="#444" stroke="#333333" stroke-width="1.5"/>
+<text x="220" y="570.76" font-size="16" font-weight="600" text-anchor="middle" fill="#fff">打开机器人资料页添加好友</text>
+<text x="220" y="616" font-size="12" font-weight="400" text-anchor="middle" fill="#8a8a8a">没有跳转？长按识别二维码添加</text>
+<rect x="170" y="632" width="100" height="100" rx="4" fill="#f2f2f2" stroke="#bdbdbd" stroke-width="1.5"/>
+<line x1="170" y1="632" x2="270" y2="732" stroke="#bdbdbd" stroke-width="1"/>
+<line x1="270" y1="632" x2="170" y2="732" stroke="#bdbdbd" stroke-width="1"/>
+<text x="220" y="762" font-size="13" font-weight="400" text-anchor="middle" fill="#8a8a8a">无需注册、无需账号密码</text>
+<line x1="402" y1="565" x2="438" y2="565" stroke="#333333" stroke-width="2"/>
+<polygon points="446,565 436,559 436,571" fill="#333333"/>
+<rect x="450" y="70" width="360" height="780" rx="36" fill="#fff" stroke="#333333" stroke-width="2"/>
+<rect x="580" y="82" width="100" height="18" rx="9" fill="#333333" stroke="none" stroke-width="1.5"/>
+<text x="480" y="96" font-size="12" font-weight="600" text-anchor="start" fill="#333333">9:41</text>
+<text x="472" y="140" font-size="24" font-weight="400" text-anchor="start" fill="#333333">‹</text>
+<text x="630" y="138" font-size="16" font-weight="600" text-anchor="middle" fill="#333333">机器人资料</text>
+<text x="786" y="138" font-size="20" font-weight="400" text-anchor="end" fill="#333333">≡</text>
+<line x1="450" y1="152" x2="810" y2="152" stroke="#bdbdbd" stroke-width="1"/>
+<circle cx="630" cy="236" r="46" fill="#f2f2f2" stroke="#bdbdbd" stroke-width="1.5"/>
+<circle cx="630" cy="224.5" r="14.72" fill="#fff" stroke="#bdbdbd" stroke-width="1.5"/>
+<path d="M 602.4 264.52 Q 630 238.3 657.6 264.52" fill="none" stroke="#bdbdbd" stroke-width="1.5"/>
+<text x="630" y="318" font-size="20" font-weight="700" text-anchor="middle" fill="#333333">修仙机器人</text>
+<rect x="602" y="330" width="54" height="24" rx="12" fill="#f2f2f2" stroke="#bdbdbd" stroke-width="1.5"/>
+<text x="629" y="346.32" font-size="12" font-weight="400" text-anchor="middle" fill="#333333">机器人</text>
+<text x="630" y="378" font-size="12" font-weight="400" text-anchor="middle" fill="#8a8a8a">修仙文字游戏 · 群聊与私聊可用</text>
+<rect x="466" y="400" width="328" height="112" rx="10" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<text x="482" y="430" font-size="12" font-weight="400" text-anchor="start" fill="#8a8a8a">简介</text>
+<text x="560" y="430" font-size="13" font-weight="400" text-anchor="start" fill="#333333">在 QQ 里修仙，网页查看更多</text>
+<text x="482" y="460" font-size="12" font-weight="400" text-anchor="start" fill="#8a8a8a">可用场景</text>
+<text x="560" y="460" font-size="13" font-weight="400" text-anchor="start" fill="#333333">群聊 @ 机器人 / 私聊</text>
+<text x="482" y="490" font-size="12" font-weight="400" text-anchor="start" fill="#8a8a8a">说明</text>
+<text x="560" y="490" font-size="13" font-weight="400" text-anchor="start" fill="#333333">样式以 QQ 实际页面为准（示意）</text>
+<rect x="466" y="540" width="328" height="50" rx="6" fill="#444" stroke="#333333" stroke-width="1.5"/>
+<text x="630" y="570.76" font-size="16" font-weight="600" text-anchor="middle" fill="#fff">添加好友</text>
+<rect x="466" y="602" width="328" height="44" rx="6" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<text x="630" y="629.04" font-size="14" font-weight="400" text-anchor="middle" fill="#333333">发消息</text>
+<line x1="812" y1="565" x2="848" y2="565" stroke="#333333" stroke-width="2"/>
+<polygon points="856,565 846,559 846,571" fill="#333333"/>
+<rect x="860" y="70" width="360" height="780" rx="36" fill="#fff" stroke="#333333" stroke-width="2"/>
+<rect x="990" y="82" width="100" height="18" rx="9" fill="#333333" stroke="none" stroke-width="1.5"/>
+<text x="890" y="96" font-size="12" font-weight="600" text-anchor="start" fill="#333333">9:41</text>
+<text x="882" y="140" font-size="24" font-weight="400" text-anchor="start" fill="#333333">‹</text>
+<text x="1040" y="138" font-size="16" font-weight="600" text-anchor="middle" fill="#333333">修仙机器人</text>
+<text x="1196" y="138" font-size="20" font-weight="400" text-anchor="end" fill="#333333">≡</text>
+<line x1="860" y1="152" x2="1220" y2="152" stroke="#bdbdbd" stroke-width="1"/>
+<rect x="1090" y="172" width="76" height="34" rx="10" fill="#e6e6e6" stroke="none" stroke-width="1.5"/>
+<text x="1128" y="194" font-size="13" font-weight="400" text-anchor="middle" fill="#333333">我要修仙</text>
+<circle cx="1192" cy="189" r="14" fill="#f2f2f2" stroke="#bdbdbd" stroke-width="1.5"/>
+<circle cx="1192" cy="185.5" r="4.48" fill="#fff" stroke="#bdbdbd" stroke-width="1.5"/>
+<path d="M 1183.6 197.68 Q 1192 189.7 1200.4 197.68" fill="none" stroke="#bdbdbd" stroke-width="1.5"/>
+<circle cx="890" cy="236" r="14" fill="#f2f2f2" stroke="#bdbdbd" stroke-width="1.5"/>
+<circle cx="890" cy="232.5" r="4.48" fill="#fff" stroke="#bdbdbd" stroke-width="1.5"/>
+<path d="M 881.6 244.68 Q 890 236.7 898.4 244.68" fill="none" stroke="#bdbdbd" stroke-width="1.5"/>
+<rect x="912" y="222" width="292" height="150" rx="10" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<text x="928" y="248" font-size="13" font-weight="700" text-anchor="start" fill="#333333">恭喜踏入仙途！</text>
+<text x="928" y="274" font-size="13" font-weight="400" text-anchor="start" fill="#333333">道号：青云子</text>
+<text x="928" y="300" font-size="13" font-weight="400" text-anchor="start" fill="#333333">灵根：天灵根 · 火</text>
+<text x="928" y="326" font-size="13" font-weight="400" text-anchor="start" fill="#333333">境界：江湖好手 · 修为 100</text>
+<text x="928" y="352" font-size="13" font-weight="400" text-anchor="start" fill="#8a8a8a">发送「网页」打开修仙网页版</text>
+<rect x="1116" y="392" width="50" height="34" rx="10" fill="#e6e6e6" stroke="none" stroke-width="1.5"/>
+<text x="1141" y="414" font-size="13" font-weight="400" text-anchor="middle" fill="#333333">网页</text>
+<circle cx="1192" cy="409" r="14" fill="#f2f2f2" stroke="#bdbdbd" stroke-width="1.5"/>
+<circle cx="1192" cy="405.5" r="4.48" fill="#fff" stroke="#bdbdbd" stroke-width="1.5"/>
+<path d="M 1183.6 417.68 Q 1192 409.7 1200.4 417.68" fill="none" stroke="#bdbdbd" stroke-width="1.5"/>
+<circle cx="890" cy="452" r="14" fill="#f2f2f2" stroke="#bdbdbd" stroke-width="1.5"/>
+<circle cx="890" cy="448.5" r="4.48" fill="#fff" stroke="#bdbdbd" stroke-width="1.5"/>
+<path d="M 881.6 460.68 Q 890 452.7 898.4 460.68" fill="none" stroke="#bdbdbd" stroke-width="1.5"/>
+<rect x="912" y="438" width="292" height="106" rx="10" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<text x="928" y="466" font-size="13" font-weight="400" text-anchor="start" fill="#333333">你的修仙网页入口（5 分钟内有效）</text>
+<rect x="928" y="484" width="260" height="40" rx="6" fill="#444" stroke="#333333" stroke-width="1.5"/>
+<text x="1058" y="509.04" font-size="14" font-weight="600" text-anchor="middle" fill="#fff">进入修仙网页版 ↗</text>
+<text x="1040" y="580" font-size="12" font-weight="400" text-anchor="middle" fill="#8a8a8a">→ 进入 H5 并确认角色（见 11）</text>
+<rect x="876" y="790" width="280" height="40" rx="4" fill="#fff" stroke="#777" stroke-width="1.5"/>
+<text x="888" y="815" font-size="14" font-weight="400" text-anchor="start" fill="#8a8a8a">发消息…</text>
+<circle cx="424" cy="320" r="11" fill="#d0453a" stroke="none" stroke-width="1.5"/>
+<text x="424" y="324.5" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">1</text>
+<circle cx="424" cy="530" r="11" fill="#d0453a" stroke="none" stroke-width="1.5"/>
+<text x="424" y="534.5" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">2</text>
+<circle cx="1240" cy="190" r="11" fill="#d0453a" stroke="none" stroke-width="1.5"/>
+<text x="1240" y="194.5" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">3</text>
+<circle cx="1240" cy="504" r="11" fill="#d0453a" stroke="none" stroke-width="1.5"/>
+<text x="1240" y="508.5" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">4</text>
+<circle cx="424" cy="770" r="11" fill="#d0453a" stroke="none" stroke-width="1.5"/>
+<text x="424" y="774.5" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">5</text>
+<rect x="1260" y="70" width="350" height="800" rx="10" fill="#fff" stroke="#bdbdbd" stroke-width="1.5"/>
+<text x="1280" y="106" font-size="18" font-weight="700" text-anchor="start" fill="#333333">标注说明</text>
+<circle cx="1290" cy="141" r="11" fill="#d0453a" stroke="none" stroke-width="1.5"/>
+<text x="1290" y="145.5" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">1</text>
+<text x="1310" y="146" font-size="14" font-weight="400" text-anchor="start" fill="#333333">在手 Q 内打开 H5、QQ 互联校验通过但该 </text>
+<text x="1310" y="168" font-size="14" font-weight="400" text-anchor="start" fill="#333333">QQ 没有角色时进入引导页（见 01）；一期</text>
+<text x="1310" y="190" font-size="14" font-weight="400" text-anchor="start" fill="#333333">不提供网页注册。</text>
+<circle cx="1290" cy="223" r="11" fill="#d0453a" stroke="none" stroke-width="1.5"/>
+<text x="1290" y="227.5" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">2</text>
+<text x="1310" y="228" font-size="14" font-weight="400" text-anchor="start" fill="#333333">点击按钮在手 Q 内打开机器人资料页；打不</text>
+<text x="1310" y="250" font-size="14" font-weight="400" text-anchor="start" fill="#333333">开时展示二维码。跳转方式与机器人添加链接</text>
+<text x="1310" y="272" font-size="14" font-weight="400" text-anchor="start" fill="#333333">以平台实测为准。</text>
+<circle cx="1290" cy="305" r="11" fill="#d0453a" stroke="none" stroke-width="1.5"/>
+<text x="1290" y="309.5" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">3</text>
+<text x="1310" y="310" font-size="14" font-weight="400" text-anchor="start" fill="#333333">添加好友后在私聊发送「我要修仙」创建角色，</text>
+<text x="1310" y="332" font-size="14" font-weight="400" text-anchor="start" fill="#333333">建档规则不变。</text>
+<circle cx="1290" cy="365" r="11" fill="#d0453a" stroke="none" stroke-width="1.5"/>
+<text x="1290" y="369.5" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">4</text>
+<text x="1310" y="370" font-size="14" font-weight="400" text-anchor="start" fill="#333333">发送「网页」获得一次性入口链接，点击进入</text>
+<text x="1310" y="392" font-size="14" font-weight="400" text-anchor="start" fill="#333333"> H5（见 11）；网页只查看状态，所有操作</text>
+<text x="1310" y="414" font-size="14" font-weight="400" text-anchor="start" fill="#333333">仍在这个对话框中发指令完成（见 14）。</text>
+<circle cx="1290" cy="447" r="11" fill="#d0453a" stroke="none" stroke-width="1.5"/>
+<text x="1290" y="451.5" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">5</text>
+<text x="1310" y="452" font-size="14" font-weight="400" text-anchor="start" fill="#333333">电脑或普通手机浏览器打开时不进入本页，只</text>
+<text x="1310" y="474" font-size="14" font-weight="400" text-anchor="start" fill="#333333">显示「请在手机 QQ 中打开」（见 01）。</text>
+</svg>

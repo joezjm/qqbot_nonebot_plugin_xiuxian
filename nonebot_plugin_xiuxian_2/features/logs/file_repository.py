@@ -3,8 +3,9 @@ from __future__ import annotations
 from array import array
 from collections import OrderedDict
 from datetime import datetime
-import os
 from pathlib import Path
+
+from ...infrastructure.config import project_env
 import re
 import threading
 import time
@@ -33,7 +34,7 @@ class LogFileRepository:
     ) -> None:
         self.database = Path(database)
         self.module_path = Path(module_path)
-        self.project_dir = project_dir if project_dir is not None else os.environ.get("XIUXIAN_PROJECT_DIR")
+        self.project_dir = project_dir if project_dir is not None else project_env.get("XIUXIAN_PROJECT_DIR")
         self.cwd = Path(cwd) if cwd is not None else Path.cwd()
         self.home = Path(home) if home is not None else Path.home()
         self._monotonic = monotonic

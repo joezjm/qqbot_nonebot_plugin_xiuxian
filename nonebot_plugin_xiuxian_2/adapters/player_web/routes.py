@@ -1,7 +1,8 @@
 """玩家端入口路由：``/v/<token>`` 与 ``/app``（只读，仅 GET / HEAD）。
 
-- ``/v/<token>``：非手机 QQ 先显示引导页（不查票据）；票据有效 → 设置 ``pw_view`` Cookie
-  并 302 到 ``/app#/<landing>``，URL 中不再带票据；无效 / 过期 / 角色不存在 → 失效页。
+- ``/v/<token>``：非手机 QQ 先显示引导页（不查票据；本地调试模式下不校验，浏览器可直接打开）；
+  票据有效 → 设置 ``pw_view`` Cookie 并 302 到 ``/app#/<landing>``，URL 中不再带票据；
+  无效 / 过期 / 角色不存在 → 失效页。
 - ``/app``：每次都重新解析 Cookie，无效时显示失效页；有效时返回 H5 外壳。
 - 环境识别只用于展示引导页，不是安全依据（安全依据是票据）。
 """
@@ -35,25 +36,33 @@ def is_mobile_qq(user_agent: str | None) -> bool:
     return bool(_QQ_UA.search(text) and _MOBILE_UA.search(text) and not _WECHAT_UA.search(text))
 
 
-def set_view_cookie(response: Response, token: str, max_age: int) -> None:
+def set_view_cookie(response: Response, token: str, max_age: int, *, secure: bool = True) -> None:
     response.set_cookie(
         VIEW_COOKIE,
         token,
         max_age=max(1, int(max_age)),
         path="/",
-        secure=True,
+        secure=secure,
         httponly=True,
         samesite="Lax",
     )
 
 
-def make_entry_routes(application_provider: Callable[[], PlayerWebApplication]) -> Callable[[Flask], None]:
-    """返回注册函数，供 ``create_player_app(register_routes=...)`` 使用。"""
+def make_entry_routes(
+    application_provider: Callable[[], PlayerWebApplication],
+    *,
+    dev_mode: bool = False,
+    cookie_secure: bool = True,
+) -> Callable[[Flask], None]:
+    """返回注册函数，供 ``create_player_app(register_routes=...)`` 使用。
+
+    ``dev_mode`` 为本地调试模式：不校验手机 QQ；``cookie_secure`` 决定查看 Cookie 是否带 ``Secure``。
+    """
 
     def register(app: Flask) -> None:
         @app.get("/v/<token>")
         def view_entry(token: str) -> Any:
-            if not is_mobile_qq(request.headers.get("User-Agent")):
+            if not dev_mode and not is_mobile_qq(request.headers.get("User-Agent")):
                 return render_notice(PLAYER_WEB_NOT_IN_MOBILE_QQ, 200)
             with read_slot():
                 result = application_provider().resolve_view_ticket(token)
@@ -67,7 +76,7 @@ def make_entry_routes(application_provider: Callable[[], PlayerWebApplication]) 
                 f"剩余={result.expires_in}s rid={getattr(g, 'player_web_request_id', '')}"
             )
             response = redirect(f"/app#/{result.landing}", code=302)
-            set_view_cookie(response, token, result.expires_in)
+            set_view_cookie(response, token, result.expires_in, secure=cookie_secure)
             return response
 
         @app.get("/app")

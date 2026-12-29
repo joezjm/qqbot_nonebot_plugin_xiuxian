@@ -3,12 +3,19 @@ from __future__ import annotations
 from threading import RLock
 from typing import Any, Callable
 
+from . import project_env
+
 
 _MISSING = object()
+_PROJECT_PREFIX = "xiuxian_"
 
 
 class SettingsProvider:
-    """统一 NoneBot 配置、持久配置与默认值的读取优先级。"""
+    """统一 NoneBot 配置、持久配置与默认值的读取优先级。
+
+    ``xiuxian_`` 前缀的项目配置只读 ``.env`` 文件（见 :mod:`.project_env`），其余键读
+    NoneBot driver 配置；都没有时再取持久配置与默认值。
+    """
 
     def __init__(
         self,
@@ -29,7 +36,11 @@ class SettingsProvider:
 
     def get(self, name: str, default: Any = None) -> Any:
         with self._lock:
-            value = getattr(self._driver_config, name, _MISSING)
+            if str(name).lower().startswith(_PROJECT_PREFIX):
+                # 项目自有配置只认 .env 文件；driver.config 会混入进程环境变量。
+                value = project_env.config_value(name, None)
+            else:
+                value = getattr(self._driver_config, name, _MISSING)
             if value is not _MISSING and value is not None:
                 return value
             value = getattr(self._persisted, name, _MISSING)

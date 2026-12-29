@@ -2,7 +2,6 @@ import re
 import random
 import asyncio
 import time
-import os
 import uuid
 from types import SimpleNamespace
 from datetime import datetime
@@ -31,6 +30,7 @@ from ....adapters.nonebot.event_bridge import (
 from nonebot.exception import NoneBotException
 from nonebot.log import logger
 from nonebot.params import CommandArg
+from ....infrastructure.config import project_env
 from ....infrastructure.config.game_catalog import jsondata
 from ...combat_settlement.engine import Boss_fight
 from ....infrastructure.database.game_storage import (
@@ -217,9 +217,7 @@ tribulation_cd2 = int(XiuConfig().tribulation_cd * 60)
 gfqq = on_command("官群", aliases={"交流群"}, priority=8, block=True)
 run_xiuxian = on_command("我要修仙", aliases={"开始修仙"}, priority=8, block=True)
 restart = on_command("重入仙途", priority=7, block=True)
-_legacy_sign_in_enabled = os.environ.get("XIUXIAN_SIGN_IN_LEGACY_HANDLER", "false").strip().lower() in {
-    "1", "true", "yes", "on"
-}
+_legacy_sign_in_enabled = project_env.get_bool("XIUXIAN_SIGN_IN_LEGACY_HANDLER", False)
 sign_in = on_command(
     "修仙签到" if _legacy_sign_in_enabled else "__legacy_sign_in_disabled__",
     aliases={"签到"} if _legacy_sign_in_enabled else set(),
@@ -243,9 +241,7 @@ power_breakdown = on_command("战力拆解", aliases={"我的战力", "战力明
 assets_overview = on_command("我的资产总览", aliases={"资产总览", "我的资产"}, priority=7, block=True)
 remaname = on_command("修仙改名", priority=5, block=True)
 root_rename = on_command("灵根改名", priority=5, block=True)
-_legacy_stone_gift_enabled = os.environ.get("XIUXIAN_STONE_GIFT_LEGACY_HANDLER", "false").strip().lower() in {
-    "1", "true", "yes", "on"
-}
+_legacy_stone_gift_enabled = project_env.get_bool("XIUXIAN_STONE_GIFT_LEGACY_HANDLER", False)
 give_stone = on_command(
     "送灵石" if _legacy_stone_gift_enabled else "__legacy_stone_gift_disabled__",
     priority=6,

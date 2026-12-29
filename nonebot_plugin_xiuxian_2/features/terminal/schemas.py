@@ -8,8 +8,9 @@ streaming loop, and the end-of-stream notice the browser relies on.
 
 ``TERMINAL_PASSWORD_ENVIRONMENT_VARIABLE`` is deliberately not a ``ConfigSpec``.
 A declared config key would surface the secret in the configuration panel and in
-config exports, while the code treats it as process configuration that is popped
-out of the child environment before the shell starts.
+config exports.  It is read only from the NoneBot ``.env`` files (never from the
+process environment), and is still popped out of the child environment before
+the shell starts in case an old deployment exported it.
 """
 
 from __future__ import annotations

@@ -1,27 +1,16 @@
-import importlib.util
-from pathlib import Path
+import os
 
 import pytest
 
-_MODULE_PATH = (
-    Path(__file__).parents[1]
-    / "nonebot_plugin_xiuxian_2"
-    / "adapters"
-    / "web"
-    / "web_runtime.py"
-)
-_spec = importlib.util.spec_from_file_location("xiuxian_web_runtime", _MODULE_PATH)
-assert _spec and _spec.loader
-_module = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(_module)
-web_enabled_from_env = _module.web_enabled_from_env
+from nonebot_plugin_xiuxian_2.adapters.web.web_runtime import web_enabled_from_env
 
 
 def test_web_status_defaults_to_enabled(monkeypatch):
     monkeypatch.delenv("XIUXIAN_WEB_STATUS", raising=False)
 
     assert web_enabled_from_env() is True
-    assert _module.os.environ["XIUXIAN_WEB_STATUS"] == "true"
+    # The default applies in-process only; nothing is written back to the environment.
+    assert "XIUXIAN_WEB_STATUS" not in os.environ
 
 
 @pytest.mark.parametrize("value", ["1", "true", "TRUE", "yes", "on"])

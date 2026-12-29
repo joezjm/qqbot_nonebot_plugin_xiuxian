@@ -1,4 +1,3 @@
-import os
 import random
 import time
 import threading
@@ -24,6 +23,7 @@ from .event_bridge import (
     patch_context
 )
 from ...infrastructure.messaging.delivery import delivery_service
+from ...infrastructure.config import project_env
 from ...infrastructure.config.main import XiuConfig, JsonConfig
 from ...bootstrap.legacy import register_legacy_shutdown
 from .command_guard import result_failure
@@ -85,7 +85,7 @@ def limit_all_stamina_():
         result = recover_player_stamina(
             XiuConfig().max_stamina,
             XiuConfig().stamina_recovery_points,
-            batch_size=os.getenv("XIUXIAN_STAMINA_RECOVERY_BATCH_SIZE", "1000"),
+            batch_size=project_env.get("XIUXIAN_STAMINA_RECOVERY_BATCH_SIZE", "1000"),
         )
         if result.get('status') != 'applied':
             reason = result.get('reason') or result.get('status') or 'stamina_recovery_result_invalid'

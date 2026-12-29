@@ -1,0 +1,156 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1640" height="900" viewBox="0 0 1640 900" font-family="'PingFang SC','Hiragino Sans GB','Microsoft YaHei',sans-serif">
+<rect width="1640" height="900" fill="#fafafa"/>
+<text x="30" y="46" font-size="22" font-weight="700" fill="#333333">07 玩法指引（一期未图形化的玩法，回 QQ 操作）</text>
+<text x="1610" y="46" font-size="13" text-anchor="end" fill="#8a8a8a">Web 玩家端原型 · 线稿 v0.9 · 2026-12-29</text>
+<rect x="30" y="70" width="1200" height="800" rx="10" fill="#fff" stroke="#333333" stroke-width="2"/>
+<line x1="30" y1="110" x2="1230" y2="110" stroke="#333333" stroke-width="1.5"/>
+<circle cx="50" cy="90" r="5" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<circle cx="68" cy="90" r="5" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<circle cx="86" cy="90" r="5" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<rect x="120" y="79" width="1020" height="22" rx="11" fill="#f2f2f2" stroke="#bdbdbd" stroke-width="1.5"/>
+<text x="136" y="95" font-size="12" font-weight="400" text-anchor="start" fill="#8a8a8a">https://&lt;服务器域名&gt;/play/</text>
+<line x1="30" y1="166" x2="1230" y2="166" stroke="#333333" stroke-width="1.5"/>
+<text x="50" y="145" font-size="18" font-weight="700" text-anchor="start" fill="#333333">修仙 · 网页版</text>
+<text x="230" y="145" font-size="15" font-weight="700" text-anchor="start" fill="#333333">青云子</text>
+<rect x="290" y="127" width="78" height="24" rx="12" fill="#f2f2f2" stroke="#bdbdbd" stroke-width="1.5"/>
+<text x="329" y="143.32" font-size="12" font-weight="400" text-anchor="middle" fill="#333333">感气境初期</text>
+<text x="420" y="145" font-size="14" font-weight="400" text-anchor="start" fill="#8a8a8a">灵石</text>
+<text x="456" y="145" font-size="15" font-weight="700" text-anchor="start" fill="#333333">12,345,678</text>
+<text x="590" y="145" font-size="14" font-weight="400" text-anchor="start" fill="#8a8a8a">体力</text>
+<text x="626" y="145" font-size="15" font-weight="700" text-anchor="start" fill="#333333">80 / 100</text>
+<rect x="1070" y="126" width="42" height="24" rx="12" fill="#f2f2f2" stroke="#bdbdbd" stroke-width="1.5"/>
+<text x="1091" y="142.32" font-size="12" font-weight="400" text-anchor="middle" fill="#333333">消息</text>
+<circle cx="1112" cy="128" r="8" fill="#333333" stroke="none" stroke-width="1.5"/>
+<text x="1112" y="132" font-size="10" font-weight="700" text-anchor="middle" fill="#fff">3</text>
+<circle cx="1180" cy="138" r="15" fill="#f2f2f2" stroke="#bdbdbd" stroke-width="1.5"/>
+<circle cx="1180" cy="134.25" r="4.8" fill="#fff" stroke="#bdbdbd" stroke-width="1.5"/>
+<path d="M 1171 147.3 Q 1180 138.75 1189 147.3" fill="none" stroke="#bdbdbd" stroke-width="1.5"/>
+<text x="1204" y="143" font-size="12" font-weight="400" text-anchor="start" fill="#8a8a8a">▾</text>
+<line x1="200" y1="166" x2="200" y2="870" stroke="#333333" stroke-width="1.5"/>
+<rect x="38" y="186" width="154" height="40" rx="6" fill="#e6e6e6" stroke="none" stroke-width="1.5"/>
+<text x="60" y="212" font-size="15" font-weight="700" text-anchor="start" fill="#333333">总览</text>
+<text x="60" y="260" font-size="15" font-weight="400" text-anchor="start" fill="#333333">修炼</text>
+<text x="60" y="308" font-size="15" font-weight="400" text-anchor="start" fill="#333333">突破</text>
+<text x="60" y="356" font-size="15" font-weight="400" text-anchor="start" fill="#333333">背包</text>
+<text x="60" y="404" font-size="15" font-weight="400" text-anchor="start" fill="#333333">日常</text>
+<text x="60" y="452" font-size="15" font-weight="400" text-anchor="start" fill="#333333">功法</text>
+<rect x="146" y="437" width="30" height="22" rx="11" fill="#fff" stroke="#bdbdbd" stroke-width="1.5"/>
+<text x="161" y="451.6" font-size="10" font-weight="400" text-anchor="middle" fill="#8a8a8a">P1</text>
+<text x="60" y="500" font-size="15" font-weight="400" text-anchor="start" fill="#333333">宗门</text>
+<rect x="146" y="485" width="30" height="22" rx="11" fill="#fff" stroke="#bdbdbd" stroke-width="1.5"/>
+<text x="161" y="499.6" font-size="10" font-weight="400" text-anchor="middle" fill="#8a8a8a">P1</text>
+<text x="60" y="548" font-size="15" font-weight="400" text-anchor="start" fill="#333333">历练</text>
+<rect x="146" y="533" width="30" height="22" rx="11" fill="#fff" stroke="#bdbdbd" stroke-width="1.5"/>
+<text x="161" y="547.6" font-size="10" font-weight="400" text-anchor="middle" fill="#8a8a8a">P1</text>
+<text x="60" y="596" font-size="15" font-weight="400" text-anchor="start" fill="#333333">坊市</text>
+<rect x="146" y="581" width="30" height="22" rx="11" fill="#fff" stroke="#bdbdbd" stroke-width="1.5"/>
+<text x="161" y="595.6" font-size="10" font-weight="400" text-anchor="middle" fill="#8a8a8a">P1</text>
+<text x="60" y="644" font-size="15" font-weight="400" text-anchor="start" fill="#333333">排行榜</text>
+<rect x="146" y="629" width="30" height="22" rx="11" fill="#fff" stroke="#bdbdbd" stroke-width="1.5"/>
+<text x="161" y="643.6" font-size="10" font-weight="400" text-anchor="middle" fill="#8a8a8a">P1</text>
+<text x="60" y="692" font-size="15" font-weight="400" text-anchor="start" fill="#333333">消息</text>
+<text x="60" y="740" font-size="15" font-weight="400" text-anchor="start" fill="#333333">设置</text>
+<rect x="220" y="186" width="690" height="664" rx="10" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<text x="238" y="218" font-size="16" font-weight="600" text-anchor="start" fill="#333333">悬赏令</text>
+<line x1="238" y1="232" x2="892" y2="232" stroke="#bdbdbd" stroke-width="1"/>
+<rect x="780" y="198" width="118.80000000000001" height="24" rx="12" fill="#fff" stroke="#bdbdbd" stroke-width="1.5" stroke-dasharray="4 3"/>
+<text x="839.4" y="214.32" font-size="12" font-weight="400" text-anchor="middle" fill="#333333">一期在 QQ 中操作</text>
+<rect x="240" y="250" width="650" height="112" rx="8" fill="#f2f2f2" stroke="#bdbdbd" stroke-width="1.5"/>
+<text x="256" y="276" font-size="12" font-weight="400" text-anchor="start" fill="#8a8a8a">当前状态（只读）</text>
+<text x="256" y="306" font-size="16" font-weight="700" text-anchor="start" fill="#333333">进行中：清剿山贼</text>
+<text x="256" y="334" font-size="13" font-weight="400" text-anchor="start" fill="#8a8a8a">剩余 59:12 · 完成后修为 +2,000 · 今日剩余刷新 2 次</text>
+<text x="240" y="396" font-size="14" font-weight="600" text-anchor="start" fill="#333333">在 QQ 中向机器人发送以下指令</text>
+<rect x="240" y="412" width="650" height="54" rx="8" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<text x="258" y="445" font-size="15" font-weight="600" text-anchor="start" fill="#333333">悬赏令刷新</text>
+<text x="440" y="445" font-size="13" font-weight="400" text-anchor="start" fill="#8a8a8a">刷新可接取的任务</text>
+<rect x="806" y="424" width="68" height="30" rx="6" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<text x="840" y="443.68" font-size="13" font-weight="400" text-anchor="middle" fill="#333333">复制</text>
+<rect x="240" y="476" width="650" height="54" rx="8" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<text x="258" y="509" font-size="15" font-weight="600" text-anchor="start" fill="#333333">悬赏令接取 [编号]</text>
+<text x="440" y="509" font-size="13" font-weight="400" text-anchor="start" fill="#8a8a8a">接取指定任务，例：悬赏令接取 2</text>
+<rect x="806" y="488" width="68" height="30" rx="6" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<text x="840" y="507.68" font-size="13" font-weight="400" text-anchor="middle" fill="#333333">复制</text>
+<rect x="240" y="540" width="650" height="54" rx="8" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<text x="258" y="573" font-size="15" font-weight="600" text-anchor="start" fill="#333333">悬赏令结算</text>
+<text x="440" y="573" font-size="13" font-weight="400" text-anchor="start" fill="#8a8a8a">任务完成后结算奖励</text>
+<rect x="806" y="552" width="68" height="30" rx="6" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<text x="840" y="571.68" font-size="13" font-weight="400" text-anchor="middle" fill="#333333">复制</text>
+<rect x="240" y="604" width="650" height="54" rx="8" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<text x="258" y="637" font-size="15" font-weight="600" text-anchor="start" fill="#333333">悬赏令帮助</text>
+<text x="440" y="637" font-size="13" font-weight="400" text-anchor="start" fill="#8a8a8a">查看完整规则</text>
+<rect x="806" y="616" width="68" height="30" rx="6" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<text x="840" y="635.68" font-size="13" font-weight="400" text-anchor="middle" fill="#333333">复制</text>
+<rect x="240" y="690" width="320" height="48" rx="6" fill="#444" stroke="#333333" stroke-width="1.5"/>
+<text x="400" y="719.04" font-size="14" font-weight="600" text-anchor="middle" fill="#fff">复制「悬赏令刷新」并回到 QQ</text>
+<rect x="576" y="690" width="314" height="48" rx="6" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<text x="733" y="719.04" font-size="14" font-weight="400" text-anchor="middle" fill="#333333">返回总览</text>
+<text x="240" y="772" font-size="12" font-weight="400" text-anchor="start" fill="#8a8a8a">群聊中请先 @机器人 再发送。</text>
+<rect x="930" y="186" width="280" height="664" rx="10" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<text x="948" y="218" font-size="16" font-weight="600" text-anchor="start" fill="#333333">一期网页能做什么</text>
+<line x1="948" y1="232" x2="1192" y2="232" stroke="#bdbdbd" stroke-width="1"/>
+<text x="948" y="270" font-size="14" font-weight="400" text-anchor="start" fill="#333333">✓ 查看档案、修为、背包</text>
+<text x="948" y="302" font-size="14" font-weight="400" text-anchor="start" fill="#333333">✓ 查看修炼、突破、日常状态</text>
+<text x="948" y="334" font-size="14" font-weight="400" text-anchor="start" fill="#333333">✓ 查看消息与结算记录</text>
+<text x="948" y="366" font-size="14" font-weight="400" text-anchor="start" fill="#333333">✓ 生成指令，一键回 QQ</text>
+<text x="948" y="398" font-size="14" font-weight="400" text-anchor="start" fill="#8a8a8a">— 所有操作都在 QQ 中完成</text>
+<line x1="948" y1="440" x2="1192" y2="440" stroke="#bdbdbd" stroke-width="1"/>
+<text x="948" y="470" font-size="13" font-weight="400" text-anchor="start" fill="#8a8a8a">一期还没有状态页的玩法</text>
+<rect x="948" y="484" width="54" height="24" rx="12" fill="#fff" stroke="#bdbdbd" stroke-width="1.5"/>
+<text x="975" y="500.32" font-size="12" font-weight="400" text-anchor="middle" fill="#333333">悬赏令</text>
+<rect x="1010" y="484" width="42" height="24" rx="12" fill="#fff" stroke="#bdbdbd" stroke-width="1.5"/>
+<text x="1031" y="500.32" font-size="12" font-weight="400" text-anchor="middle" fill="#333333">历练</text>
+<rect x="1060" y="484" width="66" height="24" rx="12" fill="#fff" stroke="#bdbdbd" stroke-width="1.5"/>
+<text x="1093" y="500.32" font-size="12" font-weight="400" text-anchor="middle" fill="#333333">地图探索</text>
+<rect x="1134" y="484" width="42" height="24" rx="12" fill="#fff" stroke="#bdbdbd" stroke-width="1.5"/>
+<text x="1155" y="500.32" font-size="12" font-weight="400" text-anchor="middle" fill="#333333">炼体</text>
+<rect x="948" y="518" width="42" height="24" rx="12" fill="#fff" stroke="#bdbdbd" stroke-width="1.5"/>
+<text x="969" y="534.32" font-size="12" font-weight="400" text-anchor="middle" fill="#333333">秘境</text>
+<rect x="998" y="518" width="66" height="24" rx="12" fill="#fff" stroke="#bdbdbd" stroke-width="1.5"/>
+<text x="1031" y="534.32" font-size="12" font-weight="400" text-anchor="middle" fill="#333333">副本组队</text>
+<rect x="1072" y="518" width="54" height="24" rx="12" fill="#fff" stroke="#bdbdbd" stroke-width="1.5"/>
+<text x="1099" y="534.32" font-size="12" font-weight="400" text-anchor="middle" fill="#333333">竞技场</text>
+<rect x="948" y="552" width="70.8" height="24" rx="12" fill="#fff" stroke="#bdbdbd" stroke-width="1.5"/>
+<text x="983.4" y="568.32" font-size="12" font-weight="400" text-anchor="middle" fill="#333333">世界BOSS</text>
+<rect x="1026.8" y="552" width="54" height="24" rx="12" fill="#fff" stroke="#bdbdbd" stroke-width="1.5"/>
+<text x="1053.8" y="568.32" font-size="12" font-weight="400" text-anchor="middle" fill="#333333">虚神界</text>
+<rect x="1088.8" y="552" width="42" height="24" rx="12" fill="#fff" stroke="#bdbdbd" stroke-width="1.5"/>
+<text x="1109.8" y="568.32" font-size="12" font-weight="400" text-anchor="middle" fill="#333333">宠物</text>
+<rect x="948" y="586" width="66" height="24" rx="12" fill="#fff" stroke="#bdbdbd" stroke-width="1.5"/>
+<text x="981" y="602.32" font-size="12" font-weight="400" text-anchor="middle" fill="#333333">活动战令</text>
+<rect x="1022" y="586" width="42" height="24" rx="12" fill="#fff" stroke="#bdbdbd" stroke-width="1.5"/>
+<text x="1043" y="602.32" font-size="12" font-weight="400" text-anchor="middle" fill="#333333">双修</text>
+<text x="948" y="700" font-size="12" font-weight="400" text-anchor="start" fill="#8a8a8a">网页不提供对话或指令输入；这些玩法后续按</text>
+<text x="948" y="718" font-size="12" font-weight="400" text-anchor="start" fill="#8a8a8a">优先级逐个做成只读状态页。</text>
+<circle cx="766" cy="210" r="11" fill="#d0453a" stroke="none" stroke-width="1.5"/>
+<text x="766" y="214.5" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">1</text>
+<circle cx="900" cy="262" r="11" fill="#d0453a" stroke="none" stroke-width="1.5"/>
+<text x="900" y="266.5" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">2</text>
+<circle cx="900" cy="439" r="11" fill="#d0453a" stroke="none" stroke-width="1.5"/>
+<text x="900" y="443.5" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">3</text>
+<circle cx="570" cy="682" r="11" fill="#d0453a" stroke="none" stroke-width="1.5"/>
+<text x="570" y="686.5" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">4</text>
+<circle cx="1196" cy="206" r="11" fill="#d0453a" stroke="none" stroke-width="1.5"/>
+<text x="1196" y="210.5" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">5</text>
+<rect x="1260" y="70" width="350" height="800" rx="10" fill="#fff" stroke="#bdbdbd" stroke-width="1.5"/>
+<text x="1280" y="106" font-size="18" font-weight="700" text-anchor="start" fill="#333333">标注说明</text>
+<circle cx="1290" cy="141" r="11" fill="#d0453a" stroke="none" stroke-width="1.5"/>
+<text x="1290" y="145.5" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">1</text>
+<text x="1310" y="146" font-size="14" font-weight="400" text-anchor="start" fill="#333333">一期网页不提供对话 / 指令输入。尚未图形</text>
+<text x="1310" y="168" font-size="14" font-weight="400" text-anchor="start" fill="#333333">化的玩法统一进入“玩法指引”页，引导玩家</text>
+<text x="1310" y="190" font-size="14" font-weight="400" text-anchor="start" fill="#333333">回 QQ 操作。</text>
+<circle cx="1290" cy="223" r="11" fill="#d0453a" stroke="none" stroke-width="1.5"/>
+<text x="1290" y="227.5" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">2</text>
+<text x="1310" y="228" font-size="14" font-weight="400" text-anchor="start" fill="#333333">状态区只读展示服务端数据，帮玩家看清进度；</text>
+<text x="1310" y="250" font-size="14" font-weight="400" text-anchor="start" fill="#333333">没有现成查询能力的玩法只显示指令。</text>
+<circle cx="1290" cy="283" r="11" fill="#d0453a" stroke="none" stroke-width="1.5"/>
+<text x="1290" y="287.5" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">3</text>
+<text x="1310" y="288" font-size="14" font-weight="400" text-anchor="start" fill="#333333">每条指令可一键复制；带参数的指令给出示例。</text>
+<circle cx="1290" cy="321" r="11" fill="#d0453a" stroke="none" stroke-width="1.5"/>
+<text x="1290" y="325.5" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">4</text>
+<text x="1310" y="326" font-size="14" font-weight="400" text-anchor="start" fill="#333333">“回到 QQ”关闭 H5 返回 QQ 会话（QQ 内</text>
+<text x="1310" y="348" font-size="14" font-weight="400" text-anchor="start" fill="#333333">置浏览器行为待验证）。</text>
+<circle cx="1290" cy="381" r="11" fill="#d0453a" stroke="none" stroke-width="1.5"/>
+<text x="1290" y="385.5" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">5</text>
+<text x="1310" y="386" font-size="14" font-weight="400" text-anchor="start" fill="#333333">明确列出一期网页的能力边界（只看不改），</text>
+<text x="1310" y="408" font-size="14" font-weight="400" text-anchor="start" fill="#333333">避免玩家把“没有按钮”当成故障。</text>
+</svg>

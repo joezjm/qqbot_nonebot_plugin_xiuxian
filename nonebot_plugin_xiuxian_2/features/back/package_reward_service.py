@@ -3,12 +3,12 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-import os
 from pathlib import Path
 from typing import Any
 import warnings
 
 from ...core.errors import DomainError
+from ...infrastructure.config import project_env
 from ..package_reward.application import PackageRewardApplication
 from ..package_reward.domain import PackageReward
 
@@ -38,7 +38,7 @@ class PackageRewardService:
 
     def __init__(self, database: str | Path) -> None:
         self.application = PackageRewardApplication(str(database))
-        enabled = os.environ.get("XIUXIAN_PACKAGE_REWARD_ENABLED", "true").strip().lower()
+        enabled = project_env.get_str("XIUXIAN_PACKAGE_REWARD_ENABLED", "true").lower()
         self._legacy = None
         if enabled in {"0", "false", "no", "off"}:
             from ...compatibility.legacy_back_package_reward import (

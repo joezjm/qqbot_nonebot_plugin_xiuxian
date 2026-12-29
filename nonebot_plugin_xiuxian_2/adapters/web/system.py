@@ -30,6 +30,7 @@ from .core import (
     url_for,
     web_auth_is_enabled,
 )
+from ...infrastructure.config import project_env
 from ...features.cache_files.application import CacheFileApplication
 from ...features.cache_files.repository import (
     CacheFileNotFound,
@@ -175,7 +176,7 @@ def download_file(filepath):
     return send_file(str(full_path))
 
 terminal_application = TerminalApplication(
-    secret_provider=lambda: os.environ.get("XIUXIAN_WEB_TERMINAL_PASSWORD"),
+    secret_provider=lambda: project_env.get("XIUXIAN_WEB_TERMINAL_PASSWORD"),
 )
 
 
@@ -195,7 +196,7 @@ def terminal_confirm():
     if not terminal_application.password_configured():
         return render_template(
             'terminal_confirm.html',
-            error="终端密码尚未配置，请设置 XIUXIAN_WEB_TERMINAL_PASSWORD。",
+            error="终端密码尚未配置，请在 .env 中设置 XIUXIAN_WEB_TERMINAL_PASSWORD 并重启。",
         ), 503
     if terminal_application.authorize(session, request.form.get('password', '')):
         return redirect(url_for('terminal'))

@@ -1,9 +1,9 @@
 import asyncio
-import os
 
 from nonebot import require
 from nonebot.log import logger
 from ....bootstrap.legacy import register_legacy_startup
+from ....infrastructure.config import project_env
 from ....infrastructure.database import backend as db_backend
 
 from ....infrastructure.database.game_storage import (
@@ -33,9 +33,7 @@ _sql_message_instance = None
 xiuxian_impart = XIUXIAN_IMPART_BUFF()
 scheduler = require("nonebot_plugin_apscheduler").scheduler
 job_manager = SchedulerJobManager(scheduler)
-_LEGACY_STONE_GIFT_HANDLER_ENABLED = os.environ.get("XIUXIAN_STONE_GIFT_LEGACY_HANDLER", "false").strip().lower() in {
-    "1", "true", "yes", "on"
-}
+_LEGACY_STONE_GIFT_HANDLER_ENABLED = project_env.get_bool("XIUXIAN_STONE_GIFT_LEGACY_HANDLER", False)
 
 
 def _sql_message():

@@ -1,13 +1,13 @@
 from __future__ import annotations
 
 import asyncio
-import os
 from collections.abc import Callable
 from typing import Any
 
 from nonebot.log import logger
 
 from .legacy import register_legacy_shutdown, register_legacy_startup
+from ..infrastructure.config import project_env
 from ..infrastructure.runtime_services import BackgroundJobQueue, settings
 from ..infrastructure.messaging.media import media_resolver
 
@@ -42,11 +42,9 @@ async def submit_critical_job(operation, *, max_retries: int = 0) -> bool:
 
 
 def _config_bool(name: str, default: bool) -> bool:
-    # Deployment/test overrides follow the documented environment precedence;
-    # the historical settings provider predates that contract.
-    raw = os.environ.get(str(name).upper())
-    if raw is not None:
-        return raw.strip().lower() in {"1", "true", "yes", "on"}
+    # 部署开关只认 .env 文件（大写键）；未配置时回落到持久配置与默认值。
+    if project_env.contains(name):
+        return project_env.get_str(name).lower() in {"1", "true", "yes", "on"}
     return settings.get_bool(name, default)
 
 

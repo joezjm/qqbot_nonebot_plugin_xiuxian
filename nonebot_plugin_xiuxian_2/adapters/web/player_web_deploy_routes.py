@@ -5,7 +5,6 @@
 
 from __future__ import annotations
 
-import os
 import uuid
 from pathlib import Path
 
@@ -42,7 +41,6 @@ _application = PlayerWebDeployConfigApplication(
     env_file=_env_file,
     runtime_snapshot=player_web_runtime.snapshot,
     server_status=player_web_runtime.server_status,
-    environ=lambda: os.environ,
     detect_restart=detect_restart,
     schedule_restart=schedule_restart,
     project_root=Path.cwd,

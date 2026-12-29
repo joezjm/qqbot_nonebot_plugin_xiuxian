@@ -7,12 +7,12 @@ the player mutation is delegated to the refactored application service.
 from __future__ import annotations
 
 from dataclasses import dataclass
-import os
 from pathlib import Path
 from typing import Any, Callable
 import warnings
 
 from ..core.errors import DomainError
+from ..infrastructure.config import project_env
 from ..features.sign_in.application import SignInApplication
 
 
@@ -49,7 +49,7 @@ class SignInService:
 
             random_source = _Random()
         self.application = SignInApplication(str(database), random_source=random_source)
-        enabled = os.environ.get("XIUXIAN_SIGN_IN_ENABLED", "true").strip().lower()
+        enabled = project_env.get_str("XIUXIAN_SIGN_IN_ENABLED", "true").lower()
         self._enabled = enabled not in {"0", "false", "no", "off"}
         self._legacy = None
         if not self._enabled:

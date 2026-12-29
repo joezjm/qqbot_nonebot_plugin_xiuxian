@@ -1,13 +1,13 @@
 from __future__ import annotations
 
 import json
-import os
 from dataclasses import dataclass
 from pathlib import Path
 from types import MappingProxyType
 from typing import Any, Callable, Mapping
 
 from ..filesystem import atomic_write
+from . import project_env
 
 
 @dataclass(frozen=True)
@@ -98,7 +98,11 @@ def _coerce(value: Any, target: type | str) -> Any:
 
 
 class ConfigService:
-    """Reads env > deployment config > JSON config > code defaults."""
+    """Reads .env files > deployment config > JSON config > code defaults.
+
+    ``environment`` defaults to the NoneBot ``.env`` files (see ``project_env``);
+    the process environment is never consulted.
+    """
 
     def __init__(
         self,
@@ -110,8 +114,12 @@ class ConfigService:
     ) -> None:
         self.definitions = {item.name: item for item in definitions}
         self.config_path = Path(config_path) if config_path else None
-        self.environment = environment if environment is not None else os.environ
+        self._environment = environment
         self.deployment_provider = deployment_provider or (lambda: {})
+
+    @property
+    def environment(self) -> Mapping[str, str]:
+        return self._environment if self._environment is not None else project_env.values()
 
     def _persisted(self) -> Mapping[str, Any]:
         if self.config_path is None or not self.config_path.is_file():
@@ -127,11 +135,12 @@ class ConfigService:
     def load(self) -> Settings:
         persisted = self._persisted()
         deployment = self.deployment_provider() or {}
+        environment = self.environment
         values: dict[str, Any] = {}
         sources: dict[str, str] = {}
         for name, definition in self.definitions.items():
-            if definition.environment_name in self.environment:
-                raw, source = self.environment[definition.environment_name], "environment"
+            if definition.environment_name in environment:
+                raw, source = environment[definition.environment_name], "env_file"
             elif name in deployment:
                 raw, source = deployment[name], "deployment"
             elif name in persisted:

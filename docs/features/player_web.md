@@ -41,7 +41,7 @@
 
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
-| GET | `/v/<票据>` | 链接入口：非手机 QQ 显示引导页（不查票据）；票据有效时设置 Cookie `pw_view`（`HttpOnly; Secure; SameSite=Lax; Path=/`）并 302 到 `/app#/<落地页>`；无效 / 过期 / 角色不存在显示失效页（401），玩家端关闭 404 |
+| GET | `/v/<票据>` | 链接入口：非手机 QQ 显示引导页（不查票据；本地调试模式 `player_web_dev_mode` 下不校验）；票据有效时设置 Cookie `pw_view`（`HttpOnly; Secure; SameSite=Lax; Path=/`，本地调试模式且地址为 http 时不加 `Secure`）并 302 到 `/app#/<落地页>`；无效 / 过期 / 角色不存在显示失效页（401），玩家端关闭 404 |
 | GET | `/app` | 网页外壳：每次按 Cookie 重新校验，无效时显示失效页 |
 | GET | `/static/*` | 样式与脚本（页面引用时带内容哈希 `?v=`，内容变化即换地址） |
 | GET | `/healthz` | 存活检查 |
@@ -87,6 +87,7 @@
 | 配置 | 默认 | 说明 |
 | --- | --- | --- |
 | `player_web_enabled` | 关闭 | 总开关；关闭时不监听端口、不发放链接 |
+| `player_web_dev_mode` | 关闭 | 本地调试模式，仅用于本机测试：访问地址额外接受 `http://`、`localhost` 与任意 IP，链接可在普通浏览器直接打开（不校验手机 QQ；访问地址为 http 时 Cookie 不加 `Secure`）；生产环境请勿开启 |
 | `player_web_host` | `127.0.0.1` | 监听地址，默认只监听本机 |
 | `player_web_port` | `5889` | 监听端口，不能与管理面板端口相同 |
 | `player_web_trusted_proxies` | `127.0.0.1` | 只信任这些来源（IP 或网段）的 `X-Forwarded-For/Proto` |
@@ -94,5 +95,7 @@
 | `player_web_max_concurrent_reads` | `2` | 同时读取上限，1–4，且不超过数据库连接池（`XIUXIAN_MYSQL_POOL_SIZE`）的一半 |
 
 公网访问地址写在 `.env` 的 `XIUXIAN_PLAYER_WEB_PUBLIC_BASE_URL`，格式为 `https://域名[:端口]`，不带路径，不接受 `localhost` 和内网 IP。可以在管理面板“插件配置 → 玩家网页端部署配置”中填写，写入 NoneBot 实际加载的 env 文件（如 `.env.dev`），重启后生效；同名系统环境变量优先于 env 文件，设置了环境变量时修改 env 文件不会生效，页面会提示。配置值不合法时机器人照常启动，但不发放链接，日志与管理面板给出具体原因。
+
+本机测试：开启 `player_web_dev_mode`，把访问地址设为 `http://127.0.0.1:5889`（监听地址改为 `0.0.0.0` 并用局域网 IP 时，同一局域网的手机浏览器也能打开），重启后在 QQ 私聊发送 `网页`，得到的链接可直接粘贴到浏览器打开，无需反向代理，也无需模拟手机 QQ。启动日志会提示本地调试模式已开启；该模式会跳过手机 QQ 引导页并放宽地址校验，只能用于本机测试。
 
 数据表 `player_web_tickets`（迁移 `player_web.001`）只保存链接的摘要，不保存明文链接。

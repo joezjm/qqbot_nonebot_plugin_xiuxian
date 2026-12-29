@@ -1,0 +1,137 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1640" height="900" viewBox="0 0 1640 900" font-family="'PingFang SC','Hiragino Sans GB','Microsoft YaHei',sans-serif">
+<rect width="1640" height="900" fill="#fafafa"/>
+<text x="30" y="46" font-size="22" font-weight="700" fill="#333333">01 进入与登录态校验（仅手机 QQ · QQ 互联，无账号密码）</text>
+<text x="1610" y="46" font-size="13" text-anchor="end" fill="#8a8a8a">Web 玩家端原型 · 线稿 v0.9 · 2026-12-29</text>
+<rect x="40" y="70" width="360" height="780" rx="36" fill="#fff" stroke="#333333" stroke-width="2"/>
+<rect x="170" y="82" width="100" height="18" rx="9" fill="#333333" stroke="none" stroke-width="1.5"/>
+<text x="70" y="96" font-size="12" font-weight="600" text-anchor="start" fill="#333333">9:41</text>
+<rect x="56" y="112" width="328" height="30" rx="15" fill="#f2f2f2" stroke="#bdbdbd" stroke-width="1.5"/>
+<text x="72" y="132" font-size="12" font-weight="400" text-anchor="start" fill="#8a8a8a">&lt;服务器域名&gt;/play（普通浏览器）</text>
+<line x1="40" y1="152" x2="400" y2="152" stroke="#bdbdbd" stroke-width="1"/>
+<circle cx="220" cy="232" r="40" fill="#fff" stroke="#333333" stroke-width="3"/>
+<text x="220" y="246" font-size="36" font-weight="700" text-anchor="middle" fill="#333333">Q</text>
+<text x="220" y="314" font-size="20" font-weight="700" text-anchor="middle" fill="#333333">请在手机 QQ 中打开</text>
+<text x="220" y="346" font-size="13" font-weight="400" text-anchor="middle" fill="#8a8a8a">修仙网页版只支持从手机 QQ 进入：在 QQ 里向修</text>
+<text x="220" y="368" font-size="13" font-weight="400" text-anchor="middle" fill="#8a8a8a">仙机器人发送「网页」，点击回复中的链接。</text>
+<rect x="64" y="424" width="312" height="46" rx="6" fill="#444" stroke="#333333" stroke-width="1.5"/>
+<text x="220" y="452.04" font-size="14" font-weight="600" text-anchor="middle" fill="#fff">打开手机 QQ</text>
+<rect x="64" y="482" width="312" height="46" rx="6" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<text x="220" y="510.04" font-size="14" font-weight="400" text-anchor="middle" fill="#333333">复制指令「网页」</text>
+<text x="220" y="566" font-size="12" font-weight="400" text-anchor="middle" fill="#8a8a8a">在电脑上看到此页？用手机 QQ 扫码打开</text>
+<rect x="160" y="582" width="120" height="120" rx="4" fill="#f2f2f2" stroke="#bdbdbd" stroke-width="1.5"/>
+<line x1="160" y1="582" x2="280" y2="702" stroke="#bdbdbd" stroke-width="1"/>
+<line x1="280" y1="582" x2="160" y2="702" stroke="#bdbdbd" stroke-width="1"/>
+<text x="220" y="740" font-size="12" font-weight="400" text-anchor="middle" fill="#8a8a8a">没有账号密码登录，也没有网页注册</text>
+<rect x="450" y="70" width="360" height="780" rx="36" fill="#fff" stroke="#333333" stroke-width="2"/>
+<rect x="580" y="82" width="100" height="18" rx="9" fill="#333333" stroke="none" stroke-width="1.5"/>
+<text x="480" y="96" font-size="12" font-weight="600" text-anchor="start" fill="#333333">9:41</text>
+<text x="474" y="140" font-size="17" font-weight="400" text-anchor="start" fill="#333333">✕</text>
+<text x="630" y="138" font-size="16" font-weight="600" text-anchor="middle" fill="#333333">QQ 授权登录</text>
+<text x="786" y="138" font-size="18" font-weight="700" text-anchor="end" fill="#333333">···</text>
+<line x1="450" y1="152" x2="810" y2="152" stroke="#bdbdbd" stroke-width="1"/>
+<rect x="466" y="164" width="188.4" height="24" rx="12" fill="#fff" stroke="#bdbdbd" stroke-width="1.5" stroke-dasharray="4 3"/>
+<text x="560.2" y="180.32" font-size="12" font-weight="400" text-anchor="middle" fill="#8a8a8a">示意 · 以 QQ 实际授权页为准</text>
+<circle cx="570" cy="252" r="32" fill="#f2f2f2" stroke="#bdbdbd" stroke-width="1.5"/>
+<circle cx="570" cy="244" r="10.24" fill="#fff" stroke="#bdbdbd" stroke-width="1.5"/>
+<path d="M 550.8 271.84 Q 570 253.6 589.2 271.84" fill="none" stroke="#bdbdbd" stroke-width="1.5"/>
+<text x="630" y="260" font-size="22" font-weight="400" text-anchor="middle" fill="#8a8a8a">⇄</text>
+<rect x="658" y="220" width="64" height="64" rx="4" fill="#f2f2f2" stroke="#bdbdbd" stroke-width="1.5"/>
+<line x1="658" y1="220" x2="722" y2="284" stroke="#bdbdbd" stroke-width="1"/>
+<line x1="722" y1="220" x2="658" y2="284" stroke="#bdbdbd" stroke-width="1"/>
+<text x="630" y="330" font-size="20" font-weight="700" text-anchor="middle" fill="#333333">修仙网页版</text>
+<text x="630" y="356" font-size="13" font-weight="400" text-anchor="middle" fill="#8a8a8a">申请使用你的 QQ 身份登录</text>
+<rect x="466" y="380" width="328" height="128" rx="10" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<text x="484" y="418" font-size="14" font-weight="700" text-anchor="start" fill="#333333">✓</text>
+<text x="508" y="418" font-size="13" font-weight="400" text-anchor="start" fill="#333333">获取你的 QQ 头像、昵称</text>
+<text x="484" y="452" font-size="14" font-weight="700" text-anchor="start" fill="#333333">✓</text>
+<text x="508" y="452" font-size="13" font-weight="400" text-anchor="start" fill="#333333">确认你与游戏角色是同一 QQ 账号</text>
+<text x="484" y="486" font-size="14" font-weight="700" text-anchor="start" fill="#333333">✓</text>
+<text x="508" y="486" font-size="13" font-weight="400" text-anchor="start" fill="#333333">不获取 QQ 密码和聊天记录</text>
+<rect x="474" y="536" width="312" height="48" rx="6" fill="#444" stroke="#333333" stroke-width="1.5"/>
+<text x="630" y="565.76" font-size="16" font-weight="600" text-anchor="middle" fill="#fff">QQ 授权登录</text>
+<rect x="474" y="596" width="312" height="44" rx="6" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<text x="630" y="623.04" font-size="14" font-weight="400" text-anchor="middle" fill="#333333">取消</text>
+<text x="630" y="676" font-size="12" font-weight="400" text-anchor="middle" fill="#8a8a8a">手 Q 已登录，不输入任何账号密码；能否免确认（静</text>
+<text x="630" y="696" font-size="12" font-weight="400" text-anchor="middle" fill="#8a8a8a">默授权）以平台实测为准。</text>
+<line x1="402" y1="560" x2="438" y2="560" stroke="#333333" stroke-width="2"/>
+<polygon points="446,560 436,554 436,566" fill="#333333"/>
+<line x1="812" y1="560" x2="848" y2="560" stroke="#333333" stroke-width="2"/>
+<polygon points="856,560 846,554 846,566" fill="#333333"/>
+<rect x="860" y="70" width="360" height="780" rx="36" fill="#fff" stroke="#333333" stroke-width="2"/>
+<rect x="990" y="82" width="100" height="18" rx="9" fill="#333333" stroke="none" stroke-width="1.5"/>
+<text x="890" y="96" font-size="12" font-weight="600" text-anchor="start" fill="#333333">9:41</text>
+<text x="884" y="140" font-size="17" font-weight="400" text-anchor="start" fill="#333333">✕</text>
+<text x="1040" y="138" font-size="16" font-weight="600" text-anchor="middle" fill="#333333">修仙 · 网页版</text>
+<text x="1196" y="138" font-size="18" font-weight="700" text-anchor="end" fill="#333333">···</text>
+<line x1="860" y1="152" x2="1220" y2="152" stroke="#bdbdbd" stroke-width="1"/>
+<text x="876" y="182" font-size="13" font-weight="600" text-anchor="start" fill="#333333">服务端向 QQ 互联校验登录态后：</text>
+<rect x="876" y="198" width="328" height="124" rx="10" fill="#fff" stroke="#333333" stroke-width="3"/>
+<circle cx="902" cy="228" r="13" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<text x="902" y="233" font-size="14" font-weight="700" text-anchor="middle" fill="#333333">✓</text>
+<text x="926" y="233" font-size="14" font-weight="700" text-anchor="start" fill="#333333">校验通过，与链接角色一致</text>
+<text x="892" y="264" font-size="12" font-weight="400" text-anchor="start" fill="#8a8a8a">进入「以 QQ 角色进入」确认页（见 11）。</text>
+<rect x="876" y="336" width="328" height="124" rx="10" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<circle cx="902" cy="366" r="13" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<text x="902" y="371" font-size="14" font-weight="700" text-anchor="middle" fill="#333333">!</text>
+<text x="926" y="371" font-size="14" font-weight="700" text-anchor="start" fill="#333333">QQ 身份与链接角色不一致</text>
+<text x="892" y="402" font-size="12" font-weight="400" text-anchor="start" fill="#8a8a8a">该链接属于其他 QQ 账号的角色，无法进入。请用自己</text>
+<text x="892" y="422" font-size="12" font-weight="400" text-anchor="start" fill="#8a8a8a">的 QQ 向机器人发送「网页」。</text>
+<rect x="876" y="474" width="328" height="124" rx="10" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<circle cx="902" cy="504" r="13" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<text x="902" y="509" font-size="14" font-weight="700" text-anchor="middle" fill="#333333">?</text>
+<text x="926" y="509" font-size="14" font-weight="700" text-anchor="start" fill="#333333">这个 QQ 还没有修仙角色</text>
+<text x="892" y="540" font-size="12" font-weight="400" text-anchor="start" fill="#8a8a8a">进入新玩家引导：添加机器人好友、私聊「我要修仙」</text>
+<text x="892" y="560" font-size="12" font-weight="400" text-anchor="start" fill="#8a8a8a">（见 02）。</text>
+<rect x="876" y="612" width="328" height="124" rx="10" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<circle cx="902" cy="642" r="13" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<text x="902" y="647" font-size="14" font-weight="700" text-anchor="middle" fill="#333333">×</text>
+<text x="926" y="647" font-size="14" font-weight="700" text-anchor="start" fill="#333333">授权已取消 / 登录态校验未通过</text>
+<text x="892" y="678" font-size="12" font-weight="400" text-anchor="start" fill="#8a8a8a">可重新授权；仍失败时回 QQ 发送「网页」重新获取，</text>
+<text x="892" y="698" font-size="12" font-weight="400" text-anchor="start" fill="#8a8a8a">并显示定位号。</text>
+<text x="1040" y="770" font-size="12" font-weight="400" text-anchor="middle" fill="#8a8a8a">逐项给出原因和下一步，不笼统写“登录失败”</text>
+<circle cx="70" cy="308" r="11" fill="#d0453a" stroke="none" stroke-width="1.5"/>
+<text x="70" y="312.5" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">1</text>
+<circle cx="70" cy="447" r="11" fill="#d0453a" stroke="none" stroke-width="1.5"/>
+<text x="70" y="451.5" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">2</text>
+<circle cx="470" cy="560" r="11" fill="#d0453a" stroke="none" stroke-width="1.5"/>
+<text x="470" y="564.5" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">3</text>
+<circle cx="878" cy="232" r="11" fill="#d0453a" stroke="none" stroke-width="1.5"/>
+<text x="878" y="236.5" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">4</text>
+<circle cx="878" cy="370" r="11" fill="#d0453a" stroke="none" stroke-width="1.5"/>
+<text x="878" y="374.5" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">5</text>
+<circle cx="878" cy="646" r="11" fill="#d0453a" stroke="none" stroke-width="1.5"/>
+<text x="878" y="650.5" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">6</text>
+<rect x="1260" y="70" width="350" height="800" rx="10" fill="#fff" stroke="#bdbdbd" stroke-width="1.5"/>
+<text x="1280" y="106" font-size="18" font-weight="700" text-anchor="start" fill="#333333">标注说明</text>
+<circle cx="1290" cy="141" r="11" fill="#d0453a" stroke="none" stroke-width="1.5"/>
+<text x="1290" y="145.5" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">1</text>
+<text x="1310" y="146" font-size="14" font-weight="400" text-anchor="start" fill="#333333">一期只做 H5，只认手机 QQ 内打开；电脑</text>
+<text x="1310" y="168" font-size="14" font-weight="400" text-anchor="start" fill="#333333">和普通手机浏览器打开时显示本页，不建立会</text>
+<text x="1310" y="190" font-size="14" font-weight="400" text-anchor="start" fill="#333333">话。环境识别只用于引导，合法性以服务端校</text>
+<text x="1310" y="212" font-size="14" font-weight="400" text-anchor="start" fill="#333333">验为准。</text>
+<circle cx="1290" cy="245" r="11" fill="#d0453a" stroke="none" stroke-width="1.5"/>
+<text x="1290" y="249.5" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">2</text>
+<text x="1310" y="250" font-size="14" font-weight="400" text-anchor="start" fill="#333333">「打开手机 QQ」尝试拉起手 Q（方式待验证），</text>
+<text x="1310" y="272" font-size="14" font-weight="400" text-anchor="start" fill="#333333">失败时扫码或回 QQ 发「网页」。</text>
+<circle cx="1290" cy="305" r="11" fill="#d0453a" stroke="none" stroke-width="1.5"/>
+<text x="1290" y="309.5" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">3</text>
+<text x="1310" y="310" font-size="14" font-weight="400" text-anchor="start" fill="#333333">在手 Q 内打开时发起 QQ 互联授权取得登</text>
+<text x="1310" y="332" font-size="14" font-weight="400" text-anchor="start" fill="#333333">录态；服务端向 QQ 互联校验合法后才认定</text>
+<text x="1310" y="354" font-size="14" font-weight="400" text-anchor="start" fill="#333333">身份，不信任页面传入的 openid、QQ 号</text>
+<text x="1310" y="376" font-size="14" font-weight="400" text-anchor="start" fill="#333333">或玩家 ID。</text>
+<circle cx="1290" cy="409" r="11" fill="#d0453a" stroke="none" stroke-width="1.5"/>
+<text x="1290" y="413.5" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">4</text>
+<text x="1310" y="414" font-size="14" font-weight="400" text-anchor="start" fill="#333333">互联身份必须与链接所属角色是同一 QQ 账</text>
+<text x="1310" y="436" font-size="14" font-weight="400" text-anchor="start" fill="#333333">号（QQ 官方机器人按 Union_openid 比</text>
+<text x="1310" y="458" font-size="14" font-weight="400" text-anchor="start" fill="#333333">对）；Union_openid 开通前使用临时票据</text>
+<text x="1310" y="480" font-size="14" font-weight="400" text-anchor="start" fill="#333333">查阅模式（见 17）。</text>
+<circle cx="1290" cy="513" r="11" fill="#d0453a" stroke="none" stroke-width="1.5"/>
+<text x="1290" y="517.5" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">5</text>
+<text x="1310" y="518" font-size="14" font-weight="400" text-anchor="start" fill="#333333">身份不一致时拒绝并说明原因；他人打开转发</text>
+<text x="1310" y="540" font-size="14" font-weight="400" text-anchor="start" fill="#333333">的链接也会在这一步被拒绝。</text>
+<circle cx="1290" cy="573" r="11" fill="#d0453a" stroke="none" stroke-width="1.5"/>
+<text x="1290" y="577.5" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">6</text>
+<text x="1310" y="578" font-size="14" font-weight="400" text-anchor="start" fill="#333333">授权取消、校验失败、未建角色、网页登录被</text>
+<text x="1310" y="600" font-size="14" font-weight="400" text-anchor="start" fill="#333333">停用分别给出具体原因；未知异常给安全定位</text>
+<text x="1310" y="622" font-size="14" font-weight="400" text-anchor="start" fill="#333333">号。</text>
+</svg>

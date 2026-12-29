@@ -3,12 +3,12 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-import os
 from pathlib import Path
 from typing import Any
 import warnings
 
 from ..core.errors import DomainError
+from ..infrastructure.config import project_env
 from ..features.stone_gift.application import StoneGiftApplication
 
 
@@ -33,7 +33,7 @@ class StoneGiftService:
 
     def __init__(self, database: str | Path) -> None:
         self.application = StoneGiftApplication(str(database))
-        enabled = os.environ.get("XIUXIAN_STONE_GIFT_ENABLED", "true").strip().lower()
+        enabled = project_env.get_str("XIUXIAN_STONE_GIFT_ENABLED", "true").lower()
         self._legacy = None
         if enabled in {"0", "false", "no", "off"}:
             from .legacy_stone_gift import StoneGiftService as LegacyStoneGiftService

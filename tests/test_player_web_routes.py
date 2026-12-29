@@ -45,20 +45,27 @@ class _Case(unittest.TestCase):
         self.log = Log()
         self.client = self.make()
 
-    def make(self, **config):
+    def make(self, public_base_url=BASE_URL, **config):
         settings = load_player_web_settings(
-            {"player_web_enabled": True, **config}, public_base_url=BASE_URL, pool_size=8, admin_web_port=5888
+            {"player_web_enabled": True, **config}, public_base_url=public_base_url, pool_size=8, admin_web_port=5888
         )
+        self.base_url = public_base_url
         self.application = PlayerWebApplication(settings, repository=self.repository, clock=self.clock)
         app = create_player_app(
-            settings, log=self.log, register_routes=(make_entry_routes(lambda: self.application),)
+            settings,
+            log=self.log,
+            register_routes=(
+                make_entry_routes(
+                    lambda: self.application, dev_mode=settings.dev_mode, cookie_secure=settings.cookie_secure()
+                ),
+            ),
         )
         app.testing = True
         return app.test_client()
 
     def issue(self, landing: str = "home") -> str:
         result = self.application.issue_view_ticket("u1", landing)
-        return result.url.removeprefix(BASE_URL)
+        return result.url.removeprefix(self.base_url)
 
 
 class UserAgentTests(unittest.TestCase):
@@ -158,6 +165,50 @@ class ViewEntryTests(_Case):
         self.assertIn("/v/***", joined)
         self.assertIn("reason=player_web_ticket_invalid", joined)
         self.assertNotIn("u1", re.sub(r"user=[0-9a-f]{10}", "", joined))
+
+
+LOCAL_URL = "http://127.0.0.1:5889"
+
+
+class DevModeEntryTests(_Case):
+    def setUp(self) -> None:
+        super().setUp()
+        self.client = self.make(player_web_dev_mode=True, public_base_url=LOCAL_URL)
+
+    def test_browser_opens_the_link_directly_with_a_plain_cookie(self) -> None:
+        result = self.application.issue_view_ticket("u1", "daily")
+        self.assertTrue(result.url.startswith(LOCAL_URL + "/v/"))
+        response = self.client.get(self.issue("daily"), headers={"User-Agent": DESKTOP})
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.headers["Location"], "/app#/daily")
+        cookie = response.headers["Set-Cookie"]
+        self.assertTrue(cookie.startswith(f"{VIEW_COOKIE}="))
+        for attribute in ("HttpOnly", "SameSite=Lax", "Path=/", "Max-Age=86400"):
+            self.assertIn(attribute, cookie)
+        self.assertNotIn("Secure", cookie)
+        page = self.client.get("/app", headers={"User-Agent": DESKTOP})
+        self.assertEqual(page.status_code, 200)
+        self.assertNotIn(REASONS["player_web_not_in_mobile_qq"], page.get_data(as_text=True))
+
+    def test_dev_mode_still_rejects_invalid_tickets(self) -> None:
+        response = self.client.get("/v/" + "A" * 43, headers={"User-Agent": DESKTOP})
+        self.assertEqual(response.status_code, 401)
+        self.assertIn(REASONS["player_web_ticket_invalid"], response.get_data(as_text=True))
+        self.assertNotIn("Set-Cookie", response.headers)
+
+    def test_https_address_in_dev_mode_keeps_the_secure_cookie(self) -> None:
+        client = self.make(player_web_dev_mode=True)
+        response = client.get(self.issue(), headers={"User-Agent": DESKTOP})
+        self.assertEqual(response.status_code, 302)
+        self.assertIn("Secure", response.headers["Set-Cookie"])
+
+    def test_without_dev_mode_browsers_still_see_the_guide(self) -> None:
+        plain = self.make()
+        self.assertFalse(self.application.settings.dev_mode)
+        response = plain.get(self.issue(), headers={"User-Agent": DESKTOP})
+        self.assertEqual(response.status_code, 200)
+        self.assertIn(REASONS["player_web_not_in_mobile_qq"], response.get_data(as_text=True))
+        self.assertNotIn("Set-Cookie", response.headers)
 
 
 class AppShellTests(_Case):

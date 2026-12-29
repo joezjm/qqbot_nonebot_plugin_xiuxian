@@ -36,6 +36,7 @@ from nonebot.log import logger
 from nonebot import get_driver, get_bots, __version__ as nb_version
 from ...paths import get_paths
 from ...infrastructure.clock import SystemClock
+from ...infrastructure.config import project_env
 from ...features.plugin_backups import (
     PluginBackupCatalogApplication,
     build_plugin_backup_cloud_application,
@@ -146,8 +147,7 @@ def _config_int(name: str, default: int, minimum: int = 0) -> int:
 
 def _load_or_create_web_secret_key() -> str:
     configured = (
-        os.getenv("XIUXIAN_WEB_SECRET_KEY")
-        or str(_config_value("xiuxian_web_secret_key", "") or "")
+        project_env.get_str("XIUXIAN_WEB_SECRET_KEY")
         or str(_config_value("web_secret_key", "") or "")
     ).strip()
     if configured:
@@ -419,8 +419,8 @@ ACTIVITY_DB = DATABASE
 ACTIVITY_CONFIG_DB = get_paths().data / "activity" / "activity.db"
 ADMIN_IDS = get_driver().config.superusers
 
-# 管理面板监听：host 复用 NoneBot HOST，端口通过环境变量 XIUXIAN_WEB_PORT 配置；缺失时补入默认值 5888。
-_raw_port = os.environ.setdefault("XIUXIAN_WEB_PORT", "5888").strip()
+# 管理面板监听：host 复用 NoneBot HOST，端口取 .env 中的 XIUXIAN_WEB_PORT；缺失时默认 5888。
+_raw_port = project_env.get_str("XIUXIAN_WEB_PORT", "5888")
 try:
     PORT = int(_raw_port)
 except ValueError as exc:

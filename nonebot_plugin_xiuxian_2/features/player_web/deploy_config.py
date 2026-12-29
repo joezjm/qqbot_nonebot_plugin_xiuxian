@@ -37,7 +37,7 @@ class DeployField:
     key: str
     label: str
     placeholder: str
-    validator: Callable[[Any], tuple[str, str | None]]
+    validator: Callable[..., tuple[str, str | None]]
 
 
 DEPLOY_FIELDS: tuple[DeployField, ...] = (
@@ -50,7 +50,6 @@ DEPLOY_FIELDS: tuple[DeployField, ...] = (
 )
 DEPLOY_KEYS: tuple[str, ...] = tuple(field.key for field in DEPLOY_FIELDS)
 
-SOURCE_ENVIRON = "environ"
 SOURCE_ENV_FILE = "env_file"
 SOURCE_UNSET = "unset"
 
@@ -130,7 +129,6 @@ class PlayerWebDeployConfigApplication:
         env_file: Callable[[], Path],
         runtime_snapshot: Callable[[], RuntimeSnapshot],
         server_status: Callable[[], Mapping[str, Any]],
-        environ: Callable[[], Mapping[str, str]],
         detect_restart: Callable[[Path], dict[str, Any]],
         schedule_restart: Callable[[dict[str, Any]], bool],
         project_root: Callable[[], Path],
@@ -142,7 +140,6 @@ class PlayerWebDeployConfigApplication:
         self._env_file = env_file
         self._runtime_snapshot = runtime_snapshot
         self._server_status = server_status
-        self._environ = environ
         self._detect_restart = detect_restart
         self._schedule_restart = schedule_restart
         self._project_root = project_root
@@ -163,6 +160,10 @@ class PlayerWebDeployConfigApplication:
             "deploy_config_unavailable", f"{action}部署配置失败（定位号 {locator}）", 500, locator=locator
         )
 
+    def _validate(self, spec: DeployField, value: str, snapshot: RuntimeSnapshot) -> tuple[str, str | None]:
+        """按运行快照校验部署值：本地调试模式下访问地址放宽为允许 http 与本机 / 内网地址。"""
+        return spec.validator(value, allow_local=snapshot.settings.dev_mode)
+
     def _runtime(self, snapshot: RuntimeSnapshot) -> dict[str, Any]:
         settings = snapshot.settings
         status = dict(self._server_status() or {})
@@ -174,6 +175,7 @@ class PlayerWebDeployConfigApplication:
             "reason": str(status.get("reason") or ""),
             "listen": str(status.get("listen") or f"{settings.host}:{settings.port}"),
             "enabled": settings.enabled,
+            "dev_mode": settings.dev_mode,
             "problems": [{"field": field, "message": message} for field, message in settings.problems],
             "issue_rejection": rejection,
             "issue_rejection_text": REASONS.get(rejection, "") if rejection else "",
@@ -184,7 +186,6 @@ class PlayerWebDeployConfigApplication:
             path = self._env_file()
             saved = self._read_env(path, DEPLOY_KEYS)
             snapshot = self._runtime_snapshot()
-            environ = self._environ()
         except EnvFileError as exc:
             return self._env_failure("读取", exc)
         except Exception:
@@ -195,10 +196,9 @@ class PlayerWebDeployConfigApplication:
         for spec in DEPLOY_FIELDS:
             item = saved.get(spec.key)
             saved_raw = item.value if item is not None else ""
-            saved_normalized, saved_error = spec.validator(saved_raw)
+            saved_normalized, saved_error = self._validate(spec, saved_raw, snapshot)
             effective_raw = snapshot.public_base_url_raw
             effective_normalized = snapshot.settings.public_base_url
-            overridden = spec.key in environ
             saved_compare = saved_normalized or saved_raw
             effective_compare = effective_normalized or effective_raw
             fields.append(
@@ -213,8 +213,7 @@ class PlayerWebDeployConfigApplication:
                     "effective": effective_raw,
                     "effective_error": snapshot.settings.public_base_url_error,
                     "effective_source": snapshot.public_base_url_source,
-                    "overridden_by_environ": overridden,
-                    "pending_restart": (not overridden) and saved_compare != effective_compare,
+                    "pending_restart": saved_compare != effective_compare,
                 }
             )
             preview_url = saved_normalized or effective_normalized
@@ -241,6 +240,10 @@ class PlayerWebDeployConfigApplication:
             return _failure("unknown_key", f"不允许修改的配置项：{', '.join(unknown)}", 400)
 
         specs = {spec.key: spec for spec in DEPLOY_FIELDS}
+        try:
+            snapshot = self._runtime_snapshot()
+        except Exception:
+            return self._unexpected_failure("保存")
         updates: dict[str, str] = {key: "" for key in clear}
         errors: dict[str, str] = {}
         for key, value in values.items():
@@ -250,7 +253,7 @@ class PlayerWebDeployConfigApplication:
             if not text:
                 continue
             problem = validate_env_value(text)
-            normalized, error = (text, problem) if problem else specs[key].validator(text)
+            normalized, error = (text, problem) if problem else self._validate(specs[key], text, snapshot)
             if error:
                 errors[key] = error
                 continue
@@ -266,7 +269,6 @@ class PlayerWebDeployConfigApplication:
             return DeployConfigResponse({"success": True, "changed": [], "message": "没有需要保存的修改。"})
 
         try:
-            environ = self._environ()
             path = self._env_file()
             result = self._write_env(
                 path, updates, allowed_keys=DEPLOY_KEYS, header=ENV_HEADER, now=self._now()
@@ -289,12 +291,9 @@ class PlayerWebDeployConfigApplication:
             locator = _locator()
             _logger.exception("[玩家网页] 部署配置已保存但审计写入失败：keys=%s 定位号=%s", ",".join(changed), locator)
 
-        overridden = [key for key in changed if key in environ]
         notes = [f"已保存到 {result.path}，重启后生效。"]
         if result.duplicates:
             notes.append(f"文件中 {', '.join(result.duplicates)} 出现多次，已替换最后一次（生效的那一行）。")
-        if overridden:
-            notes.append(f"{', '.join(overridden)} 已由系统环境变量设置，修改 .env 不会生效。")
         return DeployConfigResponse(
             {
                 "success": True,
@@ -303,7 +302,6 @@ class PlayerWebDeployConfigApplication:
                 "env_file": str(result.path),
                 "backup": str(result.backup) if result.backup else "",
                 "duplicates": list(result.duplicates),
-                "overridden_by_environ": overridden,
                 "audit_recorded": audit_recorded,
                 "message": "".join(notes),
             }

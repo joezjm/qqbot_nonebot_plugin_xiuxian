@@ -46,6 +46,7 @@ class PlayerWebSettings:
     public_base_url: str
     public_base_url_error: str | None
     problems: tuple[tuple[str, str], ...]
+    dev_mode: bool = False
 
     def issue_rejection(self) -> str | None:
         """签发票据前的配置判定：可签发返回 ``None``，否则返回具体原因码。"""
@@ -61,17 +62,22 @@ class PlayerWebSettings:
         """玩家端是否应监听端口：开启且运行配置合法（公网地址不影响监听）。"""
         return self.enabled and not self.problems
 
+    def cookie_secure(self) -> bool:
+        """查看 Cookie 是否带 ``Secure``：生产始终带；本地调试模式下只有 https 地址才带。"""
+        return not self.dev_mode or self.public_base_url.startswith("https://")
+
 
 def normalize_landing(value: Any) -> str:
     text = str(value or "").strip()
     return text if text in LANDINGS else DEFAULT_LANDING
 
 
-def validate_public_base_url(value: Any) -> tuple[str, str | None]:
+def validate_public_base_url(value: Any, *, allow_local: bool = False) -> tuple[str, str | None]:
     """校验公网访问地址，返回 ``(规范化后的地址, 错误说明)``；空值返回 ``("", None)``。
 
     规则：``https://域名[:端口]``，不带路径（末尾 ``/`` 会去掉）、查询串、``#`` 和账号；
     不接受 ``localhost``、内网 / 回环 / 链路本地等非公网 IP。
+    ``allow_local``（本地调试模式）额外接受 ``http://``、``localhost`` 与任意 IP，其余规则不变。
     """
     text = str(value or "").strip()
     if not text:
@@ -83,8 +89,9 @@ def validate_public_base_url(value: Any) -> tuple[str, str | None]:
         port = parts.port
     except ValueError:
         return "", "公网访问地址格式不正确"
-    if parts.scheme.lower() != "https":
-        return "", "公网访问地址必须以 https:// 开头"
+    scheme = parts.scheme.lower()
+    if scheme not in (("https", "http") if allow_local else ("https",)):
+        return "", "公网访问地址必须以 http:// 或 https:// 开头" if allow_local else "公网访问地址必须以 https:// 开头"
     if parts.username is not None or parts.password is not None or "@" in parts.netloc:
         return "", "公网访问地址不能包含账号或密码"
     if parts.path not in ("", "/"):
@@ -96,14 +103,14 @@ def validate_public_base_url(value: Any) -> tuple[str, str | None]:
     host = (parts.hostname or "").lower()
     if not host:
         return "", "公网访问地址缺少域名"
-    if host == "localhost" or host.endswith(".localhost"):
+    if not allow_local and (host == "localhost" or host.endswith(".localhost")):
         return "", "公网访问地址不能使用 localhost"
     try:
         address = ipaddress.ip_address(host)
     except ValueError:
         address = None
     if address is not None:
-        if not address.is_global:
+        if not allow_local and not address.is_global:
             return "", "公网访问地址不能使用内网或本机 IP"
         host_text = f"[{host}]" if address.version == 6 else host
     else:
@@ -113,8 +120,8 @@ def validate_public_base_url(value: Any) -> tuple[str, str | None]:
         host_text = host
     if port is not None and not 1 <= port <= 65535:
         return "", "公网访问地址的端口不正确"
-    netloc = host_text if port in (None, 443) else f"{host_text}:{port}"
-    return f"https://{netloc}", None
+    netloc = host_text if port in (None, 443 if scheme == "https" else 80) else f"{host_text}:{port}"
+    return f"{scheme}://{netloc}", None
 
 
 def _as_bool(value: Any) -> bool | None:
@@ -183,6 +190,11 @@ def load_player_web_settings(
         problems.append(("player_web_enabled", "总开关必须是 True 或 False"))
         enabled = False
 
+    dev_mode = _as_bool(_read(config, "player_web_dev_mode", False))
+    if dev_mode is None:
+        problems.append(("player_web_dev_mode", "本地调试模式必须是 True 或 False"))
+        dev_mode = False
+
     host = str(_read(config, "player_web_host", DEFAULT_HOST) or "").strip()
     if not host or any(ch.isspace() for ch in host):
         problems.append(("player_web_host", "监听地址不能为空或包含空白"))
@@ -227,7 +239,7 @@ def load_player_web_settings(
             )
         )
 
-    url, url_error = validate_public_base_url(public_base_url)
+    url, url_error = validate_public_base_url(public_base_url, allow_local=bool(dev_mode))
     return PlayerWebSettings(
         enabled=bool(enabled),
         host=host,
@@ -238,6 +250,7 @@ def load_player_web_settings(
         public_base_url=url,
         public_base_url_error=url_error,
         problems=tuple(problems),
+        dev_mode=bool(dev_mode),
     )
 
 

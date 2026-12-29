@@ -9,7 +9,6 @@ import re
 import sys
 from typing import TYPE_CHECKING, Any
 
-from nonebot import get_driver
 from nonebot.internal.matcher.provider import MatcherProvider
 from nonebot.log import logger
 from nonebot.matcher import matchers
@@ -132,8 +131,10 @@ class _FilteredMatcherList(list):
 
 
 def _is_enabled() -> bool:
+    from ...infrastructure.config import project_env
+
     try:
-        return bool(getattr(get_driver().config, "xiuxian_on_compat_gate", True))
+        return bool(project_env.config_value("XIUXIAN_ON_COMPAT_GATE", True))
     except Exception:
         return True
 

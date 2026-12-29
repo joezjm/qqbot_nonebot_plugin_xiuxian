@@ -2,7 +2,6 @@ try:
     import ujson as json
 except ImportError:
     import json
-import os
 import zipfile
 import random
 import shutil
@@ -19,6 +18,7 @@ from ...paths import get_paths
 
 from . import backend as db_backend
 from ..cache.shared_read_cache import process_read_cache, shared_snapshot_key
+from ..config import project_env
 from ..config.game_catalog import jsondata
 from ..config.main import XiuConfig, convert_rank
 # from .. import DRIVER
@@ -158,10 +158,10 @@ class XiuxianDateManage:
             self._fast_conn_pool = queue.LifoQueue()
             self._fast_conn_count = 0
             self._fast_conn_lock = threading.Lock()
-            self._fast_conn_max = max(1, int(os.getenv("XIUXIAN_FAST_DB_POOL_SIZE", "64")))
+            self._fast_conn_max = max(1, int(project_env.get("XIUXIAN_FAST_DB_POOL_SIZE", "64")))
             self._read_cache = {}
             self._read_cache_lock = threading.RLock()
-            self._read_cache_ttl = max(0.0, float(os.getenv("XIUXIAN_READ_CACHE_TTL", "2")))
+            self._read_cache_ttl = max(0.0, float(project_env.get("XIUXIAN_READ_CACHE_TTL", "2")))
             self.users = UserRepository(
                 read_query=self._read_query,
                 connection=self._repository_read_connection,
@@ -913,7 +913,7 @@ class XiuxianDateManage:
         """体力未满用户更新体力值。"""
         conn = db_backend.connect(self.database_path, check_same_thread=False)
         total_updated = 0
-        batch_size = max(1, int(os.getenv("XIUXIAN_STAMINA_RECOVERY_BATCH_SIZE", "1000")))
+        batch_size = max(1, int(project_env.get("XIUXIAN_STAMINA_RECOVERY_BATCH_SIZE", "1000")))
 
         try:
             while True:

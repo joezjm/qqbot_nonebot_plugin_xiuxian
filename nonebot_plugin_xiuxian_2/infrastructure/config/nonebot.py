@@ -1,7 +1,8 @@
 from typing import Set
 
-from nonebot import get_driver
 from pydantic.v1 import Field, BaseModel
+
+from . import project_env
 
 
 class Config(BaseModel):
@@ -11,13 +12,6 @@ class Config(BaseModel):
     priority: int = Field(2, alias="xiuxian_priority")
 
 
-try:
-    # Maintenance commands import legacy repositories without starting a
-    # NoneBot driver.  Their configuration must still be importable; a real
-    # driver remains the authoritative source whenever one is initialized.
-    driver_config = get_driver().config
-except ValueError:
-    driver_config = {}
-
-config = Config.parse_obj(driver_config)
+# 项目配置只读 .env 文件（含维护 CLI 等未启动 driver 的场景），不读进程环境变量。
+config = Config.parse_obj(project_env.config_mapping("XIUXIAN_"))
 priority = config.priority

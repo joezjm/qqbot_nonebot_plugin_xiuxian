@@ -11,8 +11,11 @@ import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from .bootstrap import copy_static_data
+from .bootstrap import copy_static_data, install_process_environment_overlay
 
+# The plugin reads its settings only from .env files; tests keep configuring it
+# through os.environ via an explicit overlay installed before any plugin import.
+install_process_environment_overlay()
 
 _temporary_data: TemporaryDirectory[str] | None = None
 _requested = os.environ.get("XIUXIAN_TEST_DATA_DIR")

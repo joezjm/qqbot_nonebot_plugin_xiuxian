@@ -31,7 +31,7 @@
     <section class="qq-bind-panel pw-deploy-panel" id="playerWebDeployPanel">
         <div class="qq-bind-copy">
             <h3><i class="fas fa-mobile-alt"></i> 玩家网页端部署配置</h3>
-            <p>公网访问地址写入 <code id="pwDeployEnvFile">.env</code>，重启后生效。玩家端默认只监听本机，需由反向代理（Nginx / Caddy）提供 HTTPS 公网域名并转发；管理面板端口不要转发到公网。开关、端口等运行配置在下方“玩家网页端”分类中修改。</p>
+            <p>公网访问地址写入 <code id="pwDeployEnvFile">.env</code>，重启后生效。玩家端默认只监听本机，需由反向代理（Nginx / Caddy）提供 HTTPS 公网域名并转发；管理面板端口不要转发到公网。开关、端口等运行配置在下方“玩家网页端”分类中修改；仅在本机测试时可在此分类开启“本地调试模式”，然后地址填 <code>http://127.0.0.1:5889</code> 即可在浏览器直接打开。</p>
             <div id="pwDeployRuntime" class="pw-deploy-runtime"></div>
             <div id="pwDeployFields"></div>
             <div class="qq-bind-actions">
@@ -509,6 +509,9 @@ function renderPlayerWebDeploy(data) {
     if (runtime.issue_rejection_text) {
         runtimeBox.appendChild(pwDeployLine(`当前不能签发网页链接：${runtime.issue_rejection_text}`, 'pw-deploy-warn'));
     }
+    if (runtime.dev_mode) {
+        runtimeBox.appendChild(pwDeployLine('本地调试模式已开启：访问地址可用 http / 本机地址，链接可在普通浏览器直接打开；请勿用于生产环境。', 'pw-deploy-warn'));
+    }
 
     playerWebDeployFields = data.fields || [];
     const container = document.getElementById('pwDeployFields');
@@ -539,12 +542,11 @@ function renderPlayerWebDeploy(data) {
         clearLabel.appendChild(document.createTextNode(' 清除此项'));
         group.append(label, input, clearLabel);
         group.appendChild(pwDeployLine(`已保存（.env）：${field.saved_present ? (field.saved || '（空）') : '（未设置）'}`));
-        const sourceText = { environ: '系统环境变量', env_file: 'env 文件', unset: '未设置' }[field.effective_source] || field.effective_source;
+        const sourceText = { env_file: 'env 文件', unset: '未设置' }[field.effective_source] || field.effective_source;
         group.appendChild(pwDeployLine(`当前生效（运行中）：${field.effective || '（空）'}，来源：${sourceText}`));
         if (field.saved_error) group.appendChild(pwDeployLine(`已保存的值不合法：${field.saved_error}`, 'pw-deploy-error'));
         if (field.effective_error) group.appendChild(pwDeployLine(`当前生效的值不合法：${field.effective_error}`, 'pw-deploy-error'));
         if (field.occurrences > 1) group.appendChild(pwDeployLine(`该键在文件中出现 ${field.occurrences} 次，保存时替换最后一次。`, 'pw-deploy-warn'));
-        if (field.overridden_by_environ) group.appendChild(pwDeployLine('该键已由系统环境变量设置，修改 .env 不会生效。', 'pw-deploy-warn'));
         container.appendChild(group);
     });
 

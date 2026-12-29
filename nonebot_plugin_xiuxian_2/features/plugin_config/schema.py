@@ -243,6 +243,12 @@ CONFIG_EDITABLE_FIELDS = {
         "type": "bool",
         "category": "玩家网页端"
     },
+    "player_web_dev_mode": {
+        "name": "本地调试模式",
+        "description": "仅本地测试：访问地址允许 http 与本机/内网 IP，链接可在普通浏览器直接打开（不校验手机 QQ，Cookie 不加 Secure）；生产环境请勿开启；重启生效",
+        "type": "bool",
+        "category": "玩家网页端"
+    },
     "player_web_host": {
         "name": "监听地址",
         "description": "玩家网页端监听地址，默认只监听本机，由反向代理提供 HTTPS；重启生效",

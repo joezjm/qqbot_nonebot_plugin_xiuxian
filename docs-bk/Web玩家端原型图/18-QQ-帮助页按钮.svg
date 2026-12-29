@@ -1,0 +1,181 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1640" height="900" viewBox="0 0 1640 900" font-family="'PingFang SC','Hiragino Sans GB','Microsoft YaHei',sans-serif">
+<rect width="1640" height="900" fill="#fafafa"/>
+<text x="30" y="46" font-size="22" font-weight="700" fill="#333333">18 QQ · 帮助页末尾按钮“修仙状态查看”（一期 MVP）</text>
+<text x="1610" y="46" font-size="13" text-anchor="end" fill="#8a8a8a">Web 玩家端原型 · 线稿 v0.9 · 2026-12-29</text>
+<rect x="40" y="70" width="360" height="780" rx="36" fill="#fff" stroke="#333333" stroke-width="2"/>
+<rect x="170" y="82" width="100" height="18" rx="9" fill="#333333" stroke="none" stroke-width="1.5"/>
+<text x="70" y="96" font-size="12" font-weight="600" text-anchor="start" fill="#333333">9:41</text>
+<text x="62" y="140" font-size="24" font-weight="400" text-anchor="start" fill="#333333">‹</text>
+<text x="220" y="138" font-size="16" font-weight="600" text-anchor="middle" fill="#333333">修仙机器人</text>
+<text x="376" y="138" font-size="20" font-weight="400" text-anchor="end" fill="#333333">≡</text>
+<line x1="40" y1="152" x2="400" y2="152" stroke="#bdbdbd" stroke-width="1"/>
+<text x="220" y="176" font-size="11" font-weight="400" text-anchor="middle" fill="#8a8a8a">10:20</text>
+<rect x="296" y="190" width="50" height="34" rx="10" fill="#e6e6e6" stroke="none" stroke-width="1.5"/>
+<text x="321" y="212" font-size="13" font-weight="400" text-anchor="middle" fill="#333333">帮助</text>
+<circle cx="372" cy="207" r="14" fill="#f2f2f2" stroke="#bdbdbd" stroke-width="1.5"/>
+<circle cx="372" cy="203.5" r="4.48" fill="#fff" stroke="#bdbdbd" stroke-width="1.5"/>
+<path d="M 363.6 215.68 Q 372 207.7 380.4 215.68" fill="none" stroke="#bdbdbd" stroke-width="1.5"/>
+<circle cx="70" cy="256" r="14" fill="#f2f2f2" stroke="#bdbdbd" stroke-width="1.5"/>
+<circle cx="70" cy="252.5" r="4.48" fill="#fff" stroke="#bdbdbd" stroke-width="1.5"/>
+<path d="M 61.6 264.68 Q 70 256.7 78.4 264.68" fill="none" stroke="#bdbdbd" stroke-width="1.5"/>
+<text x="92" y="250" font-size="11" font-weight="400" text-anchor="start" fill="#8a8a8a">修仙机器人</text>
+<rect x="92" y="258" width="292" height="252" rx="10" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<text x="108" y="284" font-size="12" font-weight="700" text-anchor="start" fill="#333333">修仙帮助</text>
+<text x="108" y="306" font-size="12" font-weight="400" text-anchor="start" fill="#8a8a8a">发送「修仙帮助 关键词」可检索命令</text>
+<text x="108" y="328" font-size="12" font-weight="700" text-anchor="start" fill="#333333">基础指令</text>
+<text x="108" y="350" font-size="12" font-weight="400" text-anchor="start" fill="#333333">· 我要修仙　创建角色</text>
+<text x="108" y="372" font-size="12" font-weight="400" text-anchor="start" fill="#333333">· 我的修仙信息　查看存档</text>
+<text x="108" y="394" font-size="12" font-weight="400" text-anchor="start" fill="#333333">· 修仙签到　每日签到</text>
+<text x="108" y="416" font-size="12" font-weight="400" text-anchor="start" fill="#333333">· 修炼 / 闭关 / 出关</text>
+<text x="108" y="438" font-size="12" font-weight="400" text-anchor="start" fill="#333333">· 突破 / 直接突破</text>
+<text x="108" y="460" font-size="12" font-weight="400" text-anchor="start" fill="#8a8a8a">……</text>
+<text x="108" y="482" font-size="12" font-weight="400" text-anchor="start" fill="#8a8a8a">更多：关系帮助 / 背包帮助 / 地图帮助</text>
+<rect x="92" y="520" width="94" height="32" rx="6" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<text x="139" y="540.68" font-size="13" font-weight="400" text-anchor="middle" fill="#333333">存档</text>
+<rect x="191" y="520" width="94" height="32" rx="6" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<text x="238" y="540.68" font-size="13" font-weight="400" text-anchor="middle" fill="#333333">关系</text>
+<rect x="290" y="520" width="94" height="32" rx="6" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<text x="337" y="540.68" font-size="13" font-weight="400" text-anchor="middle" fill="#333333">背包</text>
+<rect x="92" y="558" width="94" height="32" rx="6" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<text x="139" y="578.68" font-size="13" font-weight="400" text-anchor="middle" fill="#333333">地图</text>
+<rect x="86" y="596" width="304" height="54" rx="10" fill="#fff" stroke="#d0453a" stroke-width="1.5" stroke-dasharray="5 4"/>
+<rect x="92" y="603" width="292" height="40" rx="6" fill="#444" stroke="#333333" stroke-width="1.5"/>
+<text x="238" y="628.4" font-size="15" font-weight="600" text-anchor="middle" fill="#fff">修仙状态查看 ↗</text>
+<text x="92" y="672" font-size="11" font-weight="400" text-anchor="start" fill="#8a8a8a">私聊中显示；群聊消息不出现网页链接按钮</text>
+<text x="92" y="692" font-size="11" font-weight="400" text-anchor="start" fill="#8a8a8a">链接 24 小时内有效，有效期内重复打开帮助得到同一链接</text>
+<rect x="56" y="790" width="280" height="40" rx="4" fill="#fff" stroke="#777" stroke-width="1.5"/>
+<text x="68" y="815" font-size="14" font-weight="400" text-anchor="start" fill="#8a8a8a">发消息…</text>
+<circle cx="362" cy="810" r="16" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<text x="362" y="816" font-size="18" font-weight="400" text-anchor="middle" fill="#333333">+</text>
+<line x1="390" y1="623" x2="438" y2="623" stroke="#333333" stroke-width="2"/>
+<polygon points="446,623 436,617 436,629" fill="#333333"/>
+<rect x="450" y="70" width="360" height="780" rx="36" fill="#fff" stroke="#333333" stroke-width="2"/>
+<rect x="580" y="82" width="100" height="18" rx="9" fill="#333333" stroke="none" stroke-width="1.5"/>
+<text x="480" y="96" font-size="12" font-weight="600" text-anchor="start" fill="#333333">9:41</text>
+<text x="474" y="140" font-size="17" font-weight="400" text-anchor="start" fill="#333333">✕</text>
+<text x="630" y="138" font-size="16" font-weight="600" text-anchor="middle" fill="#333333">角色档案</text>
+<text x="786" y="138" font-size="18" font-weight="700" text-anchor="end" fill="#333333">···</text>
+<line x1="450" y1="152" x2="810" y2="152" stroke="#bdbdbd" stroke-width="1"/>
+<rect x="466" y="162" width="328" height="50" rx="8" fill="#f2f2f2" stroke="#333333" stroke-width="1.5" stroke-dasharray="5 4"/>
+<text x="480" y="183" font-size="13" font-weight="700" text-anchor="start" fill="#333333">只能查看，操作请回 QQ</text>
+<text x="480" y="202" font-size="11" font-weight="400" text-anchor="start" fill="#8a8a8a">链接有效期内可重复打开 · 剩余 23:59</text>
+<circle cx="500" cy="256" r="30" fill="#f2f2f2" stroke="#bdbdbd" stroke-width="1.5"/>
+<circle cx="500" cy="248.5" r="9.6" fill="#fff" stroke="#bdbdbd" stroke-width="1.5"/>
+<path d="M 482 274.6 Q 500 257.5 518 274.6" fill="none" stroke="#bdbdbd" stroke-width="1.5"/>
+<text x="542" y="250" font-size="18" font-weight="700" text-anchor="start" fill="#333333">青云子</text>
+<rect x="602" y="234" width="78" height="24" rx="12" fill="#f2f2f2" stroke="#bdbdbd" stroke-width="1.5"/>
+<text x="641" y="250.32" font-size="12" font-weight="400" text-anchor="middle" fill="#333333">感气境初期</text>
+<text x="542" y="276" font-size="12" font-weight="400" text-anchor="start" fill="#8a8a8a">天灵根 · 火　战力 1,520　无宗门</text>
+<rect x="466" y="300" width="328" height="112" rx="10" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<text x="482" y="326" font-size="14" font-weight="600" text-anchor="start" fill="#333333">修为</text>
+<text x="482" y="356" font-size="20" font-weight="700" text-anchor="start" fill="#333333">1,250 / 2,000</text>
+<rect x="482" y="368" width="296" height="12" rx="6" fill="#f2f2f2" stroke="#333333" stroke-width="1.2"/>
+<rect x="482" y="368" width="185" height="12" rx="6" fill="#888" stroke="none" stroke-width="1.5"/>
+<text x="482" y="400" font-size="11" font-weight="400" text-anchor="start" fill="#8a8a8a">下一境界 感气境中期 · 本境上限 3,000</text>
+<rect x="466" y="424" width="328" height="44" rx="10" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<text x="482" y="451" font-size="13" font-weight="600" text-anchor="start" fill="#333333">当前状态：空闲</text>
+<rect x="678" y="431" width="104" height="30" rx="6" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<text x="730" y="450.32" font-size="12" font-weight="400" text-anchor="middle" fill="#333333">去 QQ 修炼</text>
+<text x="630" y="510" font-size="12" font-weight="400" text-anchor="middle" fill="#8a8a8a">与发送「网页」进入的是同一个总览（见 17）</text>
+<line x1="450" y1="780" x2="810" y2="780" stroke="#bdbdbd" stroke-width="1"/>
+<rect x="485" y="794" width="20" height="20" rx="5" fill="#333333" stroke="#333333" stroke-width="1.5"/>
+<text x="495" y="832" font-size="11" font-weight="700" text-anchor="middle" fill="#333333">总览</text>
+<rect x="575" y="794" width="20" height="20" rx="5" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<text x="585" y="832" font-size="11" font-weight="400" text-anchor="middle" fill="#8a8a8a">日常</text>
+<circle cx="597" cy="792" r="8" fill="#d0453a" stroke="none" stroke-width="1.5"/>
+<text x="597" y="795.5" font-size="9.5" font-weight="700" text-anchor="middle" fill="#fff">7</text>
+<rect x="665" y="794" width="20" height="20" rx="5" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<text x="675" y="832" font-size="11" font-weight="400" text-anchor="middle" fill="#8a8a8a">排行榜</text>
+<rect x="755" y="794" width="20" height="20" rx="5" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<text x="765" y="832" font-size="11" font-weight="400" text-anchor="middle" fill="#8a8a8a">背包</text>
+<rect x="860" y="70" width="360" height="780" rx="36" fill="#fff" stroke="#333333" stroke-width="2"/>
+<rect x="990" y="82" width="100" height="18" rx="9" fill="#333333" stroke="none" stroke-width="1.5"/>
+<text x="890" y="96" font-size="12" font-weight="600" text-anchor="start" fill="#333333">9:41</text>
+<text x="882" y="140" font-size="24" font-weight="400" text-anchor="start" fill="#333333">‹</text>
+<text x="1040" y="138" font-size="16" font-weight="600" text-anchor="middle" fill="#333333">修仙交流群（128）</text>
+<text x="1196" y="138" font-size="20" font-weight="400" text-anchor="end" fill="#333333">≡</text>
+<line x1="860" y1="152" x2="1220" y2="152" stroke="#bdbdbd" stroke-width="1"/>
+<rect x="1035.4" y="190" width="130.6" height="34" rx="10" fill="#e6e6e6" stroke="none" stroke-width="1.5"/>
+<text x="1100.7" y="212" font-size="13" font-weight="400" text-anchor="middle" fill="#333333">@修仙机器人 帮助</text>
+<circle cx="1192" cy="207" r="14" fill="#f2f2f2" stroke="#bdbdbd" stroke-width="1.5"/>
+<circle cx="1192" cy="203.5" r="4.48" fill="#fff" stroke="#bdbdbd" stroke-width="1.5"/>
+<path d="M 1183.6 215.68 Q 1192 207.7 1200.4 215.68" fill="none" stroke="#bdbdbd" stroke-width="1.5"/>
+<circle cx="890" cy="256" r="14" fill="#f2f2f2" stroke="#bdbdbd" stroke-width="1.5"/>
+<circle cx="890" cy="252.5" r="4.48" fill="#fff" stroke="#bdbdbd" stroke-width="1.5"/>
+<path d="M 881.6 264.68 Q 890 256.7 898.4 264.68" fill="none" stroke="#bdbdbd" stroke-width="1.5"/>
+<text x="912" y="250" font-size="11" font-weight="400" text-anchor="start" fill="#8a8a8a">修仙机器人</text>
+<rect x="912" y="258" width="292" height="252" rx="10" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<text x="928" y="284" font-size="12" font-weight="700" text-anchor="start" fill="#333333">修仙帮助</text>
+<text x="928" y="306" font-size="12" font-weight="400" text-anchor="start" fill="#8a8a8a">发送「修仙帮助 关键词」可检索命令</text>
+<text x="928" y="328" font-size="12" font-weight="700" text-anchor="start" fill="#333333">基础指令</text>
+<text x="928" y="350" font-size="12" font-weight="400" text-anchor="start" fill="#333333">· 我要修仙　创建角色</text>
+<text x="928" y="372" font-size="12" font-weight="400" text-anchor="start" fill="#333333">· 我的修仙信息　查看存档</text>
+<text x="928" y="394" font-size="12" font-weight="400" text-anchor="start" fill="#333333">· 修仙签到　每日签到</text>
+<text x="928" y="416" font-size="12" font-weight="400" text-anchor="start" fill="#333333">· 修炼 / 闭关 / 出关</text>
+<text x="928" y="438" font-size="12" font-weight="400" text-anchor="start" fill="#333333">· 突破 / 直接突破</text>
+<text x="928" y="460" font-size="12" font-weight="400" text-anchor="start" fill="#8a8a8a">……</text>
+<text x="928" y="482" font-size="12" font-weight="400" text-anchor="start" fill="#8a8a8a">更多：关系帮助 / 背包帮助 / 地图帮助</text>
+<rect x="912" y="520" width="94" height="32" rx="6" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<text x="959" y="540.68" font-size="13" font-weight="400" text-anchor="middle" fill="#333333">存档</text>
+<rect x="1011" y="520" width="94" height="32" rx="6" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<text x="1058" y="540.68" font-size="13" font-weight="400" text-anchor="middle" fill="#333333">关系</text>
+<rect x="1110" y="520" width="94" height="32" rx="6" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<text x="1157" y="540.68" font-size="13" font-weight="400" text-anchor="middle" fill="#333333">背包</text>
+<rect x="912" y="558" width="94" height="32" rx="6" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<text x="959" y="578.68" font-size="13" font-weight="400" text-anchor="middle" fill="#333333">地图</text>
+<text x="912" y="606" font-size="11" font-weight="400" text-anchor="start" fill="#8a8a8a">群聊：末尾不显示“修仙状态查看”，其余与原来一致</text>
+<rect x="876" y="624" width="328" height="154" rx="10" fill="#fff" stroke="#333333" stroke-width="1.5" stroke-dasharray="6 4"/>
+<text x="902" y="653" font-size="13" font-weight="600" text-anchor="start" fill="#333333">以下情况不显示按钮</text>
+<text x="892" y="676" font-size="12" font-weight="400" text-anchor="start" fill="#8a8a8a">· 群聊消息（网页按钮只在私聊出现）</text>
+<text x="892" y="698" font-size="12" font-weight="400" text-anchor="start" fill="#8a8a8a">· 玩家端关闭 / 未配置访问地址</text>
+<text x="892" y="720" font-size="12" font-weight="400" text-anchor="start" fill="#8a8a8a">· 未建角色（发「网页」可看到具体原因）</text>
+<text x="892" y="742" font-size="12" font-weight="400" text-anchor="start" fill="#8a8a8a">· 机器人不能发按钮 / 配置了模板按钮</text>
+<text x="892" y="764" font-size="12" font-weight="400" text-anchor="start" fill="#8a8a8a">· 管理员伪装中；按钮生成出错（记日志）</text>
+<rect x="876" y="790" width="280" height="40" rx="4" fill="#fff" stroke="#777" stroke-width="1.5"/>
+<text x="888" y="815" font-size="14" font-weight="400" text-anchor="start" fill="#8a8a8a">发消息…</text>
+<circle cx="1182" cy="810" r="16" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<text x="1182" y="816" font-size="18" font-weight="400" text-anchor="middle" fill="#333333">+</text>
+<circle cx="70" cy="623" r="11" fill="#d0453a" stroke="none" stroke-width="1.5"/>
+<text x="70" y="627.5" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">1</text>
+<circle cx="70" cy="672" r="11" fill="#d0453a" stroke="none" stroke-width="1.5"/>
+<text x="70" y="676.5" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">2</text>
+<circle cx="512" cy="133" r="11" fill="#d0453a" stroke="none" stroke-width="1.5"/>
+<text x="512" y="137.5" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">3</text>
+<circle cx="878" cy="602" r="11" fill="#d0453a" stroke="none" stroke-width="1.5"/>
+<text x="878" y="606.5" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">4</text>
+<circle cx="878" cy="648" r="11" fill="#d0453a" stroke="none" stroke-width="1.5"/>
+<text x="878" y="652.5" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">5</text>
+<circle cx="70" cy="290" r="11" fill="#d0453a" stroke="none" stroke-width="1.5"/>
+<text x="70" y="294.5" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">6</text>
+<rect x="1260" y="70" width="350" height="800" rx="10" fill="#fff" stroke="#bdbdbd" stroke-width="1.5"/>
+<text x="1280" y="106" font-size="18" font-weight="700" text-anchor="start" fill="#333333">标注说明</text>
+<circle cx="1290" cy="141" r="11" fill="#d0453a" stroke="none" stroke-width="1.5"/>
+<text x="1290" y="145.5" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">1</text>
+<text x="1310" y="146" font-size="14" font-weight="400" text-anchor="start" fill="#333333">「帮助」「修仙帮助」「菜单」「修仙菜单」</text>
+<text x="1310" y="168" font-size="14" font-weight="400" text-anchor="start" fill="#333333">不带关键词时，在整页菜单键盘的最末尾单独</text>
+<text x="1310" y="190" font-size="14" font-weight="400" text-anchor="start" fill="#333333">一行显示“修仙状态查看”，点击直接用 QQ </text>
+<text x="1310" y="212" font-size="14" font-weight="400" text-anchor="start" fill="#333333">内置浏览器打开 H5，不用再发「网页」。</text>
+<circle cx="1290" cy="245" r="11" fill="#d0453a" stroke="none" stroke-width="1.5"/>
+<text x="1290" y="249.5" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">2</text>
+<text x="1310" y="250" font-size="14" font-weight="400" text-anchor="start" fill="#333333">只在私聊中显示；群聊消息一律不出现网页链</text>
+<text x="1310" y="272" font-size="14" font-weight="400" text-anchor="start" fill="#333333">接按钮。背后与「网页」是同一种临时票据，</text>
+<text x="1310" y="294" font-size="14" font-weight="400" text-anchor="start" fill="#333333">有效期内重复打开帮助复用同一链接。</text>
+<circle cx="1290" cy="327" r="11" fill="#d0453a" stroke="none" stroke-width="1.5"/>
+<text x="1290" y="331.5" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">3</text>
+<text x="1310" y="332" font-size="14" font-weight="400" text-anchor="start" fill="#333333">落地页固定为总览；顶部常驻“只能查看”和</text>
+<text x="1310" y="354" font-size="14" font-weight="400" text-anchor="start" fill="#333333">剩余时间，其余规则同 17。</text>
+<circle cx="1290" cy="387" r="11" fill="#d0453a" stroke="none" stroke-width="1.5"/>
+<text x="1290" y="391.5" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">4</text>
+<text x="1310" y="392" font-size="14" font-weight="400" text-anchor="start" fill="#333333">群聊中、或不满足条件时只是不显示按钮，帮</text>
+<text x="1310" y="414" font-size="14" font-weight="400" text-anchor="start" fill="#333333">助正文、现有 4 个快捷按钮与改动前逐字一</text>
+<text x="1310" y="436" font-size="14" font-weight="400" text-anchor="start" fill="#333333">致，不额外回复原因。群里发「网页」只回复</text>
+<text x="1310" y="458" font-size="14" font-weight="400" text-anchor="start" fill="#333333">“请私聊机器人发送「网页」”，不带链接。</text>
+<circle cx="1290" cy="491" r="11" fill="#d0453a" stroke="none" stroke-width="1.5"/>
+<text x="1290" y="495.5" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">5</text>
+<text x="1310" y="496" font-size="14" font-weight="400" text-anchor="start" fill="#333333">帮助退回纯文本时不附链接；「帮助 关键词」</text>
+<text x="1310" y="518" font-size="14" font-weight="400" text-anchor="start" fill="#333333">的检索结果不加按钮。</text>
+<circle cx="1290" cy="551" r="11" fill="#d0453a" stroke="none" stroke-width="1.5"/>
+<text x="1290" y="555.5" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">6</text>
+<text x="1310" y="556" font-size="14" font-weight="400" text-anchor="start" fill="#333333">帮助正文与快捷按钮（存档 / 关系 / 背包</text>
+<text x="1310" y="578" font-size="14" font-weight="400" text-anchor="start" fill="#333333"> / 地图）沿用现有内容，此处为节选示意。</text>
+</svg>

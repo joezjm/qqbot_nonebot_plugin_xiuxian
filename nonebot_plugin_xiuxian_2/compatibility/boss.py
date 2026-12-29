@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
-import os
 import warnings
 from pathlib import Path
 from typing import Any
 
 from ..features.boss.application import BossApplication
+from ..infrastructure.config import project_env
 
 
 def _warn(name: str) -> None:
@@ -21,7 +21,7 @@ class BossPurchaseService:
     def __init__(self, game_database: str | Path, player_database: str | Path) -> None:
         self.application = BossApplication(game_database, player_database)
         self._legacy = None
-        if os.environ.get("XIUXIAN_BOSS_ENABLED", "true").strip().lower() in {"0", "false", "no", "off"}:
+        if project_env.get_str("XIUXIAN_BOSS_ENABLED", "true").lower() in {"0", "false", "no", "off"}:
             from ..features.boss.transaction_service import BossPurchaseService as Legacy
 
             self._legacy = Legacy(game_database, player_database)

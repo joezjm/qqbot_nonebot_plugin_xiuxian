@@ -9,7 +9,6 @@ rules or SQL.
 from __future__ import annotations
 
 from pathlib import Path
-import os
 from typing import Any
 
 from .bootstrap import FeatureRegistry, Lifecycle, LifecyclePhase, Readiness, RuntimeContext, build_runtime_context
@@ -1760,7 +1759,9 @@ def install_driver_hooks(driver: Any) -> tuple[Any, Any]:
         rebuild_on_compat_index()
         # Import and initialise the legacy store off the event loop. Wait for the
         # warm-up before accepting commands, so the first user never pays for it.
-        if os.environ.get("XIUXIAN_STARTUP_DB_WARMUP", "1").strip().lower() not in {"0", "false", "no", "off"}:
+        from .infrastructure.config import project_env
+
+        if project_env.get_str("XIUXIAN_STARTUP_DB_WARMUP", "1").lower() not in {"0", "false", "no", "off"}:
             import asyncio
             import time
             from nonebot.log import logger

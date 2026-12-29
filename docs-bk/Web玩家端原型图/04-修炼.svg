@@ -1,0 +1,157 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1640" height="900" viewBox="0 0 1640 900" font-family="'PingFang SC','Hiragino Sans GB','Microsoft YaHei',sans-serif">
+<rect width="1640" height="900" fill="#fafafa"/>
+<text x="30" y="46" font-size="22" font-weight="700" fill="#333333">04 修炼（状态查看 · 操作回 QQ 完成）</text>
+<text x="1610" y="46" font-size="13" text-anchor="end" fill="#8a8a8a">Web 玩家端原型 · 线稿 v0.9 · 2026-12-29</text>
+<rect x="30" y="70" width="1200" height="800" rx="10" fill="#fff" stroke="#333333" stroke-width="2"/>
+<line x1="30" y1="110" x2="1230" y2="110" stroke="#333333" stroke-width="1.5"/>
+<circle cx="50" cy="90" r="5" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<circle cx="68" cy="90" r="5" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<circle cx="86" cy="90" r="5" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<rect x="120" y="79" width="1020" height="22" rx="11" fill="#f2f2f2" stroke="#bdbdbd" stroke-width="1.5"/>
+<text x="136" y="95" font-size="12" font-weight="400" text-anchor="start" fill="#8a8a8a">https://&lt;服务器域名&gt;/play/</text>
+<line x1="30" y1="166" x2="1230" y2="166" stroke="#333333" stroke-width="1.5"/>
+<text x="50" y="145" font-size="18" font-weight="700" text-anchor="start" fill="#333333">修仙 · 网页版</text>
+<text x="230" y="145" font-size="15" font-weight="700" text-anchor="start" fill="#333333">青云子</text>
+<rect x="290" y="127" width="78" height="24" rx="12" fill="#f2f2f2" stroke="#bdbdbd" stroke-width="1.5"/>
+<text x="329" y="143.32" font-size="12" font-weight="400" text-anchor="middle" fill="#333333">感气境初期</text>
+<text x="420" y="145" font-size="14" font-weight="400" text-anchor="start" fill="#8a8a8a">灵石</text>
+<text x="456" y="145" font-size="15" font-weight="700" text-anchor="start" fill="#333333">12,345,678</text>
+<text x="590" y="145" font-size="14" font-weight="400" text-anchor="start" fill="#8a8a8a">体力</text>
+<text x="626" y="145" font-size="15" font-weight="700" text-anchor="start" fill="#333333">80 / 100</text>
+<rect x="1070" y="126" width="42" height="24" rx="12" fill="#f2f2f2" stroke="#bdbdbd" stroke-width="1.5"/>
+<text x="1091" y="142.32" font-size="12" font-weight="400" text-anchor="middle" fill="#333333">消息</text>
+<circle cx="1112" cy="128" r="8" fill="#333333" stroke="none" stroke-width="1.5"/>
+<text x="1112" y="132" font-size="10" font-weight="700" text-anchor="middle" fill="#fff">3</text>
+<circle cx="1180" cy="138" r="15" fill="#f2f2f2" stroke="#bdbdbd" stroke-width="1.5"/>
+<circle cx="1180" cy="134.25" r="4.8" fill="#fff" stroke="#bdbdbd" stroke-width="1.5"/>
+<path d="M 1171 147.3 Q 1180 138.75 1189 147.3" fill="none" stroke="#bdbdbd" stroke-width="1.5"/>
+<text x="1204" y="143" font-size="12" font-weight="400" text-anchor="start" fill="#8a8a8a">▾</text>
+<line x1="200" y1="166" x2="200" y2="870" stroke="#333333" stroke-width="1.5"/>
+<text x="60" y="212" font-size="15" font-weight="400" text-anchor="start" fill="#333333">总览</text>
+<rect x="38" y="234" width="154" height="40" rx="6" fill="#e6e6e6" stroke="none" stroke-width="1.5"/>
+<text x="60" y="260" font-size="15" font-weight="700" text-anchor="start" fill="#333333">修炼</text>
+<text x="60" y="308" font-size="15" font-weight="400" text-anchor="start" fill="#333333">突破</text>
+<text x="60" y="356" font-size="15" font-weight="400" text-anchor="start" fill="#333333">背包</text>
+<text x="60" y="404" font-size="15" font-weight="400" text-anchor="start" fill="#333333">日常</text>
+<text x="60" y="452" font-size="15" font-weight="400" text-anchor="start" fill="#333333">功法</text>
+<rect x="146" y="437" width="30" height="22" rx="11" fill="#fff" stroke="#bdbdbd" stroke-width="1.5"/>
+<text x="161" y="451.6" font-size="10" font-weight="400" text-anchor="middle" fill="#8a8a8a">P1</text>
+<text x="60" y="500" font-size="15" font-weight="400" text-anchor="start" fill="#333333">宗门</text>
+<rect x="146" y="485" width="30" height="22" rx="11" fill="#fff" stroke="#bdbdbd" stroke-width="1.5"/>
+<text x="161" y="499.6" font-size="10" font-weight="400" text-anchor="middle" fill="#8a8a8a">P1</text>
+<text x="60" y="548" font-size="15" font-weight="400" text-anchor="start" fill="#333333">历练</text>
+<rect x="146" y="533" width="30" height="22" rx="11" fill="#fff" stroke="#bdbdbd" stroke-width="1.5"/>
+<text x="161" y="547.6" font-size="10" font-weight="400" text-anchor="middle" fill="#8a8a8a">P1</text>
+<text x="60" y="596" font-size="15" font-weight="400" text-anchor="start" fill="#333333">坊市</text>
+<rect x="146" y="581" width="30" height="22" rx="11" fill="#fff" stroke="#bdbdbd" stroke-width="1.5"/>
+<text x="161" y="595.6" font-size="10" font-weight="400" text-anchor="middle" fill="#8a8a8a">P1</text>
+<text x="60" y="644" font-size="15" font-weight="400" text-anchor="start" fill="#333333">排行榜</text>
+<rect x="146" y="629" width="30" height="22" rx="11" fill="#fff" stroke="#bdbdbd" stroke-width="1.5"/>
+<text x="161" y="643.6" font-size="10" font-weight="400" text-anchor="middle" fill="#8a8a8a">P1</text>
+<text x="60" y="692" font-size="15" font-weight="400" text-anchor="start" fill="#333333">消息</text>
+<text x="60" y="740" font-size="15" font-weight="400" text-anchor="start" fill="#333333">设置</text>
+<rect x="220" y="186" width="990" height="120" rx="10" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<text x="240" y="222" font-size="16" font-weight="600" text-anchor="start" fill="#333333">修为</text>
+<rect x="1076" y="204" width="114" height="24" rx="12" fill="#f2f2f2" stroke="#bdbdbd" stroke-width="1.5"/>
+<text x="1133" y="220.32" font-size="12" font-weight="400" text-anchor="middle" fill="#333333">当前状态：闭关中</text>
+<rect x="240" y="240" width="950" height="20" rx="10" fill="#f2f2f2" stroke="#333333" stroke-width="1.2"/>
+<rect x="240" y="240" width="395.83333333333337" height="20" rx="10" fill="#888" stroke="none" stroke-width="1.5"/>
+<line x1="873.3333333333333" y1="232" x2="873.3333333333333" y2="268" stroke="#333333" stroke-width="2" stroke-dasharray="3 2"/>
+<text x="240" y="290" font-size="15" font-weight="700" text-anchor="start" fill="#333333">1,250</text>
+<text x="873.3333333333333" y="290" font-size="13" font-weight="400" text-anchor="middle" fill="#333333">突破门槛 2,000（感气境中期）</text>
+<text x="1190" y="290" font-size="13" font-weight="400" text-anchor="end" fill="#8a8a8a">本境上限 3,000</text>
+<rect x="220" y="326" width="316" height="320" rx="10" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<text x="238" y="358" font-size="16" font-weight="600" text-anchor="start" fill="#333333">修炼</text>
+<line x1="238" y1="372" x2="518" y2="372" stroke="#bdbdbd" stroke-width="1"/>
+<text x="238" y="402" font-size="13" font-weight="400" text-anchor="start" fill="#8a8a8a">约 60 秒自动结算，正常灵根获得修为。</text>
+<text x="238" y="444" font-size="15" font-weight="600" text-anchor="start" fill="#333333">预计 +108 ~ +156 修为</text>
+<rect x="238" y="462" width="280" height="40" rx="6" fill="#fff" stroke="#bdbdbd" stroke-width="1.5" stroke-dasharray="4 3"/>
+<text x="378" y="487.04" font-size="14" font-weight="400" text-anchor="middle" fill="#8a8a8a">闭关中，需先在 QQ 出关</text>
+<rect x="238" y="518" width="280" height="112" rx="8" fill="#fff" stroke="#8a8a8a" stroke-width="1.5" stroke-dasharray="5 4"/>
+<text x="250" y="538" font-size="12" font-weight="400" text-anchor="start" fill="#8a8a8a">状态示意：修炼进行中（QQ 发起）</text>
+<circle cx="296" cy="590" r="32" fill="#fff" stroke="#333333" stroke-width="3"/>
+<text x="296" y="595" font-size="14" font-weight="700" text-anchor="middle" fill="#333333">00:42</text>
+<text x="342" y="582" font-size="13" font-weight="400" text-anchor="start" fill="#333333">修炼中，只读展示</text>
+<text x="342" y="604" font-size="12" font-weight="400" text-anchor="start" fill="#8a8a8a">由机器人在 QQ 中结算</text>
+<rect x="557" y="326" width="316" height="320" rx="10" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<text x="575" y="358" font-size="16" font-weight="600" text-anchor="start" fill="#333333">闭关</text>
+<line x1="575" y1="372" x2="855" y2="372" stroke="#bdbdbd" stroke-width="1"/>
+<text x="575" y="404" font-size="20" font-weight="700" text-anchor="start" fill="#333333">已闭关 37 分钟</text>
+<text x="575" y="430" font-size="12" font-weight="400" text-anchor="start" fill="#8a8a8a">按整分钟结算，出关时一次性计入</text>
+<text x="575" y="462" font-size="14" font-weight="400" text-anchor="start" fill="#333333">预计修为　+4,440</text>
+<text x="575" y="488" font-size="14" font-weight="400" text-anchor="start" fill="#333333">预计恢复　气血 / 真元</text>
+<rect x="575" y="504" width="280" height="40" rx="6" fill="#444" stroke="#333333" stroke-width="1.5"/>
+<text x="715" y="529.04" font-size="14" font-weight="600" text-anchor="middle" fill="#fff">去 QQ 出关</text>
+<rect x="575" y="552" width="280" height="40" rx="6" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<text x="715" y="577.04" font-size="14" font-weight="400" text-anchor="middle" fill="#333333">去 QQ 灵石出关</text>
+<text x="575" y="614" font-size="12" font-weight="400" text-anchor="start" fill="#8a8a8a">灵石出关：额外消耗至多 4,440 灵石（1:1），基</text>
+<text x="575" y="632" font-size="12" font-weight="400" text-anchor="start" fill="#8a8a8a">础收益最多翻倍</text>
+<rect x="894" y="326" width="316" height="320" rx="10" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<text x="912" y="358" font-size="16" font-weight="600" text-anchor="start" fill="#333333">灵石修炼</text>
+<line x1="912" y1="372" x2="1192" y2="372" stroke="#bdbdbd" stroke-width="1"/>
+<text x="912" y="398" font-size="13" font-weight="400" text-anchor="start" fill="#8a8a8a">兑换数量（灵石，用于生成指令）</text>
+<rect x="912" y="408" width="280" height="40" rx="4" fill="#fff" stroke="#777" stroke-width="1.5"/>
+<text x="924" y="433" font-size="14" font-weight="400" text-anchor="start" fill="#333333">9000</text>
+<rect x="912" y="458" width="54" height="24" rx="12" fill="#f2f2f2" stroke="#bdbdbd" stroke-width="1.5"/>
+<text x="939" y="474.32" font-size="12" font-weight="400" text-anchor="middle" fill="#333333">1,000</text>
+<rect x="974" y="458" width="61.2" height="24" rx="12" fill="#f2f2f2" stroke="#bdbdbd" stroke-width="1.5"/>
+<text x="1004.6" y="474.32" font-size="12" font-weight="400" text-anchor="middle" fill="#333333">10,000</text>
+<rect x="1043.2" y="458" width="66" height="24" rx="12" fill="#f2f2f2" stroke="#bdbdbd" stroke-width="1.5"/>
+<text x="1076.2" y="474.32" font-size="12" font-weight="400" text-anchor="middle" fill="#333333">补到门槛</text>
+<rect x="912" y="494" width="280" height="84" rx="6" fill="#f2f2f2" stroke="#bdbdbd" stroke-width="1.5"/>
+<text x="926" y="520" font-size="14" font-weight="600" text-anchor="start" fill="#333333">预估：9,000 灵石 → 修为 +900</text>
+<text x="926" y="544" font-size="12" font-weight="400" text-anchor="start" fill="#8a8a8a">比例 10:1，以 QQ 中的结算为准</text>
+<text x="926" y="566" font-size="12" font-weight="400" text-anchor="start" fill="#8a8a8a">余额 12,345,678</text>
+<rect x="912" y="590" width="280" height="42" rx="6" fill="#444" stroke="#333333" stroke-width="1.5"/>
+<text x="1052" y="615.68" font-size="13" font-weight="600" text-anchor="middle" fill="#fff">复制「灵石修炼 9000」回 QQ</text>
+<rect x="220" y="666" width="990" height="64" rx="8" fill="#fff" stroke="#333333" stroke-width="1.5" stroke-dasharray="6 4"/>
+<text x="240" y="690" font-size="12" font-weight="400" text-anchor="start" fill="#8a8a8a">条件显示 · 伪灵根提示</text>
+<text x="240" y="714" font-size="14" font-weight="400" text-anchor="start" fill="#333333">当前为伪灵根：修炼将获得灵石而非修为，普通闭关不可用。</text>
+<rect x="1050" y="680" width="140" height="36" rx="6" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<text x="1120" y="702.68" font-size="13" font-weight="400" text-anchor="middle" fill="#333333">去 QQ 重入仙途</text>
+<rect x="220" y="750" width="990" height="100" rx="10" fill="#fff" stroke="#333333" stroke-width="1.5"/>
+<text x="238" y="782" font-size="16" font-weight="600" text-anchor="start" fill="#333333">最近结算（来自消息中心）</text>
+<line x1="238" y1="796" x2="1192" y2="796" stroke="#bdbdbd" stroke-width="1"/>
+<text x="240" y="826" font-size="13" font-weight="400" text-anchor="start" fill="#8a8a8a">刚刚  修炼结束  修为 +132　　　08:40  修炼结束  修为 +128　　　昨天  修炼结束  修为 +140</text>
+<circle cx="292" cy="217" r="11" fill="#d0453a" stroke="none" stroke-width="1.5"/>
+<text x="292" y="221.5" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">1</text>
+<circle cx="1062" cy="216" r="11" fill="#d0453a" stroke="none" stroke-width="1.5"/>
+<text x="1062" y="220.5" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">2</text>
+<circle cx="527" cy="526" r="11" fill="#d0453a" stroke="none" stroke-width="1.5"/>
+<text x="527" y="530.5" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">3</text>
+<circle cx="865" cy="572" r="11" fill="#d0453a" stroke="none" stroke-width="1.5"/>
+<text x="865" y="576.5" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">4</text>
+<circle cx="1201" cy="536" r="11" fill="#d0453a" stroke="none" stroke-width="1.5"/>
+<text x="1201" y="540.5" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">5</text>
+<circle cx="386" cy="686" r="11" fill="#d0453a" stroke="none" stroke-width="1.5"/>
+<text x="386" y="690.5" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">6</text>
+<rect x="1260" y="70" width="350" height="800" rx="10" fill="#fff" stroke="#bdbdbd" stroke-width="1.5"/>
+<text x="1280" y="106" font-size="18" font-weight="700" text-anchor="start" fill="#333333">标注说明</text>
+<circle cx="1290" cy="141" r="11" fill="#d0453a" stroke="none" stroke-width="1.5"/>
+<text x="1290" y="145.5" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">1</text>
+<text x="1310" y="146" font-size="14" font-weight="400" text-anchor="start" fill="#333333">进度条同时标出突破门槛和本境上限；到达上</text>
+<text x="1310" y="168" font-size="14" font-weight="400" text-anchor="start" fill="#333333">限时提示「先突破」。</text>
+<circle cx="1290" cy="201" r="11" fill="#d0453a" stroke="none" stroke-width="1.5"/>
+<text x="1290" y="205.5" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">2</text>
+<text x="1310" y="206" font-size="14" font-weight="400" text-anchor="start" fill="#333333">当前状态只读展示（闭关 / 修炼 / 历练等）；</text>
+<text x="1310" y="228" font-size="14" font-weight="400" text-anchor="start" fill="#333333">按钮只生成对应 QQ 指令，状态冲突时置灰</text>
+<text x="1310" y="250" font-size="14" font-weight="400" text-anchor="start" fill="#333333">并说明原因（如需先出关）。</text>
+<circle cx="1290" cy="283" r="11" fill="#d0453a" stroke="none" stroke-width="1.5"/>
+<text x="1290" y="287.5" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">3</text>
+<text x="1310" y="288" font-size="14" font-weight="400" text-anchor="start" fill="#333333">倒计时只是展示 QQ 端的真实记录；结算由</text>
+<text x="1310" y="310" font-size="14" font-weight="400" text-anchor="start" fill="#333333">机器人在 QQ 中完成，网页刷新后看到最新</text>
+<text x="1310" y="332" font-size="14" font-weight="400" text-anchor="start" fill="#333333">修为。</text>
+<circle cx="1290" cy="365" r="11" fill="#d0453a" stroke="none" stroke-width="1.5"/>
+<text x="1290" y="369.5" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">4</text>
+<text x="1310" y="370" font-size="14" font-weight="400" text-anchor="start" fill="#333333">灵石出关的扣费规则写在按钮旁，避免与 10:</text>
+<text x="1310" y="392" font-size="14" font-weight="400" text-anchor="start" fill="#333333">1 即时兑换混淆。</text>
+<circle cx="1290" cy="425" r="11" fill="#d0453a" stroke="none" stroke-width="1.5"/>
+<text x="1290" y="429.5" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">5</text>
+<text x="1310" y="430" font-size="14" font-weight="400" text-anchor="start" fill="#333333">兑换数量只用于预估收益并生成指令「灵石修</text>
+<text x="1310" y="452" font-size="14" font-weight="400" text-anchor="start" fill="#333333">炼 数量」；实际消耗与收益以 QQ 中的结算</text>
+<text x="1310" y="474" font-size="14" font-weight="400" text-anchor="start" fill="#333333">为准。</text>
+<circle cx="1290" cy="507" r="11" fill="#d0453a" stroke="none" stroke-width="1.5"/>
+<text x="1290" y="511.5" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">6</text>
+<text x="1310" y="512" font-size="14" font-weight="400" text-anchor="start" fill="#333333">伪灵根等特殊情况以条件提示条展示，并提供</text>
+<text x="1310" y="534" font-size="14" font-weight="400" text-anchor="start" fill="#333333">对应入口。</text>
+</svg>

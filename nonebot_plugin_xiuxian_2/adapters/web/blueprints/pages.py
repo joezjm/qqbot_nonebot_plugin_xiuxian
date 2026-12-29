@@ -1,11 +1,11 @@
 from __future__ import annotations
 
 import json
-import os
 import secrets
 
 from flask import Blueprint, redirect, render_template, request, session, url_for
 
+from ...infrastructure.config import project_env
 from ..auth import csrf_token
 from ._common import guard
 
@@ -35,7 +35,7 @@ def create_blueprint(*, context=None, permission=None) -> Blueprint:
             configured = (configured,)
         values = [str(item).strip() for item in (configured or ()) if str(item).strip()]
         if not values:
-            raw_superusers = os.getenv("SUPERUSERS", "").strip()
+            raw_superusers = project_env.get_str("SUPERUSERS")
             try:
                 parsed = json.loads(raw_superusers) if raw_superusers.startswith("[") else raw_superusers.replace(",", " ").split()
             except json.JSONDecodeError:
